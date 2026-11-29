@@ -562,6 +562,17 @@ export function casaFinta(O = {}) {
       || ["3; orange; Severe", "1; Wind", "Allerta arancione per vento forte", "Venti forti da nord-ovest con raffiche fino a 80 km/h, mareggiate lungo le coste esposte. Fissare gli oggetti all'aperto, fare attenzione agli alberi e alle impalcature. Evitare di sostare sotto alberi e cartelloni e limitare gli spostamenti in auto."];
     ENT["binary_sensor.meteoalarm"] = st(al === "no" ? "off" : "on", { friendly_name: "Meteoalarm", attribution: "Information provided by MeteoAlarm", ...(al === "no" ? {} : { awareness_level: L[0], awareness_type: L[1], headline: L[2], description: L[3],
       event: L[2], severity: L[0].split("; ")[2], certainty: "Likely", onset: iso(Date.now() - 2 * h), effective: iso(Date.now() - 3 * h), expires: iso(Date.now() + 20 * h), sender_name: "Servizio meteo di prova" }) }); }
+  /* riassunto della casa (0.7.67): un'IA finta (compito ai_task e agente di conversazione) e un input_text già pieno (il «testo che hai già»).
+     mockNoAI = nessuna IA in Home Assistant; mockNoAiTask = solo l'agente (la plancia ripiega su conversation.process) */
+  if (!localStorage.getItem("mockNoAI")) {
+    if (!localStorage.getItem("mockNoAiTask")) ENT["ai_task.gemini_finto"] = st("unknown", { friendly_name: "Gemini finto AI Task", supported_features: 1 });
+    ENT["conversation.gemini_finto"] = st("unknown", { friendly_name: "Gemini finto", supported_features: 1 });
+  }
+  ENT["conversation.home_assistant"] = st("unknown", { friendly_name: "Home Assistant", supported_features: 1 });
+  { const d = new Date(Date.now() - 5400e3), dd = n => String(n).padStart(2, "0");
+    ENT["input_text.riassunto_casa"] = st(`☀️ Oggi nuvoloso, domani pioviggine (minima 3 °C, massima 8 °C). Nessuna allerta. 💧 Terreno umido al punto giusto: niente irrigazione. 🏠 CO2 alta in soggiorno: apri 10 minuti. ${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()} ${dd(d.getHours())}:${dd(d.getMinutes())}`,
+      { friendly_name: "Riassunto casa", max: 255, min: 0, mode: "text" }, 5400); }
+  ENT["automation.riassunto_con_gemini"] = st("on", { friendly_name: "Riassunto con Gemini", id: "riassunto_gemini", last_triggered: new Date(Date.now() - 5400e3).toISOString() });
   if (!localStorage.getItem("mockNoRadar")) ENT["camera.radar_pioggia"] = st("idle", { friendly_name: "Radar pioggia", entity_picture: IMG + "radar-demo.svg?token=finto", supported_features: 0 });
   /* automazioni (0.7.64): altre automazioni «fatte in Home Assistant» con la loro configurazione (AUTO_CFG: alcune si modificano nel costruttore,
      altre si leggono soltanto), la cronologia finta (trace/list, trace/get), un telecomando IKEA con un'entità event.* e i suoi device trigger.
@@ -770,6 +781,7 @@ export function casaFinta(O = {}) {
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
   /* batterie (0.7.35): dispositivi e categoria «diagnostica» (ec: 1) come in Home Assistant */
   for (const e of REG.entities) {
+    if (e.ei === "conversation.home_assistant") e.pl = "conversation"; else if (/^(ai_task|conversation)\.gemini_finto$/.test(e.ei)) e.pl = "google_generative_ai_conversation";   // riassunto (0.7.67)
     if (MIX_CAT[e.ei]) e.ec = MIX_CAT[e.ei]; if (e.ei.includes(".finto_") && localStorage.getItem("mockTanteMix")) { const m = e.ei.match(/_(\d+)$/); if (m) e.di = "dev_finto_" + (+m[1] / 6 | 0); }
     const m = e.ei.match(/^(?:sensor|binary_sensor|lock)\.(trv_soggiorno|movimento_corridoio|fumo_cucina|telecomando_ikea|serratura_ingresso|allagamento_lavanderia|valvola_bagno)/);
     if (m) e.di = "dev_b_" + m[1]; if (e.ei === "binary_sensor.finestra_soggiorno" || e.ei === "sensor.finestra_soggiorno_battery") e.di = "dev_b_finestra";
@@ -1162,7 +1174,22 @@ export function casaFinta(O = {}) {
   /* copie di sicurezza (0.7.63): come copie.py, in mockCopie. All'avvio di una versione nuova (mockVersione) la copia «prima dell'aggiornamento»;
      mockCopiaGiorno() fa la copia di ogni giorno; mockCopieOre(n) sposta indietro di n ore le date delle copie (per provare l'elenco) */
   const VER = O.versione || localStorage.getItem("mockVersione") || "0.5.0-beta";
-  const COPIE_ESCLUSE = ["pause", "irrigazione"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
+  /* l'IA finta del riassunto (0.7.67): un testo di prova nella lingua delle istruzioni, con quello che trova nei dati */
+  async function iaFinta(m) {
+    const D = m.service_data || {}, msg = String(D.instructions || D.text || ""), it = /Scrivi in italiano/.test(msg) || !/Write in English/.test(msg);
+    (window.mockIA = window.mockIA || []).push({ servizio: m.domain + "." + m.service, dati: JSON.parse(JSON.stringify(D)) }); console.log("IA", m.domain + "." + m.service, msg.length + " caratteri");
+    await new Promise(r => setTimeout(r, +(localStorage.getItem("mockIARitardo") || 900)));
+    const err = localStorage.getItem("mockIAErr");
+    if (err === "chiave") throw { code: "home_assistant_error", message: "Error generating content: 400 API key expired. Please renew the API key." };
+    if (err === "limite") throw { code: "home_assistant_error", message: "Error generating content: 429 RESOURCE_EXHAUSTED. You exceeded your current quota." };
+    const r = (re, a, b) => re.test(msg) ? a : b;
+    const tx = err === "vuoto" ? "" : it
+      ? "☀️ **Oggi** pioggia al mattino e schiarite nel pomeriggio, domani sole: prendi l'ombrello se esci presto. " + r(/CO2 alta/, "🏠 In corridoio la CO2 è alta: apri la finestra per dieci minuti. ", "🏠 L'aria in casa è buona. ") + r(/ha finito/, "🔔 La lavatrice ha finito: ricordati di stendere.", "🔔 Nessun avviso importante.")
+      : "☀️ **Today** rain in the morning, clearing up in the afternoon, sunny tomorrow: take an umbrella if you leave early. " + r(/high CO2/, "🏠 CO2 is high in the hallway: open the window for ten minutes. ", "🏠 The air at home is good. ") + r(/is done/, "🔔 The washing machine is done: remember to hang it out.", "🔔 No important alerts.");
+    if (m.domain === "ai_task") return { response: { conversation_id: "ia" + Date.now(), data: tx } };
+    return { response: { response: { response_type: "action_done", speech: { plain: { speech: tx, extra_data: null } }, language: it ? "it" : "en", data: { targets: [], success: [], failed: [] } }, conversation_id: "ia" + Date.now(), continue_conversation: false } };
+  }
+  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
   const copieLeggi = () => { const d = JSON.parse(localStorage.getItem("mockCopie") || "{}"); return { versione: d.versione ?? null, copie: d.copie || [], dati: d.dati || {}, chi: d.chi || [] }; };
   const copieScrivi = d => localStorage.setItem("mockCopie", JSON.stringify(d));
   const ordJ = x => Array.isArray(x) ? x.map(ordJ) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ordJ(x[k])])) : x;
@@ -1311,7 +1338,8 @@ export function casaFinta(O = {}) {
         case "recorder/statistic_during_period": if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
-        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {} } }), notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
+        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }) } }),
+          ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
         case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" ? [] : TIPO_CASA === "contatore-w" ? [{ type: "grid", flow_from: [{ stat_energy_from: CNT_ID, number_energy_price: 0.28 }], flow_to: [] }]
             : [{ type: "grid", stat_energy_from: "sensor.imp", stat_energy_to: "sensor.exp", number_energy_price: 0.35, number_energy_price_export: 0.044 }, { type: "solar", stat_energy_from: "sensor.prod" }]),
@@ -1393,6 +1421,12 @@ export function casaFinta(O = {}) {
               temperature: i < 5 ? 20 + i : [19, 15, 17, 18, 21][i - 5], templow: i < 5 ? 12 : [11, 9, 8, 10, 12][i - 5],
               precipitation_probability: i === 0 ? 80 : pd && i === 1 ? 85 : pd && i === 3 ? 20 : i === 6 ? 70 : i === 5 ? 30 : 0, precipitation: pd && i === 1 ? 6.5 : i === 6 ? 9.2 : 0,
               wind_speed: 10 + i * 2, wind_bearing: [315, 300, 270, 200, 180, 160, 225, 340, 0, 45][i], uv_index: [1, 5, 6, 6, 5, 3, 2, 4, 5, 6][i] })) } } }; }
+          /* riassunto della casa (0.7.67): l'IA finta risponde dopo un attimo; ogni richiesta resta in window.mockIA (per controllare i dati mandati).
+             mockIAErr = "chiave" | "limite" | "vuoto": l'IA sbaglia come farebbe quella vera */
+          if ((m.domain === "ai_task" && m.service === "generate_data") || (m.domain === "conversation" && m.service === "process")) return iaFinta(m);
+          if (m.domain === "nduja_dashboard" && m.service === "salva_riassunto") { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.riassunto || { rev: 0, dati: {} }, d = { ...x.dati }, ora = new Date().toISOString();
+            if ((m.service_data?.testo || "").trim()) { Object.assign(d, { testo: m.service_data.testo.trim(), quando: ora, fonte: "auto" }); delete d.errore; } else d.errore = { msg: m.service_data?.errore || "vuoto", quando: ora };
+            C.riassunto = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "riassunto", rev: x.rev + 1 }), 30); return { response: null }; }
           /* liste (0.7.39): le voci cambiano davvero e arrivano agli abbonati */
           if (mockTodo(m)) { console.log("SVC", JSON.stringify(m)); return { response: {} }; }
           /* irrigazione (0.7.31): Rain Bird, Hydrawise, valvole, script del timer e ritardo pioggia cambiano lo stato finto */

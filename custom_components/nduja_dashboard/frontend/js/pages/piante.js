@@ -139,6 +139,8 @@ export function piante() {
   PC = out; PT = n; PR = R; return out;
 }
 const trova = id => piante().find(p => p.id === id) || null;
+/** umidità del terreno delle piante con il sensore, per il riassunto della casa (riassunto.js, 0.7.67): { nome, id, min, max } */
+export const terreni = () => pagAttiva() ? piante().filter(p => p.sens?.umidita && S[p.sens.umidita]).map(p => { const s = soglie(p, "umidita"); return { nome: p.nome, id: p.sens.umidita, min: s[0], max: s[1] }; }) : [];
 /** piante trovate da sole ma tolte (si rimettono) */
 const tolte = () => { const R = recs(); return trovate().filter(a => R[a.id]?.tolta).map(a => vista(a, R[a.id])); };
 /** la persona di chi usa la plancia */

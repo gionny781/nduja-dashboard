@@ -1,9 +1,9 @@
 {
- "versione": "0.7.66",
- "data": "2026-11-28",
+ "versione": "0.7.67",
+ "data": "2026-11-29",
  "it": {
-  "byte": 5799531,
-  "pagine": 61,
+  "byte": 5917000,
+  "pagine": 62,
   "indice": [
    "Benvenuto",
    "Installazione in breve",
@@ -15,8 +15,8 @@
   ]
  },
  "en": {
-  "byte": 5739173,
-  "pagine": 61,
+  "byte": 5846909,
+  "pagine": 62,
   "indice": [
    "Welcome",
    "Installation in short",

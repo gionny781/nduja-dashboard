@@ -11,3 +11,23 @@ leggi_casa:
       example: piante
       selector:
         text:
+salva_riassunto:
+  name: Salva il riassunto della casa
+  description: >-
+    Salva nella plancia il testo del riassunto della casa (scheda ✨). La usa l'automazione «'Nduja · riassunto»
+    creata dalla plancia: tutte le plance aperte lo vedono subito. Senza testo, segna l'errore e tiene l'ultimo testo buono.
+  fields:
+    testo:
+      name: Testo
+      description: Il riassunto da mostrare (al massimo 4000 caratteri).
+      required: false
+      example: "☀️ Oggi sereno, minima 4 °C e massima 12 °C. 🏠 CO2 alta in soggiorno: arieggia."
+      selector:
+        text:
+          multiline: true
+    errore:
+      name: Errore
+      description: Perché l'IA non ha risposto (se il testo è vuoto).
+      required: false
+      selector:
+        text:

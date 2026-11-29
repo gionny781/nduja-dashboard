@@ -1,0 +1,82 @@
+/* ===== ✨ Riassunto della casa (js/riassunto.js, 0.7.67) =====
+   La scheda della Home e del Colpo d'occhio, le sue ⚙️ e la riga che scorre nel salvaschermo «La giornata».
+   Animazioni solo di transform e opacity, ferme con «Riduci movimento» (body.rm e il sistema) e con la grafica leggera.
+   Il tema chiaro è scritto qui a mano (body.light); il salvaschermo resta sempre scuro. */
+
+/* ---------- la scheda ---------- */
+.rz1{overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.rz1::before{content:"";position:absolute;inset:-40% 30% auto -30%;height:150%;pointer-events:none;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(150,110,255,.22),rgba(80,160,255,.10) 55%,transparent 75%);opacity:.9}
+.rz1>*{position:relative}
+.rz1 .ch{margin-bottom:0}
+.rz1 .ch h2{display:flex;align-items:center;gap:8px}
+.rz1i{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;font-size:16px;
+  background:linear-gradient(135deg,rgba(191,90,242,.35),rgba(10,132,255,.28));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.rz1cfg{padding:6px 9px}
+.rz1t{display:flex;flex-direction:column;gap:9px}
+.rz1c{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;font-size:15px;line-height:1.5;color:var(--tx)}
+.rz1c.no-e{grid-template-columns:minmax(0,1fr)}
+.rz1c+.rz1c{padding-top:9px;border-top:1px solid rgba(255,255,255,.06)}
+.rz1e{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font-size:17px;line-height:1;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.rz1c>span:last-child{padding-top:3px;overflow-wrap:anywhere}
+.rz1t[data-voce="1"] .rz1c>span:last-child{color:var(--tx)}
+.rz1v{font-size:14px;line-height:1.5;color:var(--tx2)}
+.rz1f{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto}
+.rz1q{flex:1;min-width:120px;font-size:12.5px;color:var(--tx3)}
+.rz1b{display:flex;gap:8px;flex-wrap:wrap}
+.rz1b .btn.on{background:rgba(10,132,255,.3)}
+.rz1er{padding:9px 12px;border-radius:12px;background:rgba(255,159,10,.12);color:var(--orange);font-size:13px;line-height:1.45}
+.rz1.vuota .rz1v{margin:0}
+/* mentre l'IA scrive: tre righe che brillano piano */
+.rz1sk{display:flex;flex-direction:column;gap:9px;width:100%}
+.rz1sk i{display:block;height:13px;border-radius:7px;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.16),rgba(255,255,255,.06));background-size:200% 100%;animation:rz1sk 1.6s ease-in-out infinite}
+.rz1sk i:nth-child(2){width:86%;animation-delay:.15s}.rz1sk i:nth-child(3){width:62%;animation-delay:.3s}
+@keyframes rz1sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.rz1sc{font-size:12.5px;color:var(--tx3)}
+.rz1.lavora .rz1i{animation:rz1i 2.4s ease-in-out infinite}
+@keyframes rz1i{50%{transform:scale(1.12) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.rz1sk i,.rz1.lavora .rz1i{animation:none}}
+body.rm .rz1sk i,body.rm .rz1.lavora .rz1i,body.lite .rz1sk i,body.lite .rz1.lavora .rz1i{animation:none}
+body.lite .rz1::before{display:none}
+/* nel Colpo d'occhio la scheda riempie la tessera */
+.vq1bx .rz1{height:100%}
+
+/* ---------- ⚙️ ---------- */
+.rz1n{margin:6px 0 0;line-height:1.45}
+.rz1tm{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.rz1tm .fld1{flex:1 1 160px;min-width:0}
+.rz1tm .fld1 input{width:100%;box-sizing:border-box}
+.rz1or{flex:1 1 220px;display:flex;gap:8px;align-items:center;min-width:0;margin-top:6px}
+.rz1or .ck1{flex:1;min-width:0}
+.rz1or input{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:15px;min-width:0;width:136px}
+.rz1or input:disabled{opacity:.45}
+.rz1d{margin-top:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:10px 12px}
+.rz1d summary{cursor:pointer;font-weight:600;font-size:13.5px;list-style:none}
+.rz1d summary::-webkit-details-marker{display:none}
+.rz1pre{margin:10px 0 0;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--tx2);max-height:340px;overflow:auto}
+.rz1s .ck1 .tx small{font-family:inherit;white-space:normal;font-size:11.5px;line-height:1.35;margin-top:2px}
+.rz1s .ck1 .tx b{white-space:normal;line-height:1.25}
+.rz1s .ck1:disabled{cursor:default;opacity:.35}
+.rz1s .rz1on{grid-template-columns:1fr}
+
+/* ---------- tema chiaro ---------- */
+body.light .rz1::before{background:radial-gradient(closest-side,rgba(150,110,255,.16),rgba(80,160,255,.08) 55%,transparent 75%)}
+body.light .rz1i{background:linear-gradient(135deg,rgba(191,90,242,.22),rgba(10,132,255,.18));box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+body.light .rz1c+.rz1c{border-top-color:rgba(0,0,0,.07)}
+body.light .rz1e{background:rgba(0,0,0,.045);box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+body.light .rz1sk i{background:linear-gradient(90deg,rgba(0,0,0,.05),rgba(0,0,0,.11),rgba(0,0,0,.05));background-size:200% 100%}
+body.light .rz1er{background:rgba(255,149,0,.12);color:#b25e00}
+body.light .rz1or input{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.1)}
+body.light .rz1d{background:rgba(0,0,0,.025);border-color:rgba(0,0,0,.08)}
+body.light .rz1b .btn.on{background:rgba(10,132,255,.18)}
+
+/* ---------- salvaschermo «La giornata»: la riga che scorre piano (sempre scura) ---------- */
+.ssgg7{flex:0 0 auto;display:flex;align-items:center;gap:2cqmin;padding:1.6cqmin 2.6cqmin;border-radius:3cqmin;
+  background:linear-gradient(90deg,rgba(150,110,255,.16),rgba(80,160,255,.08));border:1px solid rgba(255,255,255,.1);min-width:0}
+.ssgg7i{flex:0 0 auto;font-size:max(16px,3.4cqmin)}
+.ssgg7m{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.ssgg7t{display:inline-block;white-space:nowrap;padding-left:100%;font-size:max(14px,3.2cqmin);font-weight:400;opacity:.92;animation:ssgg7 var(--d,40s) linear calc(var(--d,40s) * -.08) infinite;will-change:transform}
+@keyframes ssgg7{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.ssgg7t{animation:none;white-space:normal;padding-left:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ssgg7m{-webkit-mask-image:none;mask-image:none}}
+body.rm .ssgg7t{animation:none;white-space:normal;padding-left:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body.rm .ssgg7m{-webkit-mask-image:none;mask-image:none}

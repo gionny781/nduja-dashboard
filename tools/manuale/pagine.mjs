@@ -25,7 +25,7 @@ export const PAGINE = [
     id: "home", scatto: { p: "home" },
     it: {
       sotto: "La casa in una pagina: chi c'è, cosa è acceso, cosa c'è da sapere.",
-      serve: "È la pagina di partenza. In alto il **saluto** con il riepilogo della casa in una riga (chi è in casa, luci accese, finestre aperte, clima acceso) e le scene più usate. Sotto le **schede**: meteo, **stanze divise per piano**, persone, Momenti, agenda, raccolta differenziata e gli **Avvisi** (finestra aperta col clima acceso, pioggia in arrivo, lavatrice finita, pile scariche…). Le altre pagine aggiungono qui le loro schede compatte.",
+      serve: "È la pagina di partenza. In alto il **saluto** con il riepilogo della casa in una riga (chi è in casa, luci accese, finestre aperte, clima acceso) e le scene più usate. Accanto, se in Home Assistant c'è un'IA, il **✨ riassunto della casa** (vedi la pagina dopo). Sotto le **schede**: meteo, **stanze divise per piano**, persone, Momenti, agenda, raccolta differenziata e gli **Avvisi** (finestra aperta col clima acceso, pioggia in arrivo, lavatrice finita, pile scariche…). Le altre pagine aggiungono qui le loro schede compatte.",
       tocchi: [
         "**Tocco su una stanza**: si apre la sua finestra con luci, clima, tapparelle, prese, porte e sensori, tutto comandabile.",
         "**Tocco su un Momento** («Esco», «Notte», «Film»…): fa più cose insieme.",
@@ -40,7 +40,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "Your home on one page: who's in, what's on, what you should know.",
-      serve: "This is the start page. At the top, the **greeting** sums up the home in one line (who's in, lights on, windows open, climate running) with your most used scenes. Below are the **cards**: weather, **rooms grouped by floor**, people, Moments, agenda, waste collection and **Alerts** (window open with the heating on, rain coming, washing machine done, flat batteries…). Other pages add their compact cards here.",
+      serve: "This is the start page. At the top, the **greeting** sums up the home in one line (who's in, lights on, windows open, climate running) with your most used scenes. Next to it, if there's an AI in Home Assistant, the **✨ home summary** (see the next page). Below are the **cards**: weather, **rooms grouped by floor**, people, Moments, agenda, waste collection and **Alerts** (window open with the heating on, rain coming, washing machine done, flat batteries…). Other pages add their compact cards here.",
       tocchi: [
         "**Tap a room**: its window opens with lights, climate, covers, plugs, doors and sensors, all controllable.",
         "**Tap a Moment** («Leaving», «Night», «Movie»…): it does several things at once.",
@@ -51,6 +51,37 @@ export const PAGINE = [
       consigli: [
         "With **✏️ Edit** you choose which cards to see, how wide they are and their order (drag them by the orange bar).",
         "If a room shows the wrong temperature: ✏️ Edit → ✏️ on the room → pick the right sensor.",
+      ],
+    },
+  },
+  {
+    id: "riassunto", dopo: "home", icona: "✨", scatto: { p: "home", clic: '[data-act="rsAgg"]', attesa: 4500 },
+    it: {
+      titolo: "Riassunto della casa",
+      sotto: "Poche righe su com'è la casa adesso, scritte dalla tua IA.",
+      serve: "In cima alla **Home** (e, se vuoi, nel **Colpo d'occhio** e nel salvaschermo **«La giornata»**) poche frasi su **meteo** e allerte, **terreno** e irrigazione, **aria** delle stanze fuori posto, **energia** di oggi, **porte e finestre** aperte e **avvisi**: ogni argomento con il suo emoji e un consiglio pratico. Lo scrive l'IA che hai in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), oppure mostra un **testo che hai già**, scritto da una tua automazione.",
+      tocchi: [
+        "**↻ Aggiorna**: un riassunto nuovo (poi si aspetta un minuto). **🔊 Leggi**: ad alta voce qui o su un Echo.",
+        "**⚙️** (amministratori): da dove arriva il testo, quale IA, tono, lunghezza, argomenti e orari (**ogni mattina** e/o **ogni sera**); **👁️ Vedi cosa mando all'IA** mostra la richiesta esatta.",
+      ],
+      sola: "Compare da sola se in Home Assistant c'è un'IA. Manda solo i dati che hai scelto: nomi delle persone e impegni solo se li accendi. Gli orari usano l'automazione «'Nduja · riassunto», anche a plancia chiusa. Se l'IA non risponde lo spiega e tiene il testo di prima.",
+      consigli: [
+        "Se la tua IA è a pagamento, un riassunto al mattino basta e avanza.",
+        "Hai già un riassunto in un input_text o in un sensore? In ⚙️ scegli «📝 Testo che hai già».",
+      ],
+    },
+    en: {
+      titolo: "Home summary",
+      sotto: "A few lines on how your home is doing, written by your AI.",
+      serve: "At the top of **Home** (and, if you like, in **Glance** and in the **«Your day»** screensaver) a few sentences on **weather** and alerts, **soil** and irrigation, room **air** that's off, today's **energy**, open **doors and windows** and **alerts**: each topic with its emoji and practical advice. It's written by the AI you have in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), or it shows **a text you already have**, written by one of your automations.",
+      tocchi: [
+        "**↻ Update**: a new summary (then a one-minute wait). **🔊 Read**: aloud here or on an Echo.",
+        "**⚙️** (admins): where the text comes from, which AI, tone, length, topics and times (**every morning** and/or **every evening**); **👁️ See what I send to the AI** shows the exact request.",
+      ],
+      sola: "It shows up by itself if there's an AI in Home Assistant. It only sends the data you chose: people's names and events only if you turn them on. Times use the «'Nduja · summary» automation, even with the dashboard closed. If the AI doesn't answer it explains why and keeps the previous text.",
+      consigli: [
+        "If your AI is a paid plan, one summary in the morning is plenty.",
+        "Already have a summary in an input_text or a sensor? In ⚙️ pick «📝 A text you already have».",
       ],
     },
   },

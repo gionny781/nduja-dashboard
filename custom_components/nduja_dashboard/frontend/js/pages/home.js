@@ -185,15 +185,18 @@ Object.assign(ACT, {
 });
 
 /* ---------- schede della Home: ordine e visibilità (✏️ Modifica) ---------- */
+/** schede delle altre pagine (HOME_EXTRA) che si vedono adesso; cima = quelle che vanno subito dopo il saluto (il riassunto, 0.7.67) */
+const extra = cima => Object.fromEntries(Object.entries(HOME_EXTRA).sort(([x], [y]) => x.localeCompare(y)).filter(([, x]) => !!x.cima === cima && (() => { try { return x.show(); } catch { return false; } })()).map(([k, x]) => [k, [x.title(), x.render, x.cfg]]));
 const SCHEDE = () => ({
   riepilogo: [t("Saluto e orologio", "Greeting and clock"), riepilogo, "hmCfg"],
+  ...extra(true),
   momenti: [t("Momenti", "Moments"), momentiCard],
   meteo: [t("Meteo", "Weather"), meteo, "wxEdit"],
   stanze: [t("Stanze", "Rooms"), stanze],
   avvisi: [t("Avvisi", "Alerts"), avvisiCard],
   persone: [t("Persone", "People"), personeCard],
   /* in ordine di nome: le pagine si caricano insieme e l'ordine d'arrivo cambierebbe da un'apertura all'altra */
-  ...Object.fromEntries(Object.entries(HOME_EXTRA).sort(([x], [y]) => x.localeCompare(y)).filter(([, x]) => { try { return x.show(); } catch { return false; } }).map(([k, x]) => [k, [x.title(), x.render, x.cfg]])),   // cfg: azione del ⚙️ della scheda (facoltativa)
+  ...extra(false),   // cfg: azione del ⚙️ della scheda (facoltativa)
   raccolta: [t("Raccolta differenziata", "Waste collection"), raccoltaCard, "rfEdit"],
   agenda: [t("Agenda", "Agenda"), agendaCard, "calEdit"],
   musica: [t("In riproduzione", "Now playing"), musicaCard],

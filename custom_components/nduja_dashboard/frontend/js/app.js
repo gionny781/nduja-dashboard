@@ -3,6 +3,7 @@
 import { tuttePronte } from "./core.js";
 import "./leggibilita.js";
 import "./edit.js";
+import "./riassunto.js";
 import "./trascina.js";
 import "./climadisegni.js";
 import "./luce.js";

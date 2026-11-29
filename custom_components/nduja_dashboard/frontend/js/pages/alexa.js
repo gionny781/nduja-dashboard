@@ -410,6 +410,10 @@ VISTE.alexaSS = () => {
   return `<div class="ax1ss">${G.map(id => `<div class="s-${statoDisegno(id)}" style="--axc:${rgb(colore(id))}"><span class="ax1sd" data-axl="${esc(id)}">${disegno(id, true)}</span><b>${esc(nome(id))}</b><small>${esc(statoTesto(id))}</small></div>`).join("")}</div>`;
 };
 /** per la Musica: c'è la pagina Alexa (per il collegamento dalla scheda di un Echo) */
+/* riassunto della casa (riassunto.js, 0.7.67): gli Echo a cui leggerlo e la lettura con la voce di Alexa */
+VISTE.alexaEchi = () => { try { return pagAttiva() ? destinatari() : []; } catch { return []; } };
+VISTE.alexaParla = (testo, chi) => manda(testo, chi, "tts");
+VISTE.alexaNome = id => nome(id);
 VISTE.alexaPagina = () => { try { return !!PAGES.alexa?.show() && pagAttiva(); } catch { return false; } };
 
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */

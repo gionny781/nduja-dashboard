@@ -91,6 +91,8 @@ function contesto(id) {
   return { id, d, p, run, rest, prox };
 }
 const ACCESO = ["on", "open", "opening"];
+/** per il riassunto della casa (riassunto.js, 0.7.67): le prossime partenze dichiarate dai sensori delle integrazioni (Hydrawise…), [{ zona, id }] */
+export const prossimeSensori = () => zone().map(ctx).filter(c => c.prox && S[c.prox]).map(c => ({ zona: nm(c.id), id: c.prox }));
 function attiva(c) {
   if (c.run) return S[c.run]?.state === "on" || (c.d === "valve" && ACCESO.includes(S[c.id]?.state));
   if (c.p === "opensprinkler") return false;   // lo switch dice solo se la stazione è abilitata
@@ -432,6 +434,9 @@ const terrenoAuto = id => id.startsWith("sensor.") && (deviceClass(id) === "mois
 const terreniScelti = () => { const I = LAYOUT.irrig || {}, no = new Set(I.noTerreno || []);
   return [...new Set([...ents("sensor", terrenoAuto), ...(I.terreno || []).filter(id => S[id])])].filter(id => !no.has(id)); };
 const terreno = () => terreniScelti().filter(id => ok(id) && !isNaN(parseFloat(S[id].state)));
+/** per il riassunto della casa (riassunto.js, 0.7.67): la prossima partenza (zone e calendari) e i sensori del terreno con le soglie di ⚙️ */
+export const prossimaPartenza = () => prossime()[0] || null;
+export const terreniIrr = () => terreno().map(id => ({ nome: nm(id), id, min: reg("secco"), max: reg("zuppo") }));
 /** secco, giusto o bagnato secondo le soglie di ⚙️ */
 const umidK = v => v < reg("secco") ? "secco" : v > reg("zuppo") ? "zuppo" : "ok";
 

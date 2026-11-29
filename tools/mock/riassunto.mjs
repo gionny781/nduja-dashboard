@@ -1,0 +1,183 @@
+// Prova del riassunto della casa (0.7.67) sul finto Home Assistant.
+// Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/riassunto.mjs [cartella-per-le-schermate]
+// Controlla: richiesta all'IA (ai_task e ripiego su conversation.process), dati corti e senza nomi di persone se non scelti,
+// blocco di 60 s, errore spiegato con il testo di prima che resta, scheda senza IA, «testo che hai già» con «Aggiorna»,
+// automazione degli orari (scritta, aggiornata quando cambiano le scelte, tolta) e salvataggio del servizio salva_riassunto.
+// L'automazione scritta finisce in /tmp/nduja-riassunto-aut.json: tools/mock/riassunto_jinja.py ne prova i modelli.
+import { chromium } from "playwright-core";
+import { writeFileSync } from "node:fs";
+const DIR = process.argv[2] || "", PORT = process.env.PORT || 8765;
+let fallite = 0, prove = 0;
+const ok = (c, msg) => { prove++; if (!c) fallite++; console.log((c ? "✓ " : "✗ ") + msg); };
+const b = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
+
+/** apre la plancia con le scelte di prova e restituisce { p, f, log } */
+async function apri(ls = {}, layout = null, w = 1280, h = 1000, extra = {}) {
+  const p = await b.newPage({ viewport: { width: w, height: h }, ...extra }), log = [];
+  p.on("pageerror", e => { log.push("PAGEERR " + e.message); console.log("PAGEERR", e.message); });
+  p.on("console", m => log.push(m.text()));
+  await p.goto(`http://localhost:${PORT}/tools/mock/host.html`);
+  await p.evaluate(([ls, lay]) => { localStorage.clear(); if (lay) localStorage.setItem("mockLayout", lay); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); },
+    [ls, layout ? JSON.stringify({ configured: true, mode: "auto", ...layout }) : ""]);
+  await p.reload(); await p.waitForTimeout(2600);
+  const f = p.frames()[1];
+  await f.evaluate(() => location.hash = "home"); await p.waitForTimeout(1200);
+  return { p, f, log };
+}
+const scheda = f => f.evaluate(() => document.querySelector(".rz1")?.innerText || "");
+const ia = f => f.evaluate(() => window.parent.mockIA || []);
+const svcs = f => f.evaluate(() => window.parent.mockSvc || []);
+const shot = async (p, nome) => { if (DIR) await p.screenshot({ path: `${DIR}/${nome}.png`, fullPage: false }); };
+async function aspettaTesto(f, re, ms = 12000) { for (let i = 0; i < ms / 250; i++) { const s = await scheda(f); if (re.test(s)) return s; await new Promise(r => setTimeout(r, 250)); } return scheda(f); }
+
+/* 1) IA con ai_task: richiesta, dati corti, niente persone, testo nella scheda, blocco di 60 s */
+{
+  const { p, f, log } = await apri();
+  ok(/Riassunto della casa/.test(await scheda(f)), "la scheda c'è nella Home con un'IA in Home Assistant");
+  await f.click('[data-act="rsAgg"]'); await p.waitForTimeout(300);
+  ok(/sta scrivendo/.test(await scheda(f)), "mentre l'IA scrive: «La tua IA sta scrivendo…»");
+  const s = await aspettaTesto(f, /lavatrice|aria in casa|ombrello/i);
+  ok(/ombrello/.test(s) && !/\*\*/.test(s), "il testo arriva nella scheda, senza il markdown dell'IA");
+  const R = await ia(f), r = R[R.length - 1];
+  ok(R.length === 1 && r.servizio === "ai_task.generate_data" && r.dati.entity_id === "ai_task.gemini_finto", "una sola richiesta, con ai_task.generate_data e l'IA giusta");
+  const msg = r.dati.instructions || "";
+  console.log("   --- richiesta mandata (" + msg.length + " caratteri) ---\n" + msg.split("\n").map(x => "   " + x).join("\n"));
+  ok(msg.length < 2600, "richiesta corta (" + msg.length + " caratteri)");
+  ok(!/Mario|Anna|Marco/.test(msg.replace(/Telefono di \w+/g, "")) && !/Telefono di/.test(msg), "niente nomi di persone (non scelti)");
+  ok(!/Impegni:|In casa:/.test(msg), "niente impegni né «chi è in casa» (non scelti)");
+  ok(/massimo 3 frasi/.test(msg) && /niente dati inventati/.test(msg) && /☀️ meteo/.test(msg), "istruzioni: frasi, emoji per argomento, niente dati inventati");
+  ok(/^- Meteo adesso:/m.test(msg) && /^- (Oggi|Domani):/m.test(msg) && /^- Allerte meteo:/m.test(msg), "meteo di adesso, oggi/domani e allerte");
+  ok(/^- Aria nelle stanze:/m.test(msg) && /^- Porte e finestre aperte:/m.test(msg) && /^- Avvisi della plancia:/m.test(msg), "aria, porte e finestre, avvisi");
+  ok(/^- Energia oggi:/m.test(msg), "energia di oggi");
+  const casa = await f.evaluate(() => JSON.parse(window.parent.localStorage.getItem("mockCasa") || "{}").riassunto?.dati || {});
+  ok(casa.testo && casa.fonte === "plancia" && casa.chiesto, "testo salvato nei dati della casa (uguale su tutti i dispositivi)");
+  ok(await f.evaluate(() => document.querySelector('[data-act="rsAgg"]')?.disabled), "«Aggiorna» bloccato subito dopo");
+  await f.evaluate(async () => { const { ACT } = await import("./js/core.js"); ACT.rsAgg(); }); await p.waitForTimeout(400);
+  ok((await ia(f)).length === 1, "un secondo «Aggiorna» entro 60 s non richiama l'IA");
+  ok(/riprova tra \d+ s/.test(await f.evaluate(() => document.getElementById("toast")?.innerText || "")), "…e dice tra quanti secondi riprovare");
+  ok(await f.evaluate(() => document.querySelectorAll(".rz1c").length >= 3 && [...document.querySelectorAll(".rz1e")].map(e => e.textContent).join("") === "☀️🏠🔔"), "capitoletti dagli emoji (☀️ 🏠 🔔)");
+  await shot(p, "ia-scuro");
+  ok(!log.some(l => l.startsWith("PAGEERR")), "nessun errore della pagina");
+  await p.close();
+}
+/* 2) un altro dispositivo: vede lo stesso testo e il blocco (chiesto da poco) */
+{
+  const { p, f } = await apri({ mockCasa: JSON.stringify({ riassunto: { rev: 3, dati: { testo: "☀️ Sole. 🏠 Tutto bene.", quando: new Date(Date.now() - 20e3).toISOString(), chiesto: new Date(Date.now() - 20e3).toISOString(), fonte: "plancia", ia: "ai_task.gemini_finto" } } }) });
+  ok(/Sole/.test(await scheda(f)) && await f.evaluate(() => document.querySelector('[data-act="rsAgg"]')?.disabled), "su un altro dispositivo: stesso testo e «Aggiorna» bloccato");
+  ok(/oggi alle .* · Gemini finto/.test(await scheda(f)), "ora dell'aggiornamento e nome dell'IA");
+  await p.close();
+}
+/* 3) ripiego su conversation.process (niente ai_task) */
+{
+  const { p, f } = await apri({ mockNoAiTask: "1" });
+  await f.click('[data-act="rsAgg"]'); const s = await aspettaTesto(f, /ombrello/);
+  const R = await ia(f);
+  ok(R.length === 1 && R[0].servizio === "conversation.process" && R[0].dati.agent_id === "conversation.gemini_finto" && /Dati della casa/.test(R[0].dati.text) && /ombrello/.test(s), "senza ai_task usa conversation.process con l'agente IA (mai quello di Home Assistant)");
+  await p.close();
+}
+/* 4) errore dell'IA: spiegato, e il testo di prima resta */
+{
+  const { p, f } = await apri({ mockIAErr: "chiave", mockCasa: JSON.stringify({ riassunto: { rev: 1, dati: { testo: "☀️ Testo di prima.", quando: new Date(Date.now() - 3600e3).toISOString() } } }) });
+  await f.click('[data-act="rsAgg"]'); const s = await aspettaTesto(f, /non è riuscito/);
+  ok(/chiave dell'IA non è valida o è scaduta/.test(s) && /Testo di prima/.test(s) && /Resta il testo di prima/.test(s), "chiave scaduta: spiegata in italiano, resta il testo di prima");
+  await shot(p, "errore");
+  await p.close();
+  const q = await apri({ mockIAErr: "limite" }); await q.f.click('[data-act="rsAgg"]');
+  ok(/limite del tuo piano/.test(await aspettaTesto(q.f, /non è riuscito/)), "limite raggiunto: spiegato");
+  await q.p.close();
+}
+/* 5) nessuna IA: l'amministratore vede come aggiungerla; chi non è amministratore non vede niente */
+{
+  const { p, f } = await apri({ mockNoAI: "1" }, { riassunto: { on: true } });
+  const s = await scheda(f);
+  ok(/serve un'intelligenza artificiale/.test(s) && /Ho già un testo/.test(s), "senza IA: due righe su come aggiungerla e «Ho già un testo»");
+  await shot(p, "senza-ia");
+  await p.close();
+  const q = await apri({ mockNoAI: "1", mockNoAdmin: "1" }, { riassunto: { on: true } });
+  ok(!(await scheda(q.f)), "senza IA chi non è amministratore non vede la scheda");
+  await q.p.close();
+  const r = await apri({ mockNoAI: "1" });
+  ok(!(await scheda(r.f)), "senza IA e senza scelte la scheda non compare da sola");
+  await r.p.close();
+}
+/* 6) testo che hai già: capitoli, data in fondo usata come ora, «Aggiorna» esegue l'automazione scelta */
+{
+  const { p, f } = await apri({}, { riassunto: { modo: "testo", ent: "input_text.riassunto_casa", agg: "automation.riassunto_con_gemini" } });
+  const s = await scheda(f);
+  ok(/Terreno umido/.test(s) && !/\d{2}\/\d{2}\/\d{4}/.test(s.split("🕒")[0]) && /🕒 oggi alle|🕒 ieri alle/.test(s), "testo dell'input_text in capitoli, data in fondo usata come ora");
+  await f.click('[data-act="rsAgg"]'); await p.waitForTimeout(500);
+  ok((await svcs(f)).some(x => x.startsWith("automation.trigger") && x.includes("riassunto_con_gemini")), "«Aggiorna» esegue l'automazione scelta");
+  ok((await ia(f)).length === 0, "…e non chiama l'IA della plancia");
+  await shot(p, "testo");
+  await p.close();
+}
+/* 7) automazione degli orari: scritta quando si sceglie un orario, aggiornata quando cambia una scelta, tolta senza orari */
+{
+  const { p, f, log } = await apri({}, { riassunto: { mattina: "07:00", sera: "19:30" } });
+  await p.waitForTimeout(1500);
+  const post = () => log.filter(l => /^API POST .*nduja_riassunto/.test(l));
+  ok(post().length === 1, "con gli orari scelti l'automazione «'Nduja · riassunto» si crea da sola");
+  const cfg = JSON.parse(post()[0].replace(/^API POST \S+ /, ""));
+  writeFileSync("/tmp/nduja-riassunto-aut.json", JSON.stringify(cfg, null, 1));
+  ok(cfg.triggers.map(x => x.at).join() === "07:00:00,19:30:00" && cfg.mode === "single", "trigger alle 07:00 e alle 19:30");
+  ok(/> 1800/.test(cfg.conditions[0].value_template), "condizione: al massimo un riassunto automatico ogni 30 minuti");
+  const A = cfg.actions.map(a => a.action || "if");
+  ok(A.includes("weather.get_forecasts") && A.includes("ai_task.generate_data") && A.includes("if") && JSON.stringify(cfg).includes("nduja_dashboard.salva_riassunto"), "previsioni → IA → salva_riassunto (o l'errore)");
+  ok(await f.evaluate(() => !!window.parent.localStorage.getItem("mockLayout") && JSON.parse(window.parent.localStorage.getItem("mockLayout")).riassunto?.firma), "impronta salvata (niente riscritture inutili)");
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(600);
+  await shot(p, "impostazioni");
+  await f.click('[data-act="rsTono"][data-v="simpatico"]'); await p.waitForTimeout(1500);
+  ok(post().length === 2 && /simpatico e caldo/.test(post()[1]), "cambiando il tono l'automazione si aggiorna da sola");
+  await f.click('[data-act="rsAnte"]'); await p.waitForTimeout(2500);
+  ok(/Dati della casa:[\s\S]*- Meteo adesso/.test(await f.evaluate(() => document.querySelector(".rz1pre")?.textContent || "")), "«Vedi cosa mando all'IA» mostra la richiesta");
+  await shot(p, "anteprima");
+  await f.click('[data-act="rsOra"][data-k="mattina"]'); await p.waitForTimeout(1500);
+  await f.click('[data-act="rsOra"][data-k="sera"]'); await p.waitForTimeout(1500);
+  ok(log.some(l => /^API DELETE .*nduja_riassunto/.test(l)), "senza orari l'automazione si toglie");
+  ok(!log.some(l => l.startsWith("PAGEERR")), "nessun errore della pagina");
+  await p.close();
+}
+/* 8) il servizio salva_riassunto (come lo usa l'automazione) arriva a tutte le plance */
+{
+  const { p, f } = await apri();
+  await f.evaluate(async () => { const { ws } = await import("./js/core.js"); await ws({ type: "call_service", domain: "nduja_dashboard", service: "salva_riassunto", service_data: { testo: "🌙 Notte serena. 🔔 Nessun avviso." } }); });
+  ok(/Notte serena/.test(await aspettaTesto(f, /Notte serena/, 4000)), "il testo salvato dall'automazione compare subito");
+  await p.close();
+}
+/* 9) Home Assistant non riavviato: niente servizio salva_riassunto → l'automazione aspetta, la ⚙️ lo dice */
+{
+  const { p, f, log } = await apri({ mockNoServRiassunto: "1" }, { riassunto: { mattina: "07:00" } });
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(900);
+  ok(!log.some(l => /^API POST .*nduja_riassunto/.test(l)) && /riavvia Home Assistant/.test(await f.evaluate(() => document.getElementById("sheet").innerText)), "senza il servizio (Home Assistant da riavviare) niente automazione e un avviso chiaro");
+  await p.close();
+}
+/* 10) persone e impegni solo se scelti */
+{
+  const { p, f } = await apri({}, { riassunto: { arg: { persone: true, agenda: true } } });
+  await f.click('[data-act="rsAgg"]'); await aspettaTesto(f, /ombrello/);
+  const m = (await ia(f))[0]?.dati.instructions || "";
+  ok(/^- In casa: /m.test(m) && /^- Impegni: /m.test(m), "scelti: «In casa» con i nomi e gli impegni");
+  await p.close();
+}
+/* 11) chi non è amministratore: vede la scheda e può aggiornarla, ma non ha ⚙️ */
+{
+  const { p, f } = await apri({ mockNoAdmin: "1" });
+  ok(/Riassunto della casa/.test(await scheda(f)) && !(await f.$('[data-act="rsCfg"]')), "chi non è amministratore vede la scheda, senza ⚙️");
+  await f.click('[data-act="rsAgg"]');
+  ok(/ombrello/.test(await aspettaTesto(f, /ombrello/)), "…e può aggiornarla");
+  await p.close();
+}
+/* 12) leggi ad alta voce: con gli Echo si sceglie dove; l'Echo riceve il testo senza emoji */
+{
+  const { p, f } = await apri({ mockCasa: JSON.stringify({ riassunto: { rev: 1, dati: { testo: "☀️ Sole tutto il giorno. 🏠 Aria buona.", quando: new Date().toISOString() } } }) });
+  await f.click('[data-act="rsLeggi"]'); await p.waitForTimeout(500);
+  const voci = await f.$$eval('[data-act="rzVoce"]', L => L.map(x => x.dataset.id));
+  ok(voci.includes("") && voci.some(id => id.startsWith("media_player.echo")), "«Leggi»: questo dispositivo o un Echo");
+  await f.click(`[data-act="rzVoce"][data-id="${voci.find(id => id.startsWith("media_player.echo"))}"]`); await p.waitForTimeout(800);
+  const n = (await svcs(f)).find(x => x.startsWith("notify.alexa_media")) || "";
+  ok(/Sole tutto il giorno\. Aria buona\./.test(n) && /"type":"tts"/.test(n) && !/☀|🏠/.test(n), "l'Echo legge il testo, senza emoji");
+  await p.close();
+}
+console.log(`\n${prove - fallite} su ${prove} prove riuscite`);
+await b.close();
+process.exit(fallite ? 1 : 0);

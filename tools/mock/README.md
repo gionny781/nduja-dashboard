@@ -345,3 +345,15 @@ ATTESA=6000 LS='{"mockCasa":"contatore","nduja_ssMin":"5","nduja_ssStile":"consu
 LS='{"mockCasa":"contatore"}' PAGES=energia,meteo node tools/mock/velocita.mjs
 LS='{"mockCasa":"stazione"}' node tools/mock/giro.mjs   # tutte le pagine del menu, 1280 e 390, scuro e chiaro: errori e pagine vuote
 ```
+
+**Riassunto della casa** (0.7.67): `ai_task.gemini_finto` e `conversation.gemini_finto` sono un'IA finta (piattaforma `google_generative_ai_conversation`), `conversation.home_assistant`
+è l'agente di Home Assistant (la plancia non lo usa mai), `input_text.riassunto_casa` ha già un testo con la data in fondo e `automation.riassunto_con_gemini` è «la tua automazione» per il modo
+«Testo che hai già». `ai_task.generate_data` e `conversation.process` rispondono dopo 0,9 s (`mockIARitardo` in ms) con un testo di prova nella lingua delle istruzioni; ogni richiesta resta in
+`window.mockIA` (console: `IA`). `mockIAErr` = `chiave` | `limite` | `vuoto` fa sbagliare l'IA; `mockNoAI` = nessuna IA; `mockNoAiTask` = solo l'agente (ripiego su `conversation.process`);
+`mockNoServRiassunto` = Home Assistant non riavviato (manca `nduja_dashboard.salva_riassunto`, che negli altri casi scrive davvero la sezione `riassunto` dei dati della casa).
+```bash
+node tools/mock/riassunto.mjs /tmp/schermate     # 44 prove: richiesta, dati, blocco di 60 s, errori, senza IA, testo che hai già, automazione, voce
+python3 tools/mock/riassunto_jinja.py            # disegna i modelli dell'automazione appena scritta (jinja2, come Home Assistant)
+/tmp/hav/bin/python tools/mock/riassunto_ha.py -v   # con il Home Assistant vero (python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant): servizio, sensore, automazione
+LS='{"mockIAErr":"chiave"}' node tools/mock/shot.mjs home 1280 900 errore.png '[data-act="rsAgg"]'
+```

@@ -146,6 +146,7 @@ function personalizza() {
   const b = (act, ic, n, s, id = "") => `<button class="li" data-act="${act}" ${id ? `data-id="${id}"` : ""}><span class="ic">${ic}</span><div class="tx"><b>${n}</b><span>${s}</span></div><span class="st">›</span></button>`;
   return `<div class="stack">
     ${b("goEdit", "🏠", t("Home: schede, ordine, stanze", "Home: cards, order, rooms"), t("Apre la Home in modifica: trascina schede e stanze (o ▲▼), nascondi, ✏️ sulle stanze e sui sensori", "Opens Home in edit mode: drag cards and rooms (or ▲▼), hide, ✏️ rooms and sensors"), "home")}
+    ${b("rsCfg", "✨", t("Riassunto della casa", "Home summary"), t("Poche righe sulla casa scritte dalla tua IA (Gemini, OpenAI…) o un testo che hai già; orari e argomenti", "A few lines about the home written by your AI (Gemini, OpenAI…) or a text you already have; times and topics"))}
     ${b("wxEdit", "🌤️", t("Meteo", "Weather"), t("Da dove prendo il meteo", "Weather source"))}
     ${b("rfEdit", "♻️", t("Raccolta differenziata", "Waste collection"), t("Sensori e calendari dei ritiri", "Pickup sensors and calendars"))}
     ${b("calEdit", "📅", t("Calendari", "Calendars"), t("Quali calendari mostrare", "Which calendars to show"))}

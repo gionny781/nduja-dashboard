@@ -167,6 +167,8 @@ function climateSensor(area, dc) {
   return best;
 }
 export const roomTemp = area => { const c = inArea(area, "climate").find(id => attr(id, "current_temperature") != null); const s = climateSensor(area, "temperature"); return s ? val(s) : c ? attr(c, "current_temperature") : null; };
+/** da dove viene la temperatura di una stanza: [entity_id, attributo o null] (riassunto.js la legge anche nell'automazione) */
+export const roomTempSrc = area => { const s = climateSensor(area, "temperature"); if (s) return [s, null]; const c = inArea(area, "climate").find(id => attr(id, "current_temperature") != null); return c ? [c, "current_temperature"] : null; };
 export const roomHum = area => { const s = climateSensor(area, "humidity"); return s ? val(s) : null; };
 export const openings = () => ents("binary_sensor", id => OPENING.includes(deviceClass(id)));
 /** distanza in km tra due punti (lat/lon) */

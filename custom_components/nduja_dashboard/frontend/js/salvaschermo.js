@@ -9,7 +9,7 @@
      batteria e rete con i flussi che seguono i watt veri; sotto prodotto oggi, autoconsumo, batteria e ora;
    - consumi: la potenza della casa adesso, il grafico delle ultime ore e chi consuma di più;
    - meteo: il tempo adesso e le prossime ore, grande e leggibile da lontano;
-   - giornata: la data, gli impegni di oggi, la raccolta da esporre e le scadenze;
+   - giornata: la data, gli impegni di oggi, la raccolta da esporre e le scadenze; in basso il riassunto della casa (riassunto.js) che scorre piano;
    - casa: pannelli che si alternano con meteo, stanze, persone, prossimi impegni e consumi;
    - notte: ora grande e molto scura, per la camera da letto;
    - foto: una cartella dei Media, un indirizzo (anche una GIF) o un elenco di indirizzi, in dissolvenza o con il
@@ -33,6 +33,7 @@ import { sole, mix, etichette } from "./scenaenergia.js";
 import { ritiri, haRaccolta } from "./raccolta.js";
 import { montaSfondo, SFONDI, opzioni as opzSfondo } from "./sfondi.js";
 import { inPeriodo, conto, oreAlNatale, statoAlbero, alberoSVG, fine as fineFesta, dataTesto } from "./festa.js";
+import { testoSalvaschermo } from "./riassunto.js";
 
 /* ---------- pagine caricate dopo la Home (Energia, Scadenze): le prendo quando servono ---------- */
 const MOD = {};
@@ -87,7 +88,7 @@ const DEF = {
   solare: { vel: 2, info: ["meteo"] },
   consumi: { vel: 2, info: ["ora", "meteo"], ore: 6 },
   meteo: { vel: 2, info: ["ora", "temp"], ore: 12 },
-  giornata: { vel: 2, info: ["meteo", "temp"], giorni: 7 },
+  giornata: { vel: 2, info: ["meteo", "temp"], giorni: 7, riass: 1 },
   casa: { vel: 2, eff: "fade", info: ["ora", "meteo"] },
   notte: { vel: 1, eff: "fade", info: [] },
   foto: { vel: 2, eff: "mov", info: ["ora", "meteo"] },
@@ -507,9 +508,12 @@ function giornata(d, c, x) {
     lst ? `<section class="ssgg1"><h3>⏰ ${t("Scadenze", "Deadlines")}</h3>${SC == null ? `<p class="ssgg0">…</p>` : SC.length ? `<div class="ssgg3">${SC.slice(0, 4).map(z => `<div class="${z.cls}"><b>${esc(corto(z.titolo, 40))}</b><span>${esc(z.quando)}</span></div>`).join("")}</div>`
       : `<p class="ssgg0">${t(`Niente nei prossimi ${N} giorni.`, `Nothing in the next ${N} days.`)}</p>`}</section>` : "",
   ].filter(Boolean);
+  /* ✨ il riassunto della casa: una riga che scorre piano (ferma e su più righe con «Riduci movimento») */
+  const rz = +c.riass !== 0 ? testoSalvaschermo() : "", durRz = Math.round(Math.max(24, Math.min(160, rz.length * .32)));
   return `<div class="ssk3"></div>
     <div class="ssgg ssmv" style="${spinta(c)}"><div class="ssgg4"><div><small>${esc(giornoTx)}</small><b>${esc(dataTx)}</b></div><div class="ssgg5"><b>${oraTxt(d)}</b><div class="ssi1">${pillole(c.info)}</div></div></div>
-      <div class="ssgg6 n${pann.length}">${pann.join("")}</div></div>`;
+      <div class="ssgg6 n${pann.length}">${pann.join("")}</div>
+      ${rz ? `<div class="ssgg7" role="note" aria-label="${esc(t("Riassunto della casa", "Home summary"))}"><span class="ssgg7i" aria-hidden="true">✨</span><div class="ssgg7m"><div class="ssgg7t" style="--d:${durRz}s">${esc(rz)}</div></div></div>` : ""}</div>`;
 }
 
 /* ---------- ✨ sfondo animato ---------- */
@@ -755,7 +759,8 @@ const PROPRIE = () => ({
   analogico: [["sec", t("Secondi", "Seconds"), [["liscia", t("Scorrevoli", "Smooth")], ["scatti", t("A scatti", "Ticking")], ["no", t("Senza", "None")]]]],
   consumi: [["ore", t("Grafico", "Chart"), [[3, "3 h"], [6, "6 h"], [12, "12 h"], [24, "24 h"]], t("Quante ore indietro mostra il grafico della potenza.", "How many hours back the power chart goes.")]],
   meteo: [["ore", t("Prossime ore", "Next hours"), [[6, "6 h"], [12, "12 h"], [24, "24 h"]]]],
-  giornata: [["giorni", t("Scadenze entro", "Deadlines within"), [[3, t("3 giorni", "3 days")], [7, t("7 giorni", "7 days")], [14, t("14 giorni", "14 days")], [30, t("30 giorni", "30 days")]]]],
+  giornata: [["giorni", t("Scadenze entro", "Deadlines within"), [[3, t("3 giorni", "3 days")], [7, t("7 giorni", "7 days")], [14, t("14 giorni", "14 days")], [30, t("30 giorni", "30 days")]]],
+    ["riass", t("Riassunto della casa", "Home summary"), [[1, "✨ " + t("Mostra", "Show")], [0, t("Nascondi", "Hide")]], t("In basso una riga che scorre piano con il riassunto della scheda ✨, se è acceso nella Home.", "At the bottom, a slowly scrolling line with the ✨ card's summary, if it's on in Home.")]],
   sfondo: [["int", t("Intensità", "Intensity"), [[1, t("Tenue", "Soft")], [2, t("Normale", "Normal")], [3, t("Forte", "Strong")]]]],
   natale: [["albero", t("L'albero", "The tree"), [[1, "🎄 " + t("Mostra", "Show")], [0, t("Nascondi", "Hide")]], t("L'albero disegnato si accende come quello vero (Twinkly): acceso, spento e colore. Senza albero smart resta acceso con luci calde. Toccarlo sveglia la plancia, non lo comanda.", "The drawn tree lights up like the real one (Twinkly): on, off and colour. Without a smart tree it stays lit with warm lights. Touching it wakes the dashboard, it doesn't control it.")]],
 });
