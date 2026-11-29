@@ -105,6 +105,8 @@ Quando tutto sarà perfetto uscirà la **0.8.0** ufficiale. Le schede di lavoro 
 | 0.8.1 | mar 1 dic | Telefono più comodo: scorri col dito tra le pagine, barra in basso regolabile, prese come luci |
 | 0.8.2 | mer 2 dic | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
 | 0.8.3 | gio 3 dic | Distacco automatico dei carichi, ✏️ Modifica al sicuro, AstroWeather (#5) |
+| 0.8.4 | ven 4 dic | Irrigazione completa: programmi, pioggia, umidità, avvisi, litri senza contatore (#5) |
+| 0.8.5 | sab 5 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura (#7, #8, #9) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
