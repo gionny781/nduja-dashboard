@@ -289,3 +289,12 @@ body.light .en9hg button{color:rgba(0,0,0,.65)}body.light .grh1.on{fill:rgba(0,0
 body.light .en9p{color:#0a7fd1}
 body.light .mt2x .lo{color:#0a7fd1}body.light .mt2x .hi{color:#c26a00}body.light .mt2tr.giu{color:#c26a00}body.light .mt2tr.su{color:#17802f}body.light .mt1k .si{color:#0a7fd1}
 body.light .en9fn b{filter:brightness(.72) saturate(1.3)}
+/* 👆 scorri tra le pagine (0.8.1): il bordo della pagina che arriva e l'indicatore */
+body.light .sc1p{background:linear-gradient(180deg,rgba(250,252,255,.97),rgba(233,238,246,.98))!important;border-color:rgba(0,0,0,.08)!important;box-shadow:0 0 40px rgba(31,45,80,.18)!important}
+body.light .sc1pi{background:rgba(0,0,0,.05)!important;border-color:rgba(0,0,0,.1)!important}
+body.light .sc1d{background:rgba(255,255,255,.93)!important;border-color:rgba(0,0,0,.1)!important;box-shadow:0 10px 30px rgba(31,45,80,.2)!important}
+body.light .sc1dd i{background:rgba(0,0,0,.2)!important}
+body.light .sc1dd i.on{background:#c77700!important}
+/* barra in basso (0.8.1): l'anteprima nelle Impostazioni */
+body.light .nb1vb{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.8))!important;border-color:rgba(0,0,0,.1)!important;box-shadow:0 4px 12px -6px rgba(31,45,80,.35)}
+body.light .nb1vh{background:rgba(0,0,0,.35)!important}

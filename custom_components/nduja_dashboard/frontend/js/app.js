@@ -5,6 +5,7 @@ import "./leggibilita.js";
 import "./edit.js";
 import "./riassunto.js";
 import "./trascina.js";
+import "./scorri.js";
 import "./climadisegni.js";
 import "./luce.js";
 import "./salvaschermo.js";

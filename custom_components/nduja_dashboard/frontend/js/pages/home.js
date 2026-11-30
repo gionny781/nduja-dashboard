@@ -206,7 +206,7 @@ const SCHEDE = () => ({
 /* ---------- schede libere: qualsiasi dispositivo o sensore, scelto da te ---------- */
 function elemento(id) {
   const d = id.split(".")[0];
-  if (d === "light") return lightTile(id);
+  if (d === "light" || isLightSwitch(id)) return lightTile(id);   // anche le prese segnate come luci (0.8.1)
   if (/^(sensor|input_number|number)$/.test(d) || (d === "binary_sensor")) {
     const v = S[id]?.state, u = attr(id, "unit_of_measurement") || "";
     return `<button class="hlv1" data-act="more" data-id="${id}"><small>${esc(shortName(id))}</small><b>${ok(id) ? esc(isNaN(parseFloat(v)) ? v : fnum(parseFloat(v), Math.abs(parseFloat(v)) < 10 ? 1 : 0)) + (u ? " " + esc(u) : "") : "—"}</b></button>`;
@@ -216,7 +216,7 @@ function elemento(id) {
 }
 function schedaLibera(c) {
   const L = (c.items || []).filter(id => S[id]);
-  const luci = L.filter(id => id.startsWith("light.")), valori = L.filter(id => /^(sensor|binary_sensor|input_number|number)\./.test(id)), altri = L.filter(id => !luci.includes(id) && !valori.includes(id));
+  const luci = L.filter(id => id.startsWith("light.") || isLightSwitch(id)), valori = L.filter(id => /^(sensor|binary_sensor|input_number|number)\./.test(id)), altri = L.filter(id => !luci.includes(id) && !valori.includes(id));
   const tr = UI.edit ? ` data-tr="hl" data-trc="${esc(c.id)}"` : "";
   return card(`${esc(c.icona || "⭐")} ${esc(c.titolo || "")}`, `${valori.length ? `<div class="hlg1"${tr}>${valori.map(id => item(id, elemento(id), "hc:" + c.id)).join("")}</div>` : ""}
     ${luci.length ? `<div class="tiles" style="margin-top:8px"${tr}>${luci.map(id => item(id, elemento(id), "hc:" + c.id)).join("")}</div>` : ""}

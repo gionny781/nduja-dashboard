@@ -54,7 +54,7 @@ export const $ = s => document.querySelector(s);
    Anche le scelte di questo dispositivo restano in memoria e spariscono uscendo; si leggono solo quelle dell'aspetto (tema, grafica,
    leggibilità…), così la casa di esempio si vede come il resto della plancia. */
 export const ESEMPIO = (() => { try { return sessionStorage.getItem("nduja_esempio") === "1"; } catch { return false; } })();
-const ES_MEM = new Map(), ES_ASPETTO = ["theme", "lite", "liteAuto", "liteSoglia", "liteFps", "kiosk", "nav", "testo", "contrasto", "moto", "sfondo", "sfLite", "oggetti", "frasi", "manuale"];
+const ES_MEM = new Map(), ES_ASPETTO = ["theme", "lite", "liteAuto", "liteSoglia", "liteFps", "kiosk", "nav", "testo", "contrasto", "moto", "sfondo", "sfLite", "oggetti", "frasi", "manuale", "nbPos", "nbDim", "scorri"];
 /** scelte di questo dispositivo (localStorage «nduja_…»): non toccano gli altri dispositivi */
 export const sGet = k => {
   if (ESEMPIO && (ES_MEM.has(k) || !ES_ASPETTO.includes(k))) return ES_MEM.get(k) ?? null;
@@ -492,6 +492,27 @@ export function applyNav() {
 }
 ACT.navMode = el => { sSet("nav", el.dataset.v); applyNav(); render(true); toast(el.dataset.v === "auto" ? t("Barra a scomparsa: avvicinati al bordo per farla comparire", "Auto-hide bar: move to the edge to show it") : t("Barra sempre visibile", "Bar always visible")); };
 ACT.navPeek = () => navShow(5000);
+/* ---------- barra in basso del telefono (0.8.1): posizione e dimensione, scelte per dispositivo ----------
+   Posizione: «basso» attaccata al fondo, «normale», «alto» (com'era fino alla 0.8.0). Dimensione: «compatta», «normale», «grande» (com'era).
+   Chi usava già la plancia su questo dispositivo prima della 0.8.1 (c'è l'ultima pagina aperta salvata) tiene com'era finché non cambia. */
+const NB_POS = ["basso", "normale", "alto"], NB_DIM = ["compatta", "normale", "grande"];
+const giaUsata = () => { try { return localStorage.getItem("nduja_page") != null; } catch { return false; } };
+(() => { if (ESEMPIO) return; if (sGet("nbPos") == null && sGet("nbDim") == null) { const v = giaUsata(); sSet("nbPos", v ? "alto" : "normale"); sSet("nbDim", v ? "grande" : "normale"); } })();
+export const barraPos = () => NB_POS.includes(sGet("nbPos")) ? sGet("nbPos") : "normale";
+export const barraDim = () => NB_DIM.includes(sGet("nbDim")) ? sGet("nbDim") : "normale";
+let nbPrev = "", nbOss = null;
+/** classi della barra sul body e altezza vera della barra (--nb-h), che sposta con sé microfono, menu «Altro», mini lettore e fondo della pagina */
+export function applyBarra() {
+  const k = barraPos() + "|" + barraDim();
+  if (k !== nbPrev) { nbPrev = k; NB_POS.forEach(p => document.body.classList.toggle("nbp-" + p, p === barraPos())); NB_DIM.forEach(d => document.body.classList.toggle("nbd-" + d, d === barraDim())); }
+  const tb = $("#tabbar");
+  if (tb && !nbOss && window.ResizeObserver) {
+    nbOss = new ResizeObserver(() => { const h = tb.offsetHeight; if (h > 0) document.documentElement.style.setProperty("--nb-h", h + "px"); });
+    nbOss.observe(tb);
+  }
+}
+ACT.nbPos = el => { sSet("nbPos", el.dataset.v); applyBarra(); render(true); };
+ACT.nbDim = el => { sSet("nbDim", el.dataset.v); applyBarra(); render(true); };
 /* ↺ Ordine automatico delle pagine (✏️ Modifica): toglie l'ordine scelto, con «Annulla» */
 ACT.navAuto = async () => {
   const prima = LAYOUT.navOrder, l = JSON.parse(JSON.stringify(LAYOUT)); delete l.navOrder;
@@ -559,7 +580,7 @@ export function render(now) {
     if (!conn || !UI.page || UI.ss) return;   // salvaschermo acceso: sotto non si vede niente (salvaschermo.js)
     HOOKS.forEach(f => { try { f(); } catch (e) { console.error(e); } });
     const P = PAGES[UI.page]; if (!P) return go("home");
-    document.body.classList.toggle("editing", UI.edit); document.body.classList.toggle("nonav", !!P.noNav); applyTheme(); applyNav();
+    document.body.classList.toggle("editing", UI.edit); document.body.classList.toggle("nonav", !!P.noNav); applyTheme(); applyNav(); applyBarra();
     try {
       $("#pageTitle").textContent = P.title;
       document.title = P.title + " · 'Nduja";

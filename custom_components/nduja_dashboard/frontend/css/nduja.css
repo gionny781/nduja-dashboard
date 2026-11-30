@@ -333,6 +333,22 @@ body.navauto.navhide .navh1{display:block;position:fixed;z-index:31;background:r
 body.light.navauto.navhide .navh1{background:rgba(0,0,0,.2)}
 .dev1g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .dev1g>div{display:flex;flex-direction:column;gap:8px}.dev1g small{font-size:12px;line-height:1.4}
+/* barra in basso (0.8.1): scelte e anteprima, un telefono in piccolo con la barra e il microfono */
+.nb1g{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.nb1c{display:flex;flex-direction:column;gap:8px;flex:1;min-width:210px}
+.nb1v{position:relative;width:132px;height:120px;flex:none;margin:0 auto;border-radius:0 0 28px 28px;border:2px solid var(--line2);border-top:0;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.06));--vb:5.5px;--vh:27px;--vi:11px}
+.nb1v.nbvp-basso{--vb:3px}.nb1v.nbvp-alto{--vb:10.5px}
+.nb1v.nbvd-compatta{--vh:24px;--vi:10px}.nb1v.nbvd-grande{--vh:30px;--vi:12.5px}
+.nb1vt{position:absolute;left:12px;right:34px;top:14px;height:8px;border-radius:4px;background:rgba(255,255,255,.13)}
+.nb1vt.c{top:30px;right:56px}
+.nb1vb{position:absolute;left:7px;right:7px;bottom:calc(var(--vb) + 9px);height:var(--vh);display:flex;justify-content:space-around;align-items:center;border-radius:13px;
+  background:linear-gradient(180deg,rgba(60,64,80,.75),rgba(30,32,44,.85));border:1px solid var(--line2);transition:bottom .25s cubic-bezier(.2,.8,.2,1),height .25s cubic-bezier(.2,.8,.2,1)}
+.nb1vb span{font-size:var(--vi);line-height:1;transition:font-size .25s}
+.nb1vm{position:absolute;right:9px;width:20px;height:20px;border-radius:50%;bottom:calc(var(--vb) + 9px + var(--vh) + 6px);
+  background:linear-gradient(150deg,#ff7a45,#ff2d55);box-shadow:0 4px 10px -3px rgba(255,45,85,.6);transition:bottom .25s cubic-bezier(.2,.8,.2,1)}
+.nb1vh{position:absolute;left:50%;bottom:3px;width:44px;height:3px;border-radius:2px;background:rgba(255,255,255,.4);transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.nb1vb,.nb1vb span,.nb1vm{transition:none}}
 
 /* ---------- 0.5: persone ---------- */
 .pg2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -974,9 +990,9 @@ body.ss-on .shell,body.ss-on .tabbar,body.ss-on .sheet,body.ss-on .backdrop,body
 @keyframes mu1in{from{opacity:0;transform:translate(-50%,24px)}}
 body.mu1on .shell{padding-bottom:104px}
 @media (max-width:860px){
-  .mu1m{left:12px;right:12px;width:auto;transform:none;bottom:calc(env(safe-area-inset-bottom) + 112px);animation-name:mu1in2;transition:bottom .3s}
+  .mu1m{left:12px;right:12px;width:auto;transform:none;bottom:calc(var(--nb-top) + 12px);animation-name:mu1in2;transition:bottom .3s}
   body.navauto.navhide .mu1m{bottom:calc(env(safe-area-inset-bottom) + 20px)}
-  body.mu1on .shell{padding-bottom:210px}
+  body.mu1on .shell{padding-bottom:calc(var(--nb-top) + 110px)}
 }
 @keyframes mu1in2{from{opacity:0;transform:translateY(24px)}}
 @media (max-width:520px){.mu1hp{display:none}}
@@ -2593,7 +2609,7 @@ body.lite .cd1s *{animation:none!important}body.lite .cd1s.acs .gcc circle{opaci
   .kt1{grid-template-columns:1fr;height:auto;min-height:0}
   .kt1.aperta .ktls1,.kt1:not(.aperta) .ktc2{display:none}
   .ktls1{overflow:visible}.ktll1{overflow:visible}
-  .kt1.aperta .ktc2{height:var(--kt-h,calc(100dvh - 234px - env(safe-area-inset-bottom)));min-height:360px}
+  .kt1.aperta .ktc2{height:var(--kt-h,calc(100dvh - 134px - var(--nb-top)));min-height:360px}
   .ktbk1{display:block}
   .ktw1{max-width:86%}
   .kth1{padding:10px 12px}
@@ -3354,16 +3370,16 @@ body.lite .aq1s *{animation:none!important}
 .pillv.vc1p.on{background:linear-gradient(160deg,#ff6a3d,#ff2d55);border-color:transparent;color:#fff;box-shadow:0 0 0 3px rgba(255,69,58,.25)}
 .vc1f{display:none}
 @media (max-width:860px){
-  .vc1f{display:grid;place-items:center;position:fixed;z-index:24;right:16px;bottom:calc(env(safe-area-inset-bottom) + 118px);width:56px;height:56px;border-radius:50%;
+  .vc1f{display:grid;place-items:center;position:fixed;z-index:24;right:16px;bottom:calc(var(--nb-top) + 18px);width:56px;height:56px;border-radius:50%;
     color:#fff;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.34),transparent 46%),linear-gradient(150deg,#ff7a45,#ff2d55 72%);
     border:1px solid rgba(255,255,255,.26);box-shadow:0 12px 30px -8px rgba(255,45,85,.65),0 4px 14px rgba(0,0,0,.35);transition:bottom .3s,transform .2s;animation:vc1in .45s cubic-bezier(.2,.9,.2,1)}
   .vc1f svg{width:26px;height:26px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
   .vc1f:active{transform:scale(.92)}
   .vc1f.on{box-shadow:0 0 0 5px rgba(255,69,58,.28),0 12px 30px -8px rgba(255,45,85,.75)}
   body.navauto.navhide .vc1f{bottom:calc(env(safe-area-inset-bottom) + 22px)}
-  body.mu1on .vc1f{bottom:calc(env(safe-area-inset-bottom) + 196px)}
+  body.mu1on .vc1f{bottom:calc(var(--nb-top) + 96px)}
   body.mu1on.navauto.navhide .vc1f{bottom:calc(env(safe-area-inset-bottom) + 102px)}
-  body.vc1on .shell{padding-bottom:196px}
+  body.vc1on .shell{padding-bottom:calc(var(--nb-top) + 96px)}
 }
 @keyframes vc1in{from{opacity:0;transform:scale(.6)}}
 .vc1h{margin-bottom:10px}.vc1h h3{display:flex;align-items:center;gap:8px}
@@ -3830,3 +3846,14 @@ body.es1on .toast{top:calc(var(--es1h) + 12px)}
 .err1g .sg1lg{margin-top:10px}
 .sg1n{font-size:12px;color:var(--tx3)}
 @media (prefers-reduced-motion:reduce){.sg1l{transition:none}}
+
+/* ===== prese che comandano una luce (0.8.1): «💡 È una luce» nella ✏️ (.pl1) e il suggerimento nella pagina Prese (.pl2) ===== */
+.li.pl1{margin-top:12px}.li.pl1.on{border-color:rgba(255,214,10,.35);background:linear-gradient(135deg,rgba(255,214,10,.12),rgba(255,255,255,.04))}
+.li.pl1 .tx span{white-space:normal;line-height:1.35}
+.pl1b{margin-top:8px}
+.pl2{display:flex;align-items:center;gap:6px;margin:-2px 0 4px 14px;padding:6px 6px 6px 12px;border-radius:14px;font-size:12.5px;line-height:1.3;color:var(--tx2);
+  background:rgba(255,214,10,.07);border:1px dashed rgba(255,214,10,.3)}
+.pl2>span{flex:1;min-width:0}
+.pl2 .btn{flex:none}
+.pl2x{flex:none;width:28px;height:28px;border-radius:50%;color:var(--tx3);font-size:13px;position:relative}
+.pl2x::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}

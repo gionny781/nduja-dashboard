@@ -1,6 +1,6 @@
 /* Pagine create dall'utente: un nome, un'icona e dentro quello che vuole (luci, clima, prese, sensori, telecamere…). */
 import { S, ACT, LAYOUT, PAGES, HOOKS, UI, t, esc, nm, ok, attr, domain, card, empty, lightTile, climateCard, entityRow, page, isAdmin,
-  saveLayout, toast, openSheet, closeSheet, go, render, moreInfo } from "../core.js";
+  saveLayout, toast, openSheet, closeSheet, go, render, moreInfo, isLightSwitch } from "../core.js";
 import { item, addBtn, TIPI, cambia } from "../edit.js";
 import { TRASCINA, riordina } from "../trascina.js";
 
@@ -13,7 +13,7 @@ function sensore(id) {
   return `<button class="sv1" data-act="more" data-id="${id}"><small>${esc(nm(id))}</small><b>${ok(id) ? esc(S[id].state) : "—"}${u ? `<i>${esc(u)}</i>` : ""}</b></button>`;
 }
 function pagina(p) {
-  const it = p.items.filter(id => S[id]), L = it.filter(id => domain(id) === "light"), C = it.filter(id => domain(id) === "climate");
+  const it = p.items.filter(id => S[id]), L = it.filter(id => domain(id) === "light" || isLightSwitch(id)), C = it.filter(id => domain(id) === "climate");
   const V = it.filter(id => ["sensor", "binary_sensor"].includes(domain(id))), CAM = it.filter(id => domain(id) === "camera");
   const R = it.filter(id => !L.includes(id) && !C.includes(id) && !V.includes(id) && !CAM.includes(id));
   const k = p.id, tr = UI.edit ? ` data-tr="pg" data-trc="${esc(k)}"` : "";

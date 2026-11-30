@@ -404,7 +404,7 @@ let ED = null;
 function foglioTessera() {
   const T = trova(ED); if (!T) return "";
   const B = T.k === "b" ? blocchi()[T.x] : null, base = { ...T, n: "" }, def = nomeT(base);
-  const icoDef = T.k === "e" ? (S[T.x] ? (domain(T.x) === "light" ? "💡" : iconaEnt(T.x)) : "❔") : T.k === "b" ? B?.icona || "▦" : T.k === "g" ? TIPI_G()[T.x.split("|")[0]]?.[0] : iconaStanza(T.x);
+  const icoDef = T.k === "e" ? (S[T.x] ? (domain(T.x) === "light" || isLightSwitch(T.x) ? "💡" : iconaEnt(T.x)) : "❔") : T.k === "b" ? B?.icona || "▦" : T.k === "g" ? TIPI_G()[T.x.split("|")[0]]?.[0] : iconaStanza(T.x);
   const cosa = T.k === "e" ? T.x : T.k === "b" ? t("blocco pronto", "ready-made block") : T.k === "g" ? t("gruppo", "group") : t("stanza", "room");
   const misure = [["s", t("Piccola", "Small")], ["m", t("Media", "Medium")], ["l", t("Grande", "Large")]];
   const [tipo, dove] = T.k === "g" ? T.x.split("|") : [];

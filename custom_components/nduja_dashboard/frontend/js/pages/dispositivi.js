@@ -1,6 +1,6 @@
 /* Prese e dispositivi: prese e interruttori, tapparelle (se non c'è la pagina Tapparelle), ventilatori, TV, serrature, robot… divisi per stanza. */
-import { AREAS, PAGES, LAYOUT, VISTE, t, esc, ents, isLightSwitch, areaOf, areasSorted, entityRow, card, empty, page, UI, isAdmin, utenteCfg, myHA, ordina, nm } from "../core.js";
-import { item, addBtn } from "../edit.js";
+import { AREAS, PAGES, LAYOUT, VISTE, ACT, t, esc, ents, isLightSwitch, areaOf, areasSorted, entityRow, card, empty, page, UI, isAdmin, utenteCfg, myHA, ordina, nm, nmHA } from "../core.js";
+import { item, addBtn, presaLuce, cambia } from "../edit.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
 
 const DOM = ["switch", "cover", "fan", "lock", "humidifier", "valve", "siren", "input_boolean"];
@@ -22,13 +22,20 @@ function tapparelle() {
 }
 const tutti = () => { const Z = zoneIrrigazione(), R = comandiRete(), T = tapparelle(), A = aria(), Q = acqua(); return ordina(DOM.flatMap(d => ents(d)).filter(id => !isLightSwitch(id) && !Z.has(id) && !R.has(id) && !T.has(id) && !A.has(id) && !Q.has(id)), "dispositivi"); };   // gli interruttori scelti come luci stanno nella pagina Luci; l'ordine si sceglie trascinando in ✏️ Modifica
 TRASCINA.dispositivi = { nome: nm, salva: ({ ids }) => salvaOrdine("dispositivi", tutti(), ids) };
+/* prese con un nome da luce (0.8.1): un suggerimento discreto per spostarle tra le Luci, da chiudere per sempre (LAYOUT.nonLuce) */
+const NOME_LUCE = /\bluc[ei]\b|light|lamp|lampad|lampion|\bfar[oi]\b|faret|esterno|esterna|outdoor|giardino|garden|insegna|\bled\b|_led\b|neon|plafon|abat.?jour|piantana|applique|strip|striscia|illumin|portico|porch/i;
+const sembraLuce = id => id.startsWith("switch.") && isAdmin() && !(LAYOUT.nonLuce || []).includes(id) && NOME_LUCE.test(id + " " + nmHA(id) + " " + nm(id));
+const suggerimento = id => UI.edit || !sembraLuce(id) ? "" : `<div class="pl2"><span>💡 ${t("Sembra una luce: spostala tra le Luci?", "Looks like a light: move it to Lights?")}</span>
+  <button class="btn sm" data-act="prLuce" data-id="${id}">${t("Sposta", "Move")}</button><button class="pl2x" data-act="prNoLuce" data-id="${id}" aria-label="${t("Non è una luce: non chiederlo più", "Not a light: don't ask again")}" title="${t("Non è una luce: non chiederlo più", "Not a light: don't ask again")}">✕</button></div>`;
+ACT.prLuce = el => presaLuce(el.dataset.id, true);
+ACT.prNoLuce = el => { const id = el.dataset.id; cambia(l => { l.nonLuce = [...new Set([...(l.nonLuce || []), id])]; }, t("Ok, non te lo chiedo più. Puoi sempre farlo dalla ✏️ della presa.", "Ok, I won't ask again. You can always do it from the plug's ✏️.")); };
 function pagina() {
   const L = tutti(), g = {};
   L.forEach(id => (g[areaOf(id) && AREAS[areaOf(id)] ? areaOf(id) : "_"] = g[areaOf(id) && AREAS[areaOf(id)] ? areaOf(id) : "_"] || []).push(id));
   const zone = [...areasSorted().filter(a => g[a]), ...(g._ ? ["_"] : [])];
   return `<div class="g g3">
     ${!L.length ? card("🔌 " + t("Prese e dispositivi", "Plugs and devices"), empty(UI.edit ? t("Premi ＋ per aggiungere il primo.", "Press ＋ to add the first one.") : t("Nessun dispositivo: premi ✏️ Modifica in alto per aggiungerne.", "No devices: press ✏️ Edit at the top to add some.")), { cls: "span3" }) : ""}
-    ${zone.map(a => card(esc(a === "_" ? t("Senza stanza", "No room") : AREAS[a].name), `<div class="stack" ${UI.edit ? `data-tr="dispositivi"` : ""}>${g[a].map(id => item(id, entityRow(id))).join("")}${addBtn(DOM, { area: a === "_" ? "" : a })}</div>`)).join("")}
+    ${zone.map(a => card(esc(a === "_" ? t("Senza stanza", "No room") : AREAS[a].name), `<div class="stack" ${UI.edit ? `data-tr="dispositivi"` : ""}>${g[a].map(id => item(id, entityRow(id)) + suggerimento(id)).join("")}${addBtn(DOM, { area: a === "_" ? "" : a })}</div>`)).join("")}
     ${UI.edit ? `<section class="card span3">${addBtn(DOM, { big: true, label: t("Aggiungi presa o dispositivo", "Add plug or device") })}</section>` : ""}
   </div>`;
 }

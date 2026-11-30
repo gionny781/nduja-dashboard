@@ -74,10 +74,31 @@ function scheda(id, pid) {
     <label class="fld1"><span>${t("Stanza", "Room")}</span><select id="ed1r"><option value="">${haArea && AREAS[haArea] ? t("Come in Home Assistant", "As in Home Assistant") + ` (${esc(AREAS[haArea].name)})` : t("Nessuna stanza", "No room")}</option>
       ${areasSorted(true).map(a => `<option value="${a}" ${r === a ? "selected" : ""}>${esc(AREAS[a].name)}${FLOORS[AREAS[a].floor] ? " · " + esc(FLOORS[AREAS[a].floor].name) : ""}</option>`).join("")}</select></label>
     ${domain(id) === "climate" && VISTE.climaRiga ? `<div class="stack" style="margin-top:12px">${VISTE.climaRiga(id)}</div>` : ""}
+    ${domain(id) === "switch" ? rigaLuce(id) : ""}
     ${(domain(id) === "light" || (LAYOUT.lightSwitches || []).includes(id)) && VISTE.luceRiga ? VISTE.luceRiga(id) : ""}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="edSave" data-id="${id}">💾 ${t("Salva", "Save")}</button>
       <button class="btn bad" data-act="edDel" data-id="${id}" data-page="${pid}">✕ ${t("Togli dalla plancia", "Remove from dashboard")}</button></div>
     <p class="small muted" style="margin-top:12px">${t("Il nome e la stanza cambiano solo nella plancia, non in Home Assistant.", "Name and room change only in the dashboard, not in Home Assistant.")}</p>`;
+}
+
+/* ---------- prese e interruttori che comandano una luce (0.8.1): «💡 È una luce» nella ✏️ ---------- */
+const eLuce = id => (LAYOUT.lightSwitches || []).includes(id);
+function rigaLuce(id) {
+  const on = eLuce(id);
+  return `<div class="li pl1 ${on ? "on" : ""}"><span class="ic">💡</span><div class="tx"><b>${t("È una luce", "It's a light")}</b><span>${on
+      ? t("È tra le Luci: conta nelle luci accese, nelle stanze, in «Spegni tutte le luci» e nei Momenti.", "It's in Lights: it counts in lights on, rooms, «Turn off all the lights» and Moments.")
+      : t("Una presa o un interruttore che accende una lampada: spostala tra le Luci, con l'icona che scegli.", "A plug or switch that powers a lamp: move it to Lights, with the icon you choose.")}</span></div>
+    <button class="sw ${on ? "on" : ""}" data-act="edLuce" data-id="${id}" data-v="${on ? "0" : "1"}" role="switch" aria-checked="${on}" aria-label="${t("È una luce", "It's a light")}"><i></i></button></div>
+    ${on ? `<button class="btn sm pl1b" data-act="edLuce" data-id="${id}" data-v="0">🔌 ${t("Torna tra le prese", "Back to Plugs")}</button>` : ""}`;
+}
+/** sposta una presa tra le Luci (v true) o la riporta tra le prese, con «Annulla» */
+export function presaLuce(id, v) {
+  const prima = eLuce(id); if (prima === v) return;
+  const metti = (l, si) => { l.lightSwitches = si ? [...new Set([...(l.lightSwitches || []), id])] : (l.lightSwitches || []).filter(x => x !== id); if (si) mostra(l, id); };
+  const l = copia(); metti(l, v);
+  saveLayout(l).then(() => toast(v ? "💡 " + nm(id) + t(" ora è tra le Luci", " is now in Lights") : "🔌 " + nm(id) + t(" torna tra le prese", " is back in Plugs"), false,
+    [t("Annulla", "Undo"), () => { const m = copia(); metti(m, prima); salva(m, "↶ " + t("Come prima", "Back as it was")); }]))
+    .catch(e => toast(t("Non salvato: ", "Not saved: ") + (e.message || e.code), true));
 }
 
 /* ---------- mostrare e togliere (su una copia di LAYOUT) ---------- */
@@ -114,6 +135,7 @@ Object.assign(ACT, {
     if (UI.sheet) closeSheet();
     salva(l, "✕ " + nm(id));
   },
+  edLuce: el => presaLuce(el.dataset.id, el.dataset.v === "1"),
   edItem: el => { const id = el.dataset.id, pid = el.dataset.page; openSheet(() => scheda(id, pid)); },
   edSave: el => {
     const id = el.dataset.id, l = copia(), n = document.getElementById("ed1n").value.trim(), r = document.getElementById("ed1r").value;

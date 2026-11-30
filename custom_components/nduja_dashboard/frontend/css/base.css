@@ -351,14 +351,28 @@ input[type=range]{accent-color:var(--yellow);height:24px}
 .toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
 /* stato caldaia in cima alla scheda */
 .clstat{margin:0 0 12px!important;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+/* barra in basso del telefono (0.8.1): posizione e dimensione scelte per dispositivo in ⚙️ Impostazioni → Questo dispositivo.
+   --nb-b: distanza dal fondo; --nb-h: altezza vera della barra (la misura core.js, --nb-h0 se non c'è ancora);
+   --nb-top: dove finisce la barra. Assistente, microfono, menu «Altro», mini lettore e fondo della pagina stanno sopra quella linea. */
 @media (max-width:860px){
-  /* barra in basso più alta e lontana dal bordo, facile da toccare */
-  .tabbar{bottom:calc(env(safe-area-inset-bottom) + 26px);padding:8px}
-  .tabbar .nav{padding:10px 2px;font-size:11px}
-  .tabbar .nav .i{font-size:22px}
-  .more.open{bottom:calc(env(safe-area-inset-bottom) + 112px)}
-  .orb{bottom:calc(env(safe-area-inset-bottom) + 118px)}
-  .shell{padding-bottom:130px}
+  body{--nb-b:14px;--nb-h0:68px;--nb-top:calc(env(safe-area-inset-bottom) + var(--nb-b) + var(--nb-h,var(--nb-h0)))}
+  body.nbp-basso{--nb-b:8px}
+  body.nbp-alto{--nb-b:26px}
+  body.nbd-compatta{--nb-h0:62px}
+  body.nbd-grande{--nb-h0:76px}
+  .tabbar{bottom:calc(env(safe-area-inset-bottom) + var(--nb-b));padding:7px}
+  .tabbar .nav{padding:8px 2px;font-size:10.5px}
+  .tabbar .nav .i{font-size:20px}
+  body.nbd-compatta .tabbar{padding:6px}
+  body.nbd-compatta .tabbar .nav{padding:7px 2px;font-size:10px}
+  body.nbd-compatta .tabbar .nav .i{font-size:19px}
+  body.nbd-grande .tabbar{padding:8px}
+  body.nbd-grande .tabbar .nav{padding:10px 2px;font-size:11px}
+  body.nbd-grande .tabbar .nav .i{font-size:22px}
+  .tabbar,.more.open,.orb{transition:bottom .25s cubic-bezier(.2,.8,.2,1)}
+  .more.open{bottom:calc(var(--nb-top) + 12px)}
+  .orb{bottom:calc(var(--nb-top) + 18px)}
+  .shell{padding-bottom:calc(var(--nb-top) + 30px)}
 }
 
 /* ===== Fluidità (0.7.58): i disegni animati si fermano quando non si vedono =====
@@ -384,3 +398,28 @@ body.hc .tile.dis,body.hc .li.dis,body.hc .lt2.dis,body.hc .cm1.dis,body.hc .au1
 :where(.btn,.seg button,button.pillv,.pillv[data-act],.lt2d,.mpc1,.tst1b,.es1b,.ch a,.lnk,.lu1z button,.ma1ts button,.mu1cr button,.cn1,.x3,.tap1){position:relative}
 :where(.btn,.seg button,button.pillv,.pillv[data-act],.lt2d,.mpc1,.tst1b,.es1b,.ch a,.lnk,.lu1z button,.ma1ts button,.mu1cr button,.cn1,.x3,.tap1)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);border-radius:inherit}
 .sw::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+
+/* ===== 👆 scorri tra le pagine (0.8.1, scorri.js) =====
+   .sc1p: il bordo della pagina che arriva (dx = la successiva da destra, sx = la precedente da sinistra), con icona e nome;
+   .sc1d: pallini (o «3 / 12») e nome della pagina per un secondo dopo il cambio, sopra la barra in basso */
+html.sc1on,html.sc1on body{overscroll-behavior-x:none}   /* acceso: niente «indietro» del browser con lo scorrimento orizzontale */
+.sc1p{display:none;position:fixed;top:0;bottom:0;width:100vw;z-index:24;pointer-events:none;
+  background:linear-gradient(180deg,rgba(34,38,52,.94),rgba(16,18,28,.97));border:1px solid var(--line2);box-shadow:0 0 50px rgba(0,0,0,.45)}
+.sc1p.dx{display:block;left:100%;border-radius:30px 0 0 30px;border-right:0}
+.sc1p.sx{display:block;right:100%;border-radius:0 30px 30px 0;border-left:0}
+.sc1pc{position:absolute;top:40%;display:flex;flex-direction:column;align-items:center;gap:6px;width:112px;transform:translateY(-50%);text-align:center}
+.sc1p.dx .sc1pc{left:0}.sc1p.sx .sc1pc{right:0}
+.sc1pi{display:grid;place-items:center;width:58px;height:58px;border-radius:20px;font-size:30px;background:rgba(255,255,255,.1);border:1px solid var(--line2)}
+.sc1pc b{font-size:14px;font-weight:700;color:var(--tx);max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc1pc small{font-size:11.5px;font-weight:600;color:var(--tx3);font-variant-numeric:tabular-nums}
+.sc1d{position:fixed;left:50%;bottom:24px;z-index:27;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 16px;border-radius:20px;pointer-events:none;
+  background:rgba(30,33,46,.86);border:1px solid var(--line2);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 10px 30px rgba(0,0,0,.4);
+  opacity:0;transform:translate(-50%,10px);transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.sc1d.on{opacity:1;transform:translate(-50%,0)}
+.sc1d b{font-size:13px;font-weight:700;white-space:nowrap}
+.sc1dd{display:flex;gap:6px}
+.sc1dd i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3);transition:width .2s,background .2s}
+.sc1dd i.on{width:16px;border-radius:3px;background:var(--orange)}
+.sc1dn{font-size:12px;font-weight:700;color:var(--tx2);font-variant-numeric:tabular-nums}
+@media (max-width:860px){.sc1d{bottom:calc(var(--nb-top) + 14px)}body.navauto.navhide .sc1d{bottom:calc(env(safe-area-inset-bottom) + 24px)}}
+@media (prefers-reduced-motion:reduce){.sc1d{transition:opacity .15s;transform:translate(-50%,0)}}

@@ -192,7 +192,7 @@ export const PAGINE = [
       ],
       sola: "Riconosce i **gruppi di luci** senza contarle due volte e mostra «▦ 2» con le luci del gruppo.",
       consigli: [
-        "Un interruttore che comanda una lampada? ✏️ Modifica → ＋ Aggiungi luce: diventa una luce.",
+        "Una presa o un interruttore che comanda una lampada? Nella sua ✏️ accendi **💡 È una luce** (o ✏️ Modifica → ＋ Aggiungi luce): diventa una luce, anche nelle stanze. **🔌 Torna tra le prese** la riporta indietro.",
         "Con ✏️ cambi nome, stanza, ordine e **icona** di ogni luce (lampadario, piantana, faretti, striscia LED…).",
       ],
     },
@@ -206,7 +206,7 @@ export const PAGINE = [
       ],
       sola: "It recognises **light groups** without counting lights twice and shows «▦ 2» with the group's lights.",
       consigli: [
-        "A switch that drives a lamp? ✏️ Edit → ＋ Add light: it becomes a light.",
+        "A plug or switch that drives a lamp? In its ✏️ turn on **💡 It's a light** (or ✏️ Edit → ＋ Add light): it becomes a light, in the rooms too. **🔌 Back to Plugs** undoes it.",
         "With ✏️ you change each light's name, room, order and **icon** (chandelier, floor lamp, spotlights, LED strip…).",
       ],
     },
@@ -488,10 +488,11 @@ export const PAGINE = [
       tocchi: [
         "**Tocco sull'interruttore**: acceso o spento.",
         "**✏️ Modifica**: ＋ aggiungi, ✏️ nome e stanza, ✕ togli, trascina per l'ordine.",
+        "**💡 Sembra una luce: spostala tra le Luci?** Sotto le prese con un nome da luce (lampada, faro, giardino, insegna…): **Sposta** la mette tra le Luci, ✕ non lo chiede più.",
       ],
       sola: "Luci, tapparelle, irrigazione, purificatori e accessi hanno le loro pagine e qui non si ripetono.",
       consigli: [
-        "Una presa che accende una lampada? Aggiungila in Luci: da lì in poi è una luce.",
+        "Una presa che accende una lampada? ✏️ sulla presa → **💡 È una luce**: da lì in poi è una luce, conta nelle stanze e in «Spegni tutte le luci».",
       ],
     },
     en: {
@@ -500,10 +501,11 @@ export const PAGINE = [
       tocchi: [
         "**Tap the switch**: on or off.",
         "**✏️ Edit**: ＋ add, ✏️ name and room, ✕ remove, drag to reorder.",
+        "**💡 Looks like a light: move it to Lights?** Under plugs with a light-like name (lamp, spotlight, garden, sign…): **Move** puts it in Lights, ✕ stops asking.",
       ],
       sola: "Lights, covers, irrigation, purifiers and access points have their own pages and don't repeat here.",
       consigli: [
-        "A plug that powers a lamp? Add it in Lights: from then on it's a light.",
+        "A plug that powers a lamp? ✏️ on the plug → **💡 It's a light**: from then on it's a light, it counts in rooms and in «Turn off all the lights».",
       ],
     },
   },
@@ -1175,6 +1177,7 @@ export const PAGINE = [
         "**📖 Apri / ⬇️ Scarica PDF**: questo manuale.",
         "**👀 Prova la casa di esempio**: una casa inventata dentro la plancia; niente arriva a Home Assistant.",
         "**🔠 Leggibilità**: testo più grande, contrasto alto, movimento ridotto (solo su questo dispositivo).",
+        "**👆 Scorri tra le pagine col dito** e **Barra in basso** (posizione e dimensione, con l'anteprima): solo su questo dispositivo.",
         "**Riavvia il wizard**: riparte da Automatica o Manuale (le pagine create da te restano).",
         "**⬇️ Esporta / ⬆️ Importa**: un file con tutte le scelte della plancia (prima di importare la plancia fa una copia di sicurezza).",
       ],
@@ -1190,6 +1193,7 @@ export const PAGINE = [
         "**📖 Open / ⬇️ Download PDF**: this manual.",
         "**👀 Try the sample home**: a made-up home inside the dashboard; nothing reaches Home Assistant.",
         "**🔠 Readability**: larger text, high contrast, reduced motion (this device only).",
+        "**👆 Swipe between pages** and **Bottom bar** (position and size, with a preview): this device only.",
         "**Restart the wizard**: starts again from Automatic or Manual (pages you created are kept).",
         "**⬇️ Export / ⬆️ Import**: a file with every dashboard choice (before importing, the dashboard makes a safety copy).",
       ],
