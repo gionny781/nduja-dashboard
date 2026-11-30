@@ -103,7 +103,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.7.67 ✅ | dom 29 nov | Riassunto della casa con l'intelligenza artificiale (Gemini, OpenAI… o il tuo testo) |
 | **0.8.0** ✅ | lun 30 nov | **Versione definitiva, pubblicata il 30 novembre 2026**: via «BETA», nel menu la versione installata |
 | 0.8.1 ✅ | lun 30 nov | Telefono più comodo: scorri col dito tra le pagine, barra in basso regolabile, prese come luci |
-| 0.8.2 | mer 2 dic | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
+| 0.8.2 | lun 30 nov | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
 | 0.8.3 | mar 1 dic | Distacco automatico dei carichi, ✏️ Modifica al sicuro, AstroWeather (#5) |
 | 0.8.4 | mer 2 dic | Irrigazione completa: programmi, pioggia, umidità, avvisi, litri senza contatore (#5) |
 | 0.8.5 | gio 3 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura (#7, #8, #9) |
