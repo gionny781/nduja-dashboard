@@ -157,9 +157,11 @@
 .cam1 span{position:absolute;left:10px;bottom:8px;font-size:12.5px;font-weight:700;text-shadow:0 1px 4px #000}
 .rst1{border-color:rgba(255,159,10,.35)}
 
-.beta1{display:block;width:max-content;margin:-8px auto 10px;padding:2px 7px;border-radius:7px;font-size:9.5px;font-weight:900;letter-spacing:.12em;color:#ffb84d;background:rgba(255,159,10,.16);border:1px solid rgba(255,159,10,.35)}
-.wel2h sup.beta1{display:inline-block;margin:0 0 0 6px;vertical-align:super;font-size:11px}
-@media (max-width:860px){.rail .beta1{display:none}}
+/* versione installata (0.8.0): sotto il logo e in fondo al menu «Altro»; sobria, cambia da sola con UI.version */
+.ver1{display:block;width:max-content;max-width:100%;margin:-8px auto 10px;padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--tx3);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);cursor:pointer;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ver1:hover,.ver1:focus-visible{color:var(--tx2);background:rgba(255,255,255,.12)}
+.more .ver1{grid-column:1/-1;margin:6px auto 0}
+.wel2v{display:block;margin:-2px 0 6px;font-size:12px;font-weight:600;color:var(--tx3);font-variant-numeric:tabular-nums}
 /* ---------- scena dell'energia (js/scenaenergia.js): cielo, meteo, casa, batteria, rete, auto e linee con i pallini ---------- */
 .en7c{padding-bottom:14px!important}.en7c .ch{gap:10px}.en7c .ch>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .en7r{margin:-2px 2px 12px;font-size:16px;line-height:1.4;font-weight:600;color:var(--tx)}

@@ -202,7 +202,7 @@ for (const lang of LINGUE.length ? LINGUE : ["it", "en"]) {
   const img = {};
   for (const v of V) { img["p:" + v.id] = await scatto(lang, v.scatto); process.stdout.write("."); }
   img.anatomia = await anatomia(lang);
-  img.telefono = await scatto(lang, { p: "home", chiaro: true, clic: '[data-act="more"]' }, 390, 844);
+  img.telefono = await scatto(lang, { p: "home", chiaro: true, clic: '#tabbar [data-act="more"]' }, 390, 844);
   img.benvenuto = await scatto(lang, { p: "benvenuto", lay: '{"configured":false}' });
   img.modifica = await scatto(lang, { p: "home", clic: '[data-act="edToggle"]' });
   img.aggiungi = await scatto(lang, { p: "impostazioni", ls: { mockNoCar: "1", mockVia: "^(sensor|binary_sensor|calendar)\\.f1_|rain_bird|prato_dietro|orto_gocciolatore|zona_siepe" }, scorri: "#ag1" });

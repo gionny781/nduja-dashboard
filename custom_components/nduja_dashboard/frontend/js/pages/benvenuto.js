@@ -2,7 +2,7 @@
    Con «Automatica» mostra prima un riepilogo di quello che ha trovato; se la procedura guidata
    era rimasta a metà su questo dispositivo, propone di riprenderla. */
 import { copiaPrima } from "../copie.js";
-import { ACT, LAYOUT, t, page, saveLayout, toast, go, allEnts, AREAS, FLOORS, PAGES, LOC, esc, render } from "../core.js";
+import { ACT, LAYOUT, UI, t, page, saveLayout, toast, go, allEnts, AREAS, FLOORS, PAGES, LOC, esc, render } from "../core.js";
 import { startManual, startAuto, bozza, riprendi, cancellaBozza } from "./impostazioni.js";
 import "../manuale.js";
 
@@ -12,7 +12,7 @@ const DEV = ["cover", "switch", "fan", "lock", "media_player", "humidifier", "va
 function scelta() {
   const n = d => allEnts(d).length, b = bozza();
   return `<div class="wel2">
-    <div class="wel2h"><span>🌶️</span><h2>${t("Benvenuto in 'Nduja!", "Welcome to 'Nduja!")} <sup class="beta1">BETA</sup></h2>
+    <div class="wel2h"><span>🌶️</span><h2>${t("Benvenuto in 'Nduja!", "Welcome to 'Nduja!")}</h2>${UI.version ? `<small class="wel2v">v${esc(UI.version)}</small>` : ""}
       <p>${t("Come vuoi preparare la tua plancia?", "How do you want to set up your dashboard?")}</p></div>
     ${b ? `<div class="note1 wz-rip" style="margin:18px 0 0;text-align:left">↩️ ${t("Avevi cominciato a configurare la plancia su questo dispositivo.", "You had started setting up the dashboard on this device.")}
       <button class="btn sm pri" data-act="wRiprendi">${t("Riprendi da dove eri", "Pick up where you left off")}</button><button class="btn sm ghost" data-act="wScarta">${t("Lascia perdere", "Discard")}</button></div>` : ""}
@@ -25,7 +25,7 @@ function scelta() {
     </div>
     <div class="wel2e"><button class="btn" data-act="esEntra">👀 ${t("Prima guarda una casa di esempio", "First, look at a sample home")}</button>
       <small>${t("Una casa finta completa dentro la plancia: tocca e prova tutto, niente arriva a Home Assistant.", "A complete pretend home inside the dashboard: tap and try everything, nothing reaches Home Assistant.")}</small></div>
-    <p class="wel2f">🧪 ${t("Versione beta: se qualcosa non va, segnalalo su GitHub.", "Beta version: if something is wrong, report it on GitHub.")}<br>${t("Potrai cambiare tutto quando vuoi: in ogni pagina c'è ✏️ Modifica, e in ⚙️ Impostazioni trovi la procedura guidata.", "You can change everything later: every page has ✏️ Edit, and ⚙️ Settings has the guided setup.")}
+    <p class="wel2f">${t("Se qualcosa non va, segnalalo da ⚙️ Impostazioni → 🐞 Segnala un problema.", "If something is wrong, report it from ⚙️ Settings → 🐞 Report a problem.")}<br>${t("Potrai cambiare tutto quando vuoi: in ogni pagina c'è ✏️ Modifica, e in ⚙️ Impostazioni trovi la procedura guidata.", "You can change everything later: every page has ✏️ Edit, and ⚙️ Settings has the guided setup.")}
       <br><button class="lnk1" data-act="mnApri">📖 ${t("Come si usa ogni pagina? Apri il manuale di istruzioni", "How does each page work? Open the user manual")}</button></p>
   </div>`;
 }

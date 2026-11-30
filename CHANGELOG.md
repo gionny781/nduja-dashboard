@@ -1,7 +1,49 @@
 # Changelog
 
-> 🇮🇹 'Nduja Dashboard è in **beta**: funziona, ma può cambiare e avere difetti. Segnalali nelle Issues.
-> 🇬🇧 'Nduja Dashboard is in **beta**: it works, but it may change and have bugs. Please report them in Issues.
+## 0.8.0
+> 🇮🇹 **La versione definitiva**: tutto quello che è arrivato dopo la 0.7.10.4 (le anteprime dalla 0.7.11-dev alla 0.7.65-dev, poi 0.7.65.2, 0.7.66 e 0.7.67) in una sola versione, senza più la scritta «BETA». · 🇬🇧 **The final version**: everything that came after 0.7.10.4 (the 0.7.11-dev to 0.7.65-dev previews, then 0.7.65.2, 0.7.66 and 0.7.67) in a single release, with no more «BETA» label.
+
+> ## ⚠️ 🇮🇹 Dopo l'aggiornamento RIAVVIA HOME ASSISTANT
+> **Impostazioni → Sistema → ⏻ in alto a destra → Riavvia Home Assistant.** Serve anche a chi ha già la 0.7.66 o la 0.7.67, perché i file nuovi della plancia arrivino puliti. Finché non lo fai, la plancia nuova parte e tiene tutte le tue scelte, ma **Faccende, Bacheca, Chat, Liste (reparti), Colpo d'occhio (la vista salvata), Piante (promemoria sul telefono), Irrigazione (timer), pausa delle Automazioni, Copie di sicurezza e gli orari del Riassunto della casa** dicono «riavvia Home Assistant» e non salvano. Dopo il riavvio ricarica la pagina del browser o dell'app.
+>
+> ## ⚠️ 🇬🇧 After updating, RESTART HOME ASSISTANT
+> **Settings → System → ⏻ top right → Restart Home Assistant.** Also needed if you already have 0.7.66 or 0.7.67, so the new dashboard files load cleanly. Until you do, the new dashboard starts and keeps all your choices, but **Chores, Notice board, Chat, Lists (aisles), At a glance (the saved view), Plants (phone reminders), Irrigation (timers), Automation pause, Backups and the Home summary schedule** say «restart Home Assistant» and don't save. After the restart, reload the browser page or the app.
+
+📖 **🇮🇹 Manuale di istruzioni** (ogni pagina spiegata in parole semplici, anche da stampare): ⚙️ Impostazioni → «Manuale di istruzioni», oppure [Nduja-manuale-it.pdf](https://github.com/gionny781/nduja-dashboard/raw/main/custom_components/nduja_dashboard/frontend/manuale/Nduja-manuale-it.pdf). · **🇬🇧 User manual** (every page explained in plain words, printable too): ⚙️ Settings → «User manual», or [Nduja-manuale-en.pdf](https://github.com/gionny781/nduja-dashboard/raw/main/custom_components/nduja_dashboard/frontend/manuale/Nduja-manuale-en.pdf).
+
+### 🇮🇹 Cosa c'è di nuovo
+- **✨ Riassunto della casa**: poche righe scritte dall'intelligenza artificiale che hai in Home Assistant (o da una tua automazione), in cima alla Home, nel Colpo d'occhio e nel salvaschermo, anche ogni mattina e ogni sera.
+- **Casa e vista**: avviso dei dispositivi nuovi; **✨ Cosa puoi aggiungere** (le pagine che mancano e come attivarle); **trascina e sposta** menu, schede della Home, stanze ed elementi; **👁️ Colpo d'occhio**, la tua vista con le cose più importanti; **la casa in 3D** con piani, tetto, porte, finestre, luci e arredo; **schede oggetto** grandi e disegnate (cancello, porta, robot, clima, luci, lavatrice, asciugatrice, lavastoviglie, casse, TV) che parlano con una frase.
+- **Dispositivi**: elettrodomestici animati, clima animato, luci rifatte col colore vero, irrigazione, batterie (con le pile da cambiare), caldaia, tapparelle e tende, piante e giardino, Natale (luci di festa, Twinkly).
+- **Energia e ambiente**: scena animata dell'energia con sole, meteo e casa; **energia anche senza fotovoltaico** (solo contatore, potenza impegnata, fasce F1/F2/F3, stima della bolletta); meteo completo con radar e allerte e **la tua stazione meteo**; qualità dell'aria; acqua e gas con le perdite.
+- **Sicurezza**: Accessi (cancello, garage, portone); telecamere in diretta (WebRTC → HLS → MJPEG → foto), con la scelta dei flussi e i gruppi.
+- **Svago**: musica (questo dispositivo, Alexa, Google, Sonos, Music Assistant, «Sposta su…»); TV con il telecomando virtuale; Alexa con i tuoi Echo, volumi e messaggi; La mia squadra; Formula 1.
+- **Famiglia**: Faccende, Bacheca, Chat, Liste (spesa e cose da fare), Scadenze e promemoria: uguali su tutti i dispositivi.
+- **Strumenti**: Controlla Home Assistant e schermata d'errore chiara; **Automazioni complete** (crea, modifica, accendi, spegni, metti in pausa, cronologia, in parole semplici); Rete e server; assistente vocale (Assist); **copie di sicurezza automatiche** e «Segnala un problema».
+- **Persone**: posizione, distanza da casa, se si avvicinano o si allontanano e indirizzo, anche con più tracker.
+- **Senza «BETA»**: nel menu laterale (sul telefono in fondo ad «Altro») c'è la versione installata, che cambia da sola a ogni aggiornamento; toccandola si leggono le novità.
+- **Su misura**: tutto si regola dalla plancia, senza YAML; sfondi e salvaschermi da scegliere; **casa di esempio** per provare tutto; testo grande, contrasto alto e movimento ridotto.
+- **Veloce e leggera**: animazioni ferme quando non si vedono, grafica leggera automatica per i tablet lenti, ridisegni rapidi anche con migliaia di entità.
+- **Documentazione**: guida all'installazione illustrata ([COME_INSTALLARE.md](https://github.com/gionny781/nduja-dashboard/blob/main/COME_INSTALLARE.md)) e **manuale PDF** in italiano e inglese.
+
+### 🇬🇧 What's new
+- **✨ Home summary**: a few lines written by the AI you have in Home Assistant (or by one of your automations), at the top of Home, in Glance and in the screensaver, every morning and evening too.
+- **Home and view**: new-device notice; **✨ What you can add** (missing pages and how to turn them on); **drag and move** menu, Home cards, rooms and items; **👁️ At a glance**, your view with the most important things; **the house in 3D** with floors, roof, doors, windows, lights and furniture; big drawn **object cards** (gate, door, vacuum, climate, lights, washer, dryer, dishwasher, speakers, TVs) that talk with a sentence.
+- **Devices**: animated appliances, animated climate, lights redone in their real colour, irrigation, batteries (with the ones to replace), boiler, covers and curtains, plants and garden, Christmas (festive lights, Twinkly).
+- **Energy and environment**: animated energy scene with sun, weather and home; **energy without solar too** (meter only, contracted power, F1/F2/F3 bands, bill estimate); full weather with radar and alerts and **your own weather station**; air quality; water and gas with leaks.
+- **Security**: Access (gate, garage, main door); live cameras (WebRTC → HLS → MJPEG → snapshot), with stream choice and groups.
+- **Fun**: music (this device, Alexa, Google, Sonos, Music Assistant, «Move to…»); TVs with the virtual remote; Alexa with your Echos, volumes and messages; My team; Formula 1.
+- **Family**: Chores, Notice board, Chat, Lists (shopping and to-dos), Deadlines and reminders: the same on every device.
+- **Tools**: Check Home Assistant and a clear error screen; **full Automations** (create, edit, turn on and off, pause, history, in plain words); Network and servers; voice assistant (Assist); **automatic backups** and «Report a problem».
+- **People**: location, distance from home, whether they're coming closer or moving away and the address, even with several trackers.
+- **No more «BETA»**: the side menu (on phones at the bottom of «More») shows the installed version, which changes by itself with every update; tap it to read what's new.
+- **Your way**: everything is adjusted from the dashboard, no YAML; backgrounds and screensavers to choose from; **sample home** to try everything; large text, high contrast and reduced motion.
+- **Fast and light**: animations stop when off screen, automatic light graphics for slow tablets, quick redraws even with thousands of entities.
+- **Docs**: illustrated install guide ([HOW_TO_INSTALL.md](https://github.com/gionny781/nduja-dashboard/blob/main/HOW_TO_INSTALL.md)) and **PDF manual** in Italian and English.
+
+### 🇮🇹 Come aggiornare · 🇬🇧 How to update
+- 🇮🇹 Marketplace (Home Assistant 2026.11 e successivi) o HACS → 'Nduja Dashboard → Scarica la 0.8.0 → **riavvia Home Assistant**. Chi aveva acceso l'interruttore Pre-release (o «Mostra versioni beta») può spegnerlo: la 0.8.0 è una versione normale, come tutte dalla 0.7.65.2. Le scelte fatte con la 0.7.10.x restano tutte.
+- 🇬🇧 Marketplace (Home Assistant 2026.11 and later) or HACS → 'Nduja Dashboard → Download 0.8.0 → **restart Home Assistant**. If you had turned on the Pre-release switch (or «Show beta versions») you can turn it off: 0.8.0 is a regular release, like every one since 0.7.65.2. All the choices made with 0.7.10.x are kept.
 
 ## 0.7.67
 - 🇮🇹 **✨ Riassunto della casa** (idea di un utente su Facebook): in cima alla Home una scheda con **poche righe su com'è la casa adesso**, scritte dall'intelligenza artificiale che hai in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…): meteo di oggi e domani con le allerte, terreno delle piante e prossima irrigazione, aria delle stanze fuori posto (CO2, umidità, temperature), energia di oggi, porte e finestre aperte e avvisi. Ogni argomento comincia con il suo emoji, diventa un «capitoletto» e ha un consiglio pratico. **↻ Aggiorna** e **🔊 Leggi** (con la voce del dispositivo o su un Echo della pagina Alexa). Anche come blocco del **Colpo d'occhio** e come riga che scorre piano nel salvaschermo **«La giornata»**.

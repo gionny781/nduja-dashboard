@@ -3,7 +3,7 @@
 **A spicy, glass-style control deck for Home Assistant.**
 *Una plancia in stile vetro, piccante, per Home Assistant.*
 
-![beta](https://img.shields.io/badge/status-beta-orange.svg)
+[![Versione / Version](https://img.shields.io/github/v/release/gionny781/nduja-dashboard)](https://github.com/gionny781/nduja-dashboard/releases/latest)
 [![Marketplace](https://img.shields.io/badge/Marketplace-Add%20from%20link-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 ![Validate](https://github.com/gionny781/nduja-dashboard/actions/workflows/validate.yml/badge.svg)
 [![Dona con PayPal](https://img.shields.io/badge/PayPal-Offrimi%20un%20caff%C3%A8%20%E2%98%95-00457C?logo=paypal&logoColor=white)](https://www.paypal.me/gionny781)
@@ -16,7 +16,7 @@
 
 ![Home: tablet in tema scuro, telefono in tema chiaro / Home: tablet in dark theme, phone in light theme](docs/galleria/home.webp)
 
-> 🧪 **BETA** — 🇮🇹 la plancia è giovane: funziona, ma può cambiare e avere difetti; segnalali nelle [Issues](https://github.com/gionny781/nduja-dashboard/issues). Ogni novità arriva a tutti come normale aggiornamento: Home Assistant te lo segnala da solo. · 🇬🇧 young project: it works, but may change and have bugs; please report them in [Issues](https://github.com/gionny781/nduja-dashboard/issues). Every new feature reaches everyone as a normal update: Home Assistant tells you by itself.
+> 📕 🇮🇹 **Manuale di istruzioni (PDF)**, pagina per pagina: [italiano](custom_components/nduja_dashboard/frontend/manuale/Nduja-manuale-it.pdf) (anche nella plancia, in ⚙️ Impostazioni). Ogni nuova versione arriva come normale aggiornamento: Home Assistant te lo segnala da solo. Qualcosa non va? ⚙️ Impostazioni → 🐞 Segnala un problema, oppure le [Issues](https://github.com/gionny781/nduja-dashboard/issues). · 🇬🇧 **User manual (PDF)**, page by page: [English](custom_components/nduja_dashboard/frontend/manuale/Nduja-manuale-en.pdf) (also in the dashboard, in ⚙️ Settings). Every new version arrives as a normal update: Home Assistant tells you by itself. Something wrong? ⚙️ Settings → 🐞 Report a problem, or the [Issues](https://github.com/gionny781/nduja-dashboard/issues).
 
 ---
 

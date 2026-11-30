@@ -65,6 +65,8 @@ body.light .pk1:hover{background:rgba(0,0,0,0.050)!important}
 body.light .fld1 input,body.light .fld1 select{background:rgba(0,0,0,0.040)!important}
 body.light .ic1 button{background:rgba(0,0,0,0.025)!important}
 body.light .sv1{background:rgba(0,0,0,0.025)!important}
+body.light .ver1{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .ver1:hover,body.light .ver1:focus-visible{background:rgba(0,0,0,0.060)!important}
 body.light .en7k{border:1px solid rgba(0,0,0,0.112)!important;color:#1c1c1e!important}
 body.light .en7t .en7k{background:rgba(0,0,0,0.030)!important;border-color:rgba(0,0,0,0.056)!important}
 body.light .en7ai{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.042)!important}
@@ -900,7 +902,6 @@ body.light.hc{--tx:#000;--tx2:rgba(10,12,18,.9);--tx3:rgba(10,12,18,.8);--line:r
 body.light.hc .glass,body.light.hc .card,body.light.hc .rail,body.light.hc .tabbar,body.light.hc .more,body.light.hc .sheet{background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(250,251,253,.94))!important;border-color:rgba(0,0,0,.3)!important}
 body.light.hc .li,body.light.hc .tile,body.light.hc .stat,body.light.hc .pillv,body.light.hc .btn,body.light.hc .seg{border-color:rgba(0,0,0,.28)!important}
 body.light.hc :focus-visible{outline-color:#0a3d91}
-body.light .beta1{color:#8a5300!important;border-color:rgba(138,83,0,.45)!important}
 body.light .btn.bad{color:#b8140a}
 /* 0.7.62: contrasto AA nel tema chiaro — valori della scena dell'energia sulle etichette bianche, livello dell'allerta meteo, finestre aperte nelle stanze */
 body.light .en7k.sol b{color:#7a6500}body.light .en7k.imp b{color:#b8140a}body.light .en7k.exp b{color:#17702e}

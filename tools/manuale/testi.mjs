@@ -139,9 +139,9 @@ export const TESTI = {
       {
         id: "dispositivi", icona: "📲", titolo: "Telefono e tablet",
         blocchi: [
-          { img: "telefono", cap: "Sul telefono il menu è in basso; ☰ Altro apre le altre pagine." },
+          { img: "telefono", cap: "Sul telefono il menu è in basso; ☰ Altro apre le altre pagine e in fondo mostra la versione installata." },
           { h: "App di Home Assistant" },
-          { p: "Sul telefono e sul tablet usa l'**app ufficiale Home Assistant** (App Store o Google Play): tocca ☰ e poi **🌶️ 'Nduja**. La plancia si adatta da sola allo schermo: sul telefono il menu è in basso e il microfono è un pulsante rotondo. Con **⛶** (o la **modalità chiosco** in ⚙️ Impostazioni) spariscono barra laterale e intestazione di Home Assistant." },
+          { p: "Sul telefono e sul tablet usa l'**app ufficiale Home Assistant** (App Store o Google Play): tocca ☰ e poi **🌶️ 'Nduja**. La plancia si adatta da sola allo schermo: sul telefono il menu è in basso e il microfono è un pulsante rotondo. Con **⛶** (o la **modalità chiosco** in ⚙️ Impostazioni) spariscono barra laterale e intestazione di Home Assistant. Sotto il logo 🌶️ (sul telefono in fondo a ☰ Altro) c'è la **versione installata**: toccala per leggere le novità." },
           { h: "Tablet a muro con Fully Kiosk (Android)" },
           { ul: [
             "Indirizzo di partenza: quello della tua Home Assistant seguito da **/nduja**.",
@@ -355,9 +355,9 @@ export const TESTI = {
       {
         id: "dispositivi", icona: "📲", titolo: "Phone and tablet",
         blocchi: [
-          { img: "telefono", cap: "On phones the menu is at the bottom; ☰ More opens the other pages." },
+          { img: "telefono", cap: "On phones the menu is at the bottom; ☰ More opens the other pages and shows the installed version at the end." },
           { h: "Home Assistant app" },
-          { p: "On phones and tablets use the **official Home Assistant app** (App Store or Google Play): tap ☰, then **🌶️ 'Nduja**. The dashboard adapts to the screen by itself: on phones the menu is at the bottom and the microphone is a round button. With **⛶** (or **kiosk mode** in ⚙️ Settings) Home Assistant's sidebar and header disappear." },
+          { p: "On phones and tablets use the **official Home Assistant app** (App Store or Google Play): tap ☰, then **🌶️ 'Nduja**. The dashboard adapts to the screen by itself: on phones the menu is at the bottom and the microphone is a round button. With **⛶** (or **kiosk mode** in ⚙️ Settings) Home Assistant's sidebar and header disappear. Under the 🌶️ logo (on phones at the end of ☰ More) you'll find the **installed version**: tap it to read what's new." },
           { h: "Wall tablet with Fully Kiosk (Android)" },
           { ul: [
             "Start URL: your Home Assistant address followed by **/nduja**.",

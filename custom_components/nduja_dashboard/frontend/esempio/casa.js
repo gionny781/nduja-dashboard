@@ -1173,7 +1173,8 @@ export function casaFinta(O = {}) {
     const c = {}; for (const [id, x] of Object.entries(v)) if (ENT[id]) { ENT[id].s = x; c[id] = { "+": { s: x, lc: Date.now() / 1000 } }; } window.mockStati?.({ c }); }, 3000); }
   /* copie di sicurezza (0.7.63): come copie.py, in mockCopie. All'avvio di una versione nuova (mockVersione) la copia «prima dell'aggiornamento»;
      mockCopiaGiorno() fa la copia di ogni giorno; mockCopieOre(n) sposta indietro di n ore le date delle copie (per provare l'elenco) */
-  const VER = O.versione || localStorage.getItem("mockVersione") || "0.5.0-beta";
+  /* versione: quella vera della plancia (O.versione, da esempio.js o da host.html che la legge dal manifest); mockVersione per provare un aggiornamento */
+  const VER = localStorage.getItem("mockVersione") || O.versione || "";
   /* l'IA finta del riassunto (0.7.67): un testo di prova nella lingua delle istruzioni, con quello che trova nei dati */
   async function iaFinta(m) {
     const D = m.service_data || {}, msg = String(D.instructions || D.text || ""), it = /Scrivi in italiano/.test(msg) || !/Write in English/.test(msg);

@@ -35,8 +35,8 @@
 - [x] hls.js incluso con le sue licenze
 
 ## Anteprime verso la 0.8.0
-Le novità escono una alla volta come **anteprime** (`0.7.x-dev`, pre-release: HACS le mostra solo a chi attiva «Mostra versioni beta»).
-Quando tutto sarà perfetto uscirà la **0.8.0** ufficiale. Le schede di lavoro sono in `docs/sviluppo/`.
+Fino al 27 novembre le novità sono uscite una alla volta come **anteprime** (`0.7.x-dev`, pre-release); dalla 0.7.65.2 (28 novembre) ogni versione è un **aggiornamento normale** per tutti.
+La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono in `docs/sviluppo/`.
 
 | Anteprima | Quando | Contenuto |
 |---|---|---|
@@ -101,7 +101,7 @@ Quando tutto sarà perfetto uscirà la **0.8.0** ufficiale. Le schede di lavoro 
 | 0.7.65.2 ✅ | sab 28 nov | **Aggiornamento normale per tutti** (stesso contenuto della dev2): da ora niente più `-dev` |
 | 0.7.66 ✅ | sab 28 nov | Energia senza fotovoltaico (solo contatore, fasce, bolletta) e stazione meteo |
 | 0.7.67 ✅ | dom 29 nov | Riassunto della casa con l'intelligenza artificiale (Gemini, OpenAI… o il tuo testo) |
-| **0.8.0** | lun 30 nov | **Versione definitiva** (solo se il controllo dice «pronta») |
+| **0.8.0** ✅ | lun 30 nov | **Versione definitiva, pubblicata il 30 novembre 2026**: via «BETA», nel menu la versione installata |
 | 0.8.1 | mar 1 dic | Telefono più comodo: scorri col dito tra le pagine, barra in basso regolabile, prese come luci |
 | 0.8.2 | mer 2 dic | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
 | 0.8.3 | gio 3 dic | Distacco automatico dei carichi, ✏️ Modifica al sicuro, AstroWeather (#5) |
@@ -111,7 +111,7 @@ Quando tutto sarà perfetto uscirà la **0.8.0** ufficiale. Le schede di lavoro 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
 ## Dopo
-- 0.8.0 — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
+- 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
 - 1.0 — via «beta», segnalazione all'elenco ufficiale HACS
 
 ## Dopo la 0.8.0

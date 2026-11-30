@@ -8,7 +8,9 @@ window.hassConnection = new Promise(r => { window.casaPronta = r; });
 </script>
 <script type="module">
 import { casaFinta } from "/custom_components/nduja_dashboard/frontend/esempio/casa.js";
-CASA = casaFinta({ log: console.log });
+/* la versione vera, dal manifest (come la dichiara l'integrazione); mockVersione la sostituisce (vedi casa.js) */
+const versione = await fetch("/custom_components/nduja_dashboard/manifest.json").then(r => r.json()).then(m => m.version).catch(() => "");
+CASA = casaFinta({ log: console.log, versione });
 window.casaPronta({ conn: CASA.conn, auth: CASA.auth });
 </script>
 <script>

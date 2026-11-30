@@ -573,6 +573,14 @@ export function render(now) {
     FISSI.forEach(f => { try { f(); } catch (e) { console.error(e); } });
   });
 }
+/* la versione installata sotto il logo (e in fondo al menu «Altro» del telefono): viene da UI.version, quindi cambia da sola a ogni aggiornamento.
+   Toccandola: se c'è un aggiornamento di 'Nduja da installare apre Aggiornamenti, altrimenti le novità della versione installata su GitHub */
+const versione = () => UI.version ? `<button class="ver1" data-act="verInfo" data-trfine title="${t("'Nduja Dashboard: versione installata. Tocca per le novità", "'Nduja Dashboard: installed version. Tap for what's new")}">v${esc(UI.version)}</button>` : "";
+ACT.verInfo = () => {
+  const agg = Object.keys(S).some(id => id.startsWith("update.") && S[id].state === "on" && /gionny781\/nduja-dashboard/.test(S[id].attributes?.release_url || ""));
+  if (agg && visible().includes("aggiornamenti")) return go("aggiornamenti");
+  window.open("https://github.com/gionny781/nduja-dashboard/releases/tag/v" + encodeURIComponent(UI.version), "_blank", "noopener");
+};
 function renderNav() {
   const v = visible(), mod = isAdmin() && UI.edit;
   /* in ✏️ Modifica (amministratori) le pagine si trascinano: barra laterale, barra in basso del telefono e menu «Altro» (trascina.js) */
@@ -581,10 +589,10 @@ function renderNav() {
   const nav = k => `<button class="nav ${k === UI.page ? "act" : ""}" data-act="go" data-id="${k}" data-tri="${k}"><span class="i">${PAGES[k].icon}</span>${PAGES[k].short || PAGES[k].title}${PAGES[k].badge?.() ? '<span class="dot"></span>' : ""}</button>`;
   const nuova = mod ? `<button class="nav nw1" data-act="edNewPage" data-trfine><span class="i">＋</span>${t("Pagina", "Page")}</button>`
     + (Array.isArray(LAYOUT.navOrder) ? `<button class="nav nw1" data-act="navAuto" title="${t("Torna all'ordine di partenza delle pagine", "Back to the default page order")}"><span class="i">↺</span>${t("Ordine automatico", "Default order")}</button>` : "") : "";
-  patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div><div class="beta1">BETA</div>` + v.map(nav).join("") + nuova);
+  patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div>` + versione() + v.map(nav).join("") + nuova);
   const main = v.slice(0, 4);
   patch($("#tabbar"), main.map(nav).join("") + (v.length > 4 ? `<button class="nav ${main.includes(UI.page) ? "" : "act"}" data-act="more" data-trfine><span class="i">☰</span>${t("Altro", "More")}</button>` : ""));
-  patch($("#more"), v.slice(4).map(nav).join("") + nuova);
+  patch($("#more"), v.slice(4).map(nav).join("") + nuova + versione());
   if (!$("#navh")) document.body.insertAdjacentHTML("beforeend", `<button id="navh" class="navh1" data-act="navPeek" aria-label="${t("Mostra il menu", "Show menu")}"></button>`);
 }
 /** elementi fissi fuori dalla pagina, che restano quando si cambia pagina (il mini lettore della musica):

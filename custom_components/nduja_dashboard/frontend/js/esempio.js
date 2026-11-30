@@ -17,7 +17,8 @@ export async function connessioneEsempio() {
     fetch(new URL("../esempio/casa3d.json", import.meta.url)).then(r => r.ok ? r.text() : null).catch(() => null)]);
   const mem = new Map(Object.entries({ ...OPZIONI, ...(layout ? { mockLayout: layout } : {}) }));
   const ls = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: k => { mem.delete(k); } };
-  const versione = (location.pathname.match(/nduja_dashboard_static\/([^/]+)\//) || [])[1];
+  /* la versione vera: l'indirizzo dei file è …/nduja_dashboard_static/<versione>-<impronta>/ (__init__.py); tolgo l'impronta, così la casa di esempio dice la stessa versione di UI.version */
+  const versione = ((location.pathname.match(/nduja_dashboard_static\/([^/]+)\//) || [])[1] || "").replace(/-[0-9a-f]{8}$/, "");
   const C = casaFinta({ ls, w: {}, versione, camAudio: false });
   proteggiFetch(C.fetch);
   return C.conn;
