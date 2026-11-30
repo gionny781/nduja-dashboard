@@ -7,6 +7,7 @@ import { S, REG, ACT, CHG, UI, AREAS, FLOORS, LAYOUT, t, LOC, esc, nm, nmHA, ok,
   openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, myHA, linkIntegrazione, idsDi } from "../core.js";
 import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
+import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA } from "../camextra.js";
 import { anteprima, telecamere, flussi, proposta, gruppiCam, gruppoDi, padreDi, fotoCam, METODI, NOME_METODO } from "../video.js";
 
 DEFAULT_OFF.push(id => id.startsWith("camera.") && (/sub_?stream|transcod|_ptz|snapshot/i.test(id) || S[id]?.state === "unavailable"));
@@ -23,7 +24,7 @@ function riassunto(id) {
   return p.length ? `<span class="cmf1">${esc(p.join(" · "))}</span>` : "";
 }
 function tessera(id, L) {
-  const html = `<div class="cm1 ${ok(id) ? "" : "dis"}">${anteprima(id)}${UI.edit ? riassunto(id) : ""}</div>`;
+  const html = `<div class="cm1 ${ok(id) ? "" : "dis"}">${anteprima(id)}${UI.edit ? riassunto(id) : comandiTessera(id)}</div>`;
   if (!UI.edit) return html;
   const G = L.filter(x => gruppoDi(x) === gruppoDi(id)), i = G.indexOf(id);
   return `<div class="ed1" data-tri="${id}">${html}<div class="edb">
@@ -119,9 +120,28 @@ function scheda() {
     <div class="cfl1"><div class="cfl1h">▦ ${t("Anteprima in griglia", "Grid preview")} <span>${t("il flusso leggero", "the light stream")}</span></div>
       ${flusso("anteprima", ant, !e.anteprima && prop ? "✨ " + t("trovato da solo", "found automatically") : ant === dir ? t("uguale alla diretta", "same as the live view") : "")}${metodi("ma", ant)}</div>
     ${!prop && !e.anteprima ? `<p class="small muted" style="margin-top:8px">${t("Non ho trovato un flusso leggero (sub-stream, SD) per questa telecamera: se c'è, sceglilo toccando l'anteprima.", "I didn't find a light stream (sub-stream, SD) for this camera: if there is one, pick it by tapping the preview.")}</p>` : ""}
+    ${schedaComandi(id)}${schedaVede()}
     <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn pri" data-act="camSave">💾 ${t("Salva", "Save")}</button>
       <button class="btn bad" data-act="edDel" data-id="${id}" data-page="">✕ ${t("Togli dalla plancia", "Remove from dashboard")}</button></div>
     <p class="small muted" style="margin-top:12px">${t("Nome, stanza, gruppo e flussi cambiano solo nella plancia, per tutti i dispositivi; Home Assistant resta com'è.", "Name, room, group and streams change only in the dashboard, on every device; Home Assistant stays as it is.")}</p>`;
+}
+/* comandi del dispositivo (0.8.2, #1): acceso/spento per ognuno; la bozza tiene solo quello che cambia rispetto alla scelta automatica */
+function schedaComandi(id) {
+  const C = candidatiCmd(id); if (!C.length) return "";
+  return `<div class="fl1">🎛️ ${t("Comandi della telecamera", "Camera controls")} <span class="cmo2">· ${t("dello stesso dispositivo", "from the same device")}</span></div>
+    <div class="stack">${C.map(c => { const on = E.cmd[c.id] != null ? !!E.cmd[c.id] : c.auto;
+      return `<div class="li"><span class="ic">${c.ic}</span><div class="tx"><b>${esc(etichettaCmd(c.id, id))}</b><span>${esc(c.id)}${c.auto ? "" : " · " + t("tecnico, spento di partenza", "technical, off by default")}</span></div>
+        <button class="sw ${on ? "on" : ""}" data-act="camCmdT" data-id="${c.id}" role="switch" aria-checked="${on}" aria-label="${esc(etichettaCmd(c.id, id))}"><i></i></button></div>`; }).join("")}</div>
+    <p class="small muted cmn2">${t("Quelli accesi compaiono nella telecamera aperta come pulsanti, e i primi quattro anche come icone sull'anteprima (la sirena solo nella telecamera aperta, con un secondo tocco).", "The ones switched on appear as buttons in the open camera, and the first four also as icons on the preview (the siren only in the open camera, with a second tap).")}</p>`;
+}
+/* ✨ Cosa vede? (0.8.2, #1): vale per tutte le telecamere, si salva subito */
+function schedaVede() {
+  const L = iaConImmagini(), on = LAYOUT.telecamere?.noIA !== true, ia = iaVista();
+  return `<div class="fl1">✨ ${t("Cosa vede?", "What does it see?")} <span class="cmo2">· ${t("per tutte le telecamere", "for every camera")}</span></div>
+    ${L.length ? `<div class="li"><span class="ic">✨</span><div class="tx"><b>${t("Pulsante «Cosa vede?»", "«What does it see?» button")}</b><span>${t("Nella telecamera aperta: l'IA guarda l'immagine di adesso e la descrive in poche righe. Ogni domanda è una richiesta alla tua IA (può costare).", "In the open camera: the AI looks at the current image and describes it in a few lines. Each question is a request to your AI (it may cost).")}</span></div>
+        <button class="sw ${on ? "on" : ""}" data-act="camIAOn" role="switch" aria-checked="${on}" aria-label="${t("Pulsante «Cosa vede?»", "«What does it see?» button")}"><i></i></button></div>
+      ${on && L.length > 1 ? `<div class="pkt1" style="margin-top:8px">${L.map(x => `<button class="${x === ia ? "act" : ""}" data-act="camIA" data-v="${esc(x)}">🤖 ${esc(nomeIA(x))}</button>`).join("")}</div>` : ""}`
+      : `<p class="small muted cmn2">${t("Serve un'IA di Home Assistant che accetta immagini: Google Gemini, OpenAI, Anthropic, Ollama… con il loro «AI Task» (Home Assistant 2025.8 o dopo). Quando c'è, il pulsante compare da solo.", "It needs a Home Assistant AI that accepts images: Google Gemini, OpenAI, Anthropic, Ollama… with their «AI Task» (Home Assistant 2025.8 or later). Once there is one, the button appears by itself.")}</p>`}`;
 }
 const apri = e => { E = e; openSheet(scheda); };
 /* prima di aprire un altro foglio tengo quello che è già scritto */
@@ -174,7 +194,11 @@ Object.assign(ACT, {
   camAdd: () => { AG.q = ""; openSheet(aggiungi); },
   camPick: el => { const id = el.dataset.id; cambia(l => mostra(l, id, { forza: true }), "＋ " + nm(id)); },
   camEdit: el => { const id = el.dataset.id, v = LAYOUT.telecamere?.voci?.[id] || {}, g = gruppoDi(id);
-    apri({ id, nome: LAYOUT.names?.[id] || "", area: LAYOUT.rooms?.[id] || "", gruppo: g, diretta: v.diretta && S[v.diretta] ? v.diretta : "", anteprima: v.anteprima && S[v.anteprima] ? v.anteprima : "", m: v.m || "", ma: v.ma && v.ma !== "foto" ? v.ma : "" }); },
+    apri({ id, nome: LAYOUT.names?.[id] || "", area: LAYOUT.rooms?.[id] || "", gruppo: g, diretta: v.diretta && S[v.diretta] ? v.diretta : "", anteprima: v.anteprima && S[v.anteprima] ? v.anteprima : "", m: v.m || "", ma: v.ma && v.ma !== "foto" ? v.ma : "", cmd: { ...(v.cmd || {}) } }); },
+  camCmdT: el => { tieni(); const x = el.dataset.id, c = candidatiCmd(E.id).find(k => k.id === x); if (!c) return;
+    const ora = E.cmd[x] != null ? !!E.cmd[x] : c.auto; if (!ora === c.auto) delete E.cmd[x]; else E.cmd[x] = !ora; render(); },
+  camIAOn: () => { tieni(); salvaCam(C => { if (C.noIA) delete C.noIA; else C.noIA = true; }, LAYOUT.telecamere?.noIA ? "✨ " + t("«Cosa vede?» acceso", "«What does it see?» on") : "✨ " + t("«Cosa vede?» spento", "«What does it see?» off")); },
+  camIA: el => { tieni(); const v = el.dataset.v; salvaCam(C => { C.ia = v; }, "🤖 " + nomeIA(v)); },
   camG: el => { tieni(); E.gruppo = el.dataset.v; const i = $id("cm1g"); if (i) i.value = ""; render(); },
   camM: el => { tieni(); E[el.dataset.f] = el.dataset.v; render(); },
   camFl: el => { tieni(); const e = { ...E }, ruolo = el.dataset.v, prop = proposta(e.id), dir = e.diretta || e.id;
@@ -191,7 +215,7 @@ Object.assign(ACT, {
       if (e.area) l.rooms[id] = e.area; else delete l.rooms[id];
       const C = JSON.parse(JSON.stringify(l.telecamere || {})); C.voci = C.voci || {}; C.gruppi = C.gruppi || [];
       const g = gNuovo ? gruppoPerNome(C, gNuovo) : C.gruppi.some(x => x.id === e.gruppo) ? e.gruppo : "";
-      C.voci[id] = { diretta: e.diretta && e.diretta !== id ? e.diretta : "", anteprima: e.anteprima || "", m: e.m, ma: e.ma, gruppo: g };
+      C.voci[id] = { diretta: e.diretta && e.diretta !== id ? e.diretta : "", anteprima: e.anteprima || "", m: e.m, ma: e.ma, gruppo: g, cmd: e.cmd && Object.keys(e.cmd).length ? e.cmd : "" };
       pulisci(C, id); l.telecamere = C;
     }, "💾 " + (e.nome || nmHA(id))); },
   camGruppi: () => openSheet(gruppi),

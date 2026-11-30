@@ -2,7 +2,7 @@
    «＋ Aggiungi» apre l'elenco dei dispositivi di quel tipo con la ricerca, «✏️» su un elemento cambia nome e stanza,
    «✕» lo toglie dalla plancia. Ogni modifica si salva subito in Home Assistant. */
 import { S, AREAS, FLOORS, REG, ACT, LAYOUT, UI, t, LOC, esc, nm, nmHA, ok, attr, allEnts, areaOf, areasSorted, excluded,
-  isManual, defaultOff, saveLayout, render, toast, openSheet, closeSheet, domain, deviceClass, OPENING, VISTE } from "./core.js";
+  isManual, manualKind, defaultOff, saveLayout, render, toast, openSheet, closeSheet, domain, deviceClass, OPENING, VISTE } from "./core.js";
 import { suggeriti, segnaVisti } from "./novita.js";
 
 const copia = () => JSON.parse(JSON.stringify(LAYOUT));
@@ -105,7 +105,7 @@ export function presaLuce(id, v) {
 /** rende visibile un'entità nella plancia: in modalità manuale la aggiunge, in automatica la toglie dagli esclusi;
     quelle nascoste di partenza (doppioni) o che servono anche se Home Assistant le nasconde vanno in «show» (forza: sempre) */
 export function mostra(l, id, { area = "", forza = false } = {}) {
-  if (isManual()) l.include = [...new Set([...(l.include || []), id])];
+  if (isManual() && manualKind(id)) l.include = [...new Set([...(l.include || []), id])];
   else { l.exclude = (l.exclude || []).filter(x => x !== id); if (forza || defaultOff(id)) l.show = [...new Set([...(l.show || []), id])]; }
   if (area && !areaOf(id)) l.rooms = { ...(l.rooms || {}), [id]: area };
   if (areaOf(id) && (l.hiddenAreas || []).includes(areaOf(id))) l.hiddenAreas = l.hiddenAreas.filter(a => a !== areaOf(id));
@@ -113,7 +113,7 @@ export function mostra(l, id, { area = "", forza = false } = {}) {
 }
 /** toglie un'entità dalla plancia */
 export function nascondi(l, id) {
-  if (isManual()) l.include = (l.include || []).filter(x => x !== id);
+  if (isManual() && manualKind(id)) l.include = (l.include || []).filter(x => x !== id);
   else { l.exclude = [...new Set([...(l.exclude || []), id])]; l.show = (l.show || []).filter(x => x !== id); }
 }
 

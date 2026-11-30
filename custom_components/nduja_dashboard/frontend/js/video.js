@@ -14,6 +14,7 @@
    il lettore si monta da solo quando compare e si smonta quando sparisce. data-cam è la telecamera della plancia: il flusso
    e il metodo li leggo dalle scelte fatte con ✏️ (diretta = flusso principale, anteprima = flusso leggero, in piccolo e senza comandi). */
 import { S, REG, ACT, LAYOUT, UI, conn, t, esc, nm, nmHA, ok, attr, ws, sGet, sSet, openSheet, closeSheet, render, areaOf, AREAS, toast, $, LOC, ents, excluded, isManual, HOOKS, idsDi } from "./core.js";
+import { comandiFoglio, cosaVede } from "./camextra.js";
 
 const ORDINE = ["webrtc", "hls", "mjpeg", "foto"];
 const NOME = { webrtc: "WebRTC", hls: "HLS", mjpeg: "MJPEG", foto: t("Foto", "Photo") };
@@ -119,7 +120,8 @@ function foglio() {
   const id = LIVE; if (!id || !S[id]) return "";
   return `<div class="sh-head"><div><h3>📷 ${esc(nm(id))}</h3><div class="small muted">${esc(AREAS[areaOf(id)]?.name || t("In diretta", "Live"))}</div></div>
     <button class="btn sm" data-act="more" data-id="${id}">⤢ ${t("Apri in HA", "Open in HA")}</button><button class="x" data-act="sheetClose" aria-label="${t("Chiudi", "Close")}">×</button></div>
-    <div class="vp1" data-keep data-cam="${id}" data-ruolo="diretta"></div>`;
+    <div class="vp1" data-keep data-cam="${id}" data-ruolo="diretta"></div>
+    ${comandiFoglio(id)}${cosaVede(id)}`;   /* comandi del dispositivo e «✨ Cosa vede?» (camextra.js, 0.8.2) */
 }
 ACT.camLive = el => { LIVE = el.dataset.id; openSheet(foglio); };
 

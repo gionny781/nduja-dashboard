@@ -96,7 +96,7 @@ export function idsPotenza() {
   const s = sensori(), L = (k, primo) => scelti(k).length ? scelti(k) : primo ? [primo] : [];
   return { pv: s.pv ? stringhe(s.pv) : [], rete: L("grid", s.grid), bat: L("battery", s.battery), casa: L("home", s.home), gridInv: s.gridInv, batInv: s.batInv };
 }
-export const haEnergia = () => { const s = sensori(); return !!(s.pv || s.grid || s.battery || s.home) || contatori().length > 0; };
+export const haEnergia = () => { const s = sensori(); return !!(s.pv || s.grid || s.battery || s.home) || contatori().length > 0 || haPeriodici(); };
 
 /* ---------- totali di oggi dalle statistiche ---------- */
 /** kWh di oggi di un contatore: se è già un contatore giornaliero (today/daily/oggi) uso il suo valore,
@@ -207,7 +207,7 @@ export function scenaAdesso(stretto = window.innerWidth < 700, idp) {
 function adesso(stretto = window.innerWidth < 700, compatto = false) {
   const { Lt: { casa, stim }, frase, altro, sc, E, cnt } = scenaAdesso(stretto);
   /* solo contatore: la lancetta verso la potenza impegnata (sopra la scena nello schermo largo, sotto sul telefono) e i kWh di oggi */
-  const lan = cnt ? lancetta(casa, stim, compatto ? "sm" : "") : "", oggiK = cnt ? (() => { const v = contatori().map(oggi); return v.some(x => x == null) ? null : v.reduce((a, x) => a + x, 0); })() : null;
+  const lan = cnt ? lancetta(casa, stim, compatto ? "sm" : "") : "", oggiK = cnt ? oggiCasa() : null;
   const oggiH = cnt && oggiK != null ? `<div class="en8k"><small>📅 ${t("Oggi", "Today")}</small><b>${kwhTx(oggiK)}</b></div>` : "";
   return `<section class="card span3 en7c"><div class="ch"><h2>⚡ ${t("Adesso", "Now")}</h2><span class="muted small">${esc(intestazione(sc.sole, sc.meteo))}</span></div>
     ${frase ? `<div class="en7r">${esc(frase)}${altro ? `<small>${esc(altro)}</small>` : ""}</div>` : ""}
@@ -244,8 +244,8 @@ export function chiConsuma(n = righe()) {
   return (scelti("devW").length ? scelti("devW") : potenze().filter(id => !escl.includes(id) && !tolti.has(id) && !/inverter|grid|rete|solar|pv|batter|total|totale|house|casa_consumo|consumo_casa/i.test(id)))
     .filter(id => ok(id) && (W(id) || 0) > soglia).map(id => ({ id, w: W(id) })).sort((a, b) => b.w - a.w).slice(0, n);
 }
-function consumi() {
-  const P = prefs(), dc = scelti("devKwh").length ? scelti("devKwh") : (P.device_consumption || []).map(d => d.stat_consumption).filter(Boolean);
+function consumi(gia = null) {
+  const P = prefs(), dc = (scelti("devKwh").length ? scelti("devKwh") : (P.device_consumption || []).map(d => d.stat_consumption).filter(Boolean)).filter(id => !gia?.has(id));
   const nomeD = id => esc(S[id] ? nm(id) : id.split(".").pop().replace(/_/g, " "));
   /* oggi in kWh (dalla configurazione Energia) */
   const giorno = dc.map(id => ({ id, v: oggi(id) })).filter(r => r.v != null && r.v > 0.005).sort((a, b) => b.v - a.v);
@@ -273,18 +273,28 @@ const VOCI = () => [
   ["pvKwh", "📅 " + t("Prodotto oggi (kWh)", "Produced today (kWh)"), energia, t("Contatori di energia: uso quanto sono cresciuti da mezzanotte.", "Energy meters: I use how much they grew since midnight.")],
   ["impKwh", "📅 " + t("Prelevato oggi (kWh)", "Imported today (kWh)"), energia],
   ["expKwh", "📅 " + t("Immesso oggi (kWh)", "Exported today (kWh)"), energia],
+  /* solo contatore (0.8.2): i kWh «che si azzerano» e gli elettrodomestici */
+  ...(soloContatore() ? [
+    ["kwhOggi", "📅 " + t("kWh di oggi (si azzera a mezzanotte)", "kWh today (resets at midnight)"), energia, t("Se il tuo misuratore dà i kWh «di oggi» (Shelly, Tasmota, utility_meter…), lo uso così com'è per Oggi e per lo storico giorno per giorno. Più sensori si sommano (per esempio tre fasi).", "If your meter gives «today's» kWh (Shelly, Tasmota, utility_meter…), I use it as it is for Today and the day-by-day history. Several sensors are added up (for example three phases)."), null, true],
+    ["kwhMese", "📅 " + t("kWh del mese (si azzera il 1°)", "kWh this month (resets on the 1st)"), energia, t("Lo uso così com'è per Questo mese, il mese scorso e la bolletta (se inizia il 1°).", "I use it as it is for This month, last month and the bill (if it starts on the 1st)."), null, true],
+    ["kwhAnno", "📅 " + t("kWh dell'anno (si azzera il 1° gennaio)", "kWh this year (resets on January 1st)"), energia, t("Senza, l'anno è la somma dei mesi.", "Without it, the year is the sum of the months."), null, true],
+    ["elettro", "🧺 " + t("Elettrodomestici: kWh di oggi e del mese", "Appliances: kWh today and this month"), energia, t("I sensori delle prese con misuratore. Automatico: tutti quelli «di oggi» e «del mese» che non sono della casa.", "The metering plugs' sensors. Automatic: every «today» and «this month» sensor that isn't the house's.")],
+  ] : []),
   ["devW", "🔌 " + t("Chi consuma adesso", "Using power now"), potenza, t("Scegli tu quali dispositivi mostrare. Automatico: tutti i sensori di potenza della casa, tranne quelli dell'impianto.", "Choose which devices to show. Automatic: every power sensor in the house, except the system ones.")],
   ["devKwh", "📊 " + t("Consumi di oggi", "Today's consumption"), energia, t("Contatori di energia dei dispositivi. Automatico: quelli dei «Consumi dei dispositivi» della configurazione Energia.", "Devices' energy meters. Automatic: the «Individual devices» of the Energy configuration.")],
 ];
 function scheda() {
   const s = sensori(), E = LAYOUT.energy || {};
-  const auto = k => k === "pv" ? (s.pv ? stringhe(s.pv) : []) : ["pvKwh", "impKwh", "expKwh", "devW", "devKwh"].includes(k) ? [] : s[k] ? [s[k]] : [];
-  const voce = ([k, label, , help, inv]) => { const L = scelti(k), A = L.length ? [] : auto(k);
+  const perK = k => (RUOLI_P.find(r => r[1] === k) || [])[0];
+  const auto = k => k === "pv" ? (s.pv ? stringhe(s.pv) : []) : perK(k) ? (periodiciAuto()[perK(k)] ? [periodiciAuto()[perK(k)]] : []) : k === "elettro" ? elettroGruppi(true).flatMap(g => [...g.giorno, ...g.mese, ...g.tot])
+    : ["pvKwh", "impKwh", "expKwh", "devW", "devKwh"].includes(k) ? [] : s[k] ? [s[k]] : [];
+  const adesso = id => ok(id) ? ` (${esc(S[id].state)} ${esc(unit(id))})` : "";
+  const voce = ([k, label, , help, inv, nessuno]) => { const L = scelti(k), no = nessuno && E[k] === "none", A = L.length || no ? [] : auto(k);
     const nienteAuto = k === "devW" ? t("Automatico: tutti i sensori di potenza", "Automatic: every power sensor") : k === "devKwh" ? t("Automatico: dalla configurazione Energia", "Automatic: from the Energy configuration") : t("Automatico: niente trovato", "Automatic: nothing found");
-    return `<div class="en2"><div class="row between"><b>${label}</b>${L.length ? `<button class="btn sm" data-act="enAuto" data-k="${k}">✨ ${t("Automatico", "Automatic")}</button>` : ""}</div>
+    return `<div class="en2"><div class="row between"><b>${label}</b><span class="row" style="gap:6px">${nessuno && !no ? `<button class="btn sm" data-act="enNone" data-k="${k}">🚫 ${t("Nessuno", "None")}</button>` : ""}${L.length || no ? `<button class="btn sm" data-act="enAuto" data-k="${k}">✨ ${t("Automatico", "Automatic")}</button>` : ""}</span></div>
       ${help ? `<small class="muted">${help}</small>` : ""}
       <div class="stack" style="margin-top:8px">${L.map(id => `<div class="li"><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)} · ${ok(id) ? esc(S[id].state) + " " + esc(attr(id, "unit_of_measurement") || "") : "—"}</span></div><button class="x3" data-act="enDel" data-k="${k}" data-id="${id}" aria-label="${t("Togli", "Remove")}">✕</button></div>`).join("")}
-        ${!L.length ? `<div class="small muted">✨ ${A.length ? t("Automatico: ", "Automatic: ") + A.map(id => esc(nm(id))).join(" + ") : nienteAuto}</div>` : ""}
+        ${no ? `<div class="small muted">🚫 ${t("Nessuno: non lo uso", "None: not used")}</div>` : !L.length ? `<div class="small muted">✨ ${A.length ? t("Automatico: ", "Automatic: ") + (k === "elettro" ? elettroGruppi(true).map(g => esc(g.nome)).join(", ") : A.map(id => esc(nm(id)) + (perK(k) ? adesso(id) : "")).join(" + ")) : nienteAuto}</div>` : ""}
         <button class="add1" data-act="enAdd" data-k="${k}"><span>＋</span>${L.length ? t("Aggiungi un altro sensore", "Add another sensor") : t("Scegli il sensore", "Choose the sensor")}</button></div>
       ${inv ? `<label class="row" style="gap:8px;margin-top:8px;font-size:13px"><input type="checkbox" data-chg="enInv" data-k="${inv}" ${E[inv] ? "checked" : ""}> ${t("Il mio sensore ha i segni al contrario", "My sensor has the opposite sign")}</label>` : ""}</div>`; };
   return `<div class="sh-head"><div><h3>⚙️ ${t("Sensori dell'energia", "Energy sensors")}</h3><div class="small muted">${t("Puoi scegliere qualsiasi sensore della casa. Le modifiche si salvano subito.", "You can choose any sensor in the house. Changes save immediately.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
@@ -315,6 +325,7 @@ Object.assign(ACT, {
       onPick: id => id && (el.dataset.da === "cnt" ? salvaC : salvaE)(e => { e[k] = [...new Set([...lista(e[k]), id])]; }, "＋ " + nm(id)) }); },
   enDel: el => { const k = el.dataset.k, id = el.dataset.id; salvaE(e => { e[k] = lista(e[k]).filter(x => x !== id); if (!e[k].length) delete e[k]; }); },
   enAuto: el => { const k = el.dataset.k; salvaE(e => { delete e[k]; }); },
+  enNone: el => { const k = el.dataset.k; salvaE(e => { e[k] = "none"; }, "🚫 " + t("Non lo uso", "Not used")); },
   enTogli: el => { const id = el.dataset.id; cambia(l => { l.energy = { ...(l.energy || {}) }; l.energy.nascosti = [...new Set([...(l.energy.nascosti || []), id])]; }, "✕ " + nm(id)); },
   enRimetti: el => { const id = el.dataset.id; salvaE(e => { e.nascosti = (e.nascosti || []).filter(x => x !== id); if (!e.nascosti.length) delete e.nascosti; }); },
 });
@@ -400,7 +411,8 @@ let contG = -1, contP = null, contV = null;
 function trovaContatore() {
   const P = prefs(); if (contG === VERSgen() && contP === P) return contV;
   const dev = new Set((P.device_consumption || []).map(d => d.stat_consumption));
-  const L = allEnts("sensor", id => daContatore(id) && !dev.has(id) && !PREVISIONE.test(id + " " + nmHA(id)) && !NON_CASA.test(id + " " + nmHA(id)));
+  /* i sensori «che si azzerano» (oggi, mese, anno) non sono il contatore: li uso a parte (periodici(), 0.8.2) */
+  const L = allEnts("sensor", id => daContatore(id) && !dev.has(id) && !periodoDi(id) && !PREVISIONE.test(id + " " + nmHA(id)) && !NON_CASA.test(id + " " + nmHA(id)));
   let best = null, top = 0;
   for (const id of L) {
     const n = id + " " + nmHA(id); let p = 0;
@@ -416,22 +428,160 @@ function trovaContatore() {
 }
 /** i contatori della casa (kWh) da cui leggo lo storico: scelti in ⚙️, quelli della rete nella configurazione Energia, oppure quello trovato da solo */
 export function contatori() {
-  const I = idsEnergia().imp.filter(id => S[id] || id.includes(":"));
+  const I = idsEnergia().imp.filter(id => (S[id] || id.includes(":")) && !periodoDi(id));   // un sensore «di oggi» o «del mese» non si somma come un contatore (0.8.2)
   if (I.length) return I;
   const a = trovaContatore(); return a ? [a] : [];
 }
 /** sensore di potenza dello stesso dispositivo del contatore (Shelly EM, misuratore in quadro): la potenza di tutta la casa */
 function potenzaContatore() {
-  const devs = new Set(contatori().map(id => REG[id]?.device).filter(Boolean)); if (!devs.size) return null;
+  const PR = periodici(), devs = new Set([...contatori(), ...PR.giorno, ...PR.mese, ...PR.anno].map(id => REG[id]?.device).filter(Boolean)); if (!devs.size) return null;
   return potenze().filter(id => devs.has(REG[id]?.device) && !PREVISIONE.test(id + " " + nm(id))).sort((a, b) => (ok(b) - ok(a)) || a.localeCompare(b))[0] || null;
 }
 /** il contatore trovato da solo (per ⚙️) */
-export const contatoreAuto = () => idsEnergia().imp.length ? idsEnergia().imp : trovaContatore() ? [trovaContatore()] : [];
+export const contatoreAuto = () => { const I = idsEnergia().imp.filter(id => !periodoDi(id)); return I.length ? I : trovaContatore() ? [trovaContatore()] : []; };
+
+/* ---------- sensori «che si azzerano»: kWh di oggi, del mese, dell'anno (0.8.2, #3) ----------
+   Molti misuratori (Shelly Pro con uno script, Tasmota, utility_meter, sensori fatti con un modello) danno i kWh «di oggi», «del mese» o «dell'anno»:
+   ripartono da 0 a mezzanotte, il 1° del mese o il 1° gennaio. Non sono contatori che crescono sempre: fare la differenza su di loro, o sommarli
+   tra loro come più contatori, dà numeri sbagliati. Li riconosco (nome, meter_period di utility_meter, last_reset) e li uso così come sono.
+   Scelte della casa in LAYOUT.energy (⚙️ Sensori): kwhOggi, kwhMese, kwhAnno = [entity_id…] (si sommano, per esempio tre fasi) oppure "none";
+   elettro = [entity_id…] i sensori degli elettrodomestici (senza scelta: quelli trovati da soli). */
+const R_GIORNO = /(^|[^a-z])(oggi|today|daily|giorno|giornalier[oa]|day)([^a-z]|$)/i;
+const R_MESE = /(^|[^a-z])(mese|mensile|month|monthly)([^a-z]|$)/i;
+const R_ANNO = /(^|[^a-z])(anno|annuo|annuale|annual|year|yearly)([^a-z]|$)/i;
+const R_NON_PER = /yesterday|ieri|(^|[^a-z])(last|previous|prev|precedente|scors[oa]|passat[oa])([^a-z]|$)|forecast|previs|stimat|estimat|prossim|next|tomorrow|domani/i;
+/* sensori di energia che non sono consumi: produzione, immissione, costi, gas, acqua, batterie */
+const NON_CONSUMO = /solar|solare|(^|[^a-z])pv|fotovolt|produz|production|generat|export|immess|immission|returned|feed.?in|(^|[^a-z])cost|costo|price|prezzo|gas|acqua|water|batter|inverter/i;
+const isKwh = id => id.startsWith("sensor.") && (deviceClass(id) === "energy" || /^(k|m)?wh$/i.test(unit(id)));
+const MP = { daily: "giorno", monthly: "mese", yearly: "anno" };
+/** periodo di un sensore che si azzera: "giorno" | "mese" | "anno", oppure null (un contatore che cresce sempre, o altro) */
+const PER_M = new Map(); let perMg = -1;
+export function periodoDi(id) {
+  if (perMg !== VERS.gen) { PER_M.clear(); perMg = VERS.gen; }   // con migliaia di sensori: una volta sola finché le entità non cambiano
+  if (PER_M.has(id)) return PER_M.get(id);
+  const v = periodoCalc(id); PER_M.set(id, v); return v;
+}
+function periodoCalc(id) {
+  if (!S[id] || !isKwh(id)) return null;
+  const mp = String(attr(id, "meter_period") || "").toLowerCase();   // utility_meter
+  if (mp) return MP[mp] || null;
+  const n = id + " " + nmHA(id);
+  if (R_NON_PER.test(n)) return null;
+  if (R_GIORNO.test(n)) return "giorno";
+  if (R_MESE.test(n)) return "mese";
+  if (R_ANNO.test(n)) return "anno";
+  /* state_class total con last_reset: il momento dell'ultimo azzeramento dice il periodo */
+  const lr = Date.parse(attr(id, "last_reset") || ""); if (!lr || attr(id, "state_class") !== "total") return null;
+  const d = new Date(lr), ora = new Date(); if (d.getHours() || d.getMinutes() || ora - d > 370 * 864e5) return null;
+  if (d.toDateString() === ora.toDateString()) return "giorno";
+  if (d.getDate() === 1 && d.getFullYear() === ora.getFullYear() && d.getMonth() === ora.getMonth()) return "mese";
+  if (d.getDate() === 1 && d.getMonth() === 0 && d.getFullYear() === ora.getFullYear()) return "anno";
+  return null;
+}
+let perG = -1, perP = null, perV = null;
+/** i sensori della casa trovati da soli, uno per periodo: { giorno, mese, anno } */
+function periodiciAuto() {
+  const P = prefs(); if (perG === VERS.gen && perP === P) return perV;
+  const flussi = new Set(idsEnergia().imp), cnt = contatori(), devM = new Set(cnt.map(id => REG[id]?.device).filter(Boolean));
+  const consumo = new Set((P.device_consumption || []).map(d => d.stat_consumption)), C = { giorno: [], mese: [], anno: [] };
+  for (const id of allEnts("sensor", isKwh)) {
+    const per = periodoDi(id); if (!per || consumo.has(id)) continue;
+    const n = id + " " + nmHA(id), src = attr(id, "source"), nella = flussi.has(id);
+    if (NON_CONSUMO.test(n) || PREVISIONE.test(n)) continue;
+    if (!nella && (NON_CASA.test(n) || (typeof src === "string" && NON_CASA.test(src + " " + (S[src] ? nmHA(src) : ""))))) continue;
+    let p = nella ? 6 : 0;   // scelto nella configurazione Energia come consumo dalla rete
+    for (const [re, v] of CASA_KWH) if (re.test(n)) p += v;
+    if (devM.has(REG[id]?.device)) p += 2;
+    if (typeof src === "string" && cnt.includes(src)) p += 3;   // utility_meter del contatore della casa
+    if (!ok(id)) p -= 1;
+    C[per].push([id, p]);
+  }
+  const v = {};
+  for (const k in C) {
+    const L = C[k].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    let best = L[0] && L[0][1] > 0 ? L[0][0] : null;
+    /* uno solo di quel periodo: è lui (ma non quello di una presa o di un relè che comanda qualcosa) */
+    if (!best && L.length === 1) { const d = REG[L[0][0]]?.device; if (!d || !idsDispositivo(d).some(x => /^(switch|light)\./.test(x))) best = L[0][0]; }
+    v[k] = best;
+  }
+  perG = VERS.gen; perP = P; perV = v;
+  return v;
+}
+const RUOLI_P = [["giorno", "kwhOggi"], ["mese", "kwhMese"], ["anno", "kwhAnno"]];
+/** i sensori «che si azzerano» della casa per ogni periodo (scelti in ⚙️ Sensori, altrimenti trovati da soli): { giorno: [], mese: [], anno: [] } */
+export function periodici() {
+  const A = periodiciAuto(), E = EC(), r = {};
+  for (const [per, k] of RUOLI_P) r[per] = E[k] === "none" ? [] : scelti(k).length ? scelti(k) : A[per] ? [A[per]] : [];
+  return r;
+}
+const haPeriodici = () => { const P = periodici(); return !!(P.giorno.length || P.mese.length || P.anno.length); };
+/** somma dei kWh di adesso di più sensori (null se uno non risponde) */
+const sommaKwh = L => { if (!L.length) return null; const v = L.map(kwh); return v.some(x => x == null) ? null : v.reduce((a, x) => a + x, 0); };
+/** kWh della casa di oggi: il sensore «di oggi» se c'è, altrimenti quanto sono cresciuti i contatori da mezzanotte */
+function oggiCasa() {
+  const G = periodici().giorno; if (G.length) return sommaKwh(G);
+  const v = contatori().map(oggi); return !v.length || v.some(x => x == null) ? null : v.reduce((a, x) => a + x, 0);
+}
+
+/* ---------- elettrodomestici: kWh di oggi e del mese e quota sul totale (0.8.2) ----------
+   Le prese con misuratore danno spesso i kWh «di oggi» e «del mese» (anche lo Shelly del quadro per ogni linea): li raccolgo per dispositivo.
+   Un contatore che cresce sempre scelto a mano vale anche lui: oggi e mese dalle statistiche. */
+const statMese = id => cached("estatM:" + id, 10 * 60000, () => ws({ type: "recorder/statistic_during_period", statistic_id: id, calendar: { period: "month" }, types: ["change"] })
+  .then(r => r?.change ?? null).catch(() => null));
+const PAROLE_P = /[\s_-]*(energia|energy|consumo|consumption|consumi)?[\s_-]*(kwh)?[\s_-]*(di|del|this)?[\s_-]*(oggi|today|daily|giornalier[oa]|giorno|day|mese|mensile|month|monthly)$/i;
+let elG = -1, elP = null, elV = null, elA = null;
+/** gruppi per dispositivo: [{ k, nome, id, giorno: [], mese: [], tot: [] }]. auto = quelli trovati da soli, anche se c'è una scelta */
+function elettroGruppi(auto = false) {
+  const P = prefs();
+  if (elG !== VERS.gen || elP !== P) {
+    elG = VERS.gen; elP = P;
+    const PR = periodici(), casa = new Set([...PR.giorno, ...PR.mese, ...PR.anno, ...contatori()]);
+    const devCasa = new Set([...casa].map(id => REG[id]?.device).filter(Boolean));
+    const gruppi = L => { const G = new Map();
+      for (const id of L) {
+        const per = periodoDi(id) || "tot"; if (per === "anno") continue;
+        const dev = REG[id]?.device, k = dev || id.replace(PAROLE_P, "");
+        const g = G.get(k) || { k, id, nome: (dev && DEVICES[dev]?.name) || nm(id).replace(PAROLE_P, "").trim() || nm(id), giorno: [], mese: [], tot: [] };
+        g[per].push(id); G.set(k, g);
+      }
+      return [...G.values()]; };
+    elA = gruppi(allEnts("sensor", id => isKwh(id) && !casa.has(id) && !devCasa.has(REG[id]?.device) && ["giorno", "mese"].includes(periodoDi(id))
+      && !NON_CONSUMO.test(id + " " + nmHA(id)) && !PREVISIONE.test(id + " " + nmHA(id))));
+    elV = scelti("elettro").length ? gruppi(scelti("elettro")) : elA;
+  }
+  return auto ? elA : elV;
+}
+/** kWh di oggi e del mese di un gruppo (null = non lo so) */
+function elettroValori(g) {
+  const somma = L => { const v = L.filter(x => x != null); return v.length ? v.reduce((a, x) => a + x, 0) : null; };
+  const o = g.giorno.length ? sommaKwh(g.giorno) : g.tot.length ? somma(g.tot.map(oggi)) : null;
+  const m = g.mese.length ? sommaKwh(g.mese) : g.tot.length ? somma(g.tot.map(id => { const v = statMese(id); return v == null ? null : v * kwhK(id); })) : null;
+  return { o, m };
+}
+function cardElettro(D) {
+  const G = elettroGruppi(); if (!G.length) return "";
+  const pronto = D && !D.carico, tO = pronto ? D.P.find(p => p.k === "oggi")?.v : null, tM = pronto ? D.P.find(p => p.k === "mese")?.v : null;
+  const pm = pronto ? prezzoMedio(D) : prezzoUnico();
+  const R = G.map(g => ({ g, ...elettroValori(g) })).filter(r => r.o != null || r.m != null).sort((a, b) => (b.m ?? -1) - (a.m ?? -1) || (b.o ?? -1) - (a.o ?? -1));
+  if (!R.length) return "";
+  const q = (v, tot) => v != null && tot > 0 ? Math.min(100, v / tot * 100) : null;
+  const col = (v, tot, cls) => { const p = q(v, tot);
+    return `<span class="en10c ${cls}"><b>${kwhTx(v)}</b><small>${[p != null ? (p < 1 && p > 0 ? "<1" : Math.round(p)) + "%" : "", pm != null && v != null && v > 0 ? euro(v * pm) : ""].filter(Boolean).join(" · ") || "&nbsp;"}</small><i><u style="width:${(p ?? 0).toFixed(1)}%"></u></i></span>`; };
+  const so = R.reduce((a, r) => a + (r.o || 0), 0), sm = R.reduce((a, r) => a + (r.m || 0), 0);
+  const restoO = tO != null ? tO - so : null, restoM = tM != null ? tM - sm : null;
+  const resto = (restoO != null && restoO >= .05) || (restoM != null && restoM >= .05);
+  return card("🧺 " + t("Elettrodomestici", "Appliances"), `<div class="en10">
+      <div class="en10h"><span></span><span>${t("Oggi", "Today")}</span><span>${t("Mese", "Month")}</span></div>
+      ${R.map(r => `<button class="en10r" data-act="more" data-id="${r.g.id}"><span class="en10n">${esc(r.g.nome)}</span>${col(r.o, tO, "o")}${col(r.m, tM, "m")}</button>`).join("")}
+      ${resto ? `<div class="en10r rs"><span class="en10n">🏠 ${t("Resto della casa", "Rest of the house")}</span>${col(restoO != null ? Math.max(0, restoO) : null, tO, "o")}${col(restoM != null ? Math.max(0, restoM) : null, tM, "m")}</div>` : ""}</div>
+    <div class="small muted" style="margin-top:8px">${tO != null || tM != null ? t("La percentuale è la quota sul consumo di tutta la casa.", "The percentage is the share of the whole house's consumption.") : t("Per le percentuali serve il contatore della casa.", "For percentages the house meter is needed.")}${pm != null ? " " + t("Costi al prezzo medio.", "Costs at the average price.") : ""}</div>`,
+    { cls: "span2", right: isAdmin() ? `<button class="btn sm" data-act="enSensors" aria-label="${t("Sensori", "Sensors")}">⚙️</button>` : "" });
+}
 
 /* ---------- potenza stimata dal contatore (senza sensore in W) ---------- */
 const CAMP = [];   // letture del contatore: [{ t, v }] (kWh in totale)
 function stimaW() {
-  const ids = contatori().filter(id => S[id]); if (!ids.length) return null;
+  const ids = (contatori().length ? contatori() : periodici().giorno).filter(id => S[id]); if (!ids.length) return null;
   const vs = ids.map(kwh); if (vs.some(v => v == null)) return null;
   const v = vs.reduce((a, x) => a + x, 0), tt = Math.max(...ids.map(id => Date.parse(S[id].last_updated || S[id].last_changed) || 0));
   const u = CAMP[CAMP.length - 1];
@@ -533,19 +683,41 @@ function periodoBolletta(ora = new Date()) {
 let DC = null;
 /** tutto quello che serve alle schede del contatore, calcolato una volta per ogni arrivo di dati */
 function datiContatore() {
-  const ids = contatori(); if (!ids.length) return null;
+  /* senza un contatore che cresce sempre, lo storico viene dal sensore «che si azzera» più fine: oggi, poi mese, poi anno (0.8.2) */
+  const ids = contatori(), PR = periodici(), fonte = ids.length ? null : PR.giorno.length ? PR.giorno : PR.mese.length ? PR.mese : PR.anno.length ? PR.anno : null;
+  if (!ids.length && !fonte) return null;
+  const per = fonte === PR.giorno ? "giorno" : fonte === PR.mese ? "mese" : "anno";
   const ora = new Date(), oggi0 = g0(ora), [pb] = periodoBolletta(ora);
   const hStart = new Date(Math.min(conG(oggi0, -8).getTime(), pb.getTime()));
   const dStart = new Date(Math.min(new Date(ora.getFullYear() - 1, 0, 1).getTime(), new Date(ora.getFullYear() - 1, ora.getMonth() - 1, 1).getTime()));
-  const rh = statistiche(ids, hStart, "hour", ["change"]), rd = statistiche(ids, dStart, "day", ["change"]);
-  const oggiV = ids.map(oggi), oggiT = oggiV.some(v => v == null) ? null : oggiV.reduce((a, v) => a + v, 0);
-  const firma = [ids.join(), rh, rd, oggiT, oggiT == null ? 0 : Math.floor(Date.now() / 6e4), EC(), oggi0.getTime()];
+  /* di un sensore che si azzera servono i valori a fine periodo (state; max se ha solo le statistiche di misura), non le differenze */
+  const rh = fonte ? statistiche(fonte, hStart, "hour", ["state", "max"]) : statistiche(ids, hStart, "hour", ["change"]);
+  const rd = fonte ? statistiche(fonte, dStart, "day", ["state", "max"]) : statistiche(ids, dStart, "day", ["change"]);
+  const rm = PR.mese.length ? statistiche(PR.mese, dStart, "month", ["state", "max"]) : null;
+  const oggiT = PR.giorno.length ? sommaKwh(PR.giorno) : ids.length ? (() => { const v = ids.map(oggi); return v.some(x => x == null) ? null : v.reduce((a, x) => a + x, 0); })() : null;
+  const meseT = sommaKwh(PR.mese), annoT = sommaKwh(PR.anno);
+  const firma = [ids.join(), rh, rd, rm, oggiT, meseT, annoT, Object.values(PR).join("|"), oggiT == null ? 0 : Math.floor(Date.now() / 6e4), EC(), oggi0.getTime()];
   if (DC && DC.firma.every((x, i) => x === firma[i])) return DC.v;
-  const v = calcola(ids, rh, rd, oggiT, ora);
+  const v = calcola(ids, rh, rd, oggiT, ora, { fonte, per, rm, PR, meseT, annoT });
   DC = { firma, v }; return v;
 }
-function calcola(ids, rh, rd, oggiT, ora) {
-  if (rh === undefined || rd === undefined) return { carico: true };
+/** inizio del periodo di un sensore che si azzera che contiene ms (mezzanotte, il 1° del mese, il 1° gennaio) */
+const inizioPer = (per, ms) => { const d = g0(ms); if (per !== "giorno") d.setDate(1); if (per === "anno") d.setMonth(0); return d.getTime(); };
+/** dai valori a fine ora (o fine giorno) di un sensore che si azzera ai kWh di ogni ora (o giorno): la differenza con il valore prima;
+    se è sceso, il sensore è ripartito da 0 e il valore stesso è il consumo; il primo valore dopo l'azzeramento è già il consumo */
+function incrementi(righe, per, passo, k, dove, chiaveDi = x => x) {
+  let prima = null, xPrima = null;
+  const L = (righe || []).map(p => [typeof p.start === "number" ? p.start : Date.parse(p.start), p.state ?? p.max]).sort((a, b) => a[0] - b[0]);
+  for (const [x, s] of L) {
+    if (s == null || isNaN(s)) { prima = null; continue; }
+    const vicino = xPrima != null && passo(xPrima) === x;
+    const v = vicino ? (s >= prima - 1e-6 ? s - prima : s) : inizioPer(per, x) === x ? s : null;
+    if (v != null) { const c = chiaveDi(x); dove.set(c, (dove.get(c) || 0) + Math.max(0, v * k)); }
+    prima = s; xPrima = x;
+  }
+}
+function calcola(ids, rh, rd, oggiT, ora, X = {}) {
+  if (rh === undefined || rd === undefined || (X.PR && X.rm === undefined)) return { carico: true };
   const oggi0 = g0(ora), fr = (ora - oggi0) / (conG(oggi0, 1) - oggi0);
   /* kWh per ora e per giorno (somma dei contatori) */
   const ORE = new Map(), GG = new Map();
@@ -554,10 +726,29 @@ function calcola(ids, rh, rd, oggiT, ora) {
     for (const p of (rh?.[id] || [])) { const x = typeof p.start === "number" ? p.start : Date.parse(p.start); ORE.set(x, (ORE.get(x) || 0) + Math.max(0, (p.change || 0) * k)); }
     for (const p of (rd?.[id] || [])) { const x = typeof p.start === "number" ? p.start : Date.parse(p.start); const c = chiave(x); GG.set(c, (GG.get(c) || 0) + Math.max(0, (p.change || 0) * k)); }
   }
+  /* sensori che si azzerano (0.8.2): ore e giorni dai valori a fine periodo */
+  if (X.fonte) for (const id of X.fonte) {
+    const k = kwhK(id);
+    incrementi(rh?.[id], X.per, x => x + 3600e3, k, ORE);
+    /* il valore a fine giornata di un sensore «di oggi» è il consumo di quel giorno; per mese e anno la differenza tra un giorno e l'altro */
+    if (X.per === "giorno") for (const p of (rd?.[id] || [])) { const x = typeof p.start === "number" ? p.start : Date.parse(p.start), s = p.state ?? p.max; if (s != null && !isNaN(s)) { const c = chiave(x); GG.set(c, (GG.get(c) || 0) + Math.max(0, s * k)); } }
+    else incrementi(rd?.[id], X.per, x => conG(new Date(x), 1).getTime(), k, GG, chiave);
+  }
+  /* totali dei mesi dal sensore «del mese»: il valore a fine mese (anno * 100 + mese) */
+  const MM = new Map();
+  if (X.rm) for (const id of X.PR.mese) { const k = kwhK(id);
+    for (const p of (X.rm[id] || [])) { const x = typeof p.start === "number" ? p.start : Date.parse(p.start), s = p.state ?? p.max, d = new Date(x);
+      if (s != null && !isNaN(s)) MM.set(d.getFullYear() * 100 + d.getMonth(), (MM.get(d.getFullYear() * 100 + d.getMonth()) || 0) + Math.max(0, s * k)); } }
   const kOggi = chiave(oggi0);
   /* oggi: quanto è cresciuto da mezzanotte (anche l'ora in corso); senza, la somma delle ore */
   const oreOggi = [...ORE].filter(([x]) => x >= oggi0.getTime()).reduce((a, [, v]) => a + v, 0);
-  const oggiV = oggiT != null ? Math.max(oggiT, 0) : oreOggi;
+  let oggiV = oggiT != null ? Math.max(oggiT, 0) : oreOggi;
+  /* solo il sensore «del mese» (0.8.2): oggi = il mese di adesso meno i giorni già finiti, se li ho tutti (anche l'ora in corso) */
+  if (oggiT == null && X.meseT != null && !ids.length) {
+    let tot = 0, n = 0, gg = 0;
+    for (let d = new Date(ora.getFullYear(), ora.getMonth(), 1); d < oggi0; d = conG(d, 1)) { gg++; const v = GG.get(chiave(d)); if (v != null) { tot += v; n++; } }
+    if (n === gg) oggiV = Math.max(oreOggi, X.meseT - tot);
+  }
   GG.set(kOggi, oggiV);
   const giorni = [...GG.keys()].filter(c => c !== kOggi), primo = giorni.length ? Math.min(...giorni) : kOggi;
   const somma = (da, a) => { let tot = 0, n = 0; for (let d = new Date(da); d < a; d = conG(d, 1)) { const v = GG.get(chiave(d)); if (v != null) { tot += v; n++; } } return n ? tot : 0; };
@@ -579,13 +770,22 @@ function calcola(ids, rh, rd, oggiT, ora) {
   /* mese: rispetto allo stesso mese dell'anno prima; se non ci sono i dati, al mese prima */
   const mAnno = mmA(ora.getFullYear() - 1, ora.getMonth(), 1), gAnno = mmA(ora.getFullYear() - 1, ora.getMonth(), ora.getDate());
   const mPrec = meseP0, gPrec = mmA(ora.getFullYear(), ora.getMonth() - 1, ora.getDate());
-  const meseV = somma(mese0, oggi0) + oggiV, meseA = finoA(mAnno, gAnno);
+  /* totale di un mese: dal sensore «del mese» se c'è (il suo valore a fine mese), altrimenti dai giorni; null = niente dati in quel mese */
+  const meseTot = (y, m) => { const d = new Date(y, m, 1); if (MM.has(d.getFullYear() * 100 + d.getMonth())) return MM.get(d.getFullYear() * 100 + d.getMonth());
+    return chiave(new Date(y, m + 1, 0)) >= primo ? somma(new Date(y, m, 1), new Date(y, m + 1, 1)) : null; };
+  /* il sensore «del mese» così com'è (0.8.2); altrimenti i giorni del mese e oggi */
+  const meseV = X.meseT != null ? Math.max(0, X.meseT) : somma(mese0, oggi0) + oggiV, meseA = finoA(mAnno, gAnno);
   P.push({ k: "mese", n: t("Questo mese", "This month"), v: meseV, prima: meseA ?? finoA(mPrec, gPrec), rif: nomeMese(meseA != null ? mAnno : mPrec) });
-  const mpV = c0(meseP0) ? somma(meseP0, mese0) : null, mpA0 = new Date(ora.getFullYear() - 1, ora.getMonth() - 1, 1), mpA1 = new Date(ora.getFullYear() - 1, ora.getMonth(), 1);
-  const mpB0 = new Date(ora.getFullYear(), ora.getMonth() - 2, 1), mpA = c0(mpA0) ? somma(mpA0, mpA1) : null;
-  P.push({ k: "mesep", n: t("Mese scorso", "Last month"), v: mpV, prima: mpA ?? (c0(mpB0) ? somma(mpB0, meseP0) : null), rif: nomeMese(mpA != null ? mpA0 : mpB0), sotto: meseP0.toLocaleDateString(LOC, { month: "long" }) });
-  const aV = somma(anno0, oggi0) + oggiV, aPrima = finoA(new Date(ora.getFullYear() - 1, 0, 1), mmA(ora.getFullYear() - 1, ora.getMonth(), ora.getDate()));
-  P.push({ k: "anno", n: t("Quest'anno", "This year"), v: aV, prima: aPrima, rif: String(ora.getFullYear() - 1) });
+  const mpV = meseTot(meseP0.getFullYear(), meseP0.getMonth()), mpA0 = new Date(ora.getFullYear() - 1, ora.getMonth() - 1, 1);
+  const mpB0 = new Date(ora.getFullYear(), ora.getMonth() - 2, 1), mpA = meseTot(mpA0.getFullYear(), mpA0.getMonth());
+  P.push({ k: "mesep", n: t("Mese scorso", "Last month"), v: mpV, prima: mpA ?? meseTot(mpB0.getFullYear(), mpB0.getMonth()), rif: nomeMese(mpA != null ? mpA0 : mpB0), sotto: meseP0.toLocaleDateString(LOC, { month: "long" }) });
+  /* anno: il sensore «dell'anno» così com'è; altrimenti la somma dei mesi (dal sensore «del mese» o dai giorni). Se mancano dei mesi lo dico (0.8.2) */
+  const mesiPrima = Array.from({ length: ora.getMonth() }, (_, m) => meseTot(ora.getFullYear(), m)), mancaMese = mesiPrima.findIndex(v => v == null) >= 0;
+  const aV = X.annoT != null ? Math.max(0, X.annoT) : mesiPrima.reduce((a, v) => a + (v || 0), 0) + meseV, aPrima = finoA(new Date(ora.getFullYear() - 1, 0, 1), mmA(ora.getFullYear() - 1, ora.getMonth(), ora.getDate()));
+  const daMese = mesiPrima.findIndex(v => v != null), da = daMese >= 0 ? new Date(ora.getFullYear(), daMese, 1) : mese0;
+  const daG = new Date(Math.floor(primo / 10000), Math.floor(primo / 100) % 100 - 1, primo % 100), inizioDati = MM.size || daG < da ? da : daG;
+  P.push({ k: "anno", n: t("Quest'anno", "This year"), v: aV, prima: aPrima, rif: String(ora.getFullYear() - 1),
+    ...(X.annoT == null && mancaMese ? { sotto: t("parziale: dal ", "partial: since ") + inizioDati.toLocaleDateString(LOC, { day: "numeric", month: "short" }) } : {}) });
   /* grafici */
   const oreG = []; for (let h = 0; h < 24; h++) { const x = new Date(oggi0.getFullYear(), oggi0.getMonth(), oggi0.getDate(), h).getTime(); oreG.push(x); }
   const inOra = new Date(ora); inOra.setMinutes(0, 0, 0);
@@ -593,7 +793,6 @@ function calcola(ids, rh, rd, oggiT, ora) {
   const giorniM = []; for (let d = new Date(mese0); d.getMonth() === mese0.getMonth(); d = conG(d, 1)) giorniM.push(d.getTime());
   const vGiorni = giorniM.filter(x => x <= oggi0.getTime()).map(x => ({ x, v: GG.get(chiave(x)) ?? 0 }));
   const mesi = Array.from({ length: 12 }, (_, m) => new Date(ora.getFullYear(), m, 1).getTime());
-  const meseTot = (y, m) => chiave(new Date(y, m + 1, 0)) >= primo ? somma(new Date(y, m, 1), new Date(y, m + 1, 1)) : null;   // null = ancora niente dati in quel mese
   const vMesi = mesi.filter(x => x <= mese0.getTime()).map((x, m) => ({ x, v: m === ora.getMonth() ? meseV : meseTot(ora.getFullYear(), m) ?? 0 }));
   const vMesiP = mesi.map((x, m) => ({ x, v: meseTot(ora.getFullYear() - 1, m) })).filter(q => q.v != null);
   /* fasce del periodo di fatturazione (dalle ore; l'ora in corso nella sua fascia) */
@@ -602,14 +801,14 @@ function calcola(ids, rh, rd, oggiT, ora) {
   for (const [x, v] of ORE) if (x >= pb.getTime()) { F[fascia(new Date(x))] += v; pbOre += v; }
   const resto = Math.max(0, oggiV - oreOggi); F[fascia(ora)] += resto;
   /* periodo di fatturazione: i giorni prima di oggi e oggi */
-  const pbKwh = somma(pb, oggi0 > pb ? oggi0 : pb) + (oggi0 >= pb ? oggiV : 0);
+  const pbKwh = X.meseT != null && giornoBolletta() === 1 ? meseV : somma(pb, oggi0 > pb ? oggi0 : pb) + (oggi0 >= pb ? oggiV : 0);
   /* consumo di base: la media oraria più bassa tra mezzanotte e le 5, notte per notte, negli ultimi 7 giorni */
   const notti = [];
   for (let n = 1; n <= 7; n++) { const d0 = conG(oggi0, -n + 1), L = [0, 1, 2, 3, 4].map(h => ORE.get(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), h).getTime())).filter(v => v != null);
     if (d0.getTime() === oggi0.getTime() && ora.getHours() < 5) continue; if (L.length >= 3) notti.push(Math.min(...L) * 1000); }
   notti.sort((a, b) => a - b);
   const base = notti.length >= 3 ? notti[Math.floor(notti.length / 2)] : null;
-  return { P, oreG, vOre, giorniM, vGiorni, mesi, vMesi, vMesiP, F, pb, pf, pbKwh, base, notti: notti.length, primo, ora };
+  return { P, oreG, vOre, giorniM, vGiorni, mesi, vMesi, vMesiP, F, pb, pf, pbKwh, base, notti: notti.length, primo, ora, PR: X.PR || null };
 }
 
 /* ---------- schede ---------- */
@@ -635,7 +834,14 @@ function cardRiquadri(D) {
       <span class="en9c">${p.prima != null && p.v != null && p.prima >= .05 ? `${pctTx(p.v, p.prima)} ${t("rispetto a ", "vs ")}${esc(p.rif)}` : ""}</span></div>`).join("")}</div>
     <div class="small muted" style="margin-top:8px">${pm == null ? t("Per i costi imposta il prezzo dell'energia in ⚙️.", "For costs set the energy price in ⚙️.")
       : prezzoModo() === "fasce" ? t("Costi al prezzo medio delle tue fasce in questo periodo", "Costs at your bands' average price this period") + `: ${euro(pm)}/kWh`
-      : prezzoModo() === "sensore" ? t("Costi al prezzo di adesso", "Costs at the current price") + `: ${euro(pm)}/kWh` : t("Prezzo", "Price") + `: ${euro(pm)}/kWh`}</div>`, { cls: "span3", right: cfgBtn() });
+      : prezzoModo() === "sensore" ? t("Costi al prezzo di adesso", "Costs at the current price") + `: ${euro(pm)}/kWh` : t("Prezzo", "Price") + `: ${euro(pm)}/kWh`}${fontiP(D)}</div>`, { cls: "span3", right: cfgBtn() });
+}
+/** riga che dice quali sensori «che si azzerano» danno oggi, mese e anno (0.8.2) */
+function fontiP(D) {
+  const R = D.PR; if (!R || !(R.giorno.length || R.mese.length || R.anno.length)) return "";
+  const n = L => L.map(id => esc(nm(id))).join(" + ");
+  const parti = [[R.giorno, t("oggi", "today")], [R.mese, t("mese", "month")], [R.anno, t("anno", "year")]].filter(([L]) => L.length).map(([L, k]) => `${k}: ${n(L)}`);
+  return `<br>📏 ${t("Letti così come sono dai sensori che si azzerano", "Read as they are from the resetting sensors")} · ${parti.join(" · ")}`;
 }
 const VG = { get p() { const v = sGet("enCnt"); return ["oggi", "mese", "anno"].includes(v) ? v : "oggi"; }, set p(v) { sSet("enCnt", v); } };
 ACT.enCntG = el => { VG.p = el.dataset.v; render(); };
@@ -702,7 +908,8 @@ function schedaContatore() {
       <div class="stack" style="margin-top:8px">${scelti("impKwh").map(id => `<div class="li"><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)} · ${ok(id) ? esc(S[id].state) + " " + esc(unit(id)) : "—"}</span></div><button class="x3" data-act="enDel" data-k="impKwh" data-id="${id}" aria-label="${t("Togli", "Remove")}">✕</button></div>`).join("")}
         ${!scelti("impKwh").length ? `<div class="small muted">✨ ${auto.length ? t("Automatico: ", "Automatic: ") + auto.map(id => esc(S[id] ? nm(id) : id)).join(" + ") : t("Automatico: niente trovato", "Automatic: nothing found")}</div>` : `<button class="btn sm" data-act="enAuto" data-k="impKwh">✨ ${t("Automatico", "Automatic")}</button>`}
         <button class="add1" data-act="enAdd" data-k="impKwh" data-da="cnt"><span>＋</span>${scelti("impKwh").length ? t("Aggiungi un altro contatore", "Add another meter") : t("Scegli il contatore", "Choose the meter")}</button></div>
-      <small class="muted">${t("Senza un sensore di potenza (W) la potenza di adesso si stima da quanto cresce il contatore.", "Without a power sensor (W) the current power is estimated from how fast the meter grows.")}</small></div>
+      <small class="muted">${t("Senza un sensore di potenza (W) la potenza di adesso si stima da quanto cresce il contatore.", "Without a power sensor (W) the current power is estimated from how fast the meter grows.")}</small>
+      ${(() => { const R = periodici(), L = [...R.giorno, ...R.mese, ...R.anno]; return `<div class="li" style="margin-top:8px"><span class="ic">📏</span><div class="tx"><b>${t("kWh di oggi, del mese, dell'anno", "kWh today, this month, this year")}</b><span>${L.length ? esc(L.map(id => nm(id)).join(" · ")) : t("Nessuno: se il tuo misuratore li ha, sceglili in Sensori", "None: if your meter has them, pick them in Sensors")}</span></div><button class="btn sm" data-act="enSensors">🔌 ${t("Sensori", "Sensors")}</button></div>`; })()}</div>
     <div class="en2"><b>🎚️ ${t("Potenza impegnata", "Contracted power")}</b><small class="muted"> ${t("Quella del contratto (in bolletta). La lancetta diventa arancione dall'80% e rossa oltre il 100%.", "The one in your contract (on the bill). The needle turns orange from 80% and red above 100%.")}</small>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><div class="seg">${[3, 4.5, 6].map(v => `<button class="${impegnata() === v ? "act" : ""}" data-act="enImp" data-v="${v}">${fnum(v, v % 1 ? 1 : 0)} kW</button>`).join("")}</div>
         <label class="fld1" style="flex:1;min-width:120px;margin:0"><span>${t("Altro (kW)", "Other (kW)")}</span>${num("impegnata", E.impegnata, "3", "0.5", 'max="999"')}</label></div></div>
@@ -748,7 +955,7 @@ function pagina() {
   if (soloContatore()) { const D = datiContatore();
     return `<div class="g g3">
     ${isAdmin() ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${t("Solo contatore: consumi, fasce e bolletta dal contatore di casa. Scegli tu contatore, potenza impegnata e prezzi.", "Meter only: consumption, bands and bill from your home meter. Choose the meter, contracted power and prices.")}</span><span class="row" style="gap:6px"><button class="btn" data-act="enCnt">⚙️ ${t("Contatore e bolletta", "Meter and bill")}</button><button class="btn" data-act="enSensors">🔌 ${t("Sensori", "Sensors")}</button></span></section>` : ""}
-    ${adesso()}${cardRiquadri(D)}${cardGrafici(D)}${cardBolletta(D)}${cardFasce(D)}${cardBase(D)}${consumi()}
+    ${adesso()}${cardRiquadri(D)}${cardGrafici(D)}${cardElettro(D)}${cardBolletta(D)}${cardFasce(D)}${cardBase(D)}${consumi(new Set(elettroGruppi().flatMap(g => [...g.giorno, ...g.mese, ...g.tot])))}
     ${!D && isAdmin() ? `<section class="card span3">${manca(t("Non ho trovato il contatore di energia (kWh). Sceglilo tu, oppure aggiungilo nella configurazione Energia di Home Assistant.", "No energy meter (kWh) found. Pick it yourself, or add it in Home Assistant's Energy configuration."), `<button class="btn sm pri" data-act="enCnt">⚙️ ${t("Scegli il contatore", "Pick the meter")}</button>` + linkBtn(t("Configurazione Energia", "Energy configuration"), myHA("config_energy")))}</section>` : ""}
   </div>`; }
   return `<div class="g g3">

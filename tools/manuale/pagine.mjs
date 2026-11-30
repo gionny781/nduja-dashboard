@@ -248,6 +248,7 @@ export const PAGINE = [
       sotto: "Il meteo completo, con la tua stazione e le allerte.",
       serve: "Il cielo di adesso con temperatura, massima e minima e quando arriva o smette la pioggia; poi percepita, umidità, vento con la bussola, pressione, UV, visibilità, alba e tramonto. Le previsioni **ora per ora** (24 o 48 ore) e dei **prossimi giorni**, le allerte meteo col colore del livello e, se c'è, il radar della pioggia.",
       tocchi: [
+        "**⚡ Fulmini** nella tua stazione: quanti oggi, distanza e ora dell'ultimo, totale; se cadono vicino, avviso «⚡ Fulmini a X km» (distanza e minuti in ⚙️ → Fulmini).",
         "**📍**: guarda un altro meteo su questo dispositivo.",
         "**Tocco su un sensore** della tua stazione: il suo grafico.",
         "Sul PC passa sopra un'ora del grafico per i dettagli.",
@@ -262,6 +263,7 @@ export const PAGINE = [
       sotto: "The full weather, with your station and the warnings.",
       serve: "The sky right now with temperature, high and low and when rain starts or stops; then feels-like, humidity, wind with a compass, pressure, UV, visibility, sunrise and sunset. **Hour by hour** forecasts (24 or 48 hours) and the **next days**, weather warnings coloured by level and, if you have one, the rain radar.",
       tocchi: [
+        "**⚡ Lightning** in your station: strikes today, distance and time of the last one, total; if they're close, a «⚡ Lightning X km away» alert (distance and minutes in ⚙️ → Lightning).",
         "**📍**: look at another weather on this device.",
         "**Tap a sensor** of your station: its chart.",
         "On a PC hover an hour of the chart for details.",
@@ -280,6 +282,7 @@ export const PAGINE = [
       sotto: "Per chi non ha il fotovoltaico: consumi, fasce e bolletta.",
       serve: "Basta il **contatore di energia** della casa (Shelly EM, lettore ottico, misuratore in quadro), anche senza sensore di potenza: la potenza di adesso si **stima** da quanto cresce. La scena mostra casa, contatore e rete, con una **lancetta** verso la potenza impegnata: arancione dall'80%, rossa oltre il 100% («rischio che salti il contatore»). Sotto: **oggi, ieri, settimana, mese, mese scorso, anno** in kWh ed euro con il confronto con prima, i grafici ora per ora, giorno per giorno e mese per mese, le **fasce F1, F2, F3**, la **stima della bolletta** a fine periodo e il **consumo di base** della notte.",
       tocchi: [
+        "**Misuratori «di oggi» e «del mese»** (Shelly Pro…): usati così come sono; la scheda **🧺 Elettrodomestici** mostra kWh e quota di ogni presa. Scelta a mano in **🔌 Sensori**.",
         "**Tocco su una barra** dei grafici: il suo valore.",
         "**⚙️ Contatore e bolletta** (amministratori): contatore, potenza impegnata, fasce (Italia o le tue), prezzo fisso, da un sensore o per fascia, quota fissa, giorno di inizio della bolletta.",
       ],
@@ -295,6 +298,7 @@ export const PAGINE = [
       sotto: "For homes without solar: usage, time bands and the bill.",
       serve: "All it needs is the home's **energy meter** (Shelly EM, optical reader, panel meter), even without a power sensor: the current power is **estimated** from how fast it grows. The scene shows the house, meter and grid, with a **needle** towards your contracted power: orange from 80%, red above 100% («the meter may trip»). Below: **today, yesterday, week, month, last month, year** in kWh and money compared with before, hour-by-hour, day-by-day and month-by-month charts, the **F1, F2, F3 bands**, the **bill estimate** for the period and the night **base load**.",
       tocchi: [
+        "**«Today» and «this month» meters** (Shelly Pro…): used as they are; the **🧺 Appliances** card shows each plug's kWh and share. Manual pick in **🔌 Sensors**.",
         "**Tap a bar** in the charts: its value.",
         "**⚙️ Meter and bill** (admins): meter, contracted power, bands (Italy or your own), fixed price, from a sensor or per band, fixed fee, billing start day.",
       ],
@@ -370,6 +374,7 @@ export const PAGINE = [
       sotto: "Condizionatori, termostati e radiatori, stanza per stanza.",
       serve: "Ogni climatizzatore è **disegnato e animato**: alette, aria fredda o calda, gocce, ventola, fiamma; la velocità segue la ventola. Accanto la temperatura e l'umidità di ogni stanza.",
       tocchi: [
+        "**🔥 Stufa a pellet**: fase (spenta, accensione, in funzione, spegnimento) dalla potenza della presa o dalla stufa WiFi, serbatoio del pellet e avviso «pellet quasi finito»; soglie in ✏️.",
         "**− e +**: temperatura voluta; i pulsanti sotto cambiano modalità; **⏻** accende o spegne.",
         "**Tocco sul disegno**: la scheda grande con il **cerchio da trascinare** per la temperatura.",
         "✏️ → **🎞️ Aspetto**: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
@@ -383,6 +388,7 @@ export const PAGINE = [
       sotto: "Air conditioners, thermostats and radiators, room by room.",
       serve: "Each climate device is **drawn and animated**: louvres, cold or warm air, droplets, fan, flame; the speed follows the fan. Next to it, each room's temperature and humidity.",
       tocchi: [
+        "**🔥 Pellet stove**: phase (off, lighting, running, shutting down) from the plug's power or the WiFi stove, pellet hopper and «pellet almost empty» alert; thresholds in ✏️.",
         "**− and +**: target temperature; the buttons below change mode; **⏻** turns it on or off.",
         "**Tap the drawing**: the big card with the **dial to drag** for the temperature.",
         "✏️ → **🎞️ Look**: the dashboard's animations, your own images or GIFs, or the icon.",
@@ -544,6 +550,7 @@ export const PAGINE = [
       sotto: "Lavatrice, asciugatrice, lavastoviglie, forno: cosa fanno e quando finiscono.",
       serve: "Ogni elettrodomestico è **animato** (l'oblò gira, la lavastoviglie spruzza, il forno si accende) con lo stato: fermo, in funzione, finito. Potenza, consumi di oggi, ora di fine e la presa.",
       tocchi: [
+        "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️.",
         "**Tocco**: la scheda grande con l'anello di quanto manca, «finisco alle…», pausa e riprendi quando si può.",
         "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, la durata minima di un ciclo e se avvisarti.",
         "✏️ → aspetto: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
@@ -557,6 +564,7 @@ export const PAGINE = [
       sotto: "Washing machine, dryer, dishwasher, oven: what they're doing and when they'll finish.",
       serve: "Each appliance is **animated** (the drum spins, the dishwasher sprays, the oven glows) with its state: idle, running, done. Power, today's usage, end time and the plug.",
       tocchi: [
+        "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️.",
         "**Tap**: the big card with a ring showing what's left, «I'll finish at…», pause and resume when possible.",
         "**✏️ → «When it's running and when it's done»**: watts and minutes, the shortest cycle and whether to alert you.",
         "✏️ → look: the dashboard's animations, your own images or GIFs, or the icon.",
@@ -772,6 +780,7 @@ export const PAGINE = [
       sotto: "Gli impegni di casa, oggi, questa settimana, questo mese.",
       serve: "Gli eventi dei calendari di Home Assistant con il colore di ogni calendario; in Home l'**Agenda** di oggi e domani.",
       tocchi: [
+        "**✏️ Raccolta differenziata**: «✨ Automatico», «✋ Scelgo io» o «🚫 Nessuna»; valgono solo i ritiri veri, gli altri eventi restano nell'Agenda col loro titolo.",
         "**Oggi · Settimana · Mese**: ogni dispositivo ricorda la vista.",
         "**＋ Evento**: aggiungi un impegno.",
         "**✏️ Calendari**: quali mostrare, colori, quanti giorni ed eventi nell'Agenda della Home.",
@@ -785,6 +794,7 @@ export const PAGINE = [
       sotto: "The household's events: today, this week, this month.",
       serve: "Events from your Home Assistant calendars, each with its colour; on Home, the **Agenda** for today and tomorrow.",
       tocchi: [
+        "**✏️ Waste collection**: «✨ Automatic», «✋ I choose» or «🚫 None»; only real pickups count, other events stay in the Agenda with their own title.",
         "**Today · Week · Month**: each device remembers the view.",
         "**＋ Event**: add an event.",
         "**✏️ Calendars**: which to show, colours, how many days and events in the Home Agenda.",
@@ -1060,6 +1070,7 @@ export const PAGINE = [
       sotto: "Le telecamere, dall'anteprima alla diretta.",
       serve: "Anteprime leggere di tutte le telecamere e, al tocco, la **diretta** con audio, tutto schermo e istantanea. Gruppi facoltativi («Esterno», «Interno»).",
       tocchi: [
+        "**Telecamera aperta**: i comandi del dispositivo (luce notturna, faretto, sirena al secondo tocco, privacy) e **✨ Cosa vede?**, l'IA che descrive l'immagine.",
         "**Tocco sull'anteprima**: la diretta.",
         "**🔊 · ⛶ · 📸**: audio, tutto schermo, istantanea (sul telefono si apre «Condividi»).",
         "**✏️**: flusso per la diretta e per l'anteprima, metodo, nome, ordine, gruppi.",
@@ -1073,6 +1084,7 @@ export const PAGINE = [
       sotto: "Cameras, from preview to live.",
       serve: "Light previews of all cameras and, on tap, the **live view** with audio, full screen and snapshot. Optional groups («Outdoor», «Indoor»).",
       tocchi: [
+        "**Open camera**: the device's controls (night light, spotlight, siren on second tap, privacy) and **✨ What does it see?**, the AI describing the image.",
         "**Tap a preview**: live view.",
         "**🔊 · ⛶ · 📸**: audio, full screen, snapshot (on phones «Share» opens).",
         "**✏️**: stream for live and for preview, method, name, order, groups.",

@@ -251,6 +251,15 @@ export function casaFinta(O = {}) {
     "camera.campanello_video_sub": st("idle", { friendly_name: "Campanello video sub", entity_picture: IMG + "cam-sd.svg", access_token: "x" }),
     "camera.soggiorno_cam": st("idle", { friendly_name: "Soggiorno", entity_picture: IMG + "cam-hd.svg", access_token: "x" }),
     "camera.cantina": st("idle", { friendly_name: "Cantina", entity_picture: IMG + "cam-sd.svg", access_token: "x" }),
+    /* telecamera Arlo (0.8.2, #1): comandi sullo stesso dispositivo; la luce notturna è accesa, il rilevamento e il riavvio sono «di configurazione» */
+    "camera.arlo_cancello": st("idle", { friendly_name: "Arlo Cancello", entity_picture: IMG + "cam-garage.svg", access_token: "x" }),
+    "light.arlo_cancello_luce_notturna": st("on", { friendly_name: "Arlo Cancello Luce notturna", brightness: 120, supported_color_modes: ["brightness"], color_mode: "brightness" }),
+    "light.arlo_cancello_faretto": st("off", { friendly_name: "Arlo Cancello Faretto", supported_color_modes: ["onoff"], color_mode: null }),
+    "siren.arlo_cancello_sirena": st("off", { friendly_name: "Arlo Cancello Sirena", supported_features: 3 }),
+    "switch.arlo_cancello_privacy": st("off", { friendly_name: "Arlo Cancello Privacy" }),
+    "switch.arlo_cancello_rilevamento_movimento": st("on", { friendly_name: "Arlo Cancello Rilevamento movimento" }),
+    "button.arlo_cancello_riavvia": st("unknown", { friendly_name: "Arlo Cancello Riavvia" }),
+    "sensor.arlo_cancello_battery": st("78", { friendly_name: "Arlo Cancello Batteria", device_class: "battery", unit_of_measurement: "%" }),
     "alarm_control_panel.alarmo": st("disarmed", { friendly_name: "Alarmo", supported_features: 11, code_format: "number", code_arm_required: true }),
     "lock.porta_ingresso": st("locked", { friendly_name: "Serratura ingresso", supported_features: 1 }),
     "cover.cancello": st("closed", { friendly_name: "Cancello", device_class: "gate", supported_features: 11 }, 2*H),
@@ -565,7 +574,7 @@ export function casaFinta(O = {}) {
   /* riassunto della casa (0.7.67): un'IA finta (compito ai_task e agente di conversazione) e un input_text già pieno (il «testo che hai già»).
      mockNoAI = nessuna IA in Home Assistant; mockNoAiTask = solo l'agente (la plancia ripiega su conversation.process) */
   if (!localStorage.getItem("mockNoAI")) {
-    if (!localStorage.getItem("mockNoAiTask")) ENT["ai_task.gemini_finto"] = st("unknown", { friendly_name: "Gemini finto AI Task", supported_features: 1 });
+    if (!localStorage.getItem("mockNoAiTask")) ENT["ai_task.gemini_finto"] = st("unknown", { friendly_name: "Gemini finto AI Task", supported_features: localStorage.getItem("mockIANoAllegati") ? 1 : 3 });   // 3 = dati + allegati (0.8.2: «Cosa vede?»)
     ENT["conversation.gemini_finto"] = st("unknown", { friendly_name: "Gemini finto", supported_features: 1 });
   }
   ENT["conversation.home_assistant"] = st("unknown", { friendly_name: "Home Assistant", supported_features: 1 });
@@ -674,6 +683,48 @@ export function casaFinta(O = {}) {
     ENT[CNT_ID] = st("18234.56", { device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing", friendly_name: "Shelly EM Energia" }, 40);
     if (TIPO_CASA === "contatore-w") ENT["sensor.shelly_em_potenza"] = st(localStorage.getItem("mockCntW") || "2650", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "Shelly EM Potenza" }, 20);
   }
+  /* ---------- casa di prova della 0.8.2 (#3): mockCasa = "shelly-pro" ----------
+     Niente fotovoltaico e niente contatore che cresce sempre: uno Shelly Pro 3EM generale con i kWh «di oggi» (si azzera a mezzanotte,
+     state_class total SENZA last_reset, come i sensori fatti con Tasmota o con un modello) e «del mese» (si azzera il 1°, total_increasing),
+     più la potenza; quattro prese con misuratore (lavatrice, lavastoviglie, frigorifero, forno) con i loro kWh di oggi e del mese e la potenza.
+     Statistiche e valori coerenti con kwhOra (14 mesi). La configurazione Energia ha i due sensori della casa in «consumo dalla rete», come capita
+     a chi li aggiunge entrambi (prima della 0.8.2 Oggi e Mese venivano sbagliati); mockShellyPrefs = "no" la toglie (riconoscimento da solo),
+     "oggi" lascia solo il sensore di oggi. mockShellyAnno = "1" aggiunge anche i kWh dell'anno (total, con last_reset al 1° gennaio). */
+  const CASA_SHP = TIPO_CASA === "shelly-pro";
+  const SHP = { casa: 1, lavatrice: 0, lavastoviglie: 0, frigorifero: 0, forno: 0 };
+  /* quota dell'ora della casa per ogni presa: frigorifero sempre, lavatrice la sera a giorni alterni, lavastoviglie dopo cena, forno a pranzo nel fine settimana */
+  const shpQuota = (k, ms) => { const d = new Date(ms), h = d.getHours(), g = Math.floor(ms / 864e5), fs = d.getDay() === 0 || d.getDay() === 6;
+    return k === "casa" ? 1 : k === "frigorifero" ? .14 : k === "lavatrice" ? (g % 2 === 0 && (h === 18 || h === 19) ? .55 : 0) : k === "lavastoviglie" ? (g % 3 !== 1 && h === 21 ? .6 : 0) : k === "forno" ? (fs && (h === 12 || h === 13) ? .5 : h === 20 && g % 4 === 0 ? .35 : 0) : 0; };
+  let SHP_CUM = null;
+  /** kWh dall'inizio dei dati a ms, per ogni presa (cumulato ora per ora, con l'ora in corso in proporzione) */
+  const shpCum = (k, ms) => { if (!SHP_CUM) { SHP_CUM = {}; for (const q in SHP) { const L = [0]; for (let x = CNT_DA; x < Date.now() + 3600e3; x += 3600e3) L.push(L[L.length - 1] + (kwhOra(x) || 0) * shpQuota(q, x)); SHP_CUM[q] = L; } }
+    if (ms <= CNT_DA) return 0; const i = Math.floor((ms - CNT_DA) / 3600e3), L = SHP_CUM[k], a = L[Math.min(i, L.length - 1)], b = L[Math.min(i + 1, L.length - 1)];
+    return a + (b - a) * ((ms - CNT_DA) % 3600e3) / 3600e3; };
+  const shpInizio = (per, ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); if (per !== "oggi") d.setDate(1); if (per === "anno") d.setMonth(0); return d.getTime(); };
+  /** valore del sensore «che si azzera» a ms: kWh dall'inizio del suo periodo */
+  const shpVal = (k, per, ms) => shpCum(k, ms) - shpCum(k, shpInizio(per, ms));
+  /** sensori: entity_id → [presa, periodo, state_class] */
+  const SHP_IDS = {};
+  if (CASA_SHP) {
+    for (const id of ["sensor.inverter_pv1_power", "sensor.inverter_pv2_power", "sensor.inverter_pv3_power", "sensor.grid_power", "sensor.battery_power", "sensor.battery_soc"]) delete ENT[id];
+    const n = Date.now(), r3 = x => String(+x.toFixed(3));
+    SHP_IDS["sensor.shelly_pro_3em_energia_oggi"] = ["casa", "oggi", "total"]; SHP_IDS["sensor.shelly_pro_3em_energia_mese"] = ["casa", "mese", "total_increasing"];
+    if (localStorage.getItem("mockShellyAnno")) SHP_IDS["sensor.shelly_pro_3em_energia_anno"] = ["casa", "anno", "total"];
+    ENT["sensor.shelly_pro_3em_potenza"] = st("1840", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "Shelly Pro 3EM Potenza" }, 15);
+    for (const k of ["lavatrice", "lavastoviglie", "frigorifero", "forno"]) {
+      SHP_IDS[`sensor.presa_${k}_energia_oggi`] = [k, "oggi", "total_increasing"]; SHP_IDS[`sensor.presa_${k}_energia_mese`] = [k, "mese", "total_increasing"];
+      ENT[`sensor.presa_${k}_potenza`] = st({ lavatrice: "0", lavastoviglie: "0", frigorifero: "92", forno: "0" }[k], { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: `Presa ${k} Potenza` }, 60);
+    }
+    const NOME = { oggi: "kWh oggi", mese: "kWh mese", anno: "kWh anno" };
+    for (const [id, [k, per, sc]] of Object.entries(SHP_IDS))
+      ENT[id] = st(r3(shpVal(k, per, n)), { device_class: "energy", unit_of_measurement: "kWh", state_class: sc, friendly_name: (k === "casa" ? "Shelly Pro 3EM " : `Presa ${k} `) + NOME[per],
+        ...(sc === "total" && per === "anno" ? { last_reset: new Date(shpInizio("anno", n)).toISOString() } : {}) }, 30);
+  }
+  /** statistiche finte di un sensore «che si azzera», come le fa Home Assistant: state = ultimo valore del periodo; change e sum: con total_increasing
+      un calo è un nuovo giro (consumo vero), con total senza last_reset il calo conta come consumo negativo (è il caso che sbagliava) */
+  const shpStat = (id, a, b) => { const [k, per, sc] = SHP_IDS[id], fine = Math.min(b, Date.now()), s1 = shpVal(k, per, fine - 1000), s0 = shpVal(k, per, a - 1000);
+    const vero = shpCum(k, fine) - shpCum(k, a);
+    return { start: a, state: +s1.toFixed(3), change: +(sc === "total_increasing" || (sc === "total" && per === "anno") ? vero : s1 - s0).toFixed(3) }; };
   /* stazioni meteo: [entity_id, nome, device_class, unità, stato, state_class] per ogni integrazione */
   const STAZ_TIPO = localStorage.getItem("mockStazione") || "ecowitt";
   const STAZIONI = {
@@ -745,6 +796,62 @@ export function casaFinta(O = {}) {
       STAZ_IDS[id] = { dc, n, mod: mod || "", area: area || null };
     }
   }
+  /* persone (0.8.2, issue #4): con LS mockPersone tre persone in più, senza utente (user_id), con i casi difficili per posizione e batteria:
+     Giulia fuori, il telefono ha il GPS solo nell'attributo «gps» e due sensori «battery» (la salute al 96% viene PRIMA del livello vero, 41%);
+     Luca fuori con un solo tracker del router (niente GPS); Sara a casa per il Wi-Fi mentre il GPS, più recente, la dà a circa 12 km */
+  if (localStorage.getItem("mockPersone")) Object.assign(ENT, {
+    "person.giulia": st("not_home", { friendly_name: "Giulia", device_trackers: ["device_tracker.wifi_giulia", "device_tracker.galaxy_di_giulia"] }, 2*H),
+    "device_tracker.wifi_giulia": st("not_home", { source_type: "router", friendly_name: "Wi-Fi Giulia" }, 2*H),
+    "device_tracker.galaxy_di_giulia": st("not_home", { source_type: "gps", gps: [41.93, 12.41], gps_accuracy: 20, friendly_name: "Galaxy di Giulia" }, 300),
+    "sensor.galaxy_di_giulia_batteria_salute": st("96", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Galaxy di Giulia Salute batteria" }),
+    "sensor.galaxy_di_giulia_battery_health": st("Good", { friendly_name: "Galaxy di Giulia Battery Health" }),
+    "sensor.galaxy_di_giulia_battery_temperature": st("31", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Galaxy di Giulia Battery Temperature" }),
+    "sensor.galaxy_di_giulia_livello_batteria": st("41", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Galaxy di Giulia Livello batteria" }),
+    "sensor.galaxy_di_giulia_battery_state": st("discharging", { friendly_name: "Galaxy di Giulia Battery State" }),
+    "person.luca": st("not_home", { friendly_name: "Luca", device_trackers: ["device_tracker.telefono_luca_wifi"] }, 4*H),
+    "device_tracker.telefono_luca_wifi": st("not_home", { source_type: "router", ip: "192.168.178.66", friendly_name: "Telefono di Luca (Wi-Fi)" }, 4*H),
+    "person.sara": st("home", { friendly_name: "Sara", device_trackers: ["device_tracker.router_sara", "device_tracker.pixel_di_sara"] }, 3*H),
+    "device_tracker.router_sara": st("home", { source_type: "router", friendly_name: "Router Sara" }, 3*H),
+    "device_tracker.pixel_di_sara": st("not_home", { source_type: "gps", latitude: 41.99, longitude: 12.43, gps_accuracy: 15, friendly_name: "Pixel di Sara" }, 240),
+    "sensor.pixel_di_sara_battery_level": st("77", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Pixel di Sara Battery Level" }),
+  });
+  /* promemoria scambiati per la raccolta (0.8.2, #5): mockPromemoria = nome del calendario locale dei promemoria (es. "Raccolta promemoria"; "1" = «Promemoria»);
+     mockRaccoltaMista: nel calendario della raccolta c'è anche un evento qualunque */
+  { const v = localStorage.getItem("mockPromemoria"); if (v) ENT["calendar.promemoria"] = st("off", { friendly_name: v === "1" ? "Promemoria" : v, supported_features: 7 }); }
+  /* ⚡ fulmini (0.8.2, #2): con la Ecowitt della casa «stazione» un WH57 (nomi dell'integrazione ecowitt) e un totale fatto a mano (sensor.fulmini_totali, come un utility meter).
+     mockFulmini = "lontano" (predefinito: ultimo 12 minuti fa a 32 km, niente avviso) | "vicino" (6 minuti fa a 8 km: avviso) | "no" (niente sensore dei fulmini). */
+  const FU_MODO = localStorage.getItem("mockFulmini") || "lontano", FU_IDS = {};
+  if (CASA_STAZ && STAZ_TIPO === "ecowitt" && FU_MODO !== "no") {
+    const [oggi, dist, minFa] = FU_MODO === "vicino" ? [14, 8, 6] : [3, 32, 12], ult = now - minFa * 60;
+    ENT["sensor.gw2000a_lightning_strikes"] = st(String(oggi), { friendly_name: "Lightning strikes", unit_of_measurement: "strikes", state_class: "total_increasing" }, minFa * 60);
+    ENT["sensor.gw2000a_lightning_strike_distance"] = st(String(dist), { friendly_name: "Lightning strike distance", device_class: "distance", unit_of_measurement: "km", state_class: "measurement" }, minFa * 60);
+    ENT["sensor.gw2000a_last_lightning_strike"] = st(new Date(ult * 1000).toISOString(), { friendly_name: "Last lightning strike", device_class: "timestamp" }, minFa * 60);
+    ENT["sensor.fulmini_totali"] = st(String(1273 + oggi), { friendly_name: "Fulmini totali", unit_of_measurement: "fulmini", state_class: "total_increasing" }, minFa * 60);
+    for (const id of ["sensor.gw2000a_lightning_strikes", "sensor.gw2000a_lightning_strike_distance", "sensor.gw2000a_last_lightning_strike"]) FU_IDS[id] = "ecowitt";
+    FU_IDS["sensor.fulmini_totali"] = "template";
+    FU_IDS._oggi = oggi;
+  }
+  /* stufa a pellet e sanificazione (0.8.2, #6): una stufa non WiFi su una presa con misuratore (switch.stufa_pellet + sensor.stufa_pellet_potenza),
+     il livello del pellet da un sensore Tasmota (sensor.livello_pellet, %) e una stufa WiFi già integrata (climate.stufa_taverna, «Agua IOT», con stato e pellet
+     sullo stesso dispositivo). LS mockStufa = spenta | accensione | funzione (predefinito) | spegnimento: la potenza di adesso e le ultime 3 ore della cronologia
+     (STUFA_W). La lavatrice e la lavastoviglie hanno cicli nella cronologia della potenza (uno ogni 31 ore e uno ogni 24 ore, più quello in corso) per contare i lavaggi della sanificazione. */
+  const STUFA = ["spenta", "accensione", "funzione", "spegnimento"].includes(localStorage.getItem("mockStufa")) ? localStorage.getItem("mockStufa") : "funzione";
+  const STUFA_W = { spenta: [[180, 2]], accensione: [[180, 2], [12, 58], [10, 330]], funzione: [[180, 2], [128, 60], [126, 335], [112, 104], [80, 92], [55, 118], [30, 97], [12, 101]],
+    spegnimento: [[180, 2], [150, 62], [148, 330], [135, 105], [95, 98], [40, 110], [7, 44]] }[STUFA];
+  /* cicli di lavatrice e lavastoviglie: un ciclo ogni 31 ore (95 min a 520 W) e uno ogni 24 ore (120 min a 1400 W), il primo è quello in corso (partito 40 minuti fa);
+     punti [{ t, w }] negli ultimi 11 giorni, per la cronologia e per le statistiche ogni 5 minuti */
+  const ELETTRO_P = id => { const c = { "sensor.lavatrice_power": [31 * 3600e3, 95, 520], "sensor.lavastoviglie_power": [24 * 3600e3, 120, 1400] }[id]; if (!c) return null;
+    const [ogni, durMin, w] = c, ora = Date.now(), P = [{ t: ora - 11 * 864e5, w: 2 }];
+    for (let s0 = ora - 40 * 60e3; s0 > ora - 11 * 864e5; s0 -= ogni) { P.push({ t: s0, w }, { t: s0 + 20 * 60e3, w: Math.round(w * .3) }, { t: s0 + 30 * 60e3, w }); if (s0 + durMin * 60e3 < ora) P.push({ t: s0 + durMin * 60e3, w: 2 }); }
+    return P.sort((x, y) => x.t - y.t); };
+  Object.assign(ENT, {
+    "switch.stufa_pellet": st("on", { friendly_name: "Stufa pellet" }, 3 * H),
+    "sensor.stufa_pellet_potenza": st(String(STUFA_W[STUFA_W.length - 1][1]), { device_class: "power", state_class: "measurement", unit_of_measurement: "W", friendly_name: "Stufa pellet potenza" }, STUFA_W[STUFA_W.length - 1][0] * 60),
+    "sensor.livello_pellet": st("62", { unit_of_measurement: "%", state_class: "measurement", friendly_name: "Livello pellet", icon: "mdi:storage-tank" }, 900),
+    "climate.stufa_taverna": st("heat", { friendly_name: "Stufa taverna", hvac_modes: ["off", "heat"], hvac_action: "heating", current_temperature: 19.5, temperature: 21, min_temp: 7, max_temp: 30, target_temp_step: 0.5, supported_features: 385 }, 2 * H),
+    "sensor.stufa_taverna_stato": st("Work", { friendly_name: "Stufa taverna stato" }, 2 * H),
+    "sensor.stufa_taverna_pellet": st("4.2", { unit_of_measurement: "kg", friendly_name: "Stufa taverna pellet" }, 1200),
+  });
   /* LS mockVia = espressione regolare: toglie tutte le entità finte il cui id le somiglia (es. "^sensor\\.f1_|rain_bird"), per provare «Cosa puoi aggiungere» (0.7.49) */
   { const v = localStorage.getItem("mockVia"); if (v) { const re = new RegExp(v); for (const id of Object.keys(ENT)) if (re.test(id)) delete ENT[id]; } }
   /* LS mockEnt = { entity_id: [stato, {attributi}] | null (la toglie) } cambia gli stati finti; "@+5h" / "@-30m" negli attributi = adesso + 5 ore / − 30 minuti */
@@ -760,7 +867,10 @@ export function casaFinta(O = {}) {
     "calendar.f1_season_calendar": [["fp1", "Practice 1", 60], ["fp2", "Practice 2", 60], ["fp3", "Practice 3", 60], ["q", "Qualifying", 60], ["r", "Race", 120]].map(([k, n, m]) =>
       ({ start: new Date(F1T[k]).toISOString(), end: new Date(F1T[k] + m * 6e4).toISOString(), summary: "Gran Premio di Valle Demo - " + n, location: "Circuito della Valle, Valle Alta, Italia", description: "Round 19 of the 2026 Formula 1 Season" })),
     "calendar.rain_bird_controller_irrigation_schedule": [{ start: day(1, 6), end: day(1, 6, 40), summary: "Programma A" }, { start: day(3, 6), end: day(3, 6, 40), summary: "Programma A" }],
-    "calendar.raccolta_differenziata": [{ start: dstr(2), end: dstr(3), summary: "Plastica e Metalli" }, { start: dstr(3), end: dstr(4), summary: "Indifferenziato" }],
+    "calendar.raccolta_differenziata": [{ start: dstr(2), end: dstr(3), summary: "Plastica e Metalli" }, { start: dstr(3), end: dstr(4), summary: "Indifferenziato" },
+      ...(localStorage.getItem("mockRaccoltaMista") ? [{ start: dstr(1), end: dstr(2), summary: "Carta" }, { start: day(1, 17), end: day(1, 18), summary: "Riunione di condominio" }] : [])],
+    "calendar.promemoria": [{ start: day(0, 18), end: day(0, 18, 30), summary: "Ritirare il pacco in posta" }, { start: dstr(1), end: dstr(2), summary: "Restituire il trapano a Paolo" },
+      { start: day(2, 9), end: day(2, 9, 30), summary: "Chiamare il dentista" }, { start: dstr(4), end: dstr(5), summary: "Compleanno di Fabio" }],
     "calendar.partite_calcio_demo": [{ start: day(-6, 15), end: day(-6, 17), summary: "Virtus Colle 1-2 Pro Valle" }, { start: day(-13, 15), end: day(-13, 17), summary: "Pro Valle 0-0 Aurora Campi" },
       { start: day(4, 18, 30), end: day(4, 20, 30), summary: "Lega Demo: Pro Valle - Union Mare", location: "Campo di Valle", description: "Diretta su DAZN" }],
   };
@@ -808,7 +918,13 @@ export function casaFinta(O = {}) {
   /* meteo (0.7.41): stazione in Esterno, Meteoalarm, radar RainViewer */
   for (const e of REG.entities) { if (e.ei.includes("stazione_meteo_")) { e.ai = "esterno"; e.pl = "ecowitt"; e.di = "dev_ecowitt"; } if (e.ei === "binary_sensor.meteoalarm") e.pl = "meteoalarm"; if (e.ei === "camera.radar_pioggia") e.pl = "rainviewer"; }
   /* stazioni meteo e contatore (0.7.66): integrazione, dispositivo (Netatmo: un dispositivo per modulo) e stanza solo per i sensori sparsi */
-  for (const e of REG.entities) { const z = STAZ_IDS[e.ei]; if (z) { e.pl = SZ[0]; e.di = "dev_staz_" + (z.mod || "1"); e.ai = z.area; } if (e.ei.startsWith("sensor.shelly_em_")) { e.pl = "shelly"; e.di = "dev_shelly_em"; e.ai = null; } }
+  for (const e of REG.entities) { const z = STAZ_IDS[e.ei]; if (z) { e.pl = SZ[0]; e.di = "dev_staz_" + (z.mod || "1"); e.ai = z.area; } if (e.ei.startsWith("sensor.shelly_em_")) { e.pl = "shelly"; e.di = "dev_shelly_em"; e.ai = null; }
+    /* Shelly Pro 3EM e prese con misuratore (0.8.2) */
+    if (e.ei.startsWith("sensor.shelly_pro_3em_")) { e.pl = "shelly"; e.di = "dev_shp_3em"; e.ai = null; }
+    { const q = /^sensor\.presa_(lavatrice|lavastoviglie|frigorifero|forno)_/.exec(e.ei); if (q && CASA_SHP) { e.pl = "shelly"; e.di = "dev_shp_" + q[1]; e.ai = q[1] === "lavatrice" ? "lavanderia" : "cucina"; } }
+    if (FU_IDS[e.ei]) { e.pl = FU_IDS[e.ei]; e.di = FU_IDS[e.ei] === "ecowitt" ? "dev_staz_wh57" : null; e.ai = null; } }
+  /* telecamera Arlo (0.8.2, #1): dispositivo, integrazione aarlo, in Esterno; rilevamento e riavvio «configurazione» (ec 0), pila «diagnostica» (ec 1) */
+  for (const e of REG.entities) if (/^[a-z_]+\.arlo_cancello/.test(e.ei)) { e.di = "dev_arlo"; e.pl = "aarlo"; e.ai = "esterno"; if (/rilevamento|riavvia/.test(e.ei)) e.ec = 0; if (/battery/.test(e.ei)) e.ec = 1; }
   /* caldaia (0.7.37): integrazione, dispositivo e categoria «diagnostica» (OpenTherm Gateway) come in Home Assistant */
   for (const e of REG.entities) {
     if (/ariston|^climate\.caldaia_/.test(e.ei)) { e.di = "dev_a"; e.pl = "ariston"; if (e.ei === "climate.ariston_zona_1") e.ai = "soggiorno"; }
@@ -833,12 +949,24 @@ export function casaFinta(O = {}) {
     if (e.ei === "switch.presa_giardino") { e.ai = "esterno"; e.lb = ["festa"]; }
     if (e.ei === "light.stella_balcone") e.ai = "esterno";
   }
+  /* persone (0.8.2): i telefoni di Giulia e Sara sono dispositivi dell'app (i sensori stanno sul loro dispositivo); il Wi-Fi è del router */
+  for (const e of REG.entities) {
+    if (/^(device_tracker|sensor)\.galaxy_di_giulia/.test(e.ei)) { e.di = "dev_tel_giulia"; e.ai = null; if (e.ei.startsWith("device_tracker.")) e.pl = "mobile_app"; }
+    if (/^(device_tracker|sensor)\.pixel_di_sara/.test(e.ei)) { e.di = "dev_tel_sara"; e.ai = null; if (e.ei.startsWith("device_tracker.")) e.pl = "mobile_app"; }
+    if (/^device_tracker\.(wifi_giulia|telefono_luca_wifi|router_sara)$/.test(e.ei)) { e.pl = "fritz"; e.di = null; e.ai = null; }
+  }
+  /* stufa a pellet (0.8.2): la presa e la sua potenza sono un dispositivo in soggiorno, il sensore del pellet è un Tasmota a parte; la stufa WiFi ha il suo dispositivo */
+  for (const e of REG.entities) {
+    if (/^(switch|sensor)\.stufa_pellet/.test(e.ei)) { e.di = "dev_stufa_presa"; e.ai = "soggiorno"; e.pl = "shelly"; }
+    if (e.ei === "sensor.livello_pellet") { e.di = "dev_tasmota_pellet"; e.ai = "soggiorno"; e.pl = "tasmota"; }
+    if (/^(climate|sensor)\.stufa_taverna/.test(e.ei)) { e.di = "dev_stufa_wifi"; e.pl = "aguaiot"; }
+  }
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
   const REG_FULL = () => { const oggi = new Date(); oggi.setHours(0, 0, 0, 0); const prima = oggi.getTime() / 1000 - 40 * 86400;
     return [...REG.entities.map(e => ({ entity_id: e.ei, platform: e.pl || "demo", device_id: e.di, disabled_by: null, created_at: e.ei === "device_tracker.tablet_ospite" ? Date.now() / 1000 - 40 * 60 : prima })),
       { entity_id: "device_tracker.dispositivo_02_00_00_00_00_77", platform: "fritz", disabled_by: "integration", original_name: "ESP-7A11C3", created_at: Date.now() / 1000 - 3 * 3600 }]; };
   /* liste: integrazioni */
-  for (const e of REG.entities) e.pl = { "todo.shopping_list": "shopping_list", "todo.cose_da_fare": "local_todo", "todo.commissioni": "google_tasks", "todo.scadenze": "local_todo",
+  for (const e of REG.entities) e.pl = { "calendar.promemoria": "local_calendar", "todo.shopping_list": "shopping_list","todo.cose_da_fare": "local_todo", "todo.commissioni": "google_tasks", "todo.scadenze": "local_todo",
     "device_tracker.iphone_di_mario": "mobile_app", "device_tracker.iphone_di_anna": "mobile_app" }[e.ei] || e.pl;
   /* irrigazione: stanza, integrazione e dispositivo */
   for (const e of REG.entities) {
@@ -1178,9 +1306,18 @@ export function casaFinta(O = {}) {
   /* l'IA finta del riassunto (0.7.67): un testo di prova nella lingua delle istruzioni, con quello che trova nei dati */
   async function iaFinta(m) {
     const D = m.service_data || {}, msg = String(D.instructions || D.text || ""), it = /Scrivi in italiano/.test(msg) || !/Write in English/.test(msg);
-    (window.mockIA = window.mockIA || []).push({ servizio: m.domain + "." + m.service, dati: JSON.parse(JSON.stringify(D)) }); console.log("IA", m.domain + "." + m.service, msg.length + " caratteri");
+    (window.mockIA = window.mockIA || []).push({ servizio: m.domain + "." + m.service, dati: JSON.parse(JSON.stringify(D)) }); console.log("IA", m.domain + "." + m.service, msg.length + " caratteri", D.attachments ? "allegati: " + D.attachments.map(a => a.media_content_id).join(", ") : "");
     await new Promise(r => setTimeout(r, +(localStorage.getItem("mockIARitardo") || 900)));
     const err = localStorage.getItem("mockIAErr");
+    /* «✨ Cosa vede?» (0.8.2): con l'immagine di una telecamera allegata risponde con una descrizione inventata (con **grassetto**, che la plancia toglie) */
+    const cam = (D.attachments || []).map(a => String(a.media_content_id || "")).find(x => x.startsWith("media-source://camera/"));
+    if (cam && m.domain === "ai_task" && !err) {
+      if (!(+ENT[D.entity_id]?.a.supported_features & 2)) throw { code: "home_assistant_error", message: "AI Task entity does not support attachments" };
+      const c = cam.split("/").pop(), cancello = /cancello|garage/.test(c);
+      return { response: { conversation_id: "ia" + Date.now(), data: !/in English/.test(msg)
+        ? (cancello ? "Si vede il vialetto davanti al cancello, chiuso, con la luce notturna accesa. **Nessuna persona** né veicolo in movimento; c'è un pacco appoggiato vicino al pilastro di sinistra." : "Si vede la zona davanti alla porta, ben illuminata. Non ci sono persone né animali; la porta sembra chiusa e non noto niente di insolito.")
+        : (cancello ? "The driveway in front of the gate is visible, the gate is closed and the night light is on. **No people** or moving vehicles; there's a parcel left next to the left pillar." : "The area in front of the door is visible and well lit. No people or animals; the door looks closed and nothing unusual.") } };
+    }
     if (err === "chiave") throw { code: "home_assistant_error", message: "Error generating content: 400 API key expired. Please renew the API key." };
     if (err === "limite") throw { code: "home_assistant_error", message: "Error generating content: 429 RESOURCE_EXHAUSTED. You exceeded your current quota." };
     const r = (re, a, b) => re.test(msg) ? a : b;
@@ -1320,7 +1457,7 @@ export function casaFinta(O = {}) {
           return mockCopie(m);
         case "config/entity_registry/list_for_display": return REG;
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return [...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return [{ id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -1329,26 +1466,36 @@ export function casaFinta(O = {}) {
           { id: "dev_vm", name: "VM media", manufacturer: "Proxmox VE", model: "QEMU" }, { id: "dev_sysmon", name: "System Monitor" }, { id: "dev_prn", name: "Stampante ufficio", manufacturer: "Demo", model: "InkJet demo" }, { id: "dev_ups", name: "UPS studio", manufacturer: "Demo", model: "UPS 1000" },
           { id: "dev_purif", name: "Purificatore soggiorno", manufacturer: "Demo", model: "Air purifier demo" }, { id: "dev_deum", name: "Deumidificatore portatile", manufacturer: "Demo", model: "Dehumidifier demo" },
           ...["soggiorno", "cucina", "corridoio", "lavanderia"].map(k => ({ id: "dev_aria_" + k, name: "Sensore aria " + k, manufacturer: "Demo", model: "Air monitor demo" })),
-          ...[...new Set(Object.values(STAZ_IDS).map(z => z.mod || "1"))].map(m => ({ id: "dev_staz_" + m, name: SZ[1] + (m === "1" ? "" : " " + m), manufacturer: SZ[0], model: SZ[1] })), ...(CASA_CNT ? [{ id: "dev_shelly_em", name: "Shelly EM", manufacturer: "Shelly", model: "Shelly EM" }] : []),
+          ...[...new Set(Object.values(STAZ_IDS).map(z => z.mod || "1"))].map(m => ({ id: "dev_staz_" + m, name: SZ[1] + (m === "1" ? "" : " " + m), manufacturer: SZ[0], model: SZ[1] })), ...(FU_IDS._oggi != null ? [{ id: "dev_staz_wh57", name: "WH57", manufacturer: "ecowitt", model: "WH57" }] : []), ...(CASA_CNT ? [{ id: "dev_shelly_em", name: "Shelly EM", manufacturer: "Shelly", model: "Shelly EM" }] : []), ...(CASA_SHP ? [{ id: "dev_shp_3em", name: "Shelly Pro 3EM", manufacturer: "Shelly", model: "Shelly Pro 3EM" },
+            ...["lavatrice", "lavastoviglie", "frigorifero", "forno"].map(k => ({ id: "dev_shp_" + k, name: "Presa " + k, manufacturer: "Shelly", model: "Shelly Plus Plug S" }))] : []),
           { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }];
         /* mockNoAree: Home Assistant appena installato, senza aree (la Home propone la casa di esempio) */
         case "config/area_registry/list": if (localStorage.getItem("mockNoAree")) return []; { const P = localStorage.getItem("mockPiani"), F = { soggiorno: "terra", cucina: "terra", esterno: "terra", corridoio: "primo", lavanderia: "primo" };
           return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" }].map(a => P ? { ...a, floor_id: F[a.area_id] } : a); }
         /* mockPiani: due piani (prova delle stanze divise per piano) */
         case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }] : [];
-        case "recorder/statistic_during_period": if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
+        case "recorder/statistic_during_period": if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
+          if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
         case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }) } }),
           ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
-        case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" ? [] : TIPO_CASA === "contatore-w" ? [{ type: "grid", flow_from: [{ stat_energy_from: CNT_ID, number_energy_price: 0.28 }], flow_to: [] }]
+        case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
+            ? [{ type: "grid", flow_from: ["sensor.shelly_pro_3em_energia_oggi", ...(localStorage.getItem("mockShellyPrefs") === "oggi" ? [] : ["sensor.shelly_pro_3em_energia_mese"])].map(x => ({ stat_energy_from: x, number_energy_price: 0.28 })), flow_to: [] }] : TIPO_CASA === "contatore-w" ? [{ type: "grid", flow_from: [{ stat_energy_from: CNT_ID, number_energy_price: 0.28 }], flow_to: [] }]
             : [{ type: "grid", stat_energy_from: "sensor.imp", stat_energy_to: "sensor.exp", number_energy_price: 0.35, number_energy_price_export: 0.044 }, { type: "solar", stat_energy_from: "sensor.prod" }]),
           ...(localStorage.getItem("mockNoGas") ? [] : [{ type: "gas", stat_energy_from: "sensor.contatore_gas", ...(localStorage.getItem("mockGasNoPrezzo") ? {} : { number_energy_price: 1.05 }) }]),
           ...(localStorage.getItem("mockNoAcqua") || localStorage.getItem("mockAcquaNoPrefs") ? [] : [{ type: "water", stat_energy_from: "sensor.contatore_acqua", number_energy_price: 2.1 }])], device_consumption: [] };
         case "recorder/statistics_during_period": { const out = {}; const st = new Date(m.start_time).getTime(), step = m.period === "hour" ? 3600e3 : m.period === "month" ? 30*864e5 : 864e5;
           for (const id of m.statistic_ids) { out[id] = [];
             /* contatore (0.7.66): kWh per ora, giorno e mese (solo le ore già finite, come Home Assistant); ogni 5 minuti un dodicesimo dell'ora */
+            /* Shelly Pro 3EM e prese (0.8.2, #3): sensori «che si azzerano» */
+            if (SHP_IDS[id]) { const n = Date.now(), fine = m.period === "5minute" ? Math.floor(n / 3e5) * 3e5 : ora0(n);
+              if (m.period === "5minute" || m.period === "hour") { const p = m.period === "hour" ? 3600e3 : 3e5; for (let x = Math.max(Math.floor(st / p) * p, CNT_DA); x + p <= fine; x += p) out[id].push(shpStat(id, x, x + p)); continue; }
+              const d = new Date(st); d.setHours(0, 0, 0, 0); if (m.period === "month") d.setDate(1);
+              while (d.getTime() < n) { const a = d.getTime(), b = new Date(d); if (m.period === "month") b.setMonth(b.getMonth() + 1); else if (m.period === "week") b.setDate(b.getDate() + 7); else b.setDate(b.getDate() + 1);
+                const e = Math.min(b.getTime(), fine); if (a >= CNT_DA && e > a) out[id].push(shpStat(id, a, e)); d.setTime(b.getTime()); }
+              continue; }
             if (id === CNT_ID) { const n = Date.now(), fine = m.period === "5minute" ? Math.floor(n / 3e5) * 3e5 : ora0(n);
               if (m.period === "5minute") { for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= fine; x += 3e5) { const v = kwhOra(ora0(x)); if (v != null) out[id].push({ start: x, change: +(v / 12).toFixed(4) }); } continue; }
               if (m.period === "hour") { for (let x = ora0(st); x < fine; x += 3600e3) { const v = kwhOra(x); if (v != null) out[id].push({ start: x, change: v }); } continue; }
@@ -1365,6 +1512,10 @@ export function casaFinta(O = {}) {
                 out[id].push({ start: x, mean: +(L.reduce((a, v) => a + v, 0) / L.length).toFixed(2), min: +Math.min(...L).toFixed(2), max: +Math.max(...L).toFixed(2), ...(cr != null ? { change: cr, state: L[L.length - 1] } : {}) }); }
               continue; }
             /* potenze ogni 5 minuti (0.7.52, salvaschermo «Consumi della casa»): sole a campana, casa con i picchi, batteria e rete di conseguenza */
+            /* sanificazione (0.8.2): max, media e minimo ogni 5 minuti dai cicli di ELETTRO_P */
+            if (m.period === "5minute" && ELETTRO_P(id) && ENT[id]) { const P = ELETTRO_P(id), val = x => (P.filter(p => p.t <= x).pop() || P[0]).w;
+              for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= Date.now(); x += 3e5) { const V = [val(x), ...P.filter(p => p.t > x && p.t < x + 3e5).map(p => p.w)];
+                out[id].push({ start: x, max: Math.max(...V), min: Math.min(...V), mean: V.reduce((u, v) => u + v) / V.length }); } continue; }
             if (m.period === "5minute") { const kw = ENT[id]?.a?.unit_of_measurement === "kW" ? 1000 : 1, q = { inverter_pv1_power: .43, inverter_pv2_power: .34, inverter_pv3_power: .23 }[id.split(".")[1]];
               for (let x = Math.floor(st / 3e5) * 3e5, i = 0; x < Date.now(); x += 3e5, i++) { const h = new Date(x).getHours() + new Date(x).getMinutes() / 60;
                 const sol = Math.max(0, Math.sin((h - 7) / 11 * Math.PI)) * 5200, casa = 380 + 260 * Math.sin(i / 5) ** 2 + (h > 12 && h < 13.5 ? 1900 : 0) + (h > 19 && h < 21 ? 1400 : 0) + (i % 17 === 3 ? 1200 : 0);
@@ -1386,6 +1537,15 @@ export function casaFinta(O = {}) {
           /* stazione meteo (0.7.66): un valore ogni 10 minuti negli ultimi 7 giorni */
           for (const id of m.entity_ids || []) { const z = STAZ_IDS[id]; if (!z) continue; const n = Date.now(), da = Math.max(t0 * 1000, n - 7 * 864e5);
             out[id] = []; for (let x = Math.ceil(da / 6e5) * 6e5; x <= n; x += 6e5) out[id].push({ s: String(+valStaz(z.dc, z.n, x).toFixed(1)), lu: x / 1000 }); }
+          /* stufa a pellet e sanificazione (0.8.2): la potenza della stufa nelle ultime 3 ore (STUFA_W: [minuti fa, W]) e i cicli di lavatrice e lavastoviglie (ELETTRO_P) */
+          for (const id of m.entity_ids || []) {
+            const fine = m.end_time ? new Date(m.end_time).getTime() : Date.now(), da = t0 * 1000;
+            if (id === "sensor.stufa_pellet_potenza" && ENT[id]) { const P = STUFA_W.map(([mi, w]) => ({ t: Date.now() - mi * 60e3, w })), prima = P.filter(x => x.t <= da).pop();
+              out[id] = [...(prima ? [{ s: String(prima.w), lu: da / 1000 }] : []), ...P.filter(x => x.t > da && x.t <= fine).map(x => ({ s: String(x.w), lu: x.t / 1000 }))]; continue; }
+            const Q = ELETTRO_P(id); if (!Q || !ENT[id]) continue;
+            const prima = Q.filter(x => x.t <= da).pop();
+            out[id] = [...(prima ? [{ s: String(prima.w), lu: da / 1000 }] : []), ...Q.filter(x => x.t > da && x.t <= fine).map(x => ({ s: String(x.w), lu: x.t / 1000 }))];
+          }
           for (const id of m.entity_ids || []) { const q = ARIA_STORIA[id], e = ENT[id]; if (!q || !e) continue; const da = Date.now() / 1000 - q[1] * 60;
             out[id] = da > t0 ? [{ s: String(q[0]), lu: t0 }, { s: e.s, lu: da }] : [{ s: e.s, lu: t0 }]; }
           return out; }
@@ -1456,6 +1616,9 @@ export function casaFinta(O = {}) {
             if (nuovo === "returning") MOV[id] = setTimeout(() => { e.s = "docked"; e.a = { ...e.a, status: "charging", charging: true }; manda(); }, 9000); }
           /* tapparelle (0.7.42): si muovono davvero, un 5% ogni 350 ms (quelle senza posizione in 3 secondi) */
           if (m.domain === "cover") mockCover(m);
+          /* sirene (0.8.2): accese e spente davvero */
+          if (m.domain === "siren" && ["turn_on", "turn_off", "toggle"].includes(m.service)) for (const id of [].concat(m.target?.entity_id || [])) { const e = ENT[id]; if (!e) continue;
+            e.s = m.service === "toggle" ? (e.s === "on" ? "off" : "on") : m.service === "turn_on" ? "on" : "off"; setTimeout(() => window.mockStati?.({ c: { [id]: { "+": { s: e.s } } } }), 80); }
           /* automazioni (0.7.64): accese, spente, eseguite */
           if (m.domain === "automation") for (const id of [].concat(m.target?.entity_id || m.service_data?.entity_id || [])) { const e = ENT[id]; if (!e) continue;
             if (m.service === "trigger") e.a = { ...e.a, last_triggered: new Date().toISOString() }; else e.s = m.service === "toggle" ? (e.s === "on" ? "off" : "on") : m.service === "turn_on" ? "on" : "off";

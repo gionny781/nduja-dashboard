@@ -5,9 +5,11 @@ import { item, addBtn } from "../edit.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
 import { registra, quadrante, em, fraPoco } from "../oggetti.js";
 import { vistaClima, momentoClima } from "../climadisegni.js";
+import { stufe } from "../stufa.js";
 
 /* l'ordine si sceglie trascinando in ✏️ Modifica (LAYOUT.ordine.clima e .ventilatori); i nuovi vanno in fondo */
-const climi = () => ordina(ents("climate"), "clima");
+/* le stufe a pellet WiFi hanno la loro scheda «Stufa» (stufa.js): qui non le ripeto */
+const climi = () => { const ST = VISTE.stufeClima?.() || new Set(); return ordina(ents("climate").filter(id => !ST.has(id)), "clima"); };
 const ventole = () => { const AR = VISTE.ariaDisp?.() || new Set(); return ordina([...ents("fan"), ...ents("humidifier")].filter(id => !AR.has(id)), "ventilatori"); };
 TRASCINA.clima = { nome: nm, salva: ({ ids }) => salvaOrdine("clima", climi(), ids) };
 TRASCINA.ventilatori = { nome: nm, salva: ({ ids }) => salvaOrdine("ventilatori", ventole(), ids) };
@@ -21,8 +23,9 @@ function pagina() {
   const TT = stanze.filter(r => r.T != null), tmin = Math.min(...TT.map(r => r.T)), tmax = Math.max(...TT.map(r => r.T));
   const adm = isAdmin();
   return `<div class="g g3">
+    ${VISTE.stufeCards?.() || ""}
     ${zone.map(a => card(esc(a === "_" ? t("Senza stanza", "No room") : AREAS[a]?.name || a), `<div class="stack"${tr("clima")}>${C.filter(id => (areaOf(id) || "_") === a).map(id => item(id, climateCard(id))).join("")}${addBtn(["climate"], { area: a === "_" ? "" : a })}</div>`, { right: UI.edit && a !== "_" ? `<button class="btn sm" data-act="rmEdit" data-id="${a}">✏️ ${t("Stanza", "Room")}</button>` : "" })).join("")}
-    ${!C.length ? card("🌡️ " + t("Clima", "Climate"), (UI.edit ? "" : empty(t("Nessun climatizzatore: premi ✏️ Modifica in alto per aggiungerne uno.", "No climate devices: press ✏️ Edit at the top to add one."))) + addBtn(["climate"], { big: true }) + (UI.edit && caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥 ${t("Non trovo la caldaia: aggiungila a mano", "I can't find the boiler: add it by hand")}</button>` : "")) : UI.edit ? `<section class="card">${addBtn(["climate"], { big: true, label: t("Aggiungi climatizzatore", "Add climate device") })}<p class="small muted" style="margin-top:10px;line-height:1.45">${t("✏️ su un climatizzatore: nome, stanza e 🎞️ aspetto (animazioni della plancia, le tue immagini o GIF, oppure l'icona).", "✏️ on a climate device: name, room and 🎞️ look (dashboard animations, your images or GIFs, or the icon).")}</p>${caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥 ${t("Non trovo la caldaia: aggiungila a mano", "I can't find the boiler: add it by hand")}</button>` : ""}</section>` : ""}
+    ${!C.length && !stufe().length ? card("🌡️ " + t("Clima", "Climate"), (UI.edit ? "" : empty(t("Nessun climatizzatore: premi ✏️ Modifica in alto per aggiungerne uno.", "No climate devices: press ✏️ Edit at the top to add one."))) + addBtn(["climate"], { big: true }) + (UI.edit && caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥 ${t("Non trovo la caldaia: aggiungila a mano", "I can't find the boiler: add it by hand")}</button>` : "")) : UI.edit ? `<section class="card">${addBtn(["climate"], { big: true, label: t("Aggiungi climatizzatore", "Add climate device") })}<p class="small muted" style="margin-top:10px;line-height:1.45">${t("✏️ su un climatizzatore: nome, stanza e 🎞️ aspetto (animazioni della plancia, le tue immagini o GIF, oppure l'icona).", "✏️ on a climate device: name, room and 🎞️ look (dashboard animations, your images or GIFs, or the icon).")}</p>${caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥 ${t("Non trovo la caldaia: aggiungila a mano", "I can't find the boiler: add it by hand")}</button>` : ""}</section>` : ""}
     ${stanze.length ? card("🌡️ " + t("Temperature in casa", "Indoor temperatures"), `<div class="stack">${stanze.map(r => {
       const w = r.T == null || tmax === tmin ? 0 : (r.T - tmin) / (tmax - tmin);
       return `<${adm ? `button data-act="rmEdit" data-id="${r.a}"` : "div"} class="row between tr1 ${adm ? "tap1" : ""}"><span>${esc(AREAS[r.a].name)}${UI.edit ? " ✏️" : ""}</span><span class="bar1"><i style="width:${(15 + w * 85).toFixed(0)}%;background:${w > .66 ? "var(--orange)" : w < .33 ? "var(--teal)" : "var(--green)"}"></i></span>
@@ -123,4 +126,4 @@ const RICHIEDE = {
   serve: t("Un termostato o un climatizzatore in Home Assistant, oppure un sensore di temperatura.", "A thermostat or air conditioner in Home Assistant, or a temperature sensor."),
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca la marca o il sistema del dispositivo e segui i passi.", "Settings → Devices & services → ＋ Add integration: search for the device's brand or system and follow the steps."), t("Ventilatori e umidificatori: Clima → ✏️ Modifica → ＋.", "Fans and humidifiers: Climate → ✏️ Edit → ＋.")],
   link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]] };
-page("clima", { richiede: RICHIEDE, title: t("Clima", "Climate"), short: t("Clima", "Climate"), icon: "🌡️", order: 20, editable: true, show: () => isAdmin() || ents("climate").length > 0 || ents("sensor", id => S[id].attributes.device_class === "temperature").length > 0, badge: () => attivi() > 0, render: pagina });
+page("clima", { richiede: RICHIEDE, title: t("Clima", "Climate"), short: t("Clima", "Climate"), icon: "🌡️", order: 20, editable: true, show: () => isAdmin() || ents("climate").length > 0 || stufe().length > 0 || ents("sensor", id => S[id].attributes.device_class === "temperature").length > 0, badge: () => attivi() > 0, render: pagina });

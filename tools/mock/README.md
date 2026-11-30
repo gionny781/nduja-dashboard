@@ -357,3 +357,44 @@ python3 tools/mock/riassunto_jinja.py            # disegna i modelli dell'automa
 /tmp/hav/bin/python tools/mock/riassunto_ha.py -v   # con il Home Assistant vero (python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant): servizio, sensore, automazione
 LS='{"mockIAErr":"chiave"}' node tools/mock/shot.mjs home 1280 900 errore.png '[data-act="rsAgg"]'
 ```
+
+**Persone (0.8.2, #4)**: con `mockPersone` in `LS` ci sono tre persone in più, senza utente (`user_id`): **Giulia** fuori, col telefono che ha il GPS solo nell'attributo `gps` e due sensori «battery» sullo stesso dispositivo (la salute al 96% prima del livello vero, 41%; lo stato è «discharging»: niente ⚡); **Luca** fuori con un solo tracker del router (la scheda dice «distanza non disponibile»); **Sara** a casa per il router mentre il GPS, aggiornato dopo, la dà a circa 12 km (sotto «A casa» compare «📡 il GPS dice 12 km da casa»).
+In modalità manuale le persone compaiono sempre, salvo quelle in `exclude`: in ✏️ Modifica la scheda Persone ha «Persone nascoste · Mostra».
+```bash
+LS='{"mockPersone":"1"}' node tools/mock/shot.mjs home 1280 1500 persone.png
+LAYOUT='{"configured":true,"mode":"manual","include":[],"exclude":["person.marco"]}' LS='{"mockPersone":"1"}' node tools/mock/shot.mjs home 1280 1700 nascoste.png '[data-act="edToggle"]'
+**Energia con i kWh «di oggi» e «del mese» (0.8.2, #3)**: `mockCasa` = `shelly-pro` è una casa senza fotovoltaico e senza contatore che cresce sempre: uno Shelly Pro 3EM generale (`sensor.shelly_pro_3em_energia_oggi`, si azzera a mezzanotte, `state_class: total` senza `last_reset`; `sensor.shelly_pro_3em_energia_mese`, si azzera il 1°, `total_increasing`; `sensor.shelly_pro_3em_potenza`)
+e quattro prese con misuratore (`sensor.presa_<lavatrice|lavastoviglie|frigorifero|forno>_energia_oggi|_energia_mese|_potenza`, un dispositivo ciascuna), con 14 mesi di statistiche coerenti (come le fa Home Assistant: `state` = ultimo valore del periodo; con `total` senza `last_reset` l'azzeramento conta come consumo negativo).
+La configurazione Energia ha i due sensori della casa in «consumo dalla rete» (prima della 0.8.2 Oggi e Mese venivano quasi doppi); `mockShellyPrefs` = `no` la toglie (si prova il riconoscimento da solo), `oggi` lascia solo quello di oggi; `mockShellyAnno` aggiunge `sensor.shelly_pro_3em_energia_anno` (`total` con `last_reset` al 1° gennaio).
+Le scelte nuove stanno in `energy` dentro `mockLayout`: `kwhOggi`, `kwhMese`, `kwhAnno` (elenco di entità oppure `"none"`) ed `elettro` (sensori degli elettrodomestici).
+```bash
+ORA="2026-11-28T19:40" LS='{"mockCasa":"shelly-pro"}' node tools/mock/shot.mjs energia 1280 2600 shelly.png
+LS='{"mockCasa":"shelly-pro","mockShellyPrefs":"no","mockLayout":"{\"configured\":true,\"mode\":\"auto\",\"energy\":{\"kwhOggi\":\"none\"}}"}' node tools/mock/shot.mjs energia 390 1400 tel.png '[data-act="enSensors"] >> nth=0'
+**Raccolta e promemoria** (0.8.2, #5): `mockPromemoria` = nome di un Calendario locale di promemoria (`calendar.promemoria`, `local_calendar`; `"1"` = «Promemoria») con «Ritirare il pacco in posta», «Restituire il trapano a Paolo», «Chiamare il dentista» e «Compleanno di Fabio»: anche con un nome come «Raccolta» NON deve diventare la raccolta (niente «♻️ Stasera esponi 🗑️ Indifferenziato»), i suoi eventi restano nell'Agenda.
+`mockRaccoltaMista` aggiunge al calendario della raccolta «Carta» domani e «Riunione di condominio»: la riunione resta nell'Agenda, la Carta va nella raccolta. La fonte della raccolta sta in `waste` dentro `mockLayout`: senza = ✨ automatico, `{"off":true}` = nessuna raccolta, `{"sensors":[…],"calendars":[…],"when":{…}}` = scelta a mano.
+```bash
+LS='{"mockPromemoria":"Raccolta","mockVia":"raccolta_differenziata"}' node tools/mock/shot.mjs impostazioni 390 844 tel.png '[data-act="rfEdit"]|[data-act="rfModo"][data-v="mano"]'
+LS='{"mockRaccoltaMista":"1","mockVia":"^sensor\\.raccolta"}' node tools/mock/shot.mjs calendario 1280 1000 agenda.png '[data-act="calEdit"]'
+**Telecamere: comandi e «✨ Cosa vede?»** (0.8.2, #1): `camera.arlo_cancello` è una Arlo finta (`platform: aarlo`, dispositivo `dev_arlo`, in Esterno) con sullo stesso dispositivo la luce notturna accesa (`light.arlo_cancello_luce_notturna`), il faretto, la sirena (`siren.arlo_cancello_sirena`, i comandi `siren.*` la accendono e spengono davvero), la privacy, il rilevamento del movimento e il riavvio (questi due «di configurazione»: spenti di partenza) e la pila («diagnostica»: mai tra i comandi).
+`ai_task.gemini_finto` ora accetta gli allegati (`supported_features: 3`); con un'immagine `media-source://camera/…` allegata risponde con una descrizione inventata. `mockIANoAllegati` = l'IA non accetta immagini (il pulsante non c'è); valgono anche `mockNoAI`, `mockNoAiTask`, `mockIAErr`, `mockIARitardo`. Le scelte stanno in `telecamere` dentro `mockLayout`: `voci.<telecamera>.cmd` (`{ entity_id: true|false }`, solo le differenze dall'automatico), `ia`, `noIA`.
+```bash
+node tools/mock/telecamere.mjs /tmp/schermate     # icone, sirena col secondo tocco, Cosa vede?, errori, senza IA, ✏️, telefono
+LS='{"mockIARitardo":"4000"}' node tools/mock/shot.mjs telecamere 1280 1100 vede.png '[data-act="camLive"][data-id="camera.arlo_cancello"]|[data-act="camVede"]'
+**Fulmini** (0.8.2, #2): con `mockCasa` = `stazione` (Ecowitt) c'è anche un WH57 con i nomi dell'integrazione ecowitt — `sensor.gw2000a_lightning_strikes` (fulmini di oggi, `total_increasing`),
+`sensor.gw2000a_lightning_strike_distance` (km) e `sensor.gw2000a_last_lightning_strike` (timestamp) — più `sensor.fulmini_totali`, un totale fatto a mano. `recorder/statistic_during_period` di questi
+sensori dà i fulmini di oggi. `mockFulmini` = `lontano` (predefinito: 3 oggi, ultimo 12 minuti fa a 32 km, niente avviso), `vicino` (14 oggi, 6 minuti fa a 8 km: avviso «⚡ Fulmini a 8 km» in Home)
+o `no` (niente sensore dei fulmini). Soglia, minuti e avviso spento stanno in `meteo.fulmini` (`km`, `min`, `avviso: false`) dentro `mockLayout`; i sensori scelti a mano in `meteo.sensori` (`fOggi`, `fTot`, `fDist`, `fUlt`).
+Blitzortung si prova con `mockEnt` (`sensor.blitzortung_lightning_distance`, `_counter`, `_azimuth`: la direzione compare nella tessera).
+```bash
+LS='{"mockCasa":"stazione","mockFulmini":"vicino"}' node tools/mock/shot.mjs meteo 1280 1500 fulmini.png
+LS='{"mockCasa":"stazione","mockFulmini":"vicino"}' node tools/mock/shot.mjs meteo 390 844 cfg.png '[data-act="mtCfg"]'
+**Stufa a pellet e sanificazione** (0.8.2, #6), dati inventati: `switch.stufa_pellet` con `sensor.stufa_pellet_potenza` (presa Shelly in Soggiorno) e `sensor.livello_pellet` (Tasmota, 62%);
+`mockStufa` = `spenta` | `accensione` | `funzione` (predefinito) | `spegnimento` sceglie la potenza di adesso e le ultime 3 ore della cronologia (`STUFA_W`), da cui la plancia ricava la fase.
+`climate.stufa_taverna` è una stufa WiFi («Agua IOT», `aguaiot`) con `sensor.stufa_taverna_stato` («Work») e il pellet in kg sullo stesso dispositivo. Le stufe scelte a mano stanno in `stufe` dentro `mockLayout`.
+La lavatrice e la lavastoviglie hanno cicli nella cronologia e nelle statistiche ogni 5 minuti della potenza (`ELETTRO_P`: uno ogni 31 ore e uno ogni 24 ore, più quello in corso);
+il conteggio della sanificazione sta nella sezione `elettro` di `mockCasa` (`sanif.<id>` = `{ da, cicli, fino }`, date in ms). Le prove: `prova_stufa.mjs` (fasi, macchina a stati, presa, pellet in % e cm, cicli contati, Fatto e Annulla).
+```bash
+LS='{"mockStufa":"accensione"}' node tools/mock/shot.mjs clima 1280 1100 stufa.png
+LS='{"mockEnt":"{\"sensor.livello_pellet\":[\"12\",{\"unit_of_measurement\":\"%\"}]}"}' node tools/mock/shot.mjs home 1280 1500 pellet.png
+node tools/mock/prova_stufa.mjs
+```

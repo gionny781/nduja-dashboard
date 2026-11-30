@@ -1,15 +1,57 @@
 /* Eventi dei calendari di Home Assistant (calendar.get_events), con cache di 5 minuti. */
-import { S, LAYOUT, t, LOC, ents, nm, cached, svcResp } from "./core.js";
+import { S, REG, LAYOUT, t, LOC, ents, nm, cached, svcResp } from "./core.js";
 
-export const RIFIUTI = /raccolta|rifiut|differenziat|spazzatura|waste|garbage|trash|recycl|abfall|m[üu]ll/i;
+/* ---------- raccolta differenziata: cosa è davvero un rifiuto (0.8.2, #5) ----------
+   Un calendario o un sensore è della raccolta solo se ha un nome da rifiuti (o viene da un'integrazione dei rifiuti)
+   E i suoi eventi sono davvero tipi di rifiuto: un «Promemoria» o una «Raccolta promemoria» con «Ritirare il pacco» non lo è. */
+export const RIFIUTI = /raccolta|rifiut|differenziat|spazzatur|immondizi|nettezza|ecocalend|junk|waste|garbage|trash|recycl|abfall|m[üu]ll|afval|poubelle|\bbins?\b/i;
+/** integrazioni fatte apposta per la raccolta: le loro entità sono della raccolta anche senza un nome da rifiuti */
+export const PIATT_RIFIUTI = ["waste_collection_schedule", "garbage_collection", "afvalwijzer", "afvalbeheer", "recycle_app", "rova", "ximmio", "hacs_waste_collection", "aw_bins", "wastecollection"];
+/** tipi di rifiuto: parole → [colore, emoji, nome]. Con i confini di parola: «Restituire» non è «rest», «Fabio» non è «bio» */
+export const TIPI_RIFIUTO = [
+  [/plastic|imballagg|plastik|multimateriale|\bpmd\b|gelbe?r?\s*(sack|tonne)/i, "#f5c518", "🧴", () => t("Plastica", "Plastic")],
+  [/\bcarta\b|cartone|cartoni|paper|cardboard|papier|altpapier/i, "#3d8bff", "📦", () => t("Carta", "Paper")],
+  [/vetro|\bglass\b|\bglas\b/i, "#2fbf71", "🍾", () => t("Vetro", "Glass")],
+  [/metall|lattin|alluminio|\bmetal\b|\bcans\b/i, "#9aa7b8", "🥫", () => t("Metalli", "Metal")],
+  [/\bumido\b|organic|organico|forsu|food\s*waste|\bbio\b|biom[üu]ll|bioabfall|compost/i, "#a0682e", "🍂", () => t("Umido", "Organic")],
+  [/\bverde\b|sfalci|potatur|garden\s*waste|green\s*waste|\byard\b/i, "#5cb85c", "🌿", () => t("Verde", "Garden")],
+  [/indifferenz|\bsecco\b|secco\s*residu|\bresidu[oi]\b|general\s*waste|restm[üu]ll|restabfall|landfill|non\s*riciclabil|immondizi|spazzatur|\bgarbage\b|\btrash\b/i, "#6b6f76", "🗑️", () => t("Indifferenziato", "General waste")],
+  [/pannolin|tessil|nappies|diaper|textile/i, "#c792ea", "👕", () => t("Tessili/pannolini", "Textiles")],
+  [/ingombrant|\braee\b|bulky|sperrm[üu]ll/i, "#e07a5f", "🛋️", () => t("Ingombranti", "Bulky waste")],
+];
+/** parole che dicono «rifiuti» anche senza il tipo («Sacco giallo», «Bidone blu», «Esporre i mastelli»): l'evento resta col suo titolo */
+const RIF_GENERICO = /\bsacc(o|hi|hetto)\b|bidon|mastell|cassonett|esporre|conferiment|raccolta|rifiut|ecocentro|isola ecologica|\bbins?\b|\btonne\b|collection|abfuhr/i;
+/** è il titolo di un ritiro? (un tipo di rifiuto o una parola da rifiuti) */
+export const eRifiuto = testo => { const s = String(testo || ""); return TIPI_RIFIUTO.some(([re]) => re.test(s)) || RIF_GENERICO.test(s); };
+/** il calendario ha un nome da rifiuti o viene da un'integrazione dei rifiuti (solo il primo controllo, senza guardare gli eventi) */
+export const calNomeRifiuti = id => PIATT_RIFIUTI.includes(REG[id]?.platform) || RIFIUTI.test(id + " " + nm(id)) && !/promemoria|reminder|erinnerung|rappel|to.?do|attivit/i.test(id + " " + nm(id));
+/** gli eventi dei prossimi 14 giorni dicono che è la raccolta? true / false, undefined mentre carica.
+   Senza eventi decide il nome; con eventi serve almeno un ritiro vero. */
+export function calEventiRifiuti(id) {
+  const E = eventi([id], 14); if (E === undefined) return undefined;
+  if (!E.length) return true;
+  return E.some(e => eRifiuto(e.summary));
+}
+/** calendario della raccolta trovato da solo: nome da rifiuti e (quando sono arrivati) eventi da rifiuti */
+export const calRaccoltaAuto = id => calNomeRifiuti(id) && calEventiRifiuti(id) !== false;
+/** solo raccolta: tutti i suoi eventi sono ritiri (allora l'agenda automatica lo lascia fuori; un calendario misto resta nell'agenda) */
+function soloRaccolta(id) {
+  if (!calNomeRifiuti(id)) return false;
+  const E = eventi([id], 14); if (E === undefined) return true;
+  return E.every(e => eRifiuto(e.summary));
+}
 export const COLORI = ["#ff8a3d", "#4fb3ff", "#7bd88f", "#c792ea", "#ffd166", "#ff6b9a", "#5ee0d0", "#b0b8c8"];
 
-/** calendari da mostrare: quelli scelti, altrimenti tutti tranne la raccolta differenziata */
+/** calendari da mostrare: quelli scelti, altrimenti tutti tranne quelli che sono solo raccolta differenziata
+    (anche quelli scelti a mano come fonte della raccolta in ♻️ ✏️) */
 export function calendari() {
   const tutti = ents("calendar");
   if (Array.isArray(LAYOUT.calendars)) return LAYOUT.calendars.filter(id => S[id]);
-  return tutti.filter(id => !RIFIUTI.test(id + " " + nm(id)));
+  const scelti = Array.isArray(LAYOUT.waste?.calendars) && !LAYOUT.waste.off ? LAYOUT.waste.calendars : null;
+  return tutti.filter(id => scelti ? !(scelti.includes(id) && soloRaccoltaEventi(id)) : !soloRaccolta(id));
 }
+/** per un calendario scelto a mano come raccolta: fuori dall'agenda solo se tutti i suoi eventi sono ritiri */
+function soloRaccoltaEventi(id) { const E = eventi([id], 14); return E === undefined || E.every(e => eRifiuto(e.summary)); }
 export const colore = id => LAYOUT.calColors?.[id] || COLORI[ents("calendar").indexOf(id) % COLORI.length] || COLORI[0];
 export const puoScrivere = id => ((S[id]?.attributes.supported_features || 0) & 1) === 1;
 

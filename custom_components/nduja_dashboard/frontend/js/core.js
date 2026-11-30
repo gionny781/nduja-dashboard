@@ -13,7 +13,7 @@ export const CHG = {};        // azioni su change (slider, select)
 export const UI = { page: null, sheet: null, user: null, opt: {}, version: "", edit: false, ss: false };
 /* scelte dell'utente, salvate in Home Assistant e uguali su tutti i dispositivi:
    { configured, mode:"auto"|"manual", include:[] (manuale), exclude:[] (automatica), hiddenAreas:[], areaOrder:[],
-     names:{id:nome}, rooms:{id:area}, sensors:{area:{temp,hum}}, weather, pages:{id:false}, customPages:[{id,title,icon,items}],
+     (le persone seguono sempre exclude, anche in manuale: 0.8.2), names:{id:nome}, rooms:{id:area}, sensors:{area:{temp,hum}}, weather, pages:{id:false}, customPages:[{id,title,icon,items}],
      seen:[entity_id già visti], seenCars:[dispositivi delle auto già viste] (novita.js) } */
 export const LAYOUT = {};
 /* ---------- velocità con tante entità (0.7.59) ----------
@@ -102,14 +102,18 @@ export const durata = sec => {
 export const hhmm = d => new Date(d).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
 export const domain = id => id.split(".")[0];
 /* in modalità manuale queste cose si vedono solo se l'utente le ha aggiunte */
-export const MANUAL = ["light", "climate", "switch", "cover", "fan", "media_player", "lock", "humidifier", "vacuum", "valve", "siren", "scene", "person", "camera", "alarm_control_panel", "remote"];
+/* le persone (person.*) non ci sono (0.8.2, #4): compaiono sempre, anche in modalità manuale, salvo quelle tolte apposta (LAYOUT.exclude) */
+export const MANUAL = ["light", "climate", "switch", "cover", "fan", "media_player", "lock", "humidifier", "vacuum", "valve", "siren", "scene", "camera", "alarm_control_panel", "remote"];
 /** entità nascoste finché l'utente non le aggiunge (doppioni delle telecamere, mappe dei robot…): funzioni registrate dalle pagine */
 export const DEFAULT_OFF = [];
 export const defaultOff = id => DEFAULT_OFF.some(f => { try { return f(id); } catch { return false; } }) && !(LAYOUT.show || []).includes(id);
 export const OPENING = ["door", "window", "opening", "garage_door"];
 export const manualKind = id => MANUAL.includes(id.split(".")[0]) || (id.startsWith("binary_sensor.") && OPENING.includes(S[id]?.attributes?.device_class));
 export const isManual = () => LAYOUT.mode === "manual";
-export const excluded = id => (isManual() ? manualKind(id) && !(LAYOUT.include || []).includes(id) : (LAYOUT.exclude || []).includes(id))
+/** le persone si tolgono solo apposta (✏️ → ✕, in tutte e due le modalità) e non spariscono con una stanza nascosta: una persona non è un dispositivo della stanza */
+export const isPerson = id => id.startsWith("person.");
+export const excluded = id => isPerson(id) ? (LAYOUT.exclude || []).includes(id)
+  : (isManual() ? manualKind(id) && !(LAYOUT.include || []).includes(id) : (LAYOUT.exclude || []).includes(id))
   || (!!areaOf(id) && (LAYOUT.hiddenAreas || []).includes(areaOf(id)));
 /** tutte le entità di un dominio che hanno senso in una plancia (senza filtri del wizard) */
 const BASE = {}, VIS = {}; let baseG = -1, visV = -1;

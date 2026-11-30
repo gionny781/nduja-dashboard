@@ -298,3 +298,5 @@ body.light .sc1dd i.on{background:#c77700!important}
 /* barra in basso (0.8.1): l'anteprima nelle Impostazioni */
 body.light .nb1vb{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.8))!important;border-color:rgba(0,0,0,.1)!important;box-shadow:0 4px 12px -6px rgba(31,45,80,.35)}
 body.light .nb1vh{background:rgba(0,0,0,.35)!important}
+/* ⚡ fulmini della stazione (0.8.2): giallo leggibile sul chiaro */
+body.light .mt1k.fu .ks b.fu{color:#a26b00}body.light .mt2fu .lp{fill:#e0a800}body.light .mt2fu .al{fill:rgba(224,168,0,.22)}body.light .mt1k.fu.on{border-color:rgba(200,150,0,.45);background:linear-gradient(135deg,rgba(255,214,10,.16),rgba(0,0,0,.02))}

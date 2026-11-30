@@ -93,6 +93,8 @@ body.light .grh1.on{fill:rgba(28,28,30,.07)!important}
 body.light .grv1{background:rgba(0,0,0,0.025)!important}
 body.light .cn1{border-bottom:1px solid rgba(0,0,0,0.035)!important}
 body.light .cn1 i{background:rgba(0,0,0,0.035)!important}
+body.light .en10r{border-bottom:1px solid rgba(0,0,0,0.035)!important}
+body.light .en10c i{background:rgba(0,0,0,0.035)!important}
 body.light body.navauto.navhide .navh1{background:rgba(0,0,0,0.090)!important}
 body.light .nb1v{background:linear-gradient(180deg,rgba(0,0,0,0.000),rgba(0,0,0,0.030))!important}
 body.light .nb1vt{background:rgba(0,0,0,0.065)!important}
@@ -100,6 +102,7 @@ body.light .ps2{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0
 body.light .av2{border:3px solid rgba(0,0,0,0.126)!important}
 body.light .ps2 small{color:var(--tx3,rgba(28,28,30,.45))!important}
 body.light .ad2{color:var(--tx3,rgba(28,28,30,.45))!important}
+body.light .ng2{color:var(--tx3,rgba(28,28,30,.45))!important}
 body.light .pb2{border:1px solid rgba(0,0,0,0.245)!important}
 body.light .rfr1{background:rgba(0,0,0,0.020)!important}
 body.light .ev1{background:rgba(0,0,0,0.025)!important}
@@ -110,6 +113,9 @@ body.light .hct1 button{background:rgba(0,0,0,0.050)!important}
 body.light button.tr1:hover{background:rgba(0,0,0,0.030)!important}
 body.light .vb1{background:rgba(0,0,0,0.035)!important}
 body.light .vr1 button{background:rgba(0,0,0,0.035)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .cmk2 button{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .cmk2 button i{background:rgba(0,0,0,0.040)!important}
+body.light .cv1{border:1px solid rgba(0,0,0,0.070)!important}
 body.light .cfl1{background:rgba(0,0,0,0.022)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .cgr1{background:rgba(0,0,0,0.022)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .kpv1{background:rgba(0,0,0,0.030)!important}
@@ -347,6 +353,9 @@ body.light .sc1cats button{background:rgba(0,0,0,0.030)!important;border:1px sol
 body.light .sc1cats button:hover{background:rgba(0,0,0,0.055)!important}
 body.light .mt2cf{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.042)!important}
 body.light .mt1k.pg.on{background:linear-gradient(135deg,rgba(100,210,255,.14),rgba(0,0,0,0.020))!important}
+body.light .mt1k.fu.on{background:linear-gradient(135deg,rgba(255,214,10,.13),rgba(0,0,0,0.020))!important}
+body.light .mt2fu .o{stroke:rgba(0,0,0,0.168)!important}
+body.light .mt2fu .o:last-of-type{fill:rgba(28,28,30,.04)!important}
 body.light .mt2gr{border-top:1px solid rgba(0,0,0,0.042)!important}
 body.light .mt1k{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0,0,0.042)!important}
 body.light .mt1bar{background:rgba(0,0,0,0.045)!important}
@@ -433,6 +442,11 @@ body.light .sg1l{background:rgba(0,0,0,0.025)!important}
 body.light .sg1l .bx::after{color:#1c1c1e!important}
 body.light .sg1v{background:rgba(0,0,0,0.030)!important}
 body.light .li.pl1.on{background:linear-gradient(135deg,rgba(255,214,10,.12),rgba(0,0,0,0.020))!important}
+body.light .st1g>*{background:rgba(0,0,0,0.030)!important}
+body.light .ap1san{background:rgba(0,0,0,0.030)!important}
+body.light .ap1san .bar1{background:rgba(0,0,0,0.050)!important}
+body.light .st1tk{fill:rgba(28,28,30,.06)!important;stroke:rgba(0,0,0,0.210)!important}
+body.light .st1tc{fill:rgba(28,28,30,.2)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -469,6 +483,10 @@ body.light .li.pl1.on{background:linear-gradient(135deg,rgba(255,214,10,.12),rgb
 :where(body.light) .en9b>b{color:#8321ff}
 :where(body.light) .ds2 .v2.in{color:#1a7631}
 :where(body.light) .hct1 b{color:#8f5700}
+:where(body.light) .cmk2 button.on small{color:#8f5700}
+:where(body.light) .cmk2 button.sir.on small{color:#ce0d00}
+:where(body.light) .cmk2 button.warn{color:#ce0d00}
+:where(body.light) .cv1t.err{color:#c71c00}
 :where(body.light) .ap1.on .aps1 b{color:#1a7631}
 :where(body.light) .ap1.done .aps1 b{color:#0064c4}
 :where(body.light) .mpd2 .dx{color:#cc0a00}
@@ -597,6 +615,7 @@ body.light .li.pl1.on{background:linear-gradient(135deg,rgba(255,214,10,.12),rgb
 :where(body.light) .mt2tr.giu{color:#8f5700}
 :where(body.light) .mt2tr.su{color:#1a7631}
 :where(body.light) .mt1k .si{color:#006b97}
+:where(body.light) .mt1k.fu .ks b.fu{color:#756200}
 :where(body.light) .mt1d.oggi .dn b{color:#0063c7}
 :where(body.light) .mt1d .dp{color:#006b97}
 :where(body.light) .mt1d .dp.hi{color:#006b97}
@@ -637,6 +656,13 @@ body.light .li.pl1.on{background:linear-gradient(135deg,rgba(255,214,10,.12),rgb
 :where(body.light) .ag1mci{color:#0064c4}
 :where(body.light) .vq1t[data-sure="1"]{color:#8f5700}
 :where(body.light) .lnk1{color:#8f5700}
+:where(body.light) .st1.k-funzione .st1f,:where(body.light) .st1.k-accensione .st1f{color:#8f5700}
+:where(body.light) .st1.k-spegnimento .st1f{color:#4b6883}
+:where(body.light) .st1.k-errore .st1f{color:#ce0b00}
+:where(body.light) .st1g .lo b{color:#ce0b00}
+:where(body.light) .st1p.lo em{color:#ce0b00}
+:where(body.light) .st1w{color:#ce0b00}
+:where(body.light) .ap1san.due b{color:#8f5700}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -937,4 +963,6 @@ body.light .sc1dd i.on{background:#c77700!important}
 /* barra in basso (0.8.1): l'anteprima nelle Impostazioni */
 body.light .nb1vb{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.8))!important;border-color:rgba(0,0,0,.1)!important;box-shadow:0 4px 12px -6px rgba(31,45,80,.35)}
 body.light .nb1vh{background:rgba(0,0,0,.35)!important}
+/* ⚡ fulmini della stazione (0.8.2): giallo leggibile sul chiaro */
+body.light .mt1k.fu .ks b.fu{color:#a26b00}body.light .mt2fu .lp{fill:#e0a800}body.light .mt2fu .al{fill:rgba(224,168,0,.22)}body.light .mt1k.fu.on{border-color:rgba(200,150,0,.45);background:linear-gradient(135deg,rgba(255,214,10,.16),rgba(0,0,0,.02))}
 

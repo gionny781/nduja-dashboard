@@ -4,7 +4,7 @@
    Le auto le gestisce la pagina Auto: qui dico solo che ne è arrivata una nuova.
    Serve anche a ＋ Aggiungi (edit.js) per la sezione «Suggeriti». */
 import { S, REG, AREAS, DEVICES, UI, ACT, LAYOUT, PAGES, HOOKS, DEFAULT_OFF, OPENING, t, LOC, esc, nm, ok, domain, deviceClass, areaOf, areasSorted,
-  VISTE, isAdmin, isTV, tvInMedia, isManual, saveLayout, toast, openSheet, closeSheet, render, go, pronto, tutteLeEntita, memoGen } from "./core.js";
+  VISTE, isAdmin, isTV, tvInMedia, isManual, manualKind, saveLayout, toast, openSheet, closeSheet, render, go, pronto, tutteLeEntita, memoGen } from "./core.js";
 import { manualeNovita } from "./manuale.js";
 
 /* tipi di dispositivi che la plancia ricorda */
@@ -80,7 +80,7 @@ const PAGINE = { light: ["luci"], climate: ["clima"], switch: ["dispositivi"], c
   media_player: ["musica"], vacuum: ["robot"], camera: ["telecamere"], binary_sensor: ["sicurezza"] };
 function dove(id) {
   const d = domain(id), a = areaOf(id);
-  if ((LAYOUT.hiddenAreas || []).includes(a)) return "🙈 " + t("in una stanza nascosta: non compare", "in a hidden room: not shown");
+  if (d !== "person" && (LAYOUT.hiddenAreas || []).includes(a)) return "🙈 " + t("in una stanza nascosta: non compare", "in a hidden room: not shown");
   if (d === "person") return "🏠 " + t("nella Home, tra le persone", "on Home, under People");
   if (d === "scene") return "🏠 " + t("nella Home, sotto il saluto", "on Home, under the greeting");
   const P = (d === "remote" || (d === "media_player" && isTV(id) && tvInMedia()) ? ["media"] : (VISTE.irrZone?.() || []).includes(id) ? ["irrigazione"] : (VISTE.tapTutte?.() || []).includes(id) ? ["tapparelle"] : VISTE.ariaDisp?.().has(id) ? ["aria"] : VISTE.acquaDisp?.().has(id) ? ["acqua"] : PAGINE[d] || []).filter(k => PAGES[k] && LAYOUT.pages?.[k] !== false);
@@ -106,19 +106,19 @@ function foglio() {
   const ord = [...areasSorted(true).filter(a => g[a]), ...(g._ ? ["_"] : [])];
   const riga = id => {
     const ic = ICONA[domain(id)] || "•";
-    if (man) { const on = inc.has(id);
+    if (man && manualKind(id)) { const on = inc.has(id);
       return `<button class="ck1 nv2 ${on ? "on" : ""}" data-act="nvInc" data-id="${id}"><span class="bx"></span><span class="nv2i">${ic}</span><span class="tx"><b>${esc(nm(id))}</b><small>${esc(id)}</small></span><span class="st">${esc(stato(id))}</span></button>`; }
     const tolto = exc.has(id);
     return `<div class="li nv3 ${tolto ? "dis" : ""}"><span class="ic">${ic}</span><div class="tx"><b>${esc(nm(id))}</b><span>${tolto ? "✕ " + t("tolto dalla plancia", "removed from the dashboard") : esc(dove(id))}</span></div>
       <button class="btn sm ${tolto ? "" : "bad"}" data-act="nvTogli" data-id="${id}">${tolto ? "↺ " + t("Rimetti", "Put back") : "✕ " + t("Togli", "Remove")}</button></div>`;
   };
-  const tutti = man && L.some(id => !inc.has(id));
+  const tutti = man && L.some(id => manualKind(id) && !inc.has(id));   // le persone seguono «Togli» anche in manuale (0.8.2)
   return `<div class="sh-head"><div><h3>✨ ${L.length ? quanti(L.length) : t("Novità in casa", "New in your home")}</h3><div class="small muted">${L.length ? (man
       ? t("Sono comparsi in Home Assistant. Spunta quelli che vuoi nella plancia: gli altri restano in ＋ Aggiungi di ogni pagina.", "They showed up in Home Assistant. Tick the ones you want on the dashboard: the others stay in ＋ Add on every page.")
       : t("Sono comparsi in Home Assistant e li ho già messi nella plancia. Togli quelli che non ti servono.", "They showed up in Home Assistant and I already put them on the dashboard. Remove the ones you don't need.")) : ""}</div></div><button class="x" data-act="sheetClose">×</button></div>
     ${NV.cars.length ? `<button class="li nv3" data-act="nvAuto"><span class="ic">🚗</span><div class="tx"><b>${esc(autoTesto())}</b><span>${esc(NV.cars.map(nomeAuto).filter(Boolean).join(", ") || t("Foto, batteria, ricarica e comandi", "Photo, battery, charging and controls"))}</span></div><span class="st">›</span></button>` : ""}
     ${tutti ? `<div class="row" style="margin:10px 0 2px"><button class="btn pri" data-act="nvAll">＋ ${t("Aggiungi tutti", "Add all")}</button></div>` : ""}
-    ${ord.map(a => `<div class="fl1">${esc(a === "_" ? t("Senza stanza", "No room") : AREAS[a].name)}</div><div class="${man ? "cks1" : "stack"}">${g[a].map(riga).join("")}</div>`).join("")}
+    ${ord.map(a => `<div class="fl1">${esc(a === "_" ? t("Senza stanza", "No room") : AREAS[a].name)}</div><div class="${man && g[a].some(manualKind) ? "cks1" : "stack"}">${g[a].map(riga).join("")}</div>`).join("")}
     <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn ${tutti ? "" : "pri"}" data-act="nvVisto">👍 ${t("Ho visto", "Got it")}</button></div>
     <p class="small muted" style="margin-top:10px">${t("«Ho visto» li toglie dagli avvisi. Puoi sempre aggiungere o togliere con ✏️ Modifica in ogni pagina.", "«Got it» clears them from the alerts. You can always add or remove with ✏️ Edit on every page.")}</p>`;
 }
@@ -151,7 +151,7 @@ const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ
 /** i più adatti tra i candidati del foglio ＋ Aggiungi: [{ id, why }] (al massimo 6)
     pagine normali: i dispositivi nuovi e quelli della stanza del pulsante; pagine create da te: quelli che c'entrano col nome */
 export function suggeriti(ids, { area = "", titolo = "" } = {}) {
-  const car = new Set(auto()), exc = new Set(isManual() ? [] : LAYOUT.exclude || []), nasc = new Set(LAYOUT.hiddenAreas || []);
+  const car = new Set(auto()), exc = new Set(isManual() ? (LAYOUT.exclude || []).filter(x => x.startsWith("person.")) : LAYOUT.exclude || []), nasc = new Set(LAYOUT.hiddenAreas || []);
   const parole = norm(titolo).split(/[^a-z0-9]+/).filter(w => w.length >= 4);
   const out = [];
   for (const id of ids) {
@@ -183,7 +183,7 @@ Object.assign(ACT, {
     l.include = [...inc]; segnaVisti(l, [id]); salva(l);
   },
   nvAll: () => {
-    const ids = NV.ids.filter(id => S[id]), l = copia();
+    const ids = NV.ids.filter(id => S[id] && manualKind(id)), l = copia();
     l.include = [...new Set([...(l.include || []), ...ids])]; ids.forEach(id => togliArea(l, id));
     segnaVisti(l, ids); closeSheet(); salva(l, "＋ " + t(`${ids.length} aggiunt${ids.length === 1 ? "o" : "i"} alla plancia`, `${ids.length} added to the dashboard`));
   },

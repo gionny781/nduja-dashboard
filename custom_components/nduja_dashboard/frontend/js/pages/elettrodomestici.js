@@ -5,7 +5,8 @@
    Aspetto per fermo, in funzione e finito: le animazioni della plancia (disegni.js), le tue immagini o GIF (/local/…) oppure l'icona.
    Lo stesso aspetto compare nella pagina, nella scheda della Home e nella mappa (nella stanza della presa o del sensore). */
 import { memoGen, memoVer, tutteLeEntita, S, REG, ACT, CHG, LAYOUT, UI, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, val, attr, allEnts, deviceClass, watts, W, fnum, ago, hhmm, card, empty, page, svc, toast,
-  openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet } from "../core.js";
+  openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet, ws } from "../core.js";
+import { casa, casaCambia } from "../casa.js";
 import { TRASCINA } from "../trascina.js";
 import { scegli, cambia, fileEsiste, indirizzoLocale } from "../edit.js";
 import { disegno, DISEGNI, riconosci } from "../disegni.js";
@@ -121,6 +122,89 @@ function quandoFinisce(a) {
   return t("mancano ", "") + (min >= 60 ? Math.floor(min / 60) + " h " + Math.round(min % 60) + " min" : Math.round(min) + " min") + t("", " left");
 }
 
+/* ---------- 🧼 sanificazione di lavatrice e lavastoviglie (0.8.2, #6) ----------
+   Ogni N lavaggi o ogni N giorni (regolabili in ✏️, 0 = non usare) gli Avvisi ricordano «fai un lavaggio di sanificazione»; «Fatto» azzera.
+   Il conteggio sta nei dati della casa (sezione «elettro»: uguale su tutti i dispositivi, lo aggiorna e lo azzera chiunque) e si fa dalla potenza
+   registrata da Home Assistant (statistiche ogni 5 minuti, altrimenti la cronologia), con le stesse soglie di «in funzione» e «ha finito»:
+   così contano anche i lavaggi fatti a plancia chiusa, purché qualcuno la apra almeno una volta ogni 10 giorni (quanto Home Assistant tiene
+   di solito quei dati). Senza un sensore di potenza contano solo i giorni.
+   dati.sanif[id elettrodomestico] = { da: ultima sanificazione (ms), cicli, fino: lavaggi contati fino a qui (ms), prima?: { da, cicli, fino } (per «Annulla») } */
+const SAN = "elettro", GIORNO = 864e5, MIN = 6e4;
+const sanOn = a => a.sanif?.on ?? ["lavatrice", "lavastoviglie"].includes(riconosci(a) || "");
+const sanCfg = a => ({ cicli: Math.max(0, Math.round(a.sanif?.cicli ?? 30)), giorni: Math.max(0, Math.round(a.sanif?.giorni ?? 30)) });
+const sanRec = a => { const c = casa(SAN); return c?.stato === "ok" ? c.dati?.sanif?.[a.id] || null : undefined; };
+/** a che punto è: { r, cicli, giorni, cfg, pct (0–1), tocca (va fatta) } oppure null (spenta o dati non ancora arrivati) */
+function sanStato(a) {
+  if (!sanOn(a)) return null;
+  const r = sanRec(a); if (r === undefined) return null;
+  const cfg = sanCfg(a), cicli = r?.cicli || 0, giorni = r ? Math.floor((Date.now() - r.da) / GIORNO) : 0;
+  const q = [cfg.cicli && a.power ? cicli / cfg.cicli : 0, cfg.giorni ? giorni / cfg.giorni : 0];
+  return { r, cicli, giorni, cfg, pct: Math.min(1, Math.max(...q)), tocca: !!r && ((cfg.cicli > 0 && !!a.power && cicli >= cfg.cicli) || (cfg.giorni > 0 && giorni >= cfg.giorni)) };
+}
+/** cicli finiti in una serie di campioni [{ t, hi, lo }] (hi: il valore più alto del tratto, lo: il più basso), con le soglie di avvisi.js
+    ({ on, off, min, ciclo }): { fini: [ms], inCorso: inizio del ciclo non ancora finito o 0 } */
+export function cicliFiniti(C, g, ora = Date.now()) {
+  let on = 0, low = 0; const fini = [];
+  for (let i = 0; i < C.length; i++) {
+    const { t: ti, hi, lo } = C[i], fine = i + 1 < C.length ? C[i + 1].t : ora;
+    if (hi > g.on) { if (!on) on = ti; low = lo < g.off ? ti + 1 : 0; }   // un tratto di 5 minuti che contiene già il calo
+    else if (on && lo < g.off) { if (!low) low = ti; }
+    if (on && low && fine - low >= g.min * MIN) { if (low - on >= g.ciclo * MIN) fini.push(low); on = 0; low = 0; }
+  }
+  return { fini, inCorso: on };
+}
+const inVolo = new Set(), ultimo = {};
+/** campioni della potenza da «da» a adesso: statistiche ogni 5 minuti (max e min), altrimenti la cronologia degli ultimi 2 giorni */
+async function campioni(id, da) {
+  const ora = Date.now();
+  try {
+    const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(da).toISOString(), end_time: new Date(ora).toISOString(), statistic_ids: [id], period: "5minute", types: ["max", "mean", "min"] });
+    const L = (r?.[id] || []).map(x => ({ t: typeof x.start === "number" ? x.start : Date.parse(x.start), hi: x.max ?? x.mean, lo: x.min ?? x.mean })).filter(x => x.hi != null && x.lo != null && !isNaN(x.t));
+    if (L.length) return L;
+  } catch {}
+  const h = await ws({ type: "history/history_during_period", start_time: new Date(Math.max(da, ora - 2 * GIORNO)).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false });
+  return (h?.[id] || []).map(x => ({ t: (x.lu ?? x.lc) * 1000, hi: parseFloat(x.s), lo: parseFloat(x.s) })).filter(x => !isNaN(x.hi) && !isNaN(x.t));
+}
+/** conta i lavaggi nuovi (al massimo ogni 15 minuti per elettrodomestico, su questo dispositivo) e li salva nei dati della casa */
+async function sanConta(a) {
+  const r = sanRec(a), ora = Date.now();
+  if (r === undefined || inVolo.has(a.id)) return;
+  if (!r) { inVolo.add(a.id); try { await casaCambia(SAN, d => { d.sanif = d.sanif || {}; if (d.sanif[a.id]) return false; d.sanif[a.id] = { da: ora, cicli: 0, fino: ora }; }); } finally { inVolo.delete(a.id); } return; }
+  if (!a.power || ora - (ultimo[a.id] || 0) < 15 * MIN || ora - r.fino < 10 * MIN) return;
+  ultimo[a.id] = ora; inVolo.add(a.id);
+  try {
+    const k = String(attr(a.power, "unit_of_measurement") || "").toLowerCase() === "kw" ? 1000 : 1;
+    const C = (await campioni(a.power, Math.max(r.fino - 12 * 3600e3, ora - 10 * GIORNO))).map(x => ({ t: x.t, hi: x.hi * k, lo: x.lo * k })).sort((x, y) => x.t - y.t);
+    if (!C.length) return;
+    const { fini, inCorso } = cicliFiniti(C, soglie(a.power), ora), nuovi = fini.filter(x => x > r.fino).length;
+    const fino = Math.max(r.fino, inCorso ? inCorso - 1 : C[C.length - 1].t);
+    /* salvo solo con lavaggi nuovi, o una volta al giorno per non rileggere ogni volta giorni di dati */
+    if (!nuovi && fino - r.fino < GIORNO) return;
+    await casaCambia(SAN, d => { const x = d.sanif?.[a.id]; if (!x || x.da !== r.da || x.fino !== r.fino) return false; x.cicli = (x.cicli || 0) + nuovi; x.fino = fino; });
+  } catch (e) { console.warn("nduja sanificazione", a.id, e); }
+  finally { inVolo.delete(a.id); }
+}
+const plur = (n, s, p) => n + " " + (n === 1 ? s : p);
+const sanMotivo = st => [st.cfg.cicli ? plur(st.cicli, t("lavaggio", "wash"), t("lavaggi", "washes")) : "", plur(st.giorni, t("giorno", "day"), t("giorni", "days"))].filter(Boolean).join(" · ") + t(" dall'ultima", " since the last one");
+function rigaSan(a) {
+  const st = sanStato(a); if (!st) return "";
+  sanConta(a);
+  const gg = st.cfg.giorni - st.giorni;
+  const resta = [st.cfg.cicli && a.power ? t(`${st.cicli} di ${st.cfg.cicli} lavaggi`, `${st.cicli} of ${st.cfg.cicli} washes`) : "",
+    st.cfg.giorni ? (gg <= 0 ? t(`l'ultima ${plur(st.giorni, "giorno", "giorni")} fa`, `last one ${plur(st.giorni, "day", "days")} ago`) : t(`tra ${plur(gg, "giorno", "giorni")}`, `in ${plur(gg, "day", "days")}`)) : ""].filter(Boolean).join(" · ");
+  return `<div class="ap1san ${st.tocca ? "due" : ""}"><span aria-hidden="true">🧼</span><div class="tx"><b>${st.tocca ? t("Fai un lavaggio di sanificazione", "Run a sanitising wash") : t("Sanificazione", "Sanitising wash")}</b>
+    <span>${!st.r ? t("Conto i lavaggi da oggi", "Counting washes from today") : esc(resta)}${!a.power && st.cfg.cicli ? " · " + t("senza misuratore conto solo i giorni", "with no power meter I only count days") : ""}</span><i class="bar1"><i style="width:${Math.round(st.pct * 100)}%"></i></i></div>
+    ${st.r ? `<button class="btn sm ${st.tocca ? "pri" : ""}" data-act="apSanOk" data-id="${esc(a.id)}">✓ ${t("Fatto", "Done")}</button>` : ""}</div>`;
+}
+/** avvisi della Home (avvisi.js): sanificazione da fare */
+VISTE.sanifAvvisi = () => elenco().map(a => { const st = sanStato(a); if (st) sanConta(a); return st?.tocca ? { k: "san:" + a.id + ":" + st.r.da, ic: "🧼", b: esc(a.nome) + ": " + t("fai un lavaggio di sanificazione", "run a sanitising wash"), s: esc(sanMotivo(st)), go: "elettrodomestici" } : null; }).filter(Boolean);
+ACT.apSanOk = el => {
+  const id = el.dataset.id, a = elenco().find(x => x.id === id); if (!a) return;
+  casaCambia(SAN, d => { d.sanif = d.sanif || {}; const p = d.sanif[id] || null, ora = Date.now(); d.sanif[id] = { da: ora, cicli: 0, fino: ora, ...(p ? { prima: { da: p.da, cicli: p.cicli || 0, fino: p.fino } } : {}) }; })
+    .then(ok => ok && toast("🧼 " + a.nome + ": " + t("sanificazione fatta, riparto da zero", "sanitising wash done, starting again from zero"), false,
+      [t("Annulla", "Undo"), () => casaCambia(SAN, d => { const x = d.sanif?.[id]; if (!x?.prima) return false; d.sanif[id] = { ...x.prima }; }, "↶ " + t("Come prima", "Back as it was"))]));
+};
+
 function scheda(a, i) {
   const st = stato(a), fin = st.k === "on" ? quandoFinisce(a) : null, kwh = a.energy ? oggi(a.energy) : null;
   const sw = a.switch && S[a.switch];
@@ -132,6 +216,7 @@ function scheda(a, i) {
       ${a.energy ? `<button data-act="more" data-id="${a.energy}"><small>${t("Oggi", "Today")}</small><b>${kwh != null ? fnum(kwh, 2) + " kWh" : "—"}</b></button>` : ""}
       ${a.power && ciclo(a.power).fine ? `<div><small>${t("Ultimo ciclo", "Last cycle")}</small><b>${new Date(ciclo(a.power).fine).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" })}</b></div>` : ""}
     </div>
+    ${rigaSan(a)}
     ${sw ? `<div class="row between" style="margin-top:12px"><span class="small muted">🔌 ${t("Presa", "Plug")} · ${esc(nm(a.switch))}</span><button class="sw ${sw.state === "on" ? "on" : ""}" data-act="apSwitch" data-i="${i}" aria-label="${t("Presa", "Plug")}"><i></i></button></div>` : ""}
   </section>`;
 }
@@ -191,6 +276,12 @@ function config() {
       <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Filtri, sale, brillantante, pulizia del cestello…: li mostro nella scheda grande. Togli la spunta a quelli che non vuoi, con ＋ aggiungi qualsiasi sensore.", "Filters, salt, rinse aid, drum cleaning…: I show them on the big card. Untick the ones you don't want, add any sensor with ＋.")}</p>
       <div class="stack">${M.map(x => `<label class="li rfc1"><input type="checkbox" data-chg="apMan" data-v="${x}" ${no.has(x) ? "" : "checked"}><div class="tx"><b>${esc(nomeManut(a, x))}</b><span>${esc(valoreManut(x).tx)}${(a.manut || []).includes(x) ? " · " + t("aggiunto da te", "added by you") : ""}</span></div></label>`).join("") || `<div class="small muted">${t("Nessun sensore di manutenzione trovato.", "No maintenance sensor found.")}</div>`}
         <button class="add1" data-act="apManAdd"><span>＋</span>${t("Aggiungi un sensore", "Add a sensor")}</button></div>`; })()}
+    ${(() => { const on = sanOn(a), c = sanCfg(a);
+      return `<div class="fl1">🧼 ${t("Promemoria sanificazione", "Sanitising wash reminder")}</div>
+      <label class="row" style="gap:8px"><input type="checkbox" data-chg="apSanOn" ${on ? "checked" : ""}> ${t("Ricordami di fare un lavaggio di sanificazione", "Remind me to run a sanitising wash")}</label>
+      ${on ? `<div class="apn1" style="margin-top:6px"><label class="fld1"><span>${t("Ogni quanti lavaggi", "Every how many washes")}</span><input type="number" min="0" max="500" value="${c.cicli}" data-chg="apSanN" data-k="cicli"></label>
+        <label class="fld1"><span>${t("Oppure ogni quanti giorni", "Or every how many days")}</span><input type="number" min="0" max="365" value="${c.giorni}" data-chg="apSanN" data-k="giorni"></label></div>
+      <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("Vale quello che arriva prima; 0 = non usarlo. I lavaggi li conto dalla potenza (anche a plancia chiusa) con le soglie qui sotto; senza un sensore di potenza conto solo i giorni. Il promemoria compare negli Avvisi della Home e sulla scheda, con «✓ Fatto» per ripartire da zero.", "Whichever comes first; 0 = don't use it. I count washes from the power (even with the dashboard closed) with the thresholds below; with no power sensor I only count days. The reminder shows in the Home alerts and on the card, with «✓ Done» to start again from zero.")}</p>` : ""}`; })()}
     <div class="fl1">${t("Quando è in funzione e quando ha finito", "When it's running and when it's done")}</div>
     <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Ogni elettrodomestico consuma a modo suo: guarda quanto segna a riposo e mentre lavora, e regola i numeri. Valgono per la scheda, per gli avvisi della Home e per quelli sul telefono.", "Every appliance draws power its own way: check what it reads at rest and while working, and adjust the numbers. They apply to the card, the Home alerts and the phone alerts.")}${a.power && ok(a.power) ? ` <b>${t("Adesso", "Now")}: ${watts(W(a.power))}</b>` : ""}</p>
     <div class="apn1">
@@ -223,6 +314,8 @@ CHG.apN = el => { const k = el.dataset.k, v = parseFloat(String(el.value).replac
   const def = { threshold: 10, fineW: 5, fineMin: 3, cicloMin: 10, fineOre: 3 }[k];
   bz[k] = isNaN(v) || v < 0 ? def : k === "cicloMin" ? Math.round(v) : k === "fineOre" ? Math.round(v * 10) / 10 : Math.max(k === "fineMin" ? 1 : 0.1, v); render(); };
 CHG.apAvviso = el => { bz.avviso = el.checked; };
+CHG.apSanOn = el => { bz.sanif = { ...(bz.sanif || {}), on: el.checked }; render(); };
+CHG.apSanN = el => { const v = parseInt(el.value, 10), k = el.dataset.k; bz.sanif = { ...(bz.sanif || {}), on: sanOn(bz), [k]: isNaN(v) || v < 0 ? 30 : Math.min(k === "cicli" ? 500 : 365, v) }; };
 CHG.apMan = el => { const x = el.dataset.v, L = new Set(bz.noManut || []); if (el.checked) L.delete(x); else L.add(x); bz.noManut = L.size ? [...L] : undefined; };
 CHG.apMappa = el => { if (el.checked) delete bz.mappa; else bz.mappa = false; };
 const salva = L => cambia(l => { l.appliances = L; });

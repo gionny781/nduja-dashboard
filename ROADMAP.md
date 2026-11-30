@@ -103,12 +103,17 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.7.67 ✅ | dom 29 nov | Riassunto della casa con l'intelligenza artificiale (Gemini, OpenAI… o il tuo testo) |
 | **0.8.0** ✅ | lun 30 nov | **Versione definitiva, pubblicata il 30 novembre 2026**: via «BETA», nel menu la versione installata |
 | 0.8.1 ✅ | lun 30 nov | Telefono più comodo: scorri col dito tra le pagine, barra in basso regolabile, prese come luci |
-| 0.8.2 | lun 30 nov | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
+| 0.8.2 ✅ | lun 30 nov | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
 | 0.8.3 | mar 1 dic | Distacco automatico dei carichi, ✏️ Modifica al sicuro, AstroWeather (#5) |
 | 0.8.4 | mer 2 dic | Irrigazione completa: programmi, pioggia, umidità, avvisi, litri senza contatore (#5) |
 | 0.8.5 | gio 3 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura (#7, #8, #9) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
+
+## Idee dagli utenti
+- **#2 · Planimetria da una foto o da un'immagine** della pianta, giardino compreso. Prima, più semplice: caricare l'immagine della pianta come **sfondo** della mappa 2D, con i riquadri delle stanze disegnati sopra. Poi, più avanti, il riconoscimento automatico con l'IA.
+- **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione).
+- **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop.
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))

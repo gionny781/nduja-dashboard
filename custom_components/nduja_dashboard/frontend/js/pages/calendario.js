@@ -1,6 +1,7 @@
 /* Calendario: gli eventi di oggi e dei prossimi giorni dai calendari di Home Assistant, con «＋ Evento». */
 import { S, ACT, CHG, LAYOUT, UI, t, LOC, esc, nm, ents, card, empty, page, svc, toast, openSheet, closeSheet, saveLayout, uncache, isAdmin, render, sGet, sSet, linkIntegrazione, manca, linkBtn } from "../core.js";
-import { calendari, colore, COLORI, puoScrivere, eventi, nelGiorno, ora, nomeGiorno, allDay, inizio } from "../agenda.js";
+import { calendari, colore, COLORI, puoScrivere, eventi, nelGiorno, ora, nomeGiorno, allDay, inizio, calNomeRifiuti } from "../agenda.js";
+import { calRaccolta, eCalRaccolta } from "../raccolta.js";
 
 /* giorni mostrati: scelta di questo dispositivo (oggi, settimana, mese) */
 const V = { giorni: [1, 7, 30].includes(+sGet("calGiorni")) ? +sGet("calGiorni") : 7 };
@@ -60,14 +61,23 @@ function scelta() {
   scelti = scelti || calendari(); colori = colori || { ...(LAYOUT.calColors || {}) }; ag = ag || agendaCfg();
   const col = id => colori[id] || colore(id);
   return `<div class="sh-head"><div><h3>📅 ${t("Calendari", "Calendars")}</h3><div class="small muted">${t("Scegli quali mostrare e il loro colore (tocca il pallino).", "Choose which to show and their colour (tap the dot).")}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <div class="stack">${ents("calendar").map(id => `<div><label class="li rfc1"><input type="checkbox" data-chg="calPick" data-id="${id}" ${scelti.includes(id) ? "checked" : ""}><button class="dot1" data-act="calCol" data-id="${id}" style="background:${col(id)};width:22px;height:22px;border:2px solid var(--line);padding:0;cursor:pointer" aria-label="${t("Colore", "Colour")}" title="${t("Colore", "Colour")}"></button><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)}${puoScrivere(id) ? " · ✍️" : ""}</span></div></label>
+    <div class="stack">${ents("calendar").map(id => `<div><label class="li rfc1"><input type="checkbox" data-chg="calPick" data-id="${id}" ${scelti.includes(id) ? "checked" : ""}><button class="dot1" data-act="calCol" data-id="${id}" style="background:${col(id)};width:22px;height:22px;border:2px solid var(--line);padding:0;cursor:pointer" aria-label="${t("Colore", "Colour")}" title="${t("Colore", "Colour")}"></button><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)}${puoScrivere(id) ? " · ✍️" : ""}</span></div></label>${rigaRaccolta(id)}
       ${aperto === id ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0 4px 34px">${COLORI.map(c => `<button data-act="calColV" data-id="${id}" data-v="${c}" aria-label="${c}" style="width:30px;height:30px;border-radius:50%;background:${c};border:3px solid ${col(id) === c ? "var(--tx)" : "transparent"};cursor:pointer"></button>`).join("")}</div>` : ""}</div>`).join("")}</div>
     <div class="fl1">🏠 ${t("Agenda nella Home", "Agenda on Home")}</div>
     <p class="small muted" style="margin:0 0 6px">${t("Quanti giorni guarda la scheda «Agenda» della Home e quanti eventi mostra al massimo.", "How many days the Home «Agenda» card looks ahead and how many events it shows at most.")}</p>
     <div class="seg" style="flex-wrap:wrap">${[[2, t("Oggi e domani", "Today and tomorrow")], [3, t("3 giorni", "3 days")], [7, t("Settimana", "Week")]].map(([v, n]) => `<button class="${ag.giorni === v ? "act" : ""}" data-act="calAg" data-k="giorni" data-v="${v}">${n}</button>`).join("")}</div>
     <div class="seg" style="flex-wrap:wrap;margin-top:8px">${[3, 5, 8, 12].map(v => `<button class="${ag.max === v ? "act" : ""}" data-act="calAg" data-k="max" data-v="${v}">${v} ${t("eventi", "events")}</button>`).join("")}</div>
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn pri" data-act="calSave">💾 ${t("Salva", "Save")}</button><button class="btn" data-act="calAuto">${t("Automatico", "Automatic")}</button></div>
-    <p class="small muted" style="margin-top:10px">${t("«Automatico» mostra tutti i calendari tranne la raccolta differenziata.", "«Automatic» shows all calendars except waste collection.")}</p>`;
+    <p class="small muted" style="margin-top:10px">${t("«Automatico» mostra tutti i calendari tranne quelli che hanno solo i ritiri della raccolta differenziata.", "«Automatic» shows all calendars except those with only waste pickups.")}</p>
+    <button class="btn sm" data-act="rfEdit" style="margin-top:4px">♻️ ${t("Raccolta differenziata…", "Waste collection…")}</button>`;
+}
+/** sotto un calendario: è la fonte della raccolta? (0.8.2, #5) Solo per quelli usati come raccolta o che ne hanno il nome */
+function rigaRaccolta(id) {
+  const si = eCalRaccolta(id);
+  if (!si && !calNomeRifiuti(id)) return "";
+  return `<div class="cal1rf small muted"><span>${si ? "♻️ " + t("È la raccolta: ne prendo i ritiri (Plastica, Carta…), gli altri eventi restano qui", "It's waste collection: I take its pickups (Plastic, Paper…), other events stay here")
+    : "📅 " + t("Non è usato per la raccolta", "Not used for waste collection")}</span>
+    <button class="btn sm" data-act="calRac" data-id="${id}" data-v="${si ? "0" : "1"}">${si ? t("Non è la raccolta", "Not waste collection") : "♻️ " + t("È la raccolta", "It's waste collection")}</button></div>`;
 }
 CHG.calPick = el => { scelti = el.checked ? [...new Set([...scelti, el.dataset.id])] : scelti.filter(x => x !== el.dataset.id); };
 /** salva calendari (null = automatico), colori e agenda della Home */
@@ -95,6 +105,8 @@ Object.assign(ACT, {
   calAg: el => { ag = { ...ag, [el.dataset.k]: +el.dataset.v }; render(); },
   calSave: () => salvaCal(scelti),
   calAuto: () => salvaCal(null),
+  /* ♻️ questo calendario è la raccolta sì / no: si salva subito (con «Annulla»); se non lo è più, lo spunto tra quelli da mostrare */
+  calRac: el => { const id = el.dataset.id, si = el.dataset.v === "1"; if (!si && scelti) scelti = [...new Set([...scelti, id])]; calRaccolta(id, si); },
 });
 
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */

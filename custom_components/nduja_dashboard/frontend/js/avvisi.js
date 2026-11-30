@@ -118,7 +118,9 @@ export function avvisi() {
   /* i telefoni non sono pile: restano qui come prima (sotto il 20%, o la soglia scelta in ⚙️, e non in carica) */
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
-  try { A.push(...(VISTE.caldaiaAvvisi?.() || [])); } catch {}   // promemoria della manutenzione della caldaia (pages/caldaia.js)
+  try { A.push(...(VISTE.caldaiaAvvisi?.() || [])); } catch {}
+  try { A.push(...(VISTE.stufaAvvisi?.() || [])); } catch {}   // pellet quasi finito, allarme della stufa (stufa.js)
+  try { A.push(...(VISTE.sanifAvvisi?.() || [])); } catch {}   // sanificazione di lavatrice e lavastoviglie (pages/elettrodomestici.js)   // promemoria della manutenzione della caldaia (pages/caldaia.js)
   try { A.push(...(VISTE.scadenzeAvvisi?.() || [])); } catch {}   // scadenze di oggi e scadute (pages/scadenze.js)
   try { A.push(...(VISTE.pianteAvvisi?.() || [])); } catch {}   // piante da annaffiare o concimare, piante con sete (pages/piante.js)
   A.push(...novitaAvvisi());   // dispositivi nuovi e auto nuove (solo amministratori)

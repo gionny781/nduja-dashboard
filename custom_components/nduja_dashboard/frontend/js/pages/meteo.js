@@ -223,9 +223,10 @@ ACT.mtAlx = el => { const k = el.dataset.k; APERTE.has(k) ? APERTE.delete(k) : A
 const pagAttiva = () => !!PAGES.meteo?.show() && LAYOUT.pages?.meteo !== false && utenteCfg().pages?.meteo !== false;
 /* avvisi della Home (avvisi.js): da arancione in su, o dal livello scelto dall'amministratore */
 VISTE.meteoAvvisi = () => {
-  const soglia = C().allerte?.home ?? 3; if (!soglia) return [];
-  return allerte().filter(a => a.lv >= soglia).map(a => ({ k: "mt:" + a.k + ":" + a.lv + ":" + (a.da || "") + (a.a || ""), ic: a.ic, b: `${LIV()[a.lv][2]} ${livTesto(a.titolo) >= 2 ? esc(a.titolo) : esc(LIV()[a.lv][0]) + " · " + esc(a.titolo)}`,
-    s: esc(quando(a)) + " · " + esc(a.fonte), ...(pagAttiva() ? { go: "meteo" } : { id: a.id }), cls: "alert" }));
+  const fu = (() => { try { return avvisoFulmini(); } catch { return []; } })();   // fulmini vicini (0.8.2)
+  const soglia = C().allerte?.home ?? 3; if (!soglia) return fu;
+  return [...fu, ...allerte().filter(a => a.lv >= soglia).map(a => ({ k: "mt:" + a.k + ":" + a.lv + ":" + (a.da || "") + (a.a || ""), ic: a.ic, b: `${LIV()[a.lv][2]} ${livTesto(a.titolo) >= 2 ? esc(a.titolo) : esc(LIV()[a.lv][0]) + " · " + esc(a.titolo)}`,
+    s: esc(quando(a)) + " · " + esc(a.fonte), ...(pagAttiva() ? { go: "meteo" } : { id: a.id }), cls: "alert" }))];
 };
 
 /* ================= C) sensori di casa ================= */
@@ -285,6 +286,7 @@ function punti(id, k) {
 const AUTO_M = {};
 function autoSensore(k) { return (AUTO_M[k] || (AUTO_M[k] = memoVer(() => trovaSensore(k))))(); }
 function trovaSensore(k) {
+  if (FK[k]) return trovaFulmine(k);
   if (k === "piove") return allEnts("binary_sensor", id => deviceClass(id) === "moisture" && /rain|pioggia|piov/i.test(nomeV(id)) && !daPrevisione(id)).sort()[0] || null;
   const L = allEnts("sensor", id => !daPrevisione(id) && numerico(id) && AUTO[k](id)), P = new Map(L.map(id => [id, punti(id, k)]));
   return L.sort((a, b) => P.get(b) - P.get(a) || a.localeCompare(b))[0] || null;
@@ -307,7 +309,7 @@ const FILTRO = {
 };
 FILTRO.percepita = FILTRO.rugiada = id => FILTRO.temp(id);
 FILTRO.raffica = FILTRO.vento;
-const valTxt = id => !ok(id) ? t("non raggiungibile", "unavailable") : id.startsWith("binary_sensor.") ? (S[id].state === "on" ? t("piove", "raining") : t("asciutto", "dry"))
+const valTxt = id => !ok(id) ? t("non raggiungibile", "unavailable") : deviceClass(id) === "timestamp" && !isNaN(Date.parse(S[id].state)) ? esc(ago(new Date(Date.parse(S[id].state)).toISOString())) : id.startsWith("binary_sensor.") ? (S[id].state === "on" ? t("piove", "raining") : t("asciutto", "dry"))
   : isNaN(parseFloat(S[id].state)) ? esc(S[id].state) : fnum(parseFloat(S[id].state), Math.abs(parseFloat(S[id].state)) < 100 && parseFloat(S[id].state) % 1 ? 1 : 0) + (unit(id) ? " " + esc(unit(id)) : "");
 
 function sensoriCard(w, D) {
@@ -405,6 +407,99 @@ function barrePioggia(id) {
   const per = new Map(P.map(p => [p.x, p.v]));
   return barre([{ nome: t("Pioggia", "Rain"), colore: "#64d2ff", valori: xs.map(x => ({ x, v: per.get(x) ?? 0 })) }], { u: unit(id) || "mm", periodo: g7 ? "day" : "hour", tocca: "stPiog" + SG.p, xs });
 }
+/* ================= G) ⚡ fulmini (0.8.2, #2) =================
+   Sensori dei fulmini: Ecowitt WH57 (integrazione ecowitt: «Lightning strikes», «Lightning strike distance», «Last lightning strike»),
+   AS3935 con ESPHome, Blitzortung (`sensor.blitzortung_lightning_distance` / `_counter` / `_azimuth`), nomi italiani («fulmini», «distanza fulmine»).
+   Ruoli: fOggi (fulmini di oggi), fTot (contatore: totale, o quello che cresce sempre), fDist (distanza dell'ultimo), fUlt (ora dell'ultimo, sensore timestamp).
+   Se manca il sensore «di oggi» li conto dalle statistiche del contatore (quanto è cresciuto da mezzanotte); il totale lo mostro solo se è davvero più
+   grande dei fulmini di oggi (la WH57 dà un solo numero che riparte ogni giorno: non lo spaccio per totale).
+   Scelte della casa: LAYOUT.meteo.sensori.fOggi|fTot|fDist|fUlt (come gli altri sensori), LAYOUT.meteo.fulmini = { km (soglia dell'avviso, 15),
+   min (quanto è «recente» l'ultimo fulmine, 30), avviso: false (niente avviso) }. */
+const FULMINE = /lightning|fulmin|strike|blitz|as3935|thunder|saett|tuon/i;
+const F_OGGI = /today|oggi|daily|giorn|(^|[^a-z])day([^a-z]|$)|24h/i;
+const F_TOT = /total|totale|totali|cumul|counter|contator/i;
+const F_NO = /distan|azimut|direz|bearing|energ|time|ora([^a-z]|$)|last|ultim|rate|minut|hour|batter|signal|segnal|noise|disturb|power|potenz/i;
+const kmUnit = u => /^(km|mi|m)$/i.test(String(u || "").trim());
+const FK = {
+  fDist: id => FULMINE.test(nomeV(id)) && (deviceClass(id) === "distance" || kmUnit(unit(id))) && !/azimut|energ/i.test(nomeV(id)),
+  fUlt: id => FULMINE.test(nomeV(id)) && deviceClass(id) === "timestamp",
+  fConta: id => FULMINE.test(nomeV(id)) && deviceClass(id) !== "timestamp" && deviceClass(id) !== "distance" && !kmUnit(unit(id)) && !F_NO.test(nomeV(id)) && numerico(id),
+};
+FK.fOggi = id => FK.fConta(id) && F_OGGI.test(nomeV(id));
+FK.fTot = id => FK.fConta(id) && !F_OGGI.test(nomeV(id));
+/** sensore dei fulmini trovato da solo: preferisco quelli della stazione (stesso dispositivo degli altri sensori dei fulmini) */
+function trovaFulmine(k) {
+  const cand = kk => allEnts("sensor", id => !daPrevisione(id) && (kk === "fUlt" ? ok(id) : kk === "fDist" ? numerico(id) : true) && FK[kk](id));
+  const pt = id => (STAZ_PL.test(REG[id]?.platform || "") ? 2 : 0) + (F_TOT.test(nomeV(id)) ? 3 : 0) + (/blitzortung/i.test(nomeV(id) + (REG[id]?.platform || "")) ? -1 : 0) + (/^km$/i.test(unit(id)) ? 1 : 0);
+  const best = L => L.sort((a, b) => pt(b) - pt(a) || a.localeCompare(b))[0] || null;
+  if (k === "fOggi") {
+    const o = best(cand("fOggi")); if (o) return o;
+    /* due contatori, uno dichiaratamente «totale»: l'altro (la WH57 «Lightning strikes») è quello di oggi */
+    const T = cand("fTot"), tot = T.filter(id => F_TOT.test(nomeV(id)));
+    return tot.length ? best(T.filter(id => !F_TOT.test(nomeV(id)))) : null;
+  }
+  return best(cand(k));
+}
+const KF = () => [["fOggi", "⚡", t("Fulmini di oggi", "Lightning strikes today")], ["fTot", "🔢", t("Fulmini (contatore o totale)", "Lightning strikes (counter or total)")],
+  ["fDist", "📏", t("Distanza dell'ultimo fulmine", "Distance of the last strike")], ["fUlt", "🕒", t("Ora dell'ultimo fulmine", "Time of the last strike")]];
+Object.assign(FILTRO, {
+  fOggi: id => id.startsWith("sensor.") && !isNaN(parseFloat(S[id]?.state)), fTot: id => id.startsWith("sensor.") && !isNaN(parseFloat(S[id]?.state)),
+  fDist: id => id.startsWith("sensor.") && (deviceClass(id) === "distance" || kmUnit(unit(id))), fUlt: id => id.startsWith("sensor.") && deviceClass(id) === "timestamp",
+});
+const FU_KM = [3, 5, 10, 15, 20, 30, 40], FU_MIN = [10, 15, 30, 60, 120];
+const fuCfg = () => { const f = C().fulmini || {}; return { km: FU_KM.includes(+f.km) ? +f.km : 15, min: FU_MIN.includes(+f.min) ? +f.min : 30, avviso: f.avviso !== false }; };
+/** quanti fulmini oggi dalle statistiche di un contatore (undefined = sto caricando, null = non lo so) */
+function fulminiOggiDa(id) {
+  if (!["total", "total_increasing"].includes(attr(id, "state_class"))) return null;
+  return cached("fuO:" + id + new Date().toDateString(), 5 * 6e4, () => ws({ type: "recorder/statistic_during_period", statistic_id: id, types: ["change"], calendar: { period: "day" } }).then(r => r?.change ?? null).catch(() => null));
+}
+const isAz = x => x.startsWith("sensor.") && /azimut|bearing|direz/i.test(nomeV(x)) && FULMINE.test(nomeV(x));
+const azimuti = memoGen(() => idsDi("sensor").filter(isAz));
+/** i fulmini: { oggi, tot, km, ult (ms), dir (gradi o null) } oppure null se non ci sono sensori */
+export function fulmini() {
+  const s = k => { const id = sensore(k); return id && S[id] ? id : null; }, oid = s("fOggi"), tid = s("fTot"), did = s("fDist"), uid = s("fUlt");
+  if (!oid && !tid && !did) return null;
+  const n = id => id ? num(S[id].state) : null;
+  let oggi = oid ? n(oid) : tid ? fulminiOggiDa(tid) : null;
+  const tv = tid && tid !== oid ? n(tid) : null, tot = tv != null && (oggi == null || tv > oggi) ? tv : null;
+  if (oggi == null && oid == null && tid && tot == null) oggi = n(tid);   // contatore che riparte ogni giorno, senza statistiche
+  let ult = uid ? Date.parse(S[uid].state) : NaN;
+  if (isNaN(ult)) { const L = [did, oid, tid].filter(Boolean).map(id => Date.parse(S[id].last_changed) || 0); ult = L.length ? Math.max(...L) : NaN; }
+  if (isNaN(ult) || ult > Date.now() + 6e4) ult = null;
+  /* direzione (Blitzortung: «Lightning azimuth»): sullo stesso dispositivo, altrimenti tra tutti i sensori */
+  const dev = REG[did || oid || tid]?.device, az = [...(dev ? idsDispositivo(dev).filter(isAz) : []), ...azimuti()].find(numerico) || null;
+  return { oggi, tot, km: did ? km(n(did), unit(did)) : null, ult, dir: az ? gradi(S[az].state) : null, ids: { oid, tid, did, uid } };
+}
+/** l'ultimo fulmine è vicino e recente? (per l'avviso) */
+function fulmineVicino(F = fulmini()) {
+  const c = fuCfg(); return !!F && F.km != null && F.ult != null && Date.now() - F.ult < c.min * 6e4 && F.km <= c.km;
+}
+const kmTxt = v => v == null ? "—" : v < 1 ? Math.round(v * 1000) + " m" : fnum(v, v < 10 ? 1 : 0) + " km";
+/** disegno: la casa al centro, i cerchi a 10, 20 e 40 km e il lampo alla distanza dell'ultimo fulmine (direzione vera se il sensore la dà) */
+function disegnoFulmini(F) {
+  const R = 27, r = d => Math.min(R, Math.sqrt(Math.max(0, d) / 40) * R), a = (F.dir ?? 315) * Math.PI / 180, d = F.km != null ? r(F.km) : null;
+  const x = d == null ? 0 : Math.sin(a) * d, y = d == null ? 0 : -Math.cos(a) * d, rec = F.ult != null && Date.now() - F.ult < 15 * 6e4;
+  return `<svg class="mt2fu ${rec ? "on" : ""}" viewBox="-32 -32 64 64" aria-hidden="true">${[10, 20, 40].map(k => `<circle class="o" r="${r(k).toFixed(1)}"/>`).join("")}
+    <path class="ca" d="M-4.6 1.4L0 -3L4.6 1.4V5.6H-4.6Z"/>${d == null ? "" : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="al" r="7"/><path class="lp" d="M1.6 -8L-4.2 1H-0.3L-1.9 8L4.2 -1.3H0.3Z"/></g>`}</svg>`;
+}
+function tesseraFulmini() {
+  const F = fulmini(); if (!F) return "";
+  const vic = fulmineVicino(F), quanti = F.oggi === undefined ? "…" : F.oggi == null ? "—" : fnum(F.oggi, 0);
+  const ultimo = F.ult == null ? "" : (Date.now() - F.ult < 6e4 ? t("adesso", "just now") : Date.now() - F.ult < 864e5 ? ago(new Date(F.ult).toISOString()) + " (" + hhmm(F.ult) + ")" : ago(new Date(F.ult).toISOString()));
+  const righe = [F.km != null ? `${t("Ultimo a", "Last one")} <b>${kmTxt(F.km)}</b>${F.dir != null ? " " + t("verso ", "to the ") + sigla(F.dir) : ""}${ultimo ? " · " + esc(ultimo) : ""}` : ultimo ? t("Ultimo ", "Last one ") + esc(ultimo) : "",
+    F.tot != null ? t("Totale ", "Total ") + `<b>${fnum(F.tot, 0)}</b>` : ""].filter(Boolean);
+  const testa = vic ? `<b class="fu">⚡ ${t("Fulmini vicini", "Lightning nearby")}</b><br>` : "";
+  return tessera("fu " + (vic ? "on" : ""), "⚡", t("Fulmini", "Lightning"), `${quanti}<small>${t("oggi", "today")}</small>`, testa + righe.join("<br>"), disegnoFulmini(F));
+}
+/* avviso negli Avvisi della Home e della plancia: l'ultimo fulmine è entro la soglia e recente */
+function avvisoFulmini() {
+  if (!fuCfg().avviso) return [];
+  const F = fulmini(); if (!fulmineVicino(F)) return [];
+  return [{ k: "fu:" + Math.floor(F.ult / 3600e3), ic: "⚡", b: t("Fulmini a ", "Lightning ") + kmTxt(F.km) + t("", " away"),
+    s: t("ultimo ", "last one ") + esc(ago(new Date(F.ult).toISOString())) + (F.oggi ? " · " + fnum(F.oggi, 0) + " " + t("oggi", "today") : "") + " · " + t("resta al riparo", "stay indoors"),
+    ...(pagAttiva() ? { go: "meteo" } : { id: F.ids.did || F.ids.oid || F.ids.tid }), cls: "alert" }];
+}
+
 /** la temperatura della stazione (per Home, Colpo d'occhio e salvaschermo) */
 export function tempStazione() { const id = sensore("temp"); return id ? num(S[id]?.state) : null; }
 VISTE.tempStazione = () => C().usaStazione && meteoPagina() ? tempStazione() : null;
@@ -457,6 +552,8 @@ function stazioneCard(w) {
     K.push(tessera("pr", "⏱️", t("Pressione", "Pressure"), `${fnum(pr, /inhg/i.test(unit(prid)) ? 2 : 0)}<small>${esc(unit(prid))}</small>${freccia ? `<span class="mt2tr ${d < -.8 ? "giu" : d > .8 ? "su" : ""}">${freccia}</span>` : ""}`,
       (d != null ? `<b>${esc(frase)}</b> · ${(d > 0 ? "+" : d < 0 ? "−" : "") + fnum(Math.abs(d), 1)} hPa ${t("in 3 ore", "in 3 hours")}` : d0 === undefined ? t("calcolo la tendenza…", "working out the trend…") : "")
       + (h < 1005 ? " · " + t("bassa", "low") : h > 1022 ? " · " + t("alta", "high") : ""))); }
+  /* fulmini (0.8.2) */
+  { const f = tesseraFulmini(); if (f) K.push(f); }
   /* UV, luce, radiazione */
   const uv = v("uv"); if (uv != null) { const [, n, col] = uvLiv(uv); K.push(tessera("uv", "🕶️", t("Indice UV", "UV index"), fnum(uv, uv < 10 && uv % 1 ? 1 : 0), `<b style="color:${col}">${n}</b>`, `<div class="mt1uv"><i style="left:${lim(uv / 11 * 100, 0, 100)}%"></i></div>`)); }
   const lx = v("lux"), rad = v("rad");
@@ -668,6 +765,7 @@ function impostazioni() {
     <p class="small muted" style="margin:0 2px 8px">${t("Le misure della tua stazione meteo o dei sensori esterni, mostrate accanto alle previsioni. Li trovo da solo; se sbaglio, scegli tu.", "Readings from your weather station or outdoor sensors, shown next to the forecast. I find them myself; if I get it wrong, pick them.")}</p>
     <div class="stack">${KIND().map(rigaS).join("")}</div>
     <label class="row" style="gap:8px;margin:10px 2px 0;font-size:13px;align-items:flex-start"><input type="checkbox" data-chg="mtUsaSt" ${c.usaStazione ? "checked" : ""} ${sensore("temp") ? "" : "disabled"}> <span>${t("Nella Home, nel Colpo d'occhio e in alto mostra la temperatura della tua stazione al posto di quella del meteo", "On Home, in Glance and at the top show your station's temperature instead of the forecast's")}${sensore("temp") ? "" : ` <i class="muted">(${t("serve la temperatura esterna", "needs the outdoor temperature")})</i>`}</span></label>
+    ${sezioneFulmini(rigaS)}
     <div class="fl1">⚠️ ${t("Allerte meteo", "Weather warnings")}</div>
     <p class="small muted" style="margin:0 2px 8px">${t("Da Meteoalarm, Protezione Civile, DWD, Météo-France, NWS e simili. Le trovo da solo; puoi aggiungerne o toglierne.", "From Meteoalarm, Civil Protection, DWD, Météo-France, NWS and similar. I find them myself; you can add or remove them.")}</p>
     <div class="stack">${F.map(id => { const n = allerteDi(id).length; return `<div class="li"><span class="ic">${n ? "⚠️" : "✅"}</span><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)} · ${n ? n + " " + t(n === 1 ? "allerta" : "allerte", n === 1 ? "warning" : "warnings") : t("nessuna allerta", "no warnings")}</span></div><button class="btn sm" data-act="mtAlMeno" data-id="${id}">✕</button></div>`; }).join("")
@@ -687,14 +785,32 @@ function impostazioni() {
     <p class="small muted" style="margin:6px 2px 0">${t("Vale anche per la telecamera. Un'immagine pubblica di un servizio radar va bene; controlla che il servizio ne permetta l'uso.", "Applies to the camera too. A public image from a radar service is fine; check the service allows it.")}</p>
     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-act="mtRadSalva">💾 ${t("Salva il radar", "Save radar")}</button>${r.url ? `<button class="btn bad" data-act="mtRadVia">✕ ${t("Togli l'indirizzo", "Remove address")}</button>` : ""}</div>`;
 }
+/* ⚡ fulmini in ⚙️ (0.8.2): i sensori, la soglia e il tempo dell'avviso */
+function sezioneFulmini(rigaS) {
+  const F = fulmini(), c = fuCfg(), on = c.avviso;
+  const sel = (k, L, f) => `<select data-chg="mtFu" data-k="${k}" ${on ? "" : "disabled"}>${L.map(v => `<option value="${v}" ${c[k] === v ? "selected" : ""}>${f(v)}</option>`).join("")}</select>`;
+  return `<div class="fl1">⚡ ${t("Fulmini", "Lightning")}</div>
+    <p class="small muted" style="margin:0 2px 8px">${t("Dal sensore dei fulmini (Ecowitt WH57, AS3935, Blitzortung…): quanti oggi, a che distanza e quando l'ultimo. Li trovo da solo; se sbaglio, scegli tu.", "From the lightning sensor (Ecowitt WH57, AS3935, Blitzortung…): how many today, how far and when the last one. I find them myself; if I get it wrong, pick them.")}</p>
+    <div class="stack">${KF().map(rigaS).join("")}</div>
+    <div class="li" style="margin-top:10px"><span class="ic">🔔</span><div class="tx"><b>${t("Avviso «⚡ Fulmini a … km»", "«⚡ Lightning … away» alert")}</b><span>${t("Negli Avvisi della Home, con il pallino sulla pagina Meteo.", "In Home's Alerts, with the dot on the Weather page.")}</span></div>
+      <button class="sw ${on ? "on" : ""}" data-act="mtFuAv" role="switch" aria-checked="${on}" aria-label="${t("Avviso fulmini", "Lightning alert")}"><i></i></button></div>
+    <div class="apn1">
+      <label class="fld1"><span>${t("Quando l'ultimo è entro", "When the last one is within")}</span>${sel("km", FU_KM, v => v + " km")}</label>
+      <label class="fld1"><span>${t("ed è caduto negli ultimi", "and struck in the last")}</span>${sel("min", FU_MIN, v => v < 60 ? v + " min" : v / 60 + (v === 60 ? t(" ora", " hour") : t(" ore", " hours")))}</label></div>
+    <p class="small muted" style="margin:6px 2px 0">${t("Un temporale a 15 km può arrivare in mezz'ora: con una distanza più grande ti avviso prima, con una più piccola solo quando è vicino. L'avviso sparisce da solo quando i fulmini smettono.", "A storm 15 km away can arrive within half an hour: a larger distance warns you sooner, a smaller one only when it's close. The alert goes away by itself when the strikes stop.")}${F?.km != null ? " " + t("Adesso: ultimo a ", "Now: last one ") + `<b>${kmTxt(F.km)}</b>` + (F.ult != null ? ", " + esc(ago(new Date(F.ult).toISOString())) : "") + "." : ""}</p>`;
+}
 const riapri = () => openSheet(impostazioni);
 const salvaMeteo = (fn, msg) => cambia(l => { l.meteo = JSON.parse(JSON.stringify(l.meteo || {})); fn(l.meteo); }, msg);
+const salvaFu = (fn, msg) => salvaMeteo(m => { const f = { ...(m.fulmini || {}) }; fn(f); if (Object.keys(f).length) m.fulmini = f; else delete m.fulmini; }, msg);
+CHG.mtFu = el => { const k = el.dataset.k, v = +el.value; salvaFu(f => { if ((k === "km" && v === 15) || (k === "min" && v === 30)) delete f[k]; else f[k] = v; },
+  "⚡ " + (k === "km" ? t("Avviso entro ", "Alert within ") + v + " km" : t("Fulmini recenti: ultimi ", "Recent strikes: last ") + v + " min")).then(riapri); };
+ACT.mtFuAv = () => { const on = !fuCfg().avviso; salvaFu(f => { if (on) delete f.avviso; else f.avviso = false; }, on ? "🔔 " + t("Avviso fulmini acceso", "Lightning alert on") : "🔕 " + t("Avviso fulmini spento", "Lightning alert off")).then(riapri); };
 CHG.mtUsaSt = el => salvaMeteo(m => { if (el.checked) m.usaStazione = true; else delete m.usaStazione; }, el.checked ? "🏡 " + t("Temperatura della stazione", "Station temperature") : "🌐 " + t("Temperatura del meteo", "Forecast temperature")).then(riapri);
 CHG.mtPioggiaPr = el => { const v = +el.value; cambia(l => { const m = { ...(l.meteo || {}) }; if (v === 50) delete m.pioggiaPr; else m.pioggiaPr = v; if (Object.keys(m).length) l.meteo = m; else delete l.meteo; }, "🌂 " + t("Pioggia probabile da ", "Rain likely from ") + v + "%"); };
 Object.assign(ACT, {
   mtCfg: () => riapri(),
   mtSens: el => {
-    const k = el.dataset.k, [, ic, n] = KIND().find(x => x[0] === k), au = autoSensore(k);
+    const k = el.dataset.k, [, ic, n] = [...KIND(), ...KF()].find(x => x[0] === k), au = autoSensore(k);
     scegli({ titolo: ic + " " + esc(n), sotto: t("Scegli il sensore di casa, «Automatico» o «Nessuno».", "Pick the home sensor, «Automatic» or «None»."), filtro: FILTRO[k], auto: au || undefined,
       attuale: C().sensori?.[k] || "", nessuno: true,
       onPick: id => salvaMeteo(m => { m.sensori = { ...(m.sensori || {}) }; if (id) m.sensori[k] = id; else delete m.sensori[k]; }, "💾 " + n).then(riapri) });
@@ -726,5 +842,5 @@ const RICHIEDE = {
   anteprima: [["⛅", t("Poco nuvoloso", "Partly cloudy"), t("umidità 64% · vento 9 km/h", "humidity 64% · wind 9 km/h"), "18°"]] };
 page("meteo", { richiede: RICHIEDE, title: t("Meteo", "Weather"), short: t("Meteo", "Weather"), icon: "🌦️", order: 16.5,
   show: () => !!meteoPagina() || haStazione(),
-  badge: () => { try { return allerte().some(a => a.lv >= 3); } catch { return false; } },
+  badge: () => { try { return allerte().some(a => a.lv >= 3) || (fuCfg().avviso && fulmineVicino()); } catch { return false; } },
   render: pagina });
