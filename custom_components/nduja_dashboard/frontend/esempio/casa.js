@@ -698,10 +698,18 @@ export function casaFinta(O = {}) {
      a chi li aggiunge entrambi (prima della 0.8.2 Oggi e Mese venivano sbagliati); mockShellyPrefs = "no" la toglie (riconoscimento da solo),
      "oggi" lascia solo il sensore di oggi. mockShellyAnno = "1" aggiunge anche i kWh dell'anno (total, con last_reset al 1° gennaio). */
   const CASA_SHP = TIPO_CASA === "shelly-pro";
-  const SHP = { casa: 1, lavatrice: 0, lavastoviglie: 0, frigorifero: 0, forno: 0 };
+  /* casa di prova della 0.8.4 (#16): mockCasa = "prese". Niente contatore della casa né fotovoltaico: solo prese con misuratore.
+     Alcune danno i kWh «di sempre» (total_increasing, valori alti come 1834 kWh: soggiorno, cantina con uno Shelly Plus 1PM, frigorifero, studio),
+     altre anche o solo quelli «di oggi» e «del mese» (lavatrice, frigorifero, studio). Ogni presa ha il suo switch sullo stesso dispositivo.
+     Prima della 0.8.4 la plancia prendeva lo Shelly 1PM della cantina per il contatore della casa e leggeva il «di sempre» del soggiorno come
+     consumo di oggi («soggiorno» contiene «oggi»): stima del costo altissima. */
+  const CASA_PRS = TIPO_CASA === "prese";
+  const PRS_OFF = { soggiorno: 1834.2, cantina: 2410.7, frigorifero: 512.4, studio: 96.3 };
+  const SHP = { casa: 1, lavatrice: 0, lavastoviglie: 0, frigorifero: 0, forno: 0, soggiorno: 0, cantina: 0, studio: 0 };
   /* quota dell'ora della casa per ogni presa: frigorifero sempre, lavatrice la sera a giorni alterni, lavastoviglie dopo cena, forno a pranzo nel fine settimana */
   const shpQuota = (k, ms) => { const d = new Date(ms), h = d.getHours(), g = Math.floor(ms / 864e5), fs = d.getDay() === 0 || d.getDay() === 6;
-    return k === "casa" ? 1 : k === "frigorifero" ? .14 : k === "lavatrice" ? (g % 2 === 0 && (h === 18 || h === 19) ? .55 : 0) : k === "lavastoviglie" ? (g % 3 !== 1 && h === 21 ? .6 : 0) : k === "forno" ? (fs && (h === 12 || h === 13) ? .5 : h === 20 && g % 4 === 0 ? .35 : 0) : 0; };
+    return k === "casa" ? 1 : k === "frigorifero" ? .14 : k === "lavatrice" ? (g % 2 === 0 && (h === 18 || h === 19) ? .55 : 0) : k === "lavastoviglie" ? (g % 3 !== 1 && h === 21 ? .6 : 0) : k === "forno" ? (fs && (h === 12 || h === 13) ? .5 : h === 20 && g % 4 === 0 ? .35 : 0)
+      : k === "soggiorno" ? (h >= 19 && h <= 23 ? .22 : .03) : k === "cantina" ? .09 : k === "studio" ? (!fs && h >= 9 && h <= 17 ? .2 : .01) : 0; };
   let SHP_CUM = null;
   /** kWh dall'inizio dei dati a ms, per ogni presa (cumulato ora per ora, con l'ora in corso in proporzione) */
   const shpCum = (k, ms) => { if (!SHP_CUM) { SHP_CUM = {}; for (const q in SHP) { const L = [0]; for (let x = CNT_DA; x < Date.now() + 3600e3; x += 3600e3) L.push(L[L.length - 1] + (kwhOra(x) || 0) * shpQuota(q, x)); SHP_CUM[q] = L; } }
@@ -709,12 +717,11 @@ export function casaFinta(O = {}) {
     return a + (b - a) * ((ms - CNT_DA) % 3600e3) / 3600e3; };
   const shpInizio = (per, ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); if (per !== "oggi") d.setDate(1); if (per === "anno") d.setMonth(0); return d.getTime(); };
   /** valore del sensore «che si azzera» a ms: kWh dall'inizio del suo periodo */
-  const shpVal = (k, per, ms) => shpCum(k, ms) - shpCum(k, shpInizio(per, ms));
+  const shpVal = (k, per, ms) => per === "tot" ? (PRS_OFF[k] || 0) + shpCum(k, ms) : shpCum(k, ms) - shpCum(k, shpInizio(per, ms));
   /** sensori: entity_id → [presa, periodo, state_class] */
   const SHP_IDS = {};
   if (CASA_SHP) {
     for (const id of ["sensor.inverter_pv1_power", "sensor.inverter_pv2_power", "sensor.inverter_pv3_power", "sensor.grid_power", "sensor.battery_power", "sensor.battery_soc"]) delete ENT[id];
-    const n = Date.now(), r3 = x => String(+x.toFixed(3));
     SHP_IDS["sensor.shelly_pro_3em_energia_oggi"] = ["casa", "oggi", "total"]; SHP_IDS["sensor.shelly_pro_3em_energia_mese"] = ["casa", "mese", "total_increasing"];
     if (localStorage.getItem("mockShellyAnno")) SHP_IDS["sensor.shelly_pro_3em_energia_anno"] = ["casa", "anno", "total"];
     ENT["sensor.shelly_pro_3em_potenza"] = st("1840", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "Shelly Pro 3EM Potenza" }, 15);
@@ -722,6 +729,24 @@ export function casaFinta(O = {}) {
       SHP_IDS[`sensor.presa_${k}_energia_oggi`] = [k, "oggi", "total_increasing"]; SHP_IDS[`sensor.presa_${k}_energia_mese`] = [k, "mese", "total_increasing"];
       ENT[`sensor.presa_${k}_potenza`] = st({ lavatrice: "0", lavastoviglie: "0", frigorifero: "92", forno: "0" }[k], { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: `Presa ${k} Potenza` }, 60);
     }
+  }
+  if (CASA_PRS) {
+    for (const id of ["sensor.inverter_pv1_power", "sensor.inverter_pv2_power", "sensor.inverter_pv3_power", "sensor.grid_power", "sensor.battery_power", "sensor.battery_soc"]) delete ENT[id];
+    const n = Date.now(), r3 = x => String(+x.toFixed(3));
+    const P = [["sensor.presa_soggiorno_energia", "soggiorno", "tot", "Presa soggiorno Energia"], ["sensor.shellyplus1pm_cantina_energy", "cantina", "tot", "shellyplus1pm-cantina Energy"],
+      ["sensor.presa_frigorifero_energia_totale", "frigorifero", "tot", "Presa frigorifero Energia totale"], ["sensor.presa_frigorifero_energia_oggi", "frigorifero", "oggi", "Presa frigorifero Energia oggi"],
+      ["sensor.presa_studio_consumo_totale", "studio", "tot", "Presa studio Consumo totale"], ["sensor.presa_studio_energia_mese", "studio", "mese", "Presa studio Energia mese"],
+      ["sensor.presa_lavatrice_energia_oggi", "lavatrice", "oggi", "Presa lavatrice Energia oggi"], ["sensor.presa_lavatrice_energia_mese", "lavatrice", "mese", "Presa lavatrice Energia mese"]];
+    for (const [id, k, per, fn] of P) { SHP_IDS[id] = [k, per, "total_increasing"];
+      ENT[id] = st(r3(shpVal(k, per, n)), { device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing", friendly_name: fn }, 30); }
+    const W = { soggiorno: "145", cantina: "88", frigorifero: "92", studio: "61", lavatrice: "0" };
+    for (const k of Object.keys(W)) {
+      const sw = k === "cantina" ? "switch.shellyplus1pm_cantina" : "switch.presa_" + k, pw = k === "cantina" ? "sensor.shellyplus1pm_cantina_power" : `sensor.presa_${k}_potenza`;
+      ENT[sw] = st("on", { friendly_name: k === "cantina" ? "Congelatore cantina" : "Presa " + k }, 3600);
+      ENT[pw] = st(W[k], { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: (k === "cantina" ? "shellyplus1pm-cantina" : "Presa " + k) + " Potenza" }, 60); }
+  }
+  if (CASA_SHP) {
+    const n = Date.now(), r3 = x => String(+x.toFixed(3));
     const NOME = { oggi: "kWh oggi", mese: "kWh mese", anno: "kWh anno" };
     for (const [id, [k, per, sc]] of Object.entries(SHP_IDS))
       ENT[id] = st(r3(shpVal(k, per, n)), { device_class: "energy", unit_of_measurement: "kWh", state_class: sc, friendly_name: (k === "casa" ? "Shelly Pro 3EM " : `Presa ${k} `) + NOME[per],
@@ -892,6 +917,10 @@ export function casaFinta(O = {}) {
     "media_player.echo_studio_soggiorno": "Echo Studio", "media_player.ovunque": "Speaker Group", "media_player.fire_tv_stick_di_mario": "Fire TV Stick", "media_player.echo_auto_di_mario": "Echo Auto",
     "media_player.this_device": "Alexa Mobile Voice iOS", "media_player.mario_s_ultimate_alexa": "Ultimate Alexa" };
   { let dd = {}; try { dd = JSON.parse(localStorage.getItem("mockCasa") || "{}").distacco?.dati || {}; } catch {} ENT["sensor.nduja_distacco_carichi"] = st(String((dd.staccati || []).length), distaccoSensore(dd), 3600); }
+  /* programmi dell'irrigazione (0.8.4): sensor.nduja_irrigazione come lo fa irrigazione.py (mockNoServIrr: Home Assistant non ancora riavviato),
+     un sensore di pioggia sì/no (mockPiove = "1": piove) e il pluviometro della stazione (sensor.stazione_meteo_pioggia_giornaliera, cambialo con mockEnt) */
+  if (!localStorage.getItem("mockNoServIrr")) { let di = {}; try { di = JSON.parse(localStorage.getItem("mockCasa") || "{}").irrigazione?.dati || {}; } catch {} ENT["sensor.nduja_irrigazione"] = st(...irrSensore(di), 600); }
+  ENT["binary_sensor.sensore_pioggia"] = st(localStorage.getItem("mockPiove") ? "on" : "off", { device_class: "moisture", friendly_name: "Sensore pioggia" }, 3 * H);
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
@@ -933,6 +962,7 @@ export function casaFinta(O = {}) {
     /* Shelly Pro 3EM e prese con misuratore (0.8.2) */
     if (e.ei.startsWith("sensor.shelly_pro_3em_")) { e.pl = "shelly"; e.di = "dev_shp_3em"; e.ai = null; }
     { const q = /^sensor\.presa_(lavatrice|lavastoviglie|frigorifero|forno)_/.exec(e.ei); if (q && CASA_SHP) { e.pl = "shelly"; e.di = "dev_shp_" + q[1]; e.ai = q[1] === "lavatrice" ? "lavanderia" : "cucina"; } }
+    { const q = /^(?:sensor|switch)\.(?:presa_(soggiorno|frigorifero|studio|lavatrice)|shellyplus1pm_(cantina))(_|$)/.exec(e.ei); if (q && CASA_PRS) { const k = q[1] || q[2]; e.pl = "shelly"; e.di = "dev_prs_" + k; e.ai = { soggiorno: "soggiorno", lavatrice: "lavanderia", frigorifero: "cucina" }[k] || null; } }
     if (FU_IDS[e.ei]) { e.pl = FU_IDS[e.ei]; e.di = FU_IDS[e.ei] === "ecowitt" ? "dev_staz_wh57" : null; e.ai = null; } }
   /* telecamera Arlo (0.8.2, #1): dispositivo, integrazione aarlo, in Esterno; rilevamento e riavvio «configurazione» (ec 0), pila «diagnostica» (ec 1) */
   for (const e of REG.entities) if (/^[a-z_]+\.arlo_cancello/.test(e.ei)) { e.di = "dev_arlo"; e.pl = "aarlo"; e.ai = "esterno"; if (/rilevamento|riavvia/.test(e.ei)) e.ec = 0; if (/battery/.test(e.ei)) e.ec = 1; }
@@ -1235,6 +1265,25 @@ export function casaFinta(O = {}) {
       sn("sensor.astroweather_backyard_condition", 71, { n: "Condition", x: { unit_of_measurement: "%" } }), sn("sensor.astroweather_backyard_cloud_cover", 18, { n: "Cloud Cover", x: { unit_of_measurement: "%" } }),
       sn("sensor.astroweather_backyard_seeing", 1.3, { n: "Seeing" }), sn("binary_sensor.astroweather_backyard_deep_sky_view", "off", { n: "Deep Sky View" })].map(x => x[0] === "weather.astroweather_backyard" ? x : [x[0], { ...x[1], s: x[1].s }])); }
   /* ---------- distacco dei carichi (0.8.3): come distacco.py e il sensore sensor.nduja_distacco_carichi ---------- */
+  function irrSensore(d) { const p = d?.pausa && new Date(d.pausa.fino) > Date.now() ? d.pausa : null, c = d?.corso || null;
+    return [c ? "irriga" : p ? "sospesa" : "pronta", { friendly_name: "'Nduja · irrigazione", device_class: "enum", options: ["irriga", "sospesa", "pronta"], sospesa_fino: p?.fino || null, motivo: p?.motivo || null, programma: c?.p || null, zona: c?.z || null, zona_da: c?.zda || null, minuti: c?.min ?? null }]; }
+  /* come il servizio nduja_dashboard.irrigazione di irrigazione.py: registro, programma in corso, sospensione */
+  function mockIrrigazione(dt) { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.irrigazione || { rev: 0, dati: {} }, d = { ...x.dati }, q = new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
+    const annota = v => { d.registro = [{ q, ...Object.fromEntries(Object.entries(v).filter(([, y]) => y != null && y !== "")) }, ...(d.registro || [])].slice(0, 60); };
+    if (dt.azione === "evento") { const tp = dt.tipo || "errore";
+      if (tp === "parte") d.corso = { p: dt.programma, da: q }; else if (tp === "zona") d.corso = { ...(d.corso || { p: dt.programma, da: q }), z: dt.zona, zda: q, min: +dt.minuti || null };
+      else if ((tp === "zona_fine" || tp === "zona_saltata") && d.corso) { delete d.corso.z; delete d.corso.zda; delete d.corso.min; } else if (["fine", "saltato", "fermato"].includes(tp)) delete d.corso;
+      annota({ a: tp, p: dt.programma, z: dt.zona, m: dt.motivo, min: dt.minuti != null && dt.minuti !== "" ? +dt.minuti : null }); }
+    else if (dt.azione === "sospendi") { const f = new Date(dt.fino); if (!(f > Date.now())) return; const pr = d.pausa && new Date(d.pausa.fino) > Date.now() ? d.pausa : {};
+      d.pausa = { ...pr, fino: new Date(Math.max(f, pr.fino ? new Date(pr.fino) : 0)).toISOString(), da: pr.da || q, fatti: pr.fatti || [], motivo: dt.motivo || pr.motivo }; annota({ a: "sospeso", m: dt.motivo, f: d.pausa.fino }); }
+    else if (dt.azione === "riprendi") { if (!d.pausa) return; delete d.pausa; annota({ a: "ripreso", m: dt.motivo }); }
+    C.irrigazione = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); console.log("IRR", JSON.stringify(dt));
+    ENT["sensor.nduja_irrigazione"] = st(...irrSensore(d), 0);
+    setTimeout(() => { window.mockCasaEv?.({ sezione: "irrigazione", rev: x.rev + 1 }); window.mockStati?.({ a: { "sensor.nduja_irrigazione": ENT["sensor.nduja_irrigazione"] } }); }, 30); }
+  /* lo script dei programmi in prova: segna la partenza e apre la prima zona (il vero lo prova tools/mock/irrigazione_ha.py con Home Assistant) */
+  function mockProgramma(v) { const z = (v?.zone || [])[0]; mockIrrigazione({ azione: "evento", tipo: "parte", programma: v?.programma });
+    if (!z || !ENT[z.id]) return; ENT[z.id] = st(z.id.startsWith("valve.") ? "open" : "on", ENT[z.id].a, 0); setTimeout(() => window.mockStati?.({ a: { [z.id]: ENT[z.id] } }), 40);
+    setTimeout(() => mockIrrigazione({ azione: "evento", tipo: "zona", programma: v?.programma, zona: z.id, minuti: z.min }), 80); }
   function distaccoSensore(d) { const L = (d?.staccati || []), u = L[L.length - 1] || {};
     return { staccati: L.map(x => x.id), carichi: Object.fromEntries(L.map(x => [x.id, Math.round(x.w || 0)])), ultimo: u.id || null, ultimo_w: Math.round(u.w || 0), ultimo_avvisato: !!u.avvisato, friendly_name: "'Nduja · distacco carichi", icon: "mdi:transmission-tower-off" }; }
   function mockDistacco(dt) { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.distacco || { rev: 0, dati: {} }, d = { staccati: [], registro: [], ...x.dati }, q = new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
@@ -1508,20 +1557,21 @@ export function casaFinta(O = {}) {
           ...["soggiorno", "cucina", "corridoio", "lavanderia"].map(k => ({ id: "dev_aria_" + k, name: "Sensore aria " + k, manufacturer: "Demo", model: "Air monitor demo" })),
           ...[...new Set(Object.values(STAZ_IDS).map(z => z.mod || "1"))].map(m => ({ id: "dev_staz_" + m, name: SZ[1] + (m === "1" ? "" : " " + m), manufacturer: SZ[0], model: SZ[1] })), ...(FU_IDS._oggi != null ? [{ id: "dev_staz_wh57", name: "WH57", manufacturer: "ecowitt", model: "WH57" }] : []), ...(CASA_CNT ? [{ id: "dev_shelly_em", name: "Shelly EM", manufacturer: "Shelly", model: "Shelly EM" }] : []), ...(CASA_SHP ? [{ id: "dev_shp_3em", name: "Shelly Pro 3EM", manufacturer: "Shelly", model: "Shelly Pro 3EM" },
             ...["lavatrice", "lavastoviglie", "frigorifero", "forno"].map(k => ({ id: "dev_shp_" + k, name: "Presa " + k, manufacturer: "Shelly", model: "Shelly Plus Plug S" }))] : []),
+          ...(CASA_PRS ? ["soggiorno", "cantina", "frigorifero", "studio", "lavatrice"].map(k => ({ id: "dev_prs_" + k, name: k === "cantina" ? "shellyplus1pm-cantina" : "Presa " + k, manufacturer: "Shelly", model: k === "cantina" ? "Shelly Plus 1PM" : "Shelly Plus Plug S" })) : []),
           { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }];
         /* mockNoAree: Home Assistant appena installato, senza aree (la Home propone la casa di esempio) */
         case "config/area_registry/list": if (localStorage.getItem("mockNoAree")) return []; { const P = localStorage.getItem("mockPiani"), F = { soggiorno: "terra", cucina: "terra", esterno: "terra", corridoio: "primo", lavanderia: "primo" };
           return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" }].map(a => P ? { ...a, floor_id: F[a.area_id] } : a); }
         /* mockPiani: due piani (prova delle stanze divise per piano) */
         case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }] : [];
-        case "recorder/statistic_during_period": if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
+        case "recorder/statistic_during_period": if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
           if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
-        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }) } }),
+        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }) } }),
           ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
-        case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
+        case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || CASA_PRS || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
             ? [{ type: "grid", flow_from: ["sensor.shelly_pro_3em_energia_oggi", ...(localStorage.getItem("mockShellyPrefs") === "oggi" ? [] : ["sensor.shelly_pro_3em_energia_mese"])].map(x => ({ stat_energy_from: x, number_energy_price: 0.28 })), flow_to: [] }] : TIPO_CASA === "contatore-w" ? [{ type: "grid", flow_from: [{ stat_energy_from: CNT_ID, number_energy_price: 0.28 }], flow_to: [] }]
             : [{ type: "grid", stat_energy_from: "sensor.imp", stat_energy_to: "sensor.exp", number_energy_price: 0.35, number_energy_price_export: 0.044 }, { type: "solar", stat_energy_from: "sensor.prod" }]),
           ...(localStorage.getItem("mockNoGas") ? [] : [{ type: "gas", stat_energy_from: "sensor.contatore_gas", ...(localStorage.getItem("mockGasNoPrezzo") ? {} : { number_energy_price: 1.05 }) }]),
@@ -1577,6 +1627,13 @@ export function casaFinta(O = {}) {
           /* stazione meteo (0.7.66): un valore ogni 10 minuti negli ultimi 7 giorni */
           for (const id of m.entity_ids || []) { const z = STAZ_IDS[id]; if (!z) continue; const n = Date.now(), da = Math.max(t0 * 1000, n - 7 * 864e5);
             out[id] = []; for (let x = Math.ceil(da / 6e5) * 6e5; x <= n; x += 6e5) out[id].push({ s: String(+valStaz(z.dc, z.n, x).toFixed(1)), lu: x / 1000 }); }
+          /* irrigazione (0.8.4): le zone hanno irrigato ogni mattina alle 6 (meno i giorni di pioggia), per i litri della stagione */
+          { const IRRS = { "switch.rain_bird_sprinkler_2": [0, 12], "binary_sensor.prato_dietro_watering": [12, 15], "valve.orto_gocciolatore": [27, 8], "switch.zona_siepe": [35, 10] };
+            for (const id of m.entity_ids || []) { const z = IRRS[id]; if (!z) continue; const n = Date.now(), L = [];
+              for (let d = new Date(t0 * 1000); d.getTime() < n; d.setDate(d.getDate() + 1)) { const g = Math.floor(d.getTime() / 864e5); if (g % 5 === 2) continue;
+                const a = new Date(d); a.setHours(6, z[0], 0, 0); const b = a.getTime() + z[1] * 6e4; if (a.getTime() < t0 * 1000 || b > n) continue;
+                L.push({ s: id.startsWith("valve.") ? "open" : "on", lu: a.getTime() / 1000 }, { s: id.startsWith("valve.") ? "closed" : "off", lu: b / 1000 }); }
+              out[id] = [{ s: id.startsWith("valve.") ? "closed" : "off", lu: t0 }, ...L]; } }
           /* stufa a pellet e sanificazione (0.8.2): la potenza della stufa nelle ultime 3 ore (STUFA_W: [minuti fa, W]) e i cicli di lavatrice e lavastoviglie (ELETTRO_P) */
           for (const id of m.entity_ids || []) {
             const fine = m.end_time ? new Date(m.end_time).getTime() : Date.now(), da = t0 * 1000;
@@ -1631,6 +1688,8 @@ export function casaFinta(O = {}) {
             C.riassunto = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "riassunto", rev: x.rev + 1 }), 30); return { response: null }; }
           /* distacco dei carichi (0.8.3): come distacco.py in Home Assistant (prese staccate, registro, sensore) */
           if (m.domain === "nduja_dashboard" && m.service === "distacco") { mockDistacco(m.service_data || {}); return { response: null }; }
+          if (m.domain === "nduja_dashboard" && m.service === "irrigazione") { mockIrrigazione(m.service_data || {}); return { response: null }; }
+          if (m.domain === "script" && m.service === "turn_on" && [].concat(m.target?.entity_id).includes("script.nduja_irrigazione_programmi")) { mockProgramma(m.service_data?.variables); return { response: null }; }
           /* liste (0.7.39): le voci cambiano davvero e arrivano agli abbonati */
           if (mockTodo(m)) { console.log("SVC", JSON.stringify(m)); return { response: {} }; }
           /* irrigazione (0.7.31): Rain Bird, Hydrawise, valvole, script del timer e ritardo pioggia cambiano lo stato finto */

@@ -120,6 +120,7 @@ export function avvisi() {
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
   try { A.push(...(VISTE.distaccoAvvisi?.() || [])); } catch {}   // prese staccate dal distacco dei carichi (distacco.js)
+  try { A.push(...(VISTE.irrigAvvisi?.() || [])); } catch {}   // programmi dell'irrigazione: in corso, saltati, chiusi per pioggia, sospesi (programmi.js)
   try { A.push(...(VISTE.caldaiaAvvisi?.() || [])); } catch {}
   try { A.push(...(VISTE.stufaAvvisi?.() || [])); } catch {}   // pellet quasi finito, allarme della stufa (stufa.js)
   try { A.push(...(VISTE.sanifAvvisi?.() || [])); } catch {}   // sanificazione di lavatrice e lavastoviglie (pages/elettrodomestici.js)   // promemoria della manutenzione della caldaia (pages/caldaia.js)

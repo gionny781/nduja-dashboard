@@ -108,3 +108,59 @@ distacco:
           min: 3
           max: 600
           unit_of_measurement: s
+irrigazione:
+  name: Programmi dell'irrigazione
+  description: >-
+    Segna nella plancia cosa fanno i programmi dell'irrigazione (partenze, zone, salti con il motivo) e sospende o fa ripartire i programmi.
+    La usano lo script «'Nduja · irrigazione · programmi» e le automazioni dell'irrigazione creati dalla plancia; il sensore
+    sensor.nduja_irrigazione dice se i programmi sono sospesi e cosa sta irrigando.
+  fields:
+    azione:
+      name: Azione
+      description: «evento» (segna nel registro), «sospendi» (fino a «fino») oppure «riprendi».
+      required: true
+      example: sospendi
+      selector:
+        select:
+          options: [evento, sospendi, riprendi]
+    tipo:
+      name: Tipo di evento
+      description: parte, zona, zona_fine, zona_saltata, fine, saltato, fermato oppure errore.
+      required: false
+      selector:
+        select:
+          options: [parte, zona, zona_fine, zona_saltata, fine, saltato, fermato, errore]
+    programma:
+      name: Programma
+      required: false
+      example: Mattina
+      selector:
+        text:
+    zona:
+      name: Zona
+      required: false
+      example: switch.irrigazione_prato
+      selector:
+        text:
+    minuti:
+      name: Minuti
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+    motivo:
+      name: Motivo
+      description: Per esempio «6,2 mm di pioggia oggi».
+      required: false
+      selector:
+        text:
+    fino:
+      name: Fino a
+      description: Data e ora in cui finisce la sospensione.
+      required: false
+      example: "2026-12-02T23:59:00"
+      selector:
+        datetime:

@@ -309,3 +309,8 @@ body.light .as1c b{color:#fff}body.light .as1c b small{color:rgba(255,255,255,.7
 body.light .as1h small{color:rgba(255,255,255,.7)}
 body.light .as1tx .as1b span{filter:brightness(.62) saturate(1.3)}
 body.light .as1qh small{color:rgba(255,255,255,.7)}
+/* irrigazione: programmi e litri (0.8.4) */
+body.light .ip1lt b,body.light .ip1kr b,body.light .ip1m div.wet b,body.light .ip1n.salta,body.light .ip1n.run{color:#0a63c9!important}
+body.light .ip1n.sospesa{color:#a35a00!important}
+body.light .chip1.bad{color:#c4241b}
+body.light .ip1g button.on{color:#fff}

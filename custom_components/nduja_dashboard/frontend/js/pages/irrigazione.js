@@ -15,6 +15,8 @@ import { VERS, tutteLeEntita, idsDispositivo, S, REG, ACT, CHG, UI, LAYOUT, HOME
   sGet, sSet, toast, render, go, isAdmin, openSheet, closeSheet, cached, forecast, weatherEnt, WX, hhmm, LOC, deviceClass, domain, etichettaNduja, myHA } from "../core.js";
 import { scegli, cambia } from "../edit.js";
 import { casa, casaCambia } from "../casa.js";
+import { IRR, programmiCard, litriCard, registroCard, esternaCard, cfgProgrammi, cfgZona, zonaInModifica, umidZona, prossimeProg, zoneDeiProgrammi, programmi, corso, sospesa,
+  SCRIPT_P } from "../programmi.js";
 
 /* ================= scelte della casa (⚙️): senza scelte, i valori di sempre ================= */
 const IR_DEF = { pioggiaPr: 60, pioggiaMm: 2, pioggiaOre: 0, pausaGiorni: 1, durata: 10, secco: 25, zuppo: 60 };
@@ -55,7 +57,7 @@ let zc = null, zt = 0;
 /** le zone della pagina: trovate da sole + aggiunte con ✏️, meno quelle tolte */
 export function zone() {
   const n = performance.now(); if (zc && n - zt < 80) return zc;
-  const I = LAYOUT.irrig || {}, tolte = new Set(I.tolte || []), mani = (I.zone || []).filter(id => S[id] && id !== SCRIPT);
+  const I = LAYOUT.irrig || {}, tolte = new Set(I.tolte || []), mani = (I.zone || []).filter(id => S[id] && id !== SCRIPT && id !== SCRIPT_P);
   const auto = [...ents("switch"), ...ents("valve")].filter(id => !mani.includes(id) && eZona(id));
   const A = id => AREAS[areaOf(id)]?.name || "~";
   zc = [...auto, ...mani].filter(id => !tolte.has(id)).sort((a, b) => A(a).localeCompare(A(b), LOC) || nm(a).localeCompare(nm(b), LOC)); zt = n;
@@ -153,28 +155,34 @@ function sicurezzaCfg(G) {
       ...(vl.length ? [{ action: "valve.close_valve", target: { entity_id: vl }, continue_on_error: true }] : [])] };
 }
 const automazioneSicurezza = () => Object.keys(S).find(e => e.startsWith("automation.") && attr(e, "id") === "nduja_irrigazione") || null;
+/** zone da chiudere per sicurezza se Home Assistant si riavvia: quelle col timer della plancia e quelle dei programmi (0.8.4),
+    tranne le stazioni OpenSprinkler (il loro switch abilita la stazione, non la apre) */
+function protette() { const G = generiche(); if (!G) return null; return [...new Set([...G, ...zoneDeiProgrammi().filter(id => ctx(id).p !== "opensprinkler")])].sort(); }
 /** il timer va creato (o aggiornato perché le zone sono cambiate)? solo per gli amministratori */
 function timerDaPreparare() {
-  const G = generiche(); if (!G) return null;
+  const G = protette(); if (!G) return null;
   /* nessuna zona col timer: se l'automazione di sicurezza c'è ancora con delle zone, la svuoto */
   if (!G.length) return automazioneSicurezza() && (LAYOUT.irrig?.timer || []).length ? "aggiorna" : null;
-  if (!S[SCRIPT] || !automazioneSicurezza()) return "crea";
+  if ((generiche().length && !S[SCRIPT]) || !automazioneSicurezza()) return "crea";
   return JSON.stringify([...(LAYOUT.irrig?.timer || [])].sort()) === JSON.stringify(G) ? null : "aggiorna";
 }
 /** il timer c'è già ma le zone sono cambiate (aggiunte, tolte o nuove in Home Assistant): lo riscrivo da solo, una volta per ogni elenco di zone */
 let tentato = "";
 function aggiornaDaSolo() {
-  if (!isAdmin() || preparando || timerDaPreparare() !== "aggiorna") return;
-  const k = JSON.stringify(generiche()); if (tentato === k) return; tentato = k;
-  setTimeout(() => preparaTimer().then(ok => { if (ok) toast("⏱ " + t("Timer dell'irrigazione aggiornato con le zone di adesso", "Irrigation timer updated with the current zones")); }), 0);
+  /* con i programmi (0.8.4) anche la prima creazione la faccio da solo: le loro zone vanno chiuse se Home Assistant si riavvia mentre irrigano */
+  const k0 = isAdmin() && !preparando ? timerDaPreparare() : null;
+  if (!k0 || (k0 === "crea" && !programmi().length)) return;
+  const k = JSON.stringify(protette()); if (tentato === k) return; tentato = k;
+  /* la prima creazione per i programmi la faccio in silenzio: è un dettaglio tecnico; l'aggiornamento delle zone lo dico */
+  setTimeout(() => preparaTimer().then(ok => { if (ok && k0 === "aggiorna") toast("⏱ " + t("Timer dell'irrigazione aggiornato con le zone di adesso", "Irrigation timer updated with the current zones")); }), 0);
 }
 /** l'aggiornamento automatico non è riuscito: resta il pulsante */
-const aggiornaFallito = () => !preparando && tentato === JSON.stringify(generiche());
+const aggiornaFallito = () => !preparando && tentato === JSON.stringify(protette());
 let preparando = false;
 async function preparaTimer() {
   if (preparando) return false; preparando = true;
   try {
-    const G = generiche() || [], nuovoS = !S[SCRIPT], nuovaA = !automazioneSicurezza();
+    const G = protette() || [], nuovoS = !S[SCRIPT], nuovaA = !automazioneSicurezza();
     await api("POST", "/api/config/script/config/nduja_irrigazione", scriptCfg());
     await api("POST", "/api/config/automation/config/nduja_irrigazione", sicurezzaCfg(G));
     if (nuovoS) etichettaNduja(() => S[SCRIPT] ? SCRIPT : null);   // etichetta «'Nduja»
@@ -340,12 +348,20 @@ const titoloPioggia = p => p?.ore ? t(`Pioggia nelle prossime ${p.ore} ore`, `Ra
 const chiaveNoPioggia = () => reg("pioggiaOre") ? "h" + new Date().toDateString() : domani().toDateString();
 const AUTO_IRR = /irrig|annaff|sprinkl|gocciol|watering/i, RD = /rain.?delay|ritardo.?pioggia|pausa.?pioggia/i;
 /** cosa si può mettere in pausa: automazioni dell'irrigazione, ritardo pioggia (numero o switch), OpenSprinkler, Hydrawise, switch scelti con ✏️ */
+/* con migliaia di entità costa: lo rifaccio solo quando cambiano gli stati, le scelte o i servizi (0.8.4) */
+let PZm = null;
 function pausabili() {
+  const k = [VERS.ver, LAYOUT.irrig, servizi()];
+  if (PZm && PZm.k.every((x, i) => x === k[i])) return PZm.v;
+  const v = pausabili0(); PZm = { k, v }; return v;
+}
+function pausabili0() {
   const I = LAYOUT.irrig || {}, extra = I.pausa || [], no = I.noPausa || [], SV = servizi(), L = [];
   const zr = new Set(zone().map(z => ctx(z).run).filter(Boolean));
   for (const id of Object.keys(S)) {
     const d = domain(id), p = REG[id]?.platform || "", s = testo(id);
-    if (d === "automation") { if (S[id].state === "on" && attr(id, "id") !== "nduja_irrigazione" && (extra.includes(id) || (AUTO_IRR.test(s) && !no.includes(id)))) L.push({ id, via: "auto" }); }
+    /* le automazioni della plancia (timer di sicurezza e programmi, 0.8.4) non si mettono in pausa: i programmi leggono da soli la sospensione */
+    if (d === "automation") { if (S[id].state === "on" && !/^nduja_irr/.test(String(attr(id, "id") || "")) && (extra.includes(id) || (AUTO_IRR.test(s) && !no.includes(id)))) L.push({ id, via: "auto" }); }
     else if (no.includes(id)) continue;
     else if (d === "number" && RD.test(s)) L.push({ id, via: "giorni" });
     else if (d === "switch" && RD.test(s)) L.push({ id, via: p === "bhyve" && ha(SV, "bhyve", "enable_rain_delay") ? "bhyve" : "rd" });
@@ -398,8 +414,9 @@ async function mettiInPausa() {
   const fino = finePausa(), L = pausabili(), fatti = [];
   try {
     for (const x of L) { try { await sospendi(x, fino); fatti.push({ id: x.id, via: x.via }); } catch (e) { if (x.via === "auto") toast(nm(x.id) + ": " + (e.message || e.code || e), true); } }
-    if (!fatti.length) return;
-    await casaCambia("irrigazione", d => { d.pausa = { fino: fino.toISOString(), fatti, da: new Date().toISOString() }; });
+    /* con i programmi della plancia (0.8.4) la pausa vale anche se non c'è altro da sospendere: i programmi la leggono da soli */
+    if (!fatti.length && !programmi().length) return;
+    await casaCambia("irrigazione", d => { d.pausa = { fino: fino.toISOString(), fatti, da: new Date().toISOString(), motivo: titoloPioggia(pioggiaDomani()) || t("pausa per pioggia", "rain pause") }; });
     toast("⏸ " + t("Irrigazione in pausa fino a ", "Irrigation paused until ") + quando(fino));
   } finally { lavoro = false; render(); }
 }
@@ -426,13 +443,14 @@ function eventi() {
 /** le prossime partenze: zone e calendari, in ordine di tempo */
 function prossime() {
   const Z = zone().map(ctx).map(c => ({ id: c.id, titolo: nm(c.id), da: prossima(c) })).filter(x => x.da);
-  return [...Z, ...eventi().map(e => ({ cal: e.cal, titolo: e.titolo, da: e.da }))].sort((a, b) => a.da - b.da);
+  return [...Z, ...prossimeProg(), ...eventi().map(e => ({ cal: e.cal, titolo: e.titolo, da: e.da }))].sort((a, b) => a.da - b.da);
 }
 /** sensori di umidità del terreno: trovati da soli, più quelli aggiunti e meno quelli tolti in ⚙️ */
 const unitaPct = id => (attr(id, "unit_of_measurement") || "%") === "%";
 const terrenoAuto = id => id.startsWith("sensor.") && (deviceClass(id) === "moisture" || /terreno|soil|suolo/i.test(testo(id))) && unitaPct(id) && !/batter|aria|air|room|stanza/i.test(testo(id));
-const terreniScelti = () => { const I = LAYOUT.irrig || {}, no = new Set(I.noTerreno || []);
-  return [...new Set([...ents("sensor", terrenoAuto), ...(I.terreno || []).filter(id => S[id])])].filter(id => !no.has(id)); };
+let TSm = null;
+const terreniScelti = () => { const I = LAYOUT.irrig || {}; if (TSm && TSm.v0 === VERS.ver && TSm.I === I) return TSm.v; const no = new Set(I.noTerreno || []);
+  const v = [...new Set([...ents("sensor", terrenoAuto), ...(I.terreno || []).filter(id => S[id])])].filter(id => !no.has(id)); TSm = { v0: VERS.ver, I, v }; return v; };
 const terreno = () => terreniScelti().filter(id => ok(id) && !isNaN(parseFloat(S[id].state)));
 /** per il riassunto della casa (riassunto.js, 0.7.67): la prossima partenza (zone e calendari) e i sensori del terreno con le soglie di ⚙️ */
 export const prossimaPartenza = () => prossime()[0] || null;
@@ -448,7 +466,7 @@ function tessera(id, i) {
   return `<section class="card ir1z ${st.k}">
     <div class="ir1h"><div class="ir1n"><b>${esc(nm(id))}</b><small>${esc([AREAS[areaOf(id)]?.name, goccia(id) ? t("a goccia", "drip") : t("irrigatore", "sprinkler"), marca].filter(Boolean).join(" · "))}</small></div>
       ${UI.edit && isAdmin() ? `<button class="btn sm" data-act="irEd" data-id="${id}" aria-label="${t("Modifica", "Edit")}">✏️</button>` : ""}</div>
-    <div class="ir1sw">${scena(c, "z" + i)}<span class="ir1st ${st.k}">${on ? "💧 " : st.k === "prog" ? "🗓 " : ""}${esc(st.n)}</span></div>
+    <div class="ir1sw">${scena(c, "z" + i)}<span class="ir1st ${st.k}">${on ? "💧 " : st.k === "prog" ? "🗓 " : ""}${esc(st.n)}</span>${umidTag(id)}</div>
     ${pr != null ? `<div class="ir1pr" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr * 100)}"><i style="width:${(pr * 100).toFixed(1)}%"></i></div>` : ""}
     <div class="ir1c">${on ? `<span class="ir1fn">${st.T?.fine ? t("fino alle ", "until ") + hhmm(st.T.fine) : t("dalle ", "since ") + hhmm(st.T.da)}</span>
         <button class="btn bad ir1go" data-act="irStop" data-id="${id}">■ ${t("Ferma", "Stop")}</button>`
@@ -458,31 +476,37 @@ function tessera(id, i) {
     ${c.d === "script" && !on ? `<div class="small muted ir1nt">${t("Lo script riceve i minuti nella variabile «minuti».", "The script gets the minutes in the «minuti» variable.")}</div>` : ""}
   </section>`;
 }
+/** l'umidità del terreno della zona, in grande sul disegno (0.8.4): secca, giusta o bagnata, anche se non si usa per decidere */
+function umidTag(id) {
+  const u = umidZona(id); if (!u) return "";
+  const n = { secco: t("secco", "dry"), ok: t("giusto", "fine"), zuppo: t("bagnato", "wet") }[u.k];
+  return `<button class="ir1um ${u.k}" data-act="more" data-id="${u.id}" aria-label="${t("Umidità del terreno", "Soil moisture")} ${Math.round(u.v)}% · ${n}"><b>${Math.round(u.v)}<small>%</small></b><span>🌱 ${n}</span></button>`;
+}
 /** avviso in alto: pioggia domani, pausa in corso, switch ancora spenti */
 function avviso() {
-  const p = pausa(), sp = ancoraSpenti(), pd = pioggiaDomani(), L = pausabili();
+  const p = pausa(), sp = ancoraSpenti(), pd = pioggiaDomani(), L = [...pausabili(), ...programmi().filter(x => x.on !== false).map(x => ({ id: "prog:" + x.id, via: "prog", nome: "💧 " + x.nome }))];
   if (p) return card("", `<div class="ir1a"><span class="ir1ai">⏸</span><div class="tx"><b>${t("Irrigazione in pausa fino a ", "Irrigation paused until ")}${esc(quando(new Date(p.fino)))}</b>
-      <span>${(p.fatti || []).map(x => esc(nomeP(x)) + " · " + esc(VIA()[x.via] || "")).join("<br>")}</span></div>
+      <span>${[p.motivo ? esc(p.motivo) : "", ...(p.fatti || []).map(x => esc(nomeP(x)) + " · " + esc(VIA()[x.via] || "")), programmi().some(x => x.on !== false) ? "💧 " + t("programmi della plancia: ripartono da soli alla fine", "dashboard schedules: they restart by themselves at the end") : ""].filter(Boolean).join("<br>")}</span></div>
       <button class="btn" data-act="irRiprendi" ${lavoro ? "disabled" : ""}>▶ ${t("Riprendi", "Resume")}</button></div>`, { cls: "span3 ir1av pz" });
   if (sp.length) return card("", `<div class="ir1a"><span class="ir1ai">⚠️</span><div class="tx"><b>${t("La pausa è finita, ma questi programmi sono ancora spenti", "The pause is over, but these schedules are still off")}</b>
       <span>${sp.map(x => esc(nm(x.id))).join(", ")}</span></div><button class="btn pri" data-act="irRiprendi" ${lavoro ? "disabled" : ""}>▶ ${t("Riaccendi", "Turn back on")}</button></div>`, { cls: "span3 ir1av" });
   if (!pd || sGet("ir_nopioggia") === chiaveNoPioggia()) return "";
   const ic = (WX()[pd.f.condition] || ["🌧️"])[0], det = [pd.pr != null ? pd.pr + "%" : "", pd.mm ? String(pd.mm).replace(".", t(",", ".")) + " mm" : ""].filter(Boolean).join(" · ");
   return card("", `<div class="ir1a"><span class="ir1ai">${ic}</span><div class="tx"><b>${titoloPioggia(pd)}${t(": vuoi saltare l'irrigazione?", ": skip watering?")}</b>
-      <span>${det ? esc(det) + " · " : ""}${L.length ? t("Metto in pausa i programmi fino a ", "I'll pause the schedules until ") + esc(fineTxt()) + ": " + L.map(x => esc(nomeP(x))).join(", ")
+      <span>${det ? esc(det) + " · " : ""}${L.length ? t("Metto in pausa i programmi fino a ", "I'll pause the schedules until ") + esc(fineTxt()) + ": " + L.map(x => esc(x.nome || nomeP(x))).join(", ")
         : isAdmin() ? t("Non trovo programmi da mettere in pausa: se irrighi con un'automazione, aggiungila con ✏️ Modifica.", "No schedules to pause found: if you water with an automation, add it with ✏️ Edit.")
         : t("Non trovo programmi da mettere in pausa.", "No schedules to pause found.")}</span></div>
       <div class="ir1ab">${L.length ? `<button class="btn pri" data-act="irPausa" ${lavoro ? "disabled" : ""}>⏸ ${t("Sì, salta", "Yes, skip")}</button>` : ""}<button class="btn" data-act="irNoPioggia">${L.length ? t("No, irriga", "No, water") : t("Ok", "OK")}</button></div></div>`, { cls: "span3 ir1av" });
 }
 /** solo per gli amministratori: il timer della plancia va creato o aggiornato */
 function avvisoTimer() {
-  const k = isAdmin() ? timerDaPreparare() : null; if (!k || (k === "aggiorna" && !aggiornaFallito())) return "";   // «aggiorna» lo faccio da solo
-  const G = generiche();
+  const k = isAdmin() ? timerDaPreparare() : null; if (!k || ((k === "aggiorna" || programmi().length) && !aggiornaFallito())) return "";   // «aggiorna» (e con i programmi anche «crea») lo faccio da solo
+  const G = protette();
   return card("", `<div class="ir1a"><span class="ir1ai">⏱</span><div class="tx"><b>${k === "crea" ? t("Prepara il timer dell'irrigazione", "Set up the irrigation timer") : t("Le zone sono cambiate: aggiorna il timer", "Zones changed: update the timer")}</b>
       <span>${t("Creo in Home Assistant lo script «'Nduja · irrigazione», che chiude la zona dopo i minuti scelti anche a plancia chiusa, e un'automazione che, se Home Assistant si riavvia durante un'irrigazione, chiude per sicurezza: ", "I create the «'Nduja · irrigation» script in Home Assistant, which closes the zone after the chosen minutes even with the dashboard closed, and an automation that, if Home Assistant restarts while watering, closes for safety: ")}${G.map(id => esc(nm(id))).join(", ") || "—"}.</span></div>
       <button class="btn pri" data-act="irTimer" ${preparando ? "disabled" : ""}>${k === "crea" ? "＋ " + t("Crea", "Create") : "↻ " + t("Aggiorna", "Update")}</button></div>`, { cls: "span3 ir1av" });
 }
-function programmi() {
+function partenzeMeteo() {
   const P = prossime().slice(0, 5), w = weatherEnt(), F = w ? (forecast(w, "daily") || []).slice(0, 5) : [], U = terreno(), L = pausabili(), pz = pausa();
   const col = (tit, corpo) => `<div class="ir1col"><div class="mu1l">${tit}</div>${corpo}</div>`;
   const prog = P.length ? `<div class="stack">${P.map(x => `<div class="li ir1pl"><span class="ic">🗓</span><div class="tx"><b>${esc(quando(x.da))}</b><span>${esc(x.titolo)}</span></div></div>`).join("")}</div>`
@@ -497,8 +521,8 @@ function programmi() {
   const umid = U.length ? `<div class="stack">${U.map(id => { const v = +S[id].state, k = umidK(v);
       return `<button class="ir1u ${k}" data-act="more" data-id="${id}"><span class="tx"><b>${esc(nm(id))}</b><small>${k === "secco" ? t("secco", "dry") : k === "zuppo" ? t("bagnato", "wet") : t("giusto", "fine")}</small></span><span class="ir1ub"><i style="width:${lim(v, 0, 100)}%"></i></span><em>${Math.round(v)}%</em></button>`; }).join("")}</div>`
     : `<div class="small muted">${t("Nessun sensore di umidità del terreno.", "No soil moisture sensor.")}${isAdmin() ? " " + t("Se ce l'hai, aggiungilo con ⚙️.", "If you have one, add it with ⚙️.") : ""}</div>`;
-  const pulsante = !pz && L.length ? `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="irPausa" ${lavoro ? "disabled" : ""}>⏸ ${t("Salta l'irrigazione fino a ", "Skip watering until ") + esc(fineTxt())}</button></div>` : "";
-  return card("📅 " + t("Programmi e meteo", "Schedules and weather"), `<div class="ir1pm">${col(t("Prossime irrigazioni", "Next waterings"), prog + orari + pulsante)}${col(t("Pioggia prevista", "Expected rain"), meteo)}${col(t("Umidità del terreno", "Soil moisture"), umid)}</div>`,
+  const pulsante = !pz && (L.length || programmi().some(x => x.on !== false)) ? `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="irPausa" ${lavoro ? "disabled" : ""}>⏸ ${t("Salta l'irrigazione fino a ", "Skip watering until ") + esc(fineTxt())}</button></div>` : "";
+  return card("📅 " + t("Partenze, meteo e terreno", "Starts, weather and soil"), `<div class="ir1pm">${col(t("Prossime irrigazioni", "Next waterings"), prog + orari + pulsante)}${col(t("Pioggia prevista", "Expected rain"), meteo)}${col(t("Umidità del terreno", "Soil moisture"), umid)}</div>`,
     { cls: "span3", right: isAdmin() ? `<button class="btn sm" data-act="irCfg" title="${t("Pioggia, pausa, durate e terreno", "Rain, pause, durations and soil")}" aria-label="${t("Pioggia, pausa, durate e terreno", "Rain, pause, durations and soil")}">⚙️</button>` : "" });
 }
 /** ✏️: zone aggiunte e tolte, programmi da sospendere, timer */
@@ -527,24 +551,24 @@ function modifica() {
 }
 function pagina() {
   const Z = zone(); aggiornaDaSolo();
-  return `<div class="g g3">${avviso()}${avvisoTimer()}${Z.map(tessera).join("")}
+  return `<div class="g g3">${avviso()}${avvisoTimer()}${programmiCard()}${esternaCard()}${Z.map(tessera).join("")}
     ${!Z.length ? card("💧 " + t("Irrigazione", "Irrigation"), `<div class="empty">${t("Nessuna zona: premi ✏️ Modifica e ＋ per aggiungerne.", "No zones: press ✏️ Edit and ＋ to add some.")}</div>`, { cls: "span3" }) : ""}
-    ${programmi()}${modifica()}</div>`;
+    ${partenzeMeteo()}${litriCard()}${registroCard()}${modifica()}</div>`;
 }
 
 /* ---------- scheda della Home: zone attive e prossima partenza ---------- */
 function homeCard() {
-  const Z = zone().map(ctx), A = Z.filter(attiva), P = prossime()[0], pz = pausa(), pd = pioggiaDomani();
+  const Z = zone().map(ctx), A = Z.filter(attiva), P = prossime()[0], pz = pausa(), pd = pioggiaDomani(), cp = corso();
   const righe = A.slice(0, 4).map(c => { const st = statoZ(c);
     return `<div class="ir1hr"><button class="ir1hb" data-act="irVai">${scena(c, "h" + c.id.replace(/\W/g, ""), "xs")}<span class="tx"><b>${esc(nm(c.id))}</b><small>${esc(st.n)}</small></span></button>
       <button class="mpc1" data-act="irStop" data-id="${c.id}" aria-label="${t("Ferma", "Stop")} ${esc(nm(c.id))}">■</button></div>`; }).join("");
-  const sotto = [pz ? "⏸ " + t("in pausa fino a ", "paused until ") + quando(new Date(pz.fino)) : "", P ? "🗓 " + t("Prossima: ", "Next: ") + P.titolo + " · " + quando(P.da) : "",
+  const sotto = [cp ? "💧 " + (cp.p || "") + t(" in corso", " running") : "", pz ? "⏸ " + t("in pausa fino a ", "paused until ") + quando(new Date(pz.fino)) : "", P ? "🗓 " + t("Prossima: ", "Next: ") + P.titolo + " · " + quando(P.da) : "",
     !pz && pd && sGet("ir_nopioggia") !== chiaveNoPioggia() ? "🌧️ " + titoloPioggia(pd) : ""].filter(Boolean);
   return card("💧 " + t("Irrigazione", "Irrigation"), `${righe ? `<div class="stack">${righe}</div>` : `<button class="ir1h0" data-act="irVai">${t("Nessuna zona in irrigazione", "No zone watering")}</button>`}
     ${sotto.length ? `<button class="ir1hs" data-act="irVai">${sotto.map(s => `<span>${esc(s)}</span>`).join("")}</button>` : ""}`, { link: [t("Zone", "Zones"), "irrigazione"] });
 }
 HOME_EXTRA.irrigazione = { title: () => t("Irrigazione", "Irrigation"), render: homeCard,
-  show: () => { const Z = zone(); return Z.length > 0 && (Z.some(id => attiva(ctx(id))) || !!pausa() || prossime().length > 0 || !!pioggiaDomani()); } };
+  show: () => { const Z = zone(); return Z.length > 0 && (Z.some(id => attiva(ctx(id))) || !!corso() || !!pausa() || prossime().length > 0 || !!pioggiaDomani()); } };
 
 /* ---------- ✏️ una zona ---------- */
 let ED = null;
@@ -558,9 +582,10 @@ function foglioZona() {
       return `<button class="${a === k ? "on" : ""}" data-act="irAsp" data-v="${k}">${`<div class="ir1s ${g ? "gc1" : "sp1"} on sm" style="--wet:.55">${g ? aiuola("ak" + k) : prato("ak" + k)}</div>`}<span>${n}</span></button>`; }).join("")}</div>
     <label class="fld1" style="margin-top:12px"><span>⏱ ${t("Durata di partenza", "Starting duration")}</span><span class="ar1in"><input id="ir1zd" type="number" inputmode="numeric" min="1" max="240" value="${LAYOUT.irrig?.durate?.[id] ?? ""}" placeholder="${reg("durata")}"><em>min</em></span></label>
     <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t(`La durata già scelta su questa zona per tutta la casa; vuoto = quella di ⚙️ (${reg("durata")} min). Chi tocca un'altra durata sul suo telefono o tablet la ritrova lì.`, `The duration already picked on this zone for the whole home; empty = the one in ⚙️ (${reg("durata")} min). Whoever taps another duration on their phone or tablet finds it there.`)}</p>
-    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="irEdSalva">💾 ${t("Salva", "Save")}</button>
+    ${domain(id) !== "script" ? cfgZona(id) : ""}
+    <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn pri" data-act="irEdSalva">💾 ${t("Salva", "Save")}</button>
       <button class="btn bad" data-act="irTogli">✕ ${man ? t("Togli dalla pagina", "Remove from the page") : t("Non è una zona", "Not a zone")}</button></div>
-    <p class="small muted" style="margin-top:12px">${t("Il nome cambia solo nella plancia, non in Home Assistant.", "The name changes only in the dashboard, not in Home Assistant.")}</p>`;
+    <p class="small muted" style="margin-top:12px">${t("Il nome cambia solo nella plancia, non in Home Assistant.", "The name changes only in the dashboard, not in Home Assistant.")}${domain(id) !== "script" ? " " + t("Umidità e portata si salvano subito.", "Moisture and flow save immediately.") : ""}</p>`;
 }
 /* ---------- durata personalizzata ---------- */
 let DZ = null;
@@ -619,7 +644,8 @@ function foglioCfg() {
     <div class="fl1">🗓 ${t("Calendari dei programmi", "Schedule calendars")}</div>
     ${aiuto(t("Le partenze di questi calendari (Rain Bird, Rachio…) compaiono in «Prossime irrigazioni».", "The starts in these calendars (Rain Bird, Rachio…) show in «Next waterings»."))}
     ${elenco("cal")}
-    <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" data-act="irDef">↺ ${t("Numeri di partenza", "Default numbers")}</button></div>`;
+    <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" data-act="irDef">↺ ${t("Numeri di partenza", "Default numbers")}</button></div>
+    ${zone().length ? cfgProgrammi() : ""}`;
 }
 CHG.irNum = el => {
   const k = el.dataset.k, s = String(el.value).replace(",", ".").trim(), v = +s, [a, b] = IR_LIM[k];
@@ -651,7 +677,7 @@ Object.assign(ACT, {
   irRiprendi: () => togliPausa(),
   irNoPioggia: () => { sSet("ir_nopioggia", chiaveNoPioggia()); render(true); },
   irTimer: () => preparaTimer().then(ok => { if (ok) toast("⏱ " + t("Timer pronto", "Timer ready")); }),
-  irEd: el => { ED = el.dataset.id; openSheet(foglioZona); },
+  irEd: el => { ED = el.dataset.id; zonaInModifica(ED); openSheet(foglioZona); },
   irAsp: el => { const v = el.dataset.v, id = ED; irrigCambia(I => { I.aspetto = I.aspetto || {}; if (v === "auto") delete I.aspetto[id]; else I.aspetto[id] = v; }).then(() => { if (UI.sheet) render(); }); },
   irEdSalva: () => {
     const id = ED, n = (document.getElementById("ir1n")?.value || "").trim(), dv = String(document.getElementById("ir1zd")?.value ?? "").replace(",", ".").trim(), dn = Math.round(+dv);
@@ -665,10 +691,10 @@ Object.assign(ACT, {
   irTogli: () => { const id = ED; closeSheet(); irrigCambia(I => { I.zone = (I.zone || []).filter(x => x !== id); if (eZona(id)) I.tolte = [...new Set([...(I.tolte || []), id])]; }, "✕ " + nm(id)); },
   irRimetti: el => { const id = el.dataset.id; irrigCambia(I => { I.tolte = (I.tolte || []).filter(x => x !== id); }, "↺ " + nm(id)); },
   irAdd: () => scegli({ titolo: "＋ " + t("Zona", "Zone"), sotto: t("Switch, valvole, interruttori e script della casa.", "Switches, valves, toggles and scripts in the house."), auto: false, attuale: null,
-    filtro: id => /^(switch|valve|script|input_boolean)\./.test(id) && id !== SCRIPT && !zone().includes(id),
+    filtro: id => /^(switch|valve|script|input_boolean)\./.test(id) && id !== SCRIPT && id !== SCRIPT_P && !zone().includes(id),
     onPick: id => id && irrigCambia(I => { I.zone = [...new Set([...(I.zone || []), id])]; I.tolte = (I.tolte || []).filter(x => x !== id); }, "＋ " + nm(id)) }),
   irAddP: () => scegli({ titolo: "＋ " + t("Programma da sospendere", "Schedule to pause"), sotto: t("Automazioni o switch che fanno partire l'irrigazione.", "Automations or switches that start watering."), auto: false, attuale: null,
-    filtro: id => /^(automation|switch|input_boolean)\./.test(id) && attr(id, "id") !== "nduja_irrigazione" && !pausabili().some(x => x.id === id),
+    filtro: id => /^(automation|switch|input_boolean)\./.test(id) && !/^nduja_irr/.test(String(attr(id, "id") || "")) && id !== SCRIPT_P && !pausabili().some(x => x.id === id),
     onPick: id => id && irrigCambia(I => { I.pausa = [...new Set([...(I.pausa || []), id])]; I.noPausa = (I.noPausa || []).filter(x => x !== id); }, "＋ " + nm(id)) }),
   irNoP: el => { const id = el.dataset.id; irrigCambia(I => { const extra = (I.pausa || []).includes(id); I.pausa = (I.pausa || []).filter(x => x !== id); if (!extra) I.noPausa = [...new Set([...(I.noPausa || []), id])]; }); },
   irSiP: el => { const id = el.dataset.id; irrigCambia(I => { I.noPausa = (I.noPausa || []).filter(x => x !== id); }); },
@@ -687,6 +713,12 @@ Object.assign(ACT, {
         irrigCambia(I => { I[L.no] = (I[L.no] || []).filter(x => x !== id); if (!I[L.no].length) delete I[L.no]; if (!L.trovati().includes(id)) I[L.extra] = [...new Set([...(I[L.extra] || []), id])]; }, "＋ " + nm(id)).then(dopo); } }); },
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "ir1m") { e.preventDefault(); ACT.irDurGo(); } });
+
+/* i programmi (programmi.js, 0.8.4) usano zone, stato e comandi di questa pagina */
+Object.assign(IRR, { zone, ctx, attiva, servizi, secco: () => reg("secco"), zuppo: () => reg("zuppo"), terreni: terreniScelti, durTxt, quando, durataCasa, ferma, riprendi: () => togliPausa() });
+VISTE.irrPausabili = pausabili;
+VISTE.irrCfg = () => openSheet(foglioCfg);
+VISTE.irrZona = id => { ED = id; zonaInModifica(id); openSheet(foglioZona); };
 
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */
 const RICHIEDE = {

@@ -453,6 +453,17 @@ body.light .ds1i{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,
 body.light .ds1n{background:rgba(0,0,0,0.050)!important}
 body.light .ds1c{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .as1k{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0,0,0.042)!important}
+body.light .ip1m div{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
+body.light .chip1{background:rgba(0,0,0,0.035)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .ip1pr{background:rgba(0,0,0,0.060)!important}
+body.light .ip1w.s{background:rgba(0,0,0,0.025)!important;border-color:rgba(0,0,0,0.070)!important}
+body.light .ip1p{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
+body.light .ip1g button{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .ip1g button.on{color:#1c1c1e!important}
+body.light .ip1oi input{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.084)!important}
+body.light .ip1zr{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
+body.light .ip1k{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .ip1lt{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -483,6 +494,7 @@ body.light .as1k{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,
 :where(body.light) .en8t em{color:#925800}
 :where(body.light) .en8.at .en8t b{color:#925800}
 :where(body.light) .en8.ko .en8t b,:where(body.light) .en8.ko .en8t em{color:#cc0a00}
+:where(body.light) .en2w{color:#925800}
 :where(body.light) .en9d.su{color:#cc1000}
 :where(body.light) .en9d.giu{color:#147532}
 :where(body.light) .en9p{color:#006b97}
@@ -672,6 +684,13 @@ body.light .as1k{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,
 :where(body.light) .ds1bt b{color:#006b93}
 :where(body.light) .ds1b.at b{color:#925800}
 :where(body.light) .ds1b.ko b{color:#cc0a00}
+:where(body.light) .ip1m div.wet b{color:#006d9e}
+:where(body.light) .chip1.bad{color:#cc1000}
+:where(body.light) .ip1n.salta{color:#006d9e!important}
+:where(body.light) .ip1n.sospesa{color:#925500!important}
+:where(body.light) .ip1n.run{color:#006d9e!important}
+:where(body.light) .ip1kr b{color:#006d9e}
+:where(body.light) .ip1lt b{color:#006d9e}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -983,4 +1002,9 @@ body.light .as1c b{color:#fff}body.light .as1c b small{color:rgba(255,255,255,.7
 body.light .as1h small{color:rgba(255,255,255,.7)}
 body.light .as1tx .as1b span{filter:brightness(.62) saturate(1.3)}
 body.light .as1qh small{color:rgba(255,255,255,.7)}
+/* irrigazione: programmi e litri (0.8.4) */
+body.light .ip1lt b,body.light .ip1kr b,body.light .ip1m div.wet b,body.light .ip1n.salta,body.light .ip1n.run{color:#0a63c9!important}
+body.light .ip1n.sospesa{color:#a35a00!important}
+body.light .chip1.bad{color:#c4241b}
+body.light .ip1g button.on{color:#fff}
 

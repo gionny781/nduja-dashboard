@@ -411,3 +411,14 @@ LS='{"mockTipoCasa":"contatore-w","mockLayout":"{\"configured\":true,\"distacco\
 
 **AstroWeather (0.8.3, #5)**: `weather.astroweather_backyard` e tre sensori (piattaforma `astroweather`, un solo dispositivo) con gli attributi veri dell'integrazione; le previsioni orarie hanno `condition` 0-100 (notte con le ore migliori tra le 21 e le 4).
 `mockNoAstro` li toglie. In Colpo d'occhio compare 🔭 in alto quando stanotte ci sono ore buone.
+
+**Energia senza contatore della casa (0.8.4, #16)**: `mockCasa` = `prese` è una casa senza fotovoltaico e senza contatore della casa, con solo prese con misuratore: alcune danno i kWh «di sempre» (total_increasing, valori alti come 1834 kWh: `sensor.presa_soggiorno_energia`, lo Shelly Plus 1PM `sensor.shellyplus1pm_cantina_energy`, `sensor.presa_frigorifero_energia_totale`, `sensor.presa_studio_consumo_totale`), altre quelli «di oggi» e «del mese»; ogni presa ha il suo switch sullo stesso dispositivo. Prima della 0.8.4 lo Shelly 1PM diventava il contatore della casa e «soggiorno» (che contiene «oggi») faceva leggere 1834 kWh come consumo di oggi. Per provare un «di sempre» messo a mano in «kWh del mese»: `energy.kwhMese` dentro `mockLayout`.
+```bash
+ORA="2026-12-01T19:40" LS='{"mockCasa":"prese"}' node tools/mock/shot.mjs energia 1280 2400 prese.png
+```
+
+**Programmi dell'irrigazione (0.8.4, #5)**: le scelte stanno in `irrig` dentro `mockLayout` (`programmi`, `stagione`, `zcfg`, `piog`, `avvisi`, `acqua`, `esterna`). Il finto Home Assistant ha `sensor.nduja_irrigazione` e il servizio `nduja_dashboard.irrigazione` (registro, sospensione: come irrigazione.py; `mockNoServIrr` = Home Assistant non ancora riavviato), un sensore di pioggia `binary_sensor.sensore_pioggia` (`mockPiove` = piove), il pluviometro della stazione e la cronologia delle zone (ogni mattina alle 6, per i litri). `script.turn_on` sullo script dei programmi segna la partenza e apre la prima zona.
+```bash
+node tools/mock/irrigazione.mjs /tmp/irr          # scrive /tmp/nduja-irr-cfg.json (script e automazioni) e controlla la pagina
+/tmp/hav/bin/python tools/mock/irrigazione_ha.py   # le fa girare nel Home Assistant vero: zone, pioggia, umidità, stagione, coda, avvisi (-lungo: anche la zona che non si apre, 45 s)
+```

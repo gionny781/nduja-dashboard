@@ -286,7 +286,7 @@ export const PAGINE = [
         "**Tocco su una barra** dei grafici: il suo valore.",
         "**⚙️ Contatore e bolletta** (amministratori): contatore, potenza impegnata, fasce (Italia o le tue), prezzo fisso, da un sensore o per fascia, quota fissa, giorno di inizio della bolletta.",
       ],
-      sola: "Si accende da sola quando non trova i pannelli; trova il contatore nella configurazione Energia o da solo. Le fasce italiane seguono il calendario ARERA, con domeniche e festività.",
+      sola: "Si accende da sola quando non trova i pannelli; trova il contatore nella configurazione Energia o da solo (mai quello di una presa). **Senza contatore della casa** usa la somma degli elettrodomestici misurati, segnata come parziale. Le fasce italiane seguono il calendario ARERA, con domeniche e festività.",
       consigli: [
         "Imposta la potenza impegnata della tua bolletta (3 kW, 4,5 kW, 6 kW…): la lancetta ti avvisa prima che salti il contatore.",
         "Hai la monoraria? Spegni le fasce in ⚙️.",
@@ -302,7 +302,7 @@ export const PAGINE = [
         "**Tap a bar** in the charts: its value.",
         "**⚙️ Meter and bill** (admins): meter, contracted power, bands (Italy or your own), fixed price, from a sensor or per band, fixed fee, billing start day.",
       ],
-      sola: "It turns on by itself when no panels are found; it finds the meter in the Energy configuration or by itself. Italian bands follow the ARERA calendar, with Sundays and holidays.",
+      sola: "It turns on by itself when no panels are found; it finds the meter in the Energy configuration or by itself (never a plug's). **Without a house meter** it uses the sum of the metered appliances, marked as partial. Italian bands follow the ARERA calendar, with Sundays and holidays.",
       consigli: [
         "Set the contracted power from your bill (3 kW, 4.5 kW, 6 kW…): the needle warns you before the meter trips.",
         "Flat-rate tariff? Turn the bands off in ⚙️.",
@@ -783,28 +783,34 @@ export const PAGINE = [
     },
   },
   {
-    id: "irrigazione", scatto: { p: "irrigazione" },
+    id: "irrigazione", scatto: { p: "irrigazione", ls: { mockLayout: "{\"configured\": true, \"mode\": \"auto\", \"irrig\": {\"programmi\": [{\"id\": \"pa\", \"nome\": \"Mattina\", \"on\": true, \"giorni\": [], \"orari\": [\"06:00\"], \"pausa\": 30, \"zone\": [{\"id\": \"valve.orto_gocciolatore\", \"min\": 8}, {\"id\": \"switch.zona_siepe\", \"min\": 10}]}, {\"id\": \"pb\", \"nome\": \"Sera\", \"on\": true, \"giorni\": [2, 4, 6], \"orari\": [\"20:30\"], \"pausa\": 30, \"zone\": [{\"id\": \"switch.zona_siepe\", \"min\": 15}]}], \"zcfg\": {\"valve.orto_gocciolatore\": {\"umid\": \"sensor.umidita_terreno_orto\", \"usa\": true, \"portata\": 4.5}, \"switch.zona_siepe\": {\"portata\": 12}}, \"esterna\": \"tengo\"}}" } },
     it: {
-      sotto: "Le zone del giardino, con il meteo.",
-      serve: "Una tessera per zona con il prato o l'aiuola disegnati, che si bagnano mentre la zona è accesa. Stato, tempo che manca, prossima irrigazione, umidità del terreno e pioggia prevista; **«Domani piove: vuoi saltare l'irrigazione?»** mette in pausa i programmi.",
+      sotto: "Le zone del giardino, con i programmi e il meteo.",
+      serve: "I **programmi** («Mattina», «Sera»…): giorni o «ogni N giorni», orari o minuti prima dell'alba, zone in fila con la loro durata. Partono da soli anche a plancia chiusa, una zona alla volta, e **saltano** con la pioggia di oggi o prevista, con il terreno bagnato (se lo scegli) o se li sospendi. Sotto, una tessera per zona con il prato o l'aiuola disegnati e l'**umidità del terreno** in grande, i **litri** d'acqua e il registro.",
       tocchi: [
-        "**5 · 10 · 15 · 30 minuti** o una durata tua per avviare, **■** per fermare.",
-        "**⚙️ su «Programmi e meteo»**: quando «piove», durata della pausa, pulsanti rapidi, umidità del terreno.",
+        "**▶ Avvia ora** su un programma, **5 · 10 · 15 · 30 minuti** su una zona, **■ Ferma tutto**.",
+        "**🌤 Stagione** allunga o accorcia tutte le durate; **⏸ Sospendi** fino al giorno che scegli.",
+        "**✏️ su una zona**: sensore del terreno, «Usa l'umidità per decidere», portata in litri al minuto (con il calcolo).",
+        "**⚙️**: pioggia (chiudi se inizia, sospendi oltre i mm), previsione, avvisi su telefono e Alexa, acqua.",
       ],
-      sola: "Trova valvole e switch da irrigazione, Rain Bird, Hydrawise, Rachio, b-hyve, OpenSprinkler, Gardena. Dove serve crea lo script «'Nduja · irrigazione» che chiude la zona dopo i minuti scelti, anche a plancia chiusa.",
+      sola: "Crea in Home Assistant lo script e le automazioni dei programmi e li tiene aggiornati. Trova valvole e switch da irrigazione, Rain Bird, Hydrawise, Rachio, b-hyve, OpenSprinkler, Gardena; se c'è un'altra centralina o Irrigea, spiega cosa spegnere dall'altra parte.",
       consigli: [
+        "Senza contatore dell'acqua i litri sono stimati: portata × minuti di apertura reali.",
         "Le piante collegate a una zona si segnano annaffiate quando la zona parte.",
       ],
     },
     en: {
-      sotto: "Your garden zones, with the weather.",
-      serve: "One tile per zone with the lawn or flowerbed drawn, getting wet while the zone runs. State, time left, next watering, soil moisture and expected rain; **«Rain tomorrow: skip watering?»** pauses the programs.",
+      sotto: "Your garden zones, with schedules and weather.",
+      serve: "**Schedules** («Morning», «Evening»…): days or «every N days», times or minutes before sunrise, zones in a row with their duration. They start by themselves even with the dashboard closed, one zone at a time, and **skip** with today's or forecast rain, wet soil (if you choose) or when you suspend them. Below, one tile per zone with the lawn or flowerbed drawn and the **soil moisture** shown large, the **litres** of water and the log.",
       tocchi: [
-        "**5 · 10 · 15 · 30 minutes** or your own duration to start, **■** to stop.",
-        "**⚙️ on «Programs and weather»**: when it «rains», pause length, quick buttons, soil moisture.",
+        "**▶ Start now** on a schedule, **5 · 10 · 15 · 30 minutes** on a zone, **■ Stop all**.",
+        "**🌤 Season** lengthens or shortens every duration; **⏸ Suspend** until the day you pick.",
+        "**✏️ on a zone**: soil sensor, «Use moisture to decide», flow in litres per minute (with the calculator).",
+        "**⚙️**: rain (close when it starts, suspend above the mm), forecast, phone and Alexa alerts, water.",
       ],
-      sola: "It finds irrigation valves and switches, Rain Bird, Hydrawise, Rachio, b-hyve, OpenSprinkler, Gardena. Where needed it creates the «'Nduja · irrigation» script that closes the zone after the chosen minutes, even with the dashboard closed.",
+      sola: "It creates the schedules' script and automations in Home Assistant and keeps them up to date. It finds irrigation valves and switches, Rain Bird, Hydrawise, Rachio, b-hyve, OpenSprinkler, Gardena; with another controller or Irrigea, it explains what to switch off on the other side.",
       consigli: [
+        "Without a water meter litres are estimated: flow × minutes really open.",
         "Plants linked to a zone are marked as watered when the zone starts.",
       ],
     },

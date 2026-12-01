@@ -188,4 +188,4 @@ Le scelte di tutta la casa stanno in `LAYOUT` (solo amministratori), quelle del 
 
 **Rinviato alla 0.7.49 («Cosa puoi aggiungere»):** le pagine che non compaiono senza dispositivi riconosciuti (Auto, Formula 1, La mia squadra, Media senza TV): la scheda 0.7.49 tratta proprio questo.
 
-**Da decidere con Giovanni:** un calendario settimanale dei programmi dell'Irrigazione fatto dalla plancia (oggi gli orari stanno nelle automazioni o nell'integrazione).
+**Fatto nella 0.8.4:** i programmi dell'Irrigazione fatti dalla plancia (giorni, orari o alba, zone e durate, stagione, pioggia, umidità, avvisi, litri), tutti regolabili da ✏️ e ⚙️.

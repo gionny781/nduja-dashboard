@@ -6,6 +6,10 @@ Il testo sta nei dati della casa (sezione «riassunto», riassunto.py e la planc
 stato = quando è stato scritto (timestamp), attributo «testo» = il riassunto intero (anche oltre i 255 caratteri dello stato).
 Così si può usare anche nelle proprie automazioni, per esempio per farlo leggere a una cassa la mattina.
 
+Sensore «'Nduja · irrigazione» (0.8.4): stato dei programmi dell'irrigazione (irrigazione.py). Stato «irriga» (un programma è in corso),
+«sospesa» (sospensione per pioggia o a mano) o «pronta»; attributi: sospesa_fino, motivo, programma e zona in corso.
+Lo legge lo script «'Nduja · irrigazione · programmi» prima di partire.
+
 Sensore «'Nduja · distacco carichi» (0.8.3): quante prese ha staccato il distacco automatico (distacco.py) e quali, in ordine,
 con il loro consumo. Lo leggono l'automazione «'Nduja · distacco carichi» (per riattaccarle in ordine inverso) e la plancia.
 """
@@ -16,10 +20,12 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .irrigazione import SEZ as SEZ_IRRIGAZIONE, leggi_dati as irrigazione_dati, pausa_attiva
 
 SEZ = "riassunto"
 SEZ_DISTACCO = "distacco"
@@ -27,7 +33,7 @@ EVENT_CASA = f"{DOMAIN}_casa_updated"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([RiassuntoSensor(entry), DistaccoSensor(entry)])
+    async_add_entities([RiassuntoSensor(entry), DistaccoSensor(entry), IrrigazioneSensor(entry)])
 
 
 class RiassuntoSensor(SensorEntity):
@@ -114,3 +120,62 @@ class DistaccoSensor(SensorEntity):
                 self.async_write_ha_state()
 
         self.async_on_remove(self.hass.bus.async_listen(EVENT_CASA, cambiato))
+
+
+class IrrigazioneSensor(SensorEntity):
+    """Programmi dell'irrigazione: stato = irriga | sospesa | pronta, attributi = fino a quando sono sospesi e perché, cosa sta irrigando."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = False
+    _attr_name = "'Nduja · irrigazione"
+    _attr_icon = "mdi:sprinkler-variant"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["irriga", "sospesa", "pronta"]
+    _unrecorded_attributes = frozenset({"motivo", "programma", "zona", "zona_da", "minuti"})
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._attr_unique_id = f"{entry.entry_id}_irrigazione"
+        self.entity_id = "sensor.nduja_irrigazione"
+        self._annulla = None
+
+    @property
+    def native_value(self) -> str:
+        d = irrigazione_dati(self.hass)
+        return "irriga" if isinstance(d.get("corso"), dict) else "sospesa" if pausa_attiva(d) else "pronta"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        d = irrigazione_dati(self.hass)
+        p, c = pausa_attiva(d) or {}, d.get("corso") if isinstance(d.get("corso"), dict) else {}
+        return {
+            "sospesa_fino": p.get("fino"),
+            "motivo": p.get("motivo"),
+            "programma": c.get("p"),
+            "zona": c.get("z"),
+            "zona_da": c.get("zda"),
+            "minuti": c.get("min"),
+        }
+
+    @callback
+    def _scrivi(self, *_: Any) -> None:
+        """Riscrivo lo stato e, se c'è una sospensione, lo riscrivo anche quando finisce (da «sospesa» a «pronta»)."""
+        if self._annulla:
+            self._annulla()
+            self._annulla = None
+        p = pausa_attiva(irrigazione_dati(self.hass))
+        fino = dt_util.parse_datetime(p["fino"]) if p else None
+        if fino is not None:
+            if fino.tzinfo is None:
+                fino = fino.replace(tzinfo=dt_util.get_default_time_zone())
+            self._annulla = async_track_point_in_utc_time(self.hass, self._scrivi, dt_util.as_utc(fino))
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        @callback
+        def cambiato(event: Event) -> None:
+            if event.data.get("sezione") == SEZ_IRRIGAZIONE:
+                self._scrivi()
+
+        self.async_on_remove(self.hass.bus.async_listen(EVENT_CASA, cambiato))
+        self.async_on_remove(lambda: self._annulla() if self._annulla else None)
+        self._scrivi()
