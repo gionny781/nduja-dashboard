@@ -109,6 +109,8 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.5 | gio 3 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura, robot con la base, aria nella Home (#7, #8, #9, #11, #12) |
 | 0.8.6 | ven 4 dic | Meteo senza doppioni, badge delle stanze, pagine da togliere dal menu, codice per aprire gli accessi, niente entità di browser_mod (#10, #13, #14) |
 | 0.8.7 | sab 5 dic | ♻️ Imposta la raccolta differenziata dalla plancia: giorni della settimana, ogni 2 settimane, calendario creato da sola |
+| 0.8.8 | dom 6 dic | Badge in alto: allarme, telecamere e potenza con le soglie; meteo di domani e pioggia in arrivo nel riassunto (#1, #9) |
+| 0.8.9 | lun 7 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie (#15) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
@@ -116,9 +118,6 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#2 · Planimetria da una foto o da un'immagine** della pianta, giardino compreso. Prima, più semplice: caricare l'immagine della pianta come **sfondo** della mappa 2D, con i riquadri delle stanze disegnati sopra. Poi, più avanti, il riconoscimento automatico con l'IA.
 - **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione).
 - **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop.
-- **#15 · Backup di Home Assistant dalla plancia**: impostare i backup automatici (completo o parziale, giorni e ora, dove salvarli: in locale, Google Drive o altre posizioni, quante copie tenere), farne uno adesso e vedere gli ultimi, usando i backup di Home Assistant (Impostazioni → Sistema → Backup).
-- **#9 · Riassunto IA più preciso sul meteo**: dire sempre domani con minima e massima (i dati arrivano già all'IA, va chiesto in modo esplicito) e la pioggia in arrivo nelle prossime ore dalle previsioni orarie.
-- **#1 · Badge in alto**: stato dell'allarme e delle telecamere (per esempio le modalità delle Arlo: in casa, fuori casa, disattivate); badge della potenza colorato con le soglie del distacco carichi, con ⚠️ rosso quando si avvicina al superamento.
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
