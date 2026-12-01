@@ -398,3 +398,16 @@ LS='{"mockStufa":"accensione"}' node tools/mock/shot.mjs clima 1280 1100 stufa.p
 LS='{"mockEnt":"{\"sensor.livello_pellet\":[\"12\",{\"unit_of_measurement\":\"%\"}]}"}' node tools/mock/shot.mjs home 1280 1500 pellet.png
 node tools/mock/prova_stufa.mjs
 ```
+
+**Distacco dei carichi (0.8.3, #5)**: nella casa di prova ci sono `switch.stufetta_bagno` (con `sensor.stufetta_bagno_potenza`, 1180 W) e `switch.scaldabagno` (con `sensor.scaldabagno_potenza`, 1,2 kW) sullo stesso dispositivo, oltre a forno, lavatrice (a metà ciclo) e frigo.
+`sensor.nduja_distacco_carichi` (piattaforma `nduja_dashboard`) e il servizio `nduja_dashboard.distacco` fanno come `distacco.py`: le prese staccate e il registro stanno nella sezione `distacco` di `mockCasa`.
+`mockNoServDistacco` = Home Assistant non riavviato (la sezione dice «Riavvia Home Assistant»). L'automazione generata compare in console come `API POST /api/config/automation/config/nduja_distacco …`.
+Con `mockTipoCasa` = `contatore-w` e `mockCntW` scegli la potenza della casa; per cambiarla al volo: `mockStato("sensor.shelly_em_potenza", "3600")`.
+L'automazione vera si prova in un Home Assistant vero (va bene uno installato con pip in una cartella a parte): con prese finte (input_boolean + switch template) e la potenza
+scritta a mano, controlla il ritardo, l'ordine di stacco, la lavatrice saltata a metà ciclo, il riattacco in ordine inverso dopo i minuti di margine e «riaccesa a mano».
+```bash
+LS='{"mockTipoCasa":"contatore-w","mockLayout":"{\"configured\":true,\"distacco\":{\"on\":true,\"carichi\":[{\"id\":\"switch.stufetta_bagno\"},{\"id\":\"switch.scaldabagno\"}]}}"}' node tools/mock/shot.mjs energia 1280 2200 distacco.png
+```
+
+**AstroWeather (0.8.3, #5)**: `weather.astroweather_backyard` e tre sensori (piattaforma `astroweather`, un solo dispositivo) con gli attributi veri dell'integrazione; le previsioni orarie hanno `condition` 0-100 (notte con le ore migliori tra le 21 e le 4).
+`mockNoAstro` li toglie. In Colpo d'occhio compare 🔭 in alto quando stanotte ci sono ore buone.

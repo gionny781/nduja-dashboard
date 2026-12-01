@@ -360,6 +360,12 @@ HOME_EXTRA.elettrodomestici = { title: () => t("Elettrodomestici", "Appliances")
 /** elettrodomestici in funzione per la scena della pagina Energia, dal più energivoro: { nome, w, vista(cls, key) } */
 VISTE.elettroAccesi = () => elenco().map(a => ({ a, st: stato(a) })).filter(x => x.st.k === "on")
   .map(({ a, st }) => ({ nome: a.nome, w: st.w, vista: (cls, key) => vista(a, "on", key, cls) })).sort((x, y) => (y.w ?? -1) - (x.w ?? -1));
+/** l'elettrodomestico comandato da una presa (per il distacco dei carichi, distacco.js): { nome, power, soglia, status, ciclo } o null.
+    ciclo: lavora a cicli che si rovinano se si interrompono (non scaldabagno, frigo, caffè, microonde) */
+VISTE.elettroPresa = sw => { const a = elenco().find(x => x.switch === sw); return a ? { nome: a.nome, power: a.power && S[a.power] ? a.power : null, soglia: a.threshold || 10, status: a.status && S[a.status] ? a.status : null,
+  ciclo: !/boiler|scaldabagno|water.?heater|frigo|fridge|freez|congel|refrigerat|caff[eè]|coffee|espresso|microonde|microwave/i.test(a.id + " " + (a.nome || "")) } : null; };
+/** l'elettrodomestico su quella presa è in funzione (a metà ciclo)? */
+VISTE.elettroInFunzione = sw => { const a = elenco().find(x => x.switch === sw); return !!a && stato(a).k === "on"; };
 /** stanza di un elettrodomestico: quella della presa, altrimenti dei suoi sensori */
 const stanzaDi = a => [a.switch, a.power, a.status, a.energy, a.end].map(id => id && S[id] ? areaOf(id) : null).find(Boolean) || null;
 /** pallini degli elettrodomestici di una stanza, per la mappa */

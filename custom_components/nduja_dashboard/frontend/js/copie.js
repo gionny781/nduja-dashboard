@@ -102,7 +102,7 @@ function differenze(copia, casaOra) {
   const R = [...out].map(([n, q]) => [n, q]);
   if (altre.size) R.push([t("Altre scelte della plancia", "Other dashboard choices"), altre.size]);
   if (copia.casa && casaOra) for (const s of [...new Set([...Object.keys(copia.casa), ...Object.keys(casaOra)])].sort())
-    if (!["pause", "irrigazione"].includes(s) && !uguale(casaOra[s] || {}, copia.casa[s] || {})) R.push([nomeSezione(s), 0, true]);
+    if (!["pause", "irrigazione", "riassunto", "distacco"].includes(s) && !uguale(casaOra[s] || {}, copia.casa[s] || {})) R.push([nomeSezione(s), 0, true]);
   return R;
 }
 function conferma() {

@@ -19,6 +19,7 @@ import { S, REG, AREAS, ACT, CHG, LAYOUT, VISTE, PAGES, utenteCfg, IT, t, LOC, e
 import { cambia, scegli, indirizzoLocale } from "../edit.js";
 import { statistiche, barre, grafico } from "../grafici.js";
 import { scena, sole } from "../scenaenergia.js";
+import { astroCard, diAstro, haAstro, SOGLIE_ASTRO, sogliaAstro } from "../astro.js";
 
 const C = () => LAYOUT.meteo || {};
 const G = 864e5;
@@ -32,7 +33,7 @@ const soglPioggia = () => { const v = +C().pioggiaPr; return PR.includes(v) ? v 
 /* ---------- quale meteo ---------- */
 /** il meteo di questa pagina: quello scelto su questo dispositivo, altrimenti quello di casa */
 export const meteoPagina = () => { const s = sGet("meteoEnt"); return s && S[s] ? s : weatherEnt(); };
-const meteiTutti = () => idsDi("weather").filter(id => !REG[id]?.hidden);
+const meteiTutti = () => idsDi("weather").filter(id => !REG[id]?.hidden && !diAstro(id));   // AstroWeather ha la sua sezione 🔭 (astro.js)
 /* funzioni del meteo (WeatherEntityFeature): previsioni giornaliere, orarie, due volte al giorno */
 const F_GIORNO = 1, F_ORA = 2, F_META = 4;
 const puo = (w, f) => ((+attr(w, "supported_features") || 0) & f) === f;
@@ -731,12 +732,12 @@ function prossimiGiorni(w, D, largo) {
 function pagina() {
   const w = meteoPagina();
   /* senza meteo: la stazione da sola, se c'è (0.7.66) */
-  if (!w || !S[w]) return `<div class="g g3 mt1p">${haStazione() ? stazioneCard(null) : ""}<section class="card span3">${`<div class="empty">${haStazione() ? t("Per le previsioni aggiungi un'integrazione meteo (per esempio «Meteorologisk institutt (Met.no)»).", "For the forecast add a weather integration (for example «Meteorologisk institutt (Met.no)»).") : t("Nessun meteo in Home Assistant: aggiungi un'integrazione meteo (per esempio «Meteorologisk institutt (Met.no)»).", "No weather in Home Assistant: add a weather integration (for example «Meteorologisk institutt (Met.no)»).")}</div>`}</section></div>`;
+  if (!w || !S[w]) return `<div class="g g3 mt1p">${haStazione() ? stazioneCard(null) : ""}${astroCard()}<section class="card span3">${`<div class="empty">${haStazione() ? t("Per le previsioni aggiungi un'integrazione meteo (per esempio «Meteorologisk institutt (Met.no)»).", "For the forecast add a weather integration (for example «Meteorologisk institutt (Met.no)»).") : t("Nessun meteo in Home Assistant: aggiungi un'integrazione meteo (per esempio «Meteorologisk institutt (Met.no)»).", "No weather in Home Assistant: add a weather integration (for example «Meteorologisk institutt (Met.no)»).")}</div>`}</section></div>`;
   const D = giornaliere(w), H = orarie(w), L = allerte(w), casa = w === weatherEnt();
   /* i sensori di casa solo accanto al meteo di casa, non a quello di un altro posto; con la stazione stanno in «La mia stazione» */
   const lato = [casa && !haStazione() ? sensoriCard(w, D) : "", radarCard()].filter(Boolean).join("");
   const fonte = attr(w, "attribution");
-  return `<div class="g g3 mt1p">${allerteCard(L)}${casa ? stazioneCard(w) : ""}${adesso(w, D, H)}${oraPerOra(w, H)}${prossimiGiorni(w, D, !!lato)}${lato ? `<div class="mt1sd">${lato}</div>` : ""}
+  return `<div class="g g3 mt1p">${allerteCard(L)}${casa ? stazioneCard(w) : ""}${adesso(w, D, H)}${oraPerOra(w, H)}${prossimiGiorni(w, D, !!lato)}${lato ? `<div class="mt1sd">${lato}</div>` : ""}${astroCard()}
     ${!D.length && !H.length ? `<section class="card span3"><div class="small muted">${t("Questo meteo non dà previsioni.", "This weather source has no forecast.")}</div></section>` : ""}
     ${fonte ? `<div class="span3 small muted mt1fo">${esc(fonte)}</div>` : ""}</div>`;
 }
@@ -766,6 +767,10 @@ function impostazioni() {
     <div class="stack">${KIND().map(rigaS).join("")}</div>
     <label class="row" style="gap:8px;margin:10px 2px 0;font-size:13px;align-items:flex-start"><input type="checkbox" data-chg="mtUsaSt" ${c.usaStazione ? "checked" : ""} ${sensore("temp") ? "" : "disabled"}> <span>${t("Nella Home, nel Colpo d'occhio e in alto mostra la temperatura della tua stazione al posto di quella del meteo", "On Home, in Glance and at the top show your station's temperature instead of the forecast's")}${sensore("temp") ? "" : ` <i class="muted">(${t("serve la temperatura esterna", "needs the outdoor temperature")})</i>`}</span></label>
     ${sezioneFulmini(rigaS)}
+    ${haAstro() ? `<div class="fl1">🔭 ${t("Cielo stellato (AstroWeather)", "Starry sky (AstroWeather)")}</div>
+    <label class="fld1"><span>${t("Un'ora è buona per osservare da (condizione)", "An hour is good for observing from (condition)")}</span><select data-chg="mtAsSoglia">${SOGLIE_ASTRO.map(v => `<option value="${v}" ${sogliaAstro() === v ? "selected" : ""}>${v}%</option>`).join("")}</select></label>
+    <p class="small muted" style="margin:6px 2px 0">${t("Decide le «ore migliori» e le colonne verdi del grafico della notte. AstroWeather chiama «buono» da 60 e «eccellente» da 80; per la fotografia del cielo profondo conviene 75 o più.", "Sets the «best hours» and the green bars of the night chart. AstroWeather calls «good» from 60 and «excellent» from 80; for deep-sky photography 75 or more is better.")}</p>
+    <label class="row" style="gap:8px;margin:10px 2px 0;font-size:13px;align-items:flex-start"><input type="checkbox" data-chg="mtAsColpo" ${C().astroColpo === false ? "" : "checked"}> <span>${t("In Colpo d'occhio mostra 🔭 in alto quando stanotte il cielo è buono", "In At a glance show 🔭 at the top when tonight's sky is good")}</span></label>` : ""}
     <div class="fl1">⚠️ ${t("Allerte meteo", "Weather warnings")}</div>
     <p class="small muted" style="margin:0 2px 8px">${t("Da Meteoalarm, Protezione Civile, DWD, Météo-France, NWS e simili. Le trovo da solo; puoi aggiungerne o toglierne.", "From Meteoalarm, Civil Protection, DWD, Météo-France, NWS and similar. I find them myself; you can add or remove them.")}</p>
     <div class="stack">${F.map(id => { const n = allerteDi(id).length; return `<div class="li"><span class="ic">${n ? "⚠️" : "✅"}</span><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)} · ${n ? n + " " + t(n === 1 ? "allerta" : "allerte", n === 1 ? "warning" : "warnings") : t("nessuna allerta", "no warnings")}</span></div><button class="btn sm" data-act="mtAlMeno" data-id="${id}">✕</button></div>`; }).join("")
@@ -805,6 +810,8 @@ const salvaFu = (fn, msg) => salvaMeteo(m => { const f = { ...(m.fulmini || {}) 
 CHG.mtFu = el => { const k = el.dataset.k, v = +el.value; salvaFu(f => { if ((k === "km" && v === 15) || (k === "min" && v === 30)) delete f[k]; else f[k] = v; },
   "⚡ " + (k === "km" ? t("Avviso entro ", "Alert within ") + v + " km" : t("Fulmini recenti: ultimi ", "Recent strikes: last ") + v + " min")).then(riapri); };
 ACT.mtFuAv = () => { const on = !fuCfg().avviso; salvaFu(f => { if (on) delete f.avviso; else f.avviso = false; }, on ? "🔔 " + t("Avviso fulmini acceso", "Lightning alert on") : "🔕 " + t("Avviso fulmini spento", "Lightning alert off")).then(riapri); };
+CHG.mtAsSoglia = el => { const v = +el.value; salvaMeteo(m => { if (v === 60) delete m.astroSoglia; else m.astroSoglia = v; }, "🔭 " + t("Ore buone da ", "Good hours from ") + v + "%").then(riapri); };
+CHG.mtAsColpo = el => salvaMeteo(m => { if (el.checked) delete m.astroColpo; else m.astroColpo = false; }, "🔭 " + (el.checked ? t("In Colpo d'occhio", "In At a glance") : t("Non in Colpo d'occhio", "Not in At a glance"))).then(riapri);
 CHG.mtUsaSt = el => salvaMeteo(m => { if (el.checked) m.usaStazione = true; else delete m.usaStazione; }, el.checked ? "🏡 " + t("Temperatura della stazione", "Station temperature") : "🌐 " + t("Temperatura del meteo", "Forecast temperature")).then(riapri);
 CHG.mtPioggiaPr = el => { const v = +el.value; cambia(l => { const m = { ...(l.meteo || {}) }; if (v === 50) delete m.pioggiaPr; else m.pioggiaPr = v; if (Object.keys(m).length) l.meteo = m; else delete l.meteo; }, "🌂 " + t("Pioggia probabile da ", "Rain likely from ") + v + "%"); };
 Object.assign(ACT, {
@@ -841,6 +848,6 @@ const RICHIEDE = {
   link: [[t("Aggiungi Met.no", "Add Met.no"), linkIntegrazione("met")]],
   anteprima: [["⛅", t("Poco nuvoloso", "Partly cloudy"), t("umidità 64% · vento 9 km/h", "humidity 64% · wind 9 km/h"), "18°"]] };
 page("meteo", { richiede: RICHIEDE, title: t("Meteo", "Weather"), short: t("Meteo", "Weather"), icon: "🌦️", order: 16.5,
-  show: () => !!meteoPagina() || haStazione(),
+  show: () => !!meteoPagina() || haStazione() || haAstro(),
   badge: () => { try { return allerte().some(a => a.lv >= 3) || (fuCfg().avviso && fulmineVicino()); } catch { return false; } },
   render: pagina });

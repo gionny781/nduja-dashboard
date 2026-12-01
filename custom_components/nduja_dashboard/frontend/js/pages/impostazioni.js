@@ -17,7 +17,7 @@ import { schedeGrandi } from "../oggetti.js";
 import { dimTesto, contrastoAlto } from "../leggibilita.js";
 import { esitoMisura, fpsMisurati, sogliaFps } from "../fluido.js";
 import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, t, LOC, esc, nm, ok, attr, allEnts, shortName, climateSensors,
-  saveLayout, mettiLayout, render, toast, go, page, ws, openSheet, isAdmin, deviceClass, HVAC, manualKind, excluded, tema, navMode, chiosco, sGet, sSet, sDel, grafica, leggera, applyTheme, ESEMPIO, motoScelta, menoMoto, barraPos, barraDim } from "../core.js";
+  saveLayout, mettiLayout, render, toast, go, page, ws, openSheet, isAdmin, deviceClass, HVAC, manualKind, excluded, tema, navMode, chiosco, sGet, sSet, sDel, grafica, leggera, applyTheme, ESEMPIO, motoScelta, menoMoto, barraPos, barraDim, edPos, edPosAuto, edConferma, puoModificare, visible } from "../core.js";
 import { scorriAcceso } from "../scorri.js";
 
 const DEV = ["cover", "switch", "fan", "lock", "media_player", "humidifier", "vacuum", "siren", "valve"];
@@ -177,6 +177,7 @@ function dispositivo() {
       <small class="muted">${t("Toccando cancello, porta con serratura, robot, clima, elettrodomestico, cassa o TV si apre la sua scheda grande: il disegno che si muove con lo stato vero, una frase come se parlasse e i comandi più usati. «Pannelli di prima»: tutto come prima. Le frasi si spengono in 🎨 Aspetto.", "Tapping a gate, a door lock, the vacuum, a climate device, an appliance, a speaker or a TV opens its big card: the drawing moving with the real state, a sentence as if it were talking and the most used controls. «Previous panels»: everything as before. Sentences can be turned off in 🎨 Appearance.")}</small></div>
     <div><b>${t("Barra di navigazione", "Navigation bar")}</b>${seg("navMode", navMode(), [["fixed", t("Sempre visibile", "Always visible")], ["auto", t("A scomparsa", "Auto-hide")]])}
       <small class="muted">${t("A scomparsa: compare avvicinandoti al bordo, toccando la linguetta o scorrendo verso l'alto.", "Auto-hide: it appears when you move to the edge, tap the handle or scroll up.")}</small></div>
+    ${modificaCard()}
     <div><b>👆 ${t("Scorri tra le pagine col dito", "Swipe between pages")}</b>${seg("scorriSet", scorriAcceso() ? "1" : "0", [["1", t("Acceso", "On")], ["0", t("Spento", "Off")]])}
       <small class="muted">${t("Scorri verso sinistra per la pagina successiva del menu, verso destra per la precedente. Sul PC anche con il trackpad (due dita) e con le frecce ← →. Se non scegli: acceso su telefono e tablet, spento sul PC con il mouse.", "Swipe left for the next page in the menu, right for the previous one. On a PC also with the trackpad (two fingers) and the ← → keys. If you don't choose: on for phones and tablets, off for a PC with a mouse.")}</small></div>
     ${barraCard()}
@@ -189,6 +190,18 @@ function dispositivo() {
     <div><b>${t("Modalità chiosco", "Kiosk mode")}</b>${seg("kioskSet", chiosco() ? "1" : "0", [["0", t("Spenta", "Off")], ["1", "🖥️ " + t("Attiva", "On")]])}
       <small class="muted">${t("Nasconde la barra laterale e l'intestazione di Home Assistant su questo dispositivo, a ogni apertura. Il pulsante ⛶ in alto mette a tutto schermo (dove il browser lo permette).", "Hides Home Assistant's sidebar and header on this device, every time. The ⛶ button at the top goes full screen (where the browser allows it).")}</small></div></div></section>`;
 }
+/** ✏️ dove sta il pulsante Modifica su questo dispositivo, con la conferma facoltativa (0.8.3, #5) */
+function modificaCard() {
+  const seg = (act, cur, opts) => `<div class="seg">${opts.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}">${n}</button>`).join("")}</div>`;
+  const pag = visible().filter(k => puoModificare(PAGES[k])), auto = !["cima", "menu", "nascosto"].includes(sGet("edPos"));
+  return `<div><b>✏️ ${t("Pulsante «Modifica»", "«Edit» button")}</b>${seg("edPosSet", edPos(), [["cima", t("In cima alla pagina", "At the top of the page")], ["menu", "☰ " + t("Nel menu", "In the menu")], ["nascosto", "🙈 " + t("Nascosto", "Hidden")]])}
+      <small class="muted">${t("Per non entrare in Modifica per sbaglio: «Nel menu» lo mette in fondo al menu delle pagine (sul telefono in «☰ Altro»); «Nascosto» lo toglie, e si entra da qui sotto o tenendo premuto il titolo della pagina.", "To avoid entering Edit by mistake: «In the menu» puts it at the bottom of the page menu (on phones in «☰ More»); «Hidden» removes it, and you get in from below here or by pressing and holding the page title.")}
+        ${auto ? " " + (edPosAuto() === "menu" ? t("Se non scegli: nel menu, perché questo è un tablet in modalità chiosco o non sei amministratore.", "If you don't choose: in the menu, because this is a kiosk tablet or you're not an administrator.") : t("Se non scegli: in cima alla pagina (nel menu sui tablet in modalità chiosco e per chi non è amministratore).", "If you don't choose: at the top of the page (in the menu on kiosk tablets and for non-administrators).")) : ""}</small>
+      <span class="small">${t("Chiedi conferma prima di entrare", "Ask before entering")}</span>${seg("edConfSet", edConferma() ? "1" : "0", [["0", t("No", "No")], ["1", "✋ " + t("Sì, con un secondo tocco", "Yes, with a second tap")]])}
+      ${edPos() === "nascosto" && pag.length ? `<span class="small">${t("Modifica una pagina", "Edit a page")}</span><div class="ed2p">${pag.map(k => `<button class="btn sm" data-act="goEdit" data-id="${k}">${PAGES[k].icon} ${esc(PAGES[k].short || PAGES[k].title)}</button>`).join("")}</div>` : ""}</div>`;
+}
+ACT.edPosSet = el => { sSet("edPos", el.dataset.v); render(true); toast({ cima: "✏️ " + t("Modifica in cima alla pagina", "Edit at the top of the page"), menu: "☰ " + t("Modifica nel menu", "Edit in the menu"), nascosto: "🙈 " + t("Modifica nascosto: tieni premuto il titolo della pagina", "Edit hidden: press and hold the page title") }[el.dataset.v]); };
+ACT.edConfSet = el => { sSet("edConf", el.dataset.v); render(true); };
 /** barra in basso del telefono: posizione e dimensione, con l'anteprima che cambia mentre scegli (sul telefono cambia anche la barra vera) */
 function barraCard() {
   const seg = (act, cur, opts) => `<div class="seg">${opts.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}">${n}</button>`).join("")}</div>`;

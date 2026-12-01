@@ -9,6 +9,7 @@ import { scegli, cambia } from "../edit.js";
 import { statistiche, barre } from "../grafici.js";
 import { scena, intestazione, etichette } from "../scenaenergia.js";
 import { auto, ricarica } from "./auto.js";
+import { distaccoCard, FONTE } from "../distacco.js";
 
 /* ---------- da dove leggo ---------- */
 const prefs = () => cached("energy:prefs", 10 * 60000, () => ws({ type: "energy/get_prefs" }).catch(() => ({}))) || {};
@@ -624,6 +625,11 @@ export function lancetta(w, stim, dim = "") {
       ${avviso ? `<em>${avviso}</em>` : ""}</div></div>`;
 }
 
+/* il distacco dei carichi (distacco.js) usa la potenza impegnata e legge la potenza dalla rete (il contatore conta il prelievo),
+   altrimenti dal consumo della casa; senza un sensore in W (solo la stima dal contatore) non si può usare */
+FONTE.impegnata = impegnata;
+FONTE.potenza = () => { const P = idsPotenza(); return P.rete.length ? { ids: P.rete, segno: P.gridInv ? -1 : 1 } : { ids: P.casa, segno: 1 }; };
+
 /* ---------- fasce orarie ---------- */
 /** Pasqua (calendario gregoriano) */
 function pasqua(y) {
@@ -955,12 +961,12 @@ function pagina() {
   if (soloContatore()) { const D = datiContatore();
     return `<div class="g g3">
     ${isAdmin() ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${t("Solo contatore: consumi, fasce e bolletta dal contatore di casa. Scegli tu contatore, potenza impegnata e prezzi.", "Meter only: consumption, bands and bill from your home meter. Choose the meter, contracted power and prices.")}</span><span class="row" style="gap:6px"><button class="btn" data-act="enCnt">⚙️ ${t("Contatore e bolletta", "Meter and bill")}</button><button class="btn" data-act="enSensors">🔌 ${t("Sensori", "Sensors")}</button></span></section>` : ""}
-    ${adesso()}${cardRiquadri(D)}${cardGrafici(D)}${cardElettro(D)}${cardBolletta(D)}${cardFasce(D)}${cardBase(D)}${consumi(new Set(elettroGruppi().flatMap(g => [...g.giorno, ...g.mese, ...g.tot])))}
+    ${adesso()}${cardRiquadri(D)}${cardGrafici(D)}${cardElettro(D)}${cardBolletta(D)}${cardFasce(D)}${cardBase(D)}${distaccoCard()}${consumi(new Set(elettroGruppi().flatMap(g => [...g.giorno, ...g.mese, ...g.tot])))}
     ${!D && isAdmin() ? `<section class="card span3">${manca(t("Non ho trovato il contatore di energia (kWh). Sceglilo tu, oppure aggiungilo nella configurazione Energia di Home Assistant.", "No energy meter (kWh) found. Pick it yourself, or add it in Home Assistant's Energy configuration."), `<button class="btn sm pri" data-act="enCnt">⚙️ ${t("Scegli il contatore", "Pick the meter")}</button>` + linkBtn(t("Configurazione Energia", "Energy configuration"), myHA("config_energy")))}</section>` : ""}
   </div>`; }
   return `<div class="g g3">
     ${isAdmin() ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${t("Scegli tu i sensori: stringhe del fotovoltaico, rete, casa, batterie, contatori di oggi.", "Choose your sensors: solar strings, grid, home, batteries, today's meters.")}</span><button class="btn" data-act="enSensors">⚙️ ${t("Sensori", "Sensors")}</button></section>` : ""}
-    ${adesso()}${cardStringhe()}${cardOggi()}${cardStorico()}${consumi()}
+    ${adesso()}${cardStringhe()}${cardOggi()}${cardStorico()}${distaccoCard()}${consumi()}
   </div>`;
 }
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */

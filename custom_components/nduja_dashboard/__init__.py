@@ -21,11 +21,12 @@ from .chat import async_remove_chat, async_setup_chat
 from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TITLE,
                     DOMAIN, PANEL_URL, STATIC_URL, VERSION)
 from .copie import ESCLUSE, async_remove_copie, async_setup_copie, segna_chi
+from .distacco import async_remove_distacco, async_setup_distacco
 from .piante import async_remove_piante, async_setup_piante
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-PLATFORMS = ["sensor"]   # sensor.nduja_riassunto: il riassunto della casa come entità (sensor.py, 0.7.67)
+PLATFORMS = ["sensor"]   # sensor.nduja_riassunto (0.7.67) e sensor.nduja_distacco_carichi (0.8.3): sensor.py
 
 
 def _build_id() -> str:
@@ -96,6 +97,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_chat(hass)   # chat di famiglia (chat.py)
     async_setup_piante(hass, _casa_leggi, _casa_scrivi, EVENT_CASA, SEZIONE)   # piante: promemoria e irrigazione (piante.py)
     async_setup_riassunto(hass, _casa_leggi, _casa_scrivi)   # riassunto della casa: il testo dell'automazione (riassunto.py)
+    async_setup_distacco(hass, _casa_leggi, _casa_scrivi, EVENT_CASA)   # distacco dei carichi: prese staccate e registro (distacco.py)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
@@ -147,6 +149,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     data.pop("casa", None)   # i file statici restano registrati fino al riavvio
     async_remove_piante(hass)
     async_remove_riassunto(hass)
+    async_remove_distacco(hass)
     await async_remove_chat(hass)
     await async_remove_copie(hass)
 

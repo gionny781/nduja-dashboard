@@ -270,6 +270,7 @@ export function weatherEnt() {
   const casa = String(attr("zone.home", "friendly_name") || "").toLowerCase();
   let best = null, top = -99;
   for (const id of ents("weather")) {
+    if (REG[id]?.platform === "astroweather") continue;   // AstroWeather non è un meteo: dà le condizioni per osservare il cielo (astro.js)
     const n = (id + " " + nmHA(id)).toLowerCase(); let p = 0;
     if (/^weather\.(home|forecast_home|casa)$/.test(id)) p += 3;
     if (casa && casa.split(/\s+/).some(w => w.length > 2 && n.includes(w))) p += 2;
@@ -570,6 +571,34 @@ export function esciEsempio() {
 }
 ACT.esEntra = () => entraEsempio();
 ACT.esEsci = () => esciEsempio();
+/* ---------- ✏️ Modifica al sicuro (0.8.3, #5): dove sta il pulsante, scelto per ogni dispositivo ----------
+   «cima» in alto nella pagina (com'era), «menu» in fondo al menu laterale o nel pannello «Altro» del telefono, «nascosto»
+   (si entra da ⚙️ Impostazioni o tenendo premuto il titolo della pagina). Se non scegli: in cima, ma nel menu sui tablet in modalità
+   chiosco (Fully Kiosk o la modalità chiosco della plancia) e per chi non è amministratore. «Chiedi conferma»: un secondo tocco per entrare. */
+const ED_POS = ["cima", "menu", "nascosto"];
+export const fullyKiosk = () => { try { return /FullyKiosk|Fully Kiosk/i.test(navigator.userAgent) || !!window.fully || !!parent.fully; } catch { return /FullyKiosk|Fully Kiosk/i.test(navigator.userAgent); } };
+export const edPosAuto = () => chiosco() || fullyKiosk() || !isAdmin() ? "menu" : "cima";
+export const edPos = () => ED_POS.includes(sGet("edPos")) ? sGet("edPos") : edPosAuto();
+export const edConferma = () => sGet("edConf") === "1";
+/** si può modificare questa pagina? (editTutti: anche chi non è amministratore, per esempio Colpo d'occhio) */
+export const puoModificare = (P = PAGES[UI.page]) => !!P?.editable && (isAdmin() || !!P.editTutti);
+/** entra o esce da ✏️ Modifica. el: il pulsante toccato (per la conferma col secondo tocco); senza el la conferma arriva nel messaggio in basso */
+export function modifica(el) {
+  if (!UI.edit && edConferma()) {
+    if (el && !sicuro(el, t("Tocca ancora per modificare", "Tap again to edit"))) return;
+    if (!el) return toast("✏️ " + t("Vuoi modificare questa pagina?", "Edit this page?"), false, [t("Modifica", "Edit"), () => { UI.edit = true; render(true); }]);
+  }
+  UI.edit = !UI.edit; render(true);
+}
+/* tenendo premuto il titolo della pagina si entra in ✏️ Modifica (sempre, ma serve soprattutto con il pulsante nascosto) */
+let premiT = null;
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest?.("#pageTitle") || !puoModificare()) return;
+  clearTimeout(premiT); premiT = setTimeout(() => { premiT = null; try { navigator.vibrate?.(15); } catch {} modifica(); }, 650);
+});
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) document.addEventListener(ev, () => { clearTimeout(premiT); premiT = null; }, true);
+document.addEventListener("contextmenu", e => { if (e.target.closest?.("#pageTitle") && puoModificare()) e.preventDefault(); });
+
 let lastY = 0;
 window.addEventListener("scroll", () => { if (navMode() !== "auto") return; const y = window.scrollY; if (y < lastY - 8 || y < 40) navShow(); else if (y > lastY + 8) { document.body.classList.add("navhide"); clearTimeout(navT); } lastY = y; }, { passive: true });
 document.addEventListener("mousemove", e => { if (navMode() === "auto" && (e.clientX < 36 || e.clientY > innerHeight - 50)) navShow(); }, { passive: true });
@@ -614,10 +643,12 @@ function renderNav() {
   const nav = k => `<button class="nav ${k === UI.page ? "act" : ""}" data-act="go" data-id="${k}" data-tri="${k}"><span class="i">${PAGES[k].icon}</span>${PAGES[k].short || PAGES[k].title}${PAGES[k].badge?.() ? '<span class="dot"></span>' : ""}</button>`;
   const nuova = mod ? `<button class="nav nw1" data-act="edNewPage" data-trfine><span class="i">＋</span>${t("Pagina", "Page")}</button>`
     + (Array.isArray(LAYOUT.navOrder) ? `<button class="nav nw1" data-act="navAuto" title="${t("Torna all'ordine di partenza delle pagine", "Back to the default page order")}"><span class="i">↺</span>${t("Ordine automatico", "Default order")}</button>` : "") : "";
-  patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div>` + versione() + v.map(nav).join("") + nuova);
+  /* ✏️ Modifica nel menu (0.8.3): in fondo alla barra laterale e al pannello «Altro» del telefono */
+  const ed = edPos() === "menu" && puoModificare() ? `<button class="nav edm1 ${UI.edit ? "act" : ""}" data-act="edToggle" data-trfine><span class="i">${UI.edit ? "✓" : "✏️"}</span>${UI.edit ? t("Fatto", "Done") : t("Modifica", "Edit")}</button>` : "";
+  patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div>` + versione() + v.map(nav).join("") + nuova + ed);
   const main = v.slice(0, 4);
-  patch($("#tabbar"), main.map(nav).join("") + (v.length > 4 ? `<button class="nav ${main.includes(UI.page) ? "" : "act"}" data-act="more" data-trfine><span class="i">☰</span>${t("Altro", "More")}</button>` : ""));
-  patch($("#more"), v.slice(4).map(nav).join("") + nuova + versione());
+  patch($("#tabbar"), main.map(nav).join("") + (v.length > 4 || ed ? `<button class="nav ${main.includes(UI.page) ? "" : "act"}" data-act="more" data-trfine><span class="i">☰</span>${t("Altro", "More")}</button>` : ""));
+  patch($("#more"), v.slice(4).map(nav).join("") + nuova + ed + versione());
   if (!$("#navh")) document.body.insertAdjacentHTML("beforeend", `<button id="navh" class="navh1" data-act="navPeek" aria-label="${t("Mostra il menu", "Show menu")}"></button>`);
 }
 /** elementi fissi fuori dalla pagina, che restano quando si cambia pagina (il mini lettore della musica):
@@ -656,9 +687,10 @@ function renderStrip() {
   const w = weatherEnt(), home = ents("person").filter(p => S[p].state === "home").length, L = lightsOn().length;
   const extra = STRIP.map(f => { try { return f(); } catch { return ""; } }).join("");
   /* editTutti: la pagina si modifica anche da chi non è amministratore (Colpo d'occhio: ognuno ha la sua vista) */
-  const P = PAGES[UI.page], canEdit = !!P?.editable && (isAdmin() || !!P.editTutti);
+  const P = PAGES[UI.page], canEdit = puoModificare(P);
   if (P?.bare) { patch($("#strip"), ""); return; }   // benvenuto e configurazione: niente dati in alto
-  patch($("#strip"), `${canEdit ? `<button class="pillv edt1 ${UI.edit ? "on" : ""}" data-act="edToggle">${UI.edit ? "✓ " + t("Fatto", "Done") : "✏️ " + t("Modifica", "Edit")}</button>` : ""}${extra}
+  /* ✏️ in cima solo se scelto (0.8.3); mentre modifichi «✓ Fatto» c'è sempre, per uscire */
+  patch($("#strip"), `${canEdit && (UI.edit || edPos() === "cima") ? `<button class="pillv edt1 ${UI.edit ? "on" : ""}" data-act="edToggle">${UI.edit ? "✓ " + t("Fatto", "Done") : "✏️ " + t("Modifica", "Edit")}</button>` : ""}${extra}
     ${ents("person").length ? `<span class="pillv">🏠 ${home} ${t("in casa", "home")}</span>` : ""}
     ${L ? `<span class="pillv sun" data-act="go" data-id="luci">💡 ${L}</span>` : ""}
     ${w ? `<span class="pillv">${(WX()[S[w].state] || ["🌡️"])[0]} ${fnum(tempFuori(w))}°</span>` : ""}

@@ -31,4 +31,8 @@ jobs:
             *-dev*) T="${V%-dev} anteprima"; PRE="--prerelease --latest=false";;   # anteprima: HACS la mostra solo a chi attiva le versioni beta
             *beta*) T="${V%-beta} beta";;
           esac
-          gh release create "v$V" --title "$T" --notes "$NOTES" --target "$GITHUB_SHA" $PRE
+          # lo zip per HACS (hacs.json: zip_release): dentro direttamente il contenuto di custom_components/nduja_dashboard/,
+          # senza cache di Python né file del Mac. Ogni installazione e ogni aggiornamento fanno salire il contatore dei download.
+          (cd custom_components/nduja_dashboard && zip -r -q -X ../../nduja_dashboard.zip . -x '*__pycache__*' -x '*.pyc' -x '*.DS_Store')
+          unzip -l nduja_dashboard.zip | grep -q ' manifest.json$' || { echo "manifest.json non è in cima allo zip"; exit 1; }
+          gh release create "v$V" nduja_dashboard.zip --title "$T" --notes "$NOTES" --target "$GITHUB_SHA" $PRE

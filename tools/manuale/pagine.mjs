@@ -311,6 +311,41 @@ export const PAGINE = [
     },
   },
   {
+    id: "distacco", dopo: "energia", icona: "⚡", scatto: { p: "energia", scorri: ".ds1", attesa: 1200,
+      lay: JSON.stringify({ configured: true, mode: "auto", energy: { impegnata: 3 }, distacco: { on: true, carichi: [{ id: "switch.stufetta_bagno" }, { id: "switch.lavatrice", ciclo: "salta" }, { id: "switch.scaldabagno" }, { id: "switch.forno" }], mai: ["switch.frigo"] } }),
+      ls: { mockTipoCasa: "contatore-w", mockCntW: "2900", mockCasa: JSON.stringify({ distacco: { rev: 2, dati: { staccati: [], registro: [
+        { q: "2026-11-25T08:12:00+00:00", a: "riattacca", id: "switch.scaldabagno", p: 1700, w: 1200 }, { q: "2026-11-25T07:40:00+00:00", a: "stacca", id: "switch.scaldabagno", p: 3420, w: 1200 },
+        { q: "2026-11-24T19:05:00+00:00", a: "stacca", id: "switch.stufetta_bagno", p: 3650, w: 1180 }] } } }) } },
+    it: {
+      titolo: "Distacco dei carichi",
+      sotto: "Stacca da sola le prese prima che salti il contatore.",
+      serve: "Nella pagina Energia, **«⚡ Distacco carichi»** fa quello che fanno integrazioni come Power Control. Scegli le prese **in ordine di priorità**, la **soglia** e il **ritardo**: se la casa resta sopra la soglia, la plancia stacca **una presa alla volta** finché si torna sotto; quando c'è di nuovo margine le **riattacca in ordine inverso**, solo quelle staccate da lei. Funziona **anche a plancia chiusa**: crea da sola l'automazione «'Nduja · distacco carichi».",
+      tocchi: [
+        "**⋮⋮ trascina** (o ▲▼) per l'ordine: in alto le prime da staccare. **🔌 Riaccendi** e **📜 Registro** (ultime 20 volte).",
+        "Lavatrice e lavastoviglie: **a metà ciclo la stacco e ti avviso** oppure **la salto**.",
+        "**⚙️ Regole**: soglia, ritardo, minuti di margine, «Non riattaccare, avvisami», prese **mai da staccare**, telefoni da avvisare.",
+      ],
+      sola: "Senza una soglia usa il 110% della potenza impegnata (3 kW → 3,3 kW). Il consumo di una presa senza misuratore lo misura da quanto scende la casa.",
+      consigli: [
+        "Frigo, congelatore e caldaia vanno tra i «mai da staccare». Dopo l'aggiornamento riavvia Home Assistant.",
+      ],
+    },
+    en: {
+      titolo: "Load shedding",
+      sotto: "Switches plugs off by itself before the meter trips.",
+      serve: "On the Energy page, **«⚡ Load shedding»** does what integrations like Power Control do. Choose the plugs **in priority order**, the **threshold** and the **delay**: if the house stays above the threshold, the dashboard switches off **one plug at a time** until it's back below; when there's headroom again it **switches them back on in reverse order**, only those it switched off. It works **with the dashboard closed too**: it creates the «'Nduja · load shedding» automation by itself.",
+      tocchi: [
+        "**⋮⋮ drag** (or ▲▼) for the order: the top ones go first. **🔌 Switch on** and **📜 Log** (last 20 times).",
+        "Washer and dishwasher: **mid-cycle, switch off and tell you** or **skip it**.",
+        "**⚙️ Rules**: threshold, delay, headroom minutes, «Don't, just tell me», **never switch off** plugs, phones to alert.",
+      ],
+      sola: "Without a threshold it uses 110% of your contracted power (3 kW → 3.3 kW). A plug without a meter is measured by how much the house drops.",
+      consigli: [
+        "Fridge, freezer and boiler go in «never switch off». After the update, restart Home Assistant.",
+      ],
+    },
+  },
+  {
     id: "stazione", dopo: "meteo", icona: "🏡", scatto: { p: "meteo", ls: { mockCasa: "stazione" }, scorri: ".mt2" },
     it: {
       titolo: "La mia stazione",
@@ -336,6 +371,35 @@ export const PAGINE = [
       sola: "It finds the station's sensors by itself (also with the integrations' English names) and skips indoor, boiler and plant sensors.",
       consigli: [
         "The «Weather» screensaver uses the station's real readings.",
+      ],
+    },
+  },
+  {
+    id: "cielo", dopo: "meteo", icona: "🔭", scatto: { p: "meteo", scorri: ".as1", attesa: 1200 },
+    it: {
+      titolo: "Cielo stellato",
+      sotto: "Con AstroWeather: quando il cielo è buono per osservare.",
+      serve: "Se hai l'integrazione **AstroWeather**, nella pagina Meteo compare **«🔭 Cielo stellato»**: la **condizione per osservare** (0-100%, con il giudizio da «pessimo» a «eccellente») che unisce nuvole, seeing, trasparenza, vento, rugiada e Luna; la **notte astronomica** (quando inizia e quando finisce) e le **ore migliori**, con il grafico della notte ora per ora; le **nuvole per quota** (alte, medie, basse) ora per ora; **seeing**, trasparenza, umidità e vento; la **Luna** disegnata con la sua fase e quanta è illuminata; quando sorgono e tramontano Sole e Luna.",
+      tocchi: [
+        "Le **colonne verdi** del grafico sono le ore da «buono» in su.",
+        "**⚙️** della pagina Meteo (amministratori): da che condizione un'ora è «buona» (60%) e se mostrare 🔭 nel Colpo d'occhio.",
+      ],
+      sola: "Riconosce le entità di AstroWeather dall'integrazione, non dal nome, e non scambia più il suo meteo per quello di casa. Nel **Colpo d'occhio** compare 🔭 in alto quando stanotte il cielo è buono.",
+      consigli: [
+        "Per le foto del cielo profondo alza la soglia delle ore buone a 75% o più.",
+      ],
+    },
+    en: {
+      titolo: "Starry sky",
+      sotto: "With AstroWeather: when the sky is good for observing.",
+      serve: "If you have the **AstroWeather** integration, the Weather page shows **«🔭 Starry sky»**: the **observing condition** (0-100%, rated from «bad» to «excellent») combining clouds, seeing, transparency, wind, dew and the Moon; the **astronomical night** (when it starts and ends) and the **best hours**, with an hour-by-hour chart of the night; **clouds by height** (high, mid, low) hour by hour; **seeing**, transparency, humidity and wind; the **Moon** drawn in its phase and how much is lit; when the sun and moon rise and set.",
+      tocchi: [
+        "The **green bars** in the chart are the hours rated «good» or better.",
+        "The Weather page's **⚙️** (admins): from which condition an hour is «good» (60%) and whether to show 🔭 in At a glance.",
+      ],
+      sola: "It recognises AstroWeather's entities by the integration, not by name, and no longer mistakes its weather for the home weather. **At a glance** shows 🔭 at the top when tonight's sky is good.",
+      consigli: [
+        "For deep-sky photography raise the good-hours threshold to 75% or more.",
       ],
     },
   },
@@ -1184,7 +1248,7 @@ export const PAGINE = [
     id: "impostazioni", scatto: { p: "impostazioni" },
     it: {
       sotto: "Il manuale, le scelte di questo dispositivo e quelle della casa.",
-      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant e 🛟 Copie di sicurezza. Per tutti c'è 🐞 Segnala un problema.",
+      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, dove sta ✏️ Modifica, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant e 🛟 Copie di sicurezza. Per tutti c'è 🐞 Segnala un problema.",
       tocchi: [
         "**📖 Apri / ⬇️ Scarica PDF**: questo manuale.",
         "**👀 Prova la casa di esempio**: una casa inventata dentro la plancia; niente arriva a Home Assistant.",
@@ -1200,7 +1264,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "The manual, this device's choices and the home's.",
-      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant and 🛟 Safety copies. Everyone has 🐞 Report a problem.",
+      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, where ✏️ Edit sits, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant and 🛟 Safety copies. Everyone has 🐞 Report a problem.",
       tocchi: [
         "**📖 Open / ⬇️ Download PDF**: this manual.",
         "**👀 Try the sample home**: a made-up home inside the dashboard; nothing reaches Home Assistant.",

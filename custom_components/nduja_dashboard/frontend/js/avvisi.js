@@ -9,6 +9,7 @@
    - una stanza con l'aria «Scarsa» da più dei minuti scelti (pagina Aria, 30 se non scegli)
    - possibile perdita: l'acqua scorre senza sosta da più dei minuti scelti (pagina Acqua e gas, 120 se non scegli)
    - piante da annaffiare o da concimare oggi (promemoria) e piante che hanno sete (sensore) (pagina Piante)
+   - prese staccate dal distacco dei carichi, finché restano staccate (pagina Energia, distacco.js)
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
    e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi). */
@@ -118,6 +119,7 @@ export function avvisi() {
   /* i telefoni non sono pile: restano qui come prima (sotto il 20%, o la soglia scelta in ⚙️, e non in carica) */
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
+  try { A.push(...(VISTE.distaccoAvvisi?.() || [])); } catch {}   // prese staccate dal distacco dei carichi (distacco.js)
   try { A.push(...(VISTE.caldaiaAvvisi?.() || [])); } catch {}
   try { A.push(...(VISTE.stufaAvvisi?.() || [])); } catch {}   // pellet quasi finito, allarme della stufa (stufa.js)
   try { A.push(...(VISTE.sanifAvvisi?.() || [])); } catch {}   // sanificazione di lavatrice e lavastoviglie (pages/elettrodomestici.js)   // promemoria della manutenzione della caldaia (pages/caldaia.js)

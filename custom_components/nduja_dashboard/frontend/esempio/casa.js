@@ -297,6 +297,13 @@ export function casaFinta(O = {}) {
     "switch.lavastoviglie": st("on", { friendly_name: "Lavastoviglie" }),
     "sensor.frigo_power": st("85", { device_class: "power", unit_of_measurement: "W", friendly_name: "Frigo power" }),
     "switch.frigo": st("on", { friendly_name: "Frigo" }),
+    /* AstroWeather (0.8.3): condizioni per osservare il cielo (piattaforma astroweather nel registro) */
+    ...(localStorage.getItem("mockNoAstro") ? {} : ASTRO()),
+    /* distacco dei carichi (0.8.3): stufetta e scaldabagno su prese con misuratore */
+    "switch.stufetta_bagno": st("on", { friendly_name: "Stufetta bagno" }),
+    "sensor.stufetta_bagno_potenza": st("1180", { device_class: "power", unit_of_measurement: "W", friendly_name: "Stufetta bagno potenza" }),
+    "switch.scaldabagno": st("on", { friendly_name: "Scaldabagno" }),
+    "sensor.scaldabagno_potenza": st("1.2", { device_class: "power", unit_of_measurement: "kW", friendly_name: "Scaldabagno potenza" }),
     "automation.luci_giardino": st("on", { friendly_name: "Luci giardino al tramonto", id: "123", last_triggered: new Date(Date.now()-3600e3*20).toISOString() }),
     "automation.raccolta": st("on", { friendly_name: "Raccolta differenziata", id: "456", last_triggered: new Date(Date.now()-3600e3*3).toISOString() }),
     "automation.vecchia": st("off", { friendly_name: "Vecchia automazione", id: "789" }),
@@ -884,6 +891,7 @@ export function casaFinta(O = {}) {
   const ALEXA = { "media_player.echo_cucina": "Echo Dot", "media_player.echo_show_soggiorno": "Echo Show 5", "media_player.echo_show_8_cucina": "Echo Show 8", "media_player.echo_pop_corridoio": "Echo Pop",
     "media_player.echo_studio_soggiorno": "Echo Studio", "media_player.ovunque": "Speaker Group", "media_player.fire_tv_stick_di_mario": "Fire TV Stick", "media_player.echo_auto_di_mario": "Echo Auto",
     "media_player.this_device": "Alexa Mobile Voice iOS", "media_player.mario_s_ultimate_alexa": "Ultimate Alexa" };
+  { let dd = {}; try { dd = JSON.parse(localStorage.getItem("mockCasa") || "{}").distacco?.dati || {}; } catch {} ENT["sensor.nduja_distacco_carichi"] = st(String((dd.staccati || []).length), distaccoSensore(dd), 3600); }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
@@ -891,6 +899,9 @@ export function casaFinta(O = {}) {
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
   /* batterie (0.7.35): dispositivi e categoria «diagnostica» (ec: 1) come in Home Assistant */
   for (const e of REG.entities) {
+    if (/^(switch|sensor)\.stufetta_bagno/.test(e.ei)) e.di = "dev_stufetta"; if (/^(switch|sensor)\.scaldabagno/.test(e.ei)) e.di = "dev_scaldab"; if (/^(switch|sensor)\.forno(_power)?$/.test(e.ei)) e.di = "dev_forno";
+    if (e.ei === "sensor.nduja_distacco_carichi") e.pl = "nduja_dashboard";
+    if (/^(weather|sensor|binary_sensor)\.astroweather_/.test(e.ei)) { e.pl = "astroweather"; e.di = "dev_astro"; }
     if (e.ei === "conversation.home_assistant") e.pl = "conversation"; else if (/^(ai_task|conversation)\.gemini_finto$/.test(e.ei)) e.pl = "google_generative_ai_conversation";   // riassunto (0.7.67)
     if (MIX_CAT[e.ei]) e.ec = MIX_CAT[e.ei]; if (e.ei.includes(".finto_") && localStorage.getItem("mockTanteMix")) { const m = e.ei.match(/_(\d+)$/); if (m) e.di = "dev_finto_" + (+m[1] / 6 | 0); }
     const m = e.ei.match(/^(?:sensor|binary_sensor|lock)\.(trv_soggiorno|movimento_corridoio|fumo_cucina|telecomando_ikea|serratura_ingresso|allagamento_lavanderia|valvola_bagno)/);
@@ -1206,6 +1217,35 @@ export function casaFinta(O = {}) {
   function mockPianteZona(id) { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.piante; if (!x) return; let n = 0; const q = new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
     for (const p of Object.values(x.dati.piante || {})) if (p.zona === id && !p.tolta) { p.storia = [{ c: "acqua", q, via: "irr", z: id, prima: p.acqua?.ultima || null }, ...(p.storia || [])].slice(0, 12); p.acqua = { ...(p.acqua || {}), ultima: q, via: "irr", chi: null }; n++; }
     if (!n) return; x.rev++; localStorage.setItem("mockCasa", JSON.stringify(C)); console.log("PIANTE irrigate", id); setTimeout(() => window.mockCasaEv?.({ sezione: "piante", rev: x.rev }), 30); }
+  /* ---------- AstroWeather (0.8.3): il meteo «astronomico» con le sue previsioni orarie (condition = numero 0-100) ---------- */
+  function astroOre() { const d = new Date(); d.setHours(18, 35, 0, 0); if (d < Date.now() - 10 * 3600e3) d.setDate(d.getDate() + 1);
+    const tr = new Date(d), al = new Date(d); al.setDate(al.getDate() + 1); al.setHours(5, 52, 0, 0); return { tr, al }; }
+  const ASTRO_C = { 17: 20, 18: 28, 19: 35, 20: 48, 21: 62, 22: 78, 23: 84, 0: 86, 1: 82, 2: 74, 3: 66, 4: 55, 5: 40, 6: 30 };
+  function astroPrev() { const h0 = new Date(); h0.setMinutes(0, 0, 0);
+    return Array.from({ length: 48 }, (_, i) => { const d = new Date(h0.getTime() + i * 3600e3), h = d.getHours(), c = ASTRO_C[h] ?? 25;
+      const hi = [17, 18, 19, 20].includes(h) ? 70 - (h - 17) * 12 : h >= 4 && h <= 6 ? 35 + (h - 4) * 15 : 12, me = h >= 17 && h <= 20 ? 55 - (h - 17) * 15 : h >= 3 && h <= 6 ? 15 + (h - 3) * 10 : 4, lo = h >= 17 && h <= 19 ? 40 - (h - 17) * 15 : 0;
+      return { datetime: d.toISOString(), condition: c, cloudcover_percentage: Math.max(0, 100 - c - 6), cloud_area_fraction_high: hi, cloud_area_fraction_medium: me, cloud_area_fraction_low: lo, cloud_area_fraction: Math.max(hi, me, lo), seeing_percentage: Math.min(100, c + 5), transparency_percentage: Math.min(100, c + 10), humidity: 70, temperature: 9, wind_speed: 2.1, wind_bearing: "NW" }; }); }
+  function ASTRO() { const { tr, al } = astroOre(), iso = d => d.toISOString(), ora = new Date(), dom = h => { const d = new Date(); d.setDate(d.getDate() + (d.getHours() >= h ? 1 : 0)); d.setHours(h, 12, 0, 0); return d; };
+    const A = { condition_percentage: 71, condition_plain: "Good", cloudcover_percentage: 18, cloud_area_fraction: 18, cloud_area_fraction_high: 15, cloud_area_fraction_medium: 4, cloud_area_fraction_low: 0, cloudless_percentage: 82, seeing: 1.3, seeing_percentage: 68, transparency_percentage: 74, transparency: 0.26,
+      humidity: 64, dewpoint: 3.1, temperature: 9.4, wind_speed: 2.4, wind_speed_unit: "m/s", wind_bearing: "NW", calm_percentage: 85, lifted_index: 2, moon_phase: 31.4, moon_icon: "moon-waxing-crescent",
+      moon_next_rising: iso(dom(11)), moon_next_setting: iso(dom(21)), sun_next_rising: iso(dom(7)), sun_next_setting: iso(dom(17)), sun_next_setting_astro: iso(tr), sun_next_rising_astro: iso(al),
+      deep_sky_darkness: 25200, location_name: "Backyard", attribution: "Powered by 7Timer and Met.no", friendly_name: "Astroweather Backyard", supported_features: 2 };
+    const sn = (k, v, a = {}) => [k, st(String(v), { friendly_name: "Astroweather Backyard " + a.n, ...a.x })];
+    return Object.fromEntries([["weather.astroweather_backyard", st("Good", A)],
+      sn("sensor.astroweather_backyard_condition", 71, { n: "Condition", x: { unit_of_measurement: "%" } }), sn("sensor.astroweather_backyard_cloud_cover", 18, { n: "Cloud Cover", x: { unit_of_measurement: "%" } }),
+      sn("sensor.astroweather_backyard_seeing", 1.3, { n: "Seeing" }), sn("binary_sensor.astroweather_backyard_deep_sky_view", "off", { n: "Deep Sky View" })].map(x => x[0] === "weather.astroweather_backyard" ? x : [x[0], { ...x[1], s: x[1].s }])); }
+  /* ---------- distacco dei carichi (0.8.3): come distacco.py e il sensore sensor.nduja_distacco_carichi ---------- */
+  function distaccoSensore(d) { const L = (d?.staccati || []), u = L[L.length - 1] || {};
+    return { staccati: L.map(x => x.id), carichi: Object.fromEntries(L.map(x => [x.id, Math.round(x.w || 0)])), ultimo: u.id || null, ultimo_w: Math.round(u.w || 0), ultimo_avvisato: !!u.avvisato, friendly_name: "'Nduja · distacco carichi", icon: "mdi:transmission-tower-off" }; }
+  function mockDistacco(dt) { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.distacco || { rev: 0, dati: {} }, d = { staccati: [], registro: [], ...x.dati }, q = new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
+    const i = d.staccati.findIndex(y => y.id === dt.entity_id), p = dt.potenza == null ? null : +dt.potenza, w = dt.carico == null ? null : +dt.carico, nota = v => { d.registro = [{ q, ...v }, ...d.registro].slice(0, 20); };
+    if (dt.azione === "stacca") { if (i >= 0) d.staccati.splice(i, 1); d.staccati.push({ id: dt.entity_id, p, ...(w > 0 ? { w } : {}), quando: q, ...(dt.ciclo ? { ciclo: true } : {}) }); nota({ a: "stacca", id: dt.entity_id, p, ...(w > 0 ? { w } : {}), ...(dt.ciclo ? { ciclo: true } : {}) }); }
+    else if (dt.azione === "riattacca" && i >= 0) { const y = d.staccati.splice(i, 1)[0]; nota({ a: "riattacca", id: dt.entity_id, p, w: y.w }); }
+    else if (dt.azione === "dimentica") d.staccati = [];
+    else return;
+    C.distacco = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); console.log("DISTACCO", JSON.stringify(dt));
+    ENT["sensor.nduja_distacco_carichi"] = st(String(d.staccati.length), distaccoSensore(d), 0);
+    setTimeout(() => { window.mockCasaEv?.({ sezione: "distacco", rev: x.rev + 1 }); window.mockStati?.({ a: { "sensor.nduja_distacco_carichi": ENT["sensor.nduja_distacco_carichi"] } }); }, 30); }
   const MOCK_CFG = {};
   function mockApi(url, o) {
     /* scadenze (0.7.40): flusso di configurazione di Local To-do («Crea la lista Scadenze») */
@@ -1478,7 +1518,7 @@ export function casaFinta(O = {}) {
           if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
-        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }) } }),
+        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }) } }),
           ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
         case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
@@ -1572,6 +1612,7 @@ export function casaFinta(O = {}) {
           /* mockPioggiaDomani: domani piove (prova dell'avviso dell'irrigazione) */
           if (m.domain === "weather") { const pd = localStorage.getItem("mockPioggiaDomani");
             /* meteo (0.7.41): 48 ore inventate (pioggia adesso, poi schiarite, rovesci domani pomeriggio) */
+            if (m.service_data?.type === "hourly" && /astroweather/.test(m.target.entity_id)) return { response: { [m.target.entity_id]: { forecast: astroPrev() } } };
             if (m.service_data?.type === "hourly") { const h0 = new Date(); h0.setMinutes(0, 0, 0);
               return { response: { [m.target.entity_id]: { forecast: Array.from({ length: 48 }, (_, i) => { const d = new Date(h0.getTime() + i * 3600e3), h = d.getHours(), notte = h < 7 || h >= 18;
                 const pr = i < 3 ? 75 - i * 15 : i >= 26 && i <= 30 ? 55 + (i - 26) * 8 : i > 30 && i < 34 ? 30 : i < 6 ? 25 : 5;
@@ -1588,6 +1629,8 @@ export function casaFinta(O = {}) {
           if (m.domain === "nduja_dashboard" && m.service === "salva_riassunto") { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.riassunto || { rev: 0, dati: {} }, d = { ...x.dati }, ora = new Date().toISOString();
             if ((m.service_data?.testo || "").trim()) { Object.assign(d, { testo: m.service_data.testo.trim(), quando: ora, fonte: "auto" }); delete d.errore; } else d.errore = { msg: m.service_data?.errore || "vuoto", quando: ora };
             C.riassunto = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "riassunto", rev: x.rev + 1 }), 30); return { response: null }; }
+          /* distacco dei carichi (0.8.3): come distacco.py in Home Assistant (prese staccate, registro, sensore) */
+          if (m.domain === "nduja_dashboard" && m.service === "distacco") { mockDistacco(m.service_data || {}); return { response: null }; }
           /* liste (0.7.39): le voci cambiano davvero e arrivano agli abbonati */
           if (mockTodo(m)) { console.log("SVC", JSON.stringify(m)); return { response: {} }; }
           /* irrigazione (0.7.31): Rain Bird, Hydrawise, valvole, script del timer e ritardo pioggia cambiano lo stato finto */

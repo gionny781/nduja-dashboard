@@ -2,10 +2,11 @@
    «＋ Aggiungi» apre l'elenco dei dispositivi di quel tipo con la ricerca, «✏️» su un elemento cambia nome e stanza,
    «✕» lo toglie dalla plancia. Ogni modifica si salva subito in Home Assistant. */
 import { S, AREAS, FLOORS, REG, ACT, LAYOUT, UI, t, LOC, esc, nm, nmHA, ok, attr, allEnts, areaOf, areasSorted, excluded,
-  isManual, manualKind, defaultOff, saveLayout, render, toast, openSheet, closeSheet, domain, deviceClass, OPENING, VISTE } from "./core.js";
+  isManual, manualKind, defaultOff, saveLayout, render, toast, openSheet, closeSheet, domain, deviceClass, OPENING, VISTE, modifica } from "./core.js";
 import { suggeriti, segnaVisti } from "./novita.js";
 
 const copia = () => JSON.parse(JSON.stringify(LAYOUT));
+const $more = () => document.getElementById("more");
 async function salva(l, msg) {
   try { await saveLayout(l); if (msg) toast(msg); } catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e.message || e.code), true); }
 }
@@ -119,7 +120,7 @@ export function nascondi(l, id) {
 
 /* ---------- azioni ---------- */
 Object.assign(ACT, {
-  edToggle: () => { UI.edit = !UI.edit; render(true); },
+  edToggle: el => { const prima = UI.edit; modifica(el); if (UI.edit !== prima && el?.closest?.("#more")) $more()?.classList.remove("open"); },
   edAdd: el => { Object.assign(PK, { doms: el.dataset.dom.split(","), area: el.dataset.area, page: el.dataset.page, q: "", dom: "" }); openSheet(picker); },
   pkDom: el => { PK.dom = el.dataset.v; render(); },
   edPick: el => {

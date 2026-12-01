@@ -31,3 +31,80 @@ salva_riassunto:
       required: false
       selector:
         text:
+distacco:
+  name: Distacco dei carichi
+  description: >-
+    Segna nella plancia una presa staccata o riattaccata dal distacco automatico dei carichi (pagina Energia), con il registro
+    delle ultime 20 volte. La usa l'automazione «'Nduja · distacco carichi» creata dalla plancia; il sensore
+    sensor.nduja_distacco_carichi mostra le prese staccate.
+  fields:
+    azione:
+      name: Azione
+      description: «stacca», «riattacca», «margine» (c'è margine, avviso già mandato) oppure «dimentica» (smetti di seguire le prese staccate).
+      required: true
+      example: stacca
+      selector:
+        select:
+          options: [stacca, riattacca, margine, dimentica]
+    entity_id:
+      name: Presa
+      description: La presa o l'interruttore staccato o riattaccato.
+      required: false
+      example: switch.forno
+      selector:
+        entity:
+          domain: switch
+    potenza:
+      name: Potenza della casa (W)
+      description: La potenza della casa in quel momento.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          unit_of_measurement: W
+          mode: box
+    carico:
+      name: Consumo della presa (W)
+      description: Quanto consumava la presa, se ha un misuratore.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          unit_of_measurement: W
+          mode: box
+    ciclo:
+      name: A metà ciclo
+      description: L'elettrodomestico su quella presa era a metà ciclo.
+      required: false
+      selector:
+        boolean:
+    sensori:
+      name: Sensori di potenza della casa
+      description: Per una presa senza misuratore, dopo «dopo» secondi rileggo questi sensori e il suo consumo è quanto è scesa la casa.
+      required: false
+      selector:
+        entity:
+          domain: sensor
+          multiple: true
+    segno:
+      name: Segno
+      description: -1 se i sensori sono negativi quando prelevi dalla rete.
+      required: false
+      default: 1
+      selector:
+        number:
+          min: -1
+          max: 1
+          step: 2
+    dopo:
+      name: Dopo (secondi)
+      description: Quando rileggere i sensori di potenza della casa.
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 3
+          max: 600
+          unit_of_measurement: s

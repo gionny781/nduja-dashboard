@@ -64,6 +64,8 @@ Ogni sessione programmata realizza **una sola scheda** (`docs/sviluppo/<versione
 6. `git push origin main`. Il workflow Release crea da solo una **release normale** («latest»), che Home Assistant propone come aggiornamento a tutti. Per questo il controllo del punto 3 deve essere rigoroso: se non è all'altezza, ramo `wip-*`.
 7. Verifica:
    - la release con `gh api repos/gionny781/nduja-dashboard/releases/tags/v<versione>`: deve avere `prerelease: false`;
+   - la release ha l'allegato `nduja_dashboard.zip` (dalla 0.8.3 HACS scarica solo quello): `gh api repos/gionny781/nduja-dashboard/releases/tags/v<versione> --jq '.assets[].name'`.
+     Scaricalo e controlla che si apra e che `manifest.json` sia in cima (non dentro una cartella);
    - il workflow Validate con `gh run list -R gionny781/nduja-dashboard -L 3`.
    Se fallisce, correggi e ripubblica.
 
