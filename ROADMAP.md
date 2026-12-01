@@ -106,7 +106,8 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.2 ✅ | lun 30 nov | Le prime segnalazioni da GitHub (#1–#6): persone, batteria, energia «oggi/mese», promemoria, Arlo, IA sulle telecamere, fulmini, stufa a pellet, sanificazione |
 | 0.8.3 | mar 1 dic | Distacco automatico dei carichi, ✏️ Modifica al sicuro, AstroWeather (#5) |
 | 0.8.4 | mer 2 dic | Irrigazione completa: programmi, pioggia, umidità, avvisi, litri senza contatore (#5) |
-| 0.8.5 | gio 3 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura (#7, #8, #9) |
+| 0.8.5 | gio 3 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura, robot con la base, aria nella Home (#7, #8, #9, #11, #12) |
+| 0.8.6 | ven 4 dic | Meteo senza doppioni, badge delle stanze, pagine da togliere dal menu, codice per aprire gli accessi, niente entità di browser_mod (#10, #13, #14) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
