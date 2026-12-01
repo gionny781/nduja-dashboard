@@ -75,3 +75,6 @@ Mandalo con SendUserMessage se disponibile: breve, in italiano, con
 - se l'anteprima è uscita;
 - come provarla: HACS → 'Nduja → ⋮ → Riscarica → attiva «Mostra versioni beta» → scegli `v<versione>` → riavvia Home Assistant;
 - 1-2 screenshot delle novità.
+
+## Tono delle risposte agli utenti (Giovanni, 1° dic)
+Le risposte alle issue di GitHub e ai commenti su Facebook escono a nome di Giovanni: scrivile come una persona vera, alla mano e naturale, **non troppo formali**. Frasi brevi, si dà del tu, va bene un'emoji ogni tanto. Niente elenchi lunghi quando bastano due righe, niente frasi da comunicato («Con l'aggiornamento X arriva…» ripetuto ovunque).
