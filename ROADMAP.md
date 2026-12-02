@@ -107,11 +107,13 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.3 ✅ | mar 1 dic | Distacco automatico dei carichi, ✏️ Modifica al sicuro, AstroWeather, contatore dei download (#5) |
 | 0.8.4 ✅ | mar 1 dic | Irrigazione completa: programmi, pioggia, umidità, avvisi, litri senza contatore (#5); costo energia senza contatore della casa (#16) |
 | 0.8.5 ✅ | mer 2 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura, robot con la base, aria nella Home (#7, #8, #9, #11, #12) |
+| 0.8.5.1 ✅ | mer 2 dic | ♻️ Pompa di calore collegata alla caldaia (impianti ibridi) |
 | 0.8.6 | gio 3 dic | Meteo senza doppioni, badge delle stanze, pagine da togliere dal menu, codice per aprire gli accessi, niente entità di browser_mod (#10, #13, #14) |
 | 0.8.7 | ven 4 dic | ♻️ Imposta la raccolta differenziata dalla plancia: giorni della settimana, ogni 2 settimane, calendario creato da sola |
 | 0.8.8 | sab 5 dic | Badge in alto: allarme, telecamere e potenza con le soglie; meteo di domani e pioggia in arrivo nel riassunto (#1, #9) |
 | 0.8.9 | dom 6 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie (#15) |
 | 0.8.10 | lun 7 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
+| 0.8.11 | mar 8 dic | 🔌 Wallbox, foto nuova per «Cosa vede?», ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
