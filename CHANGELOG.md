@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.6.1
+- 🇮🇹 **🎄 Ghirlanda di Natale**: sfondo nuovo per le feste, con una ghirlanda di abete, agrifoglio e lucine colorate in cima alla pagina (non copre i tasti), palline che dondolano dietro le schede (una è il peperoncino di 'Nduja), neve, colline innevate con gli abeti e il peperoncino grande sempre visibile. Ha anche la versione per il tema chiaro.
+- 🇮🇹 **📅 Sfondo di Natale automatico**: dal **1° dicembre alla Befana** si accende da solo su tutti i dispositivi e dal 7 gennaio torna lo sfondo di prima. Per spegnerlo o scegliere un altro sfondo natalizio: ⚙️ → Sfondo → «Automatico a Natale». Con la grafica leggera resta fermo.
+- 🇬🇧 **🎄 Christmas garland**: a new holiday background, with a fir garland, holly and coloured fairy lights at the top of the page (buttons stay usable), baubles swinging behind the cards (one is the 'Nduja chili), snow, snowy hills with fir trees and the big chili always visible. It has a light-theme version too.
+- 🇬🇧 **📅 Automatic Christmas background**: from **1 December to Epiphany (6 January)** it turns on by itself on every device, and from 7 January your usual background comes back. To turn it off or pick another Christmas background: ⚙️ → Background → «Automatic at Christmas». With light graphics it stays still.
+
 ## 0.8.6
 > 🇮🇹 **Dopo l'aggiornamento riavvia Home Assistant** (Impostazioni → Sistema → ⏻ → Riavvia): serve al codice per aprire gli accessi. · 🇬🇧 **After updating, restart Home Assistant** (Settings → System → ⏻ → Restart): the code to open access points needs it.
 
