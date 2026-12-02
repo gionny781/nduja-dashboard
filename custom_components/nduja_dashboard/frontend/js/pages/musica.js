@@ -110,23 +110,104 @@ const pulisci = s => String(s || "").replace(/\.(mp3|m4a|m4b|aac|flac|ogg|oga|op
 const mmss = s => !isFinite(s) || s < 0 ? "" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const inDiretta = () => vero() && AU.duration === Infinity;
 
+/* ---- Jellyfin (0.8.5.3) ----
+   Per un brano di Jellyfin Home Assistant dà l'indirizzo «…/Audio/<id>/universal?…&api_key=…» senza dire quali formati vanno bene
+   (niente Container) e senza il formato di conversione (niente TranscodingContainer). Così Jellyfin non suona mai il file com'è:
+   lo converte sempre, in un formato che non è indicato, e il browser riceve qualcosa che non sa aprire
+   («Failed to load because no supported source was found»). Qui aggiungo i formati che il browser (o la cassa) suona davvero:
+   il file arriva così com'è; quelli che non vanno (per esempio ALAC su Chrome) Jellyfin li converte in mp3. */
+const JF_UNI = /\/Audio\/([0-9a-f-]{8,})\/universal(?:\?|$)/i;
+const isJellyfin = url => JF_UNI.test(String(url || ""));
+let FQ = null;
+/** i formati audio che questo browser suona (nella forma di Jellyfin: «contenitore» o «contenitore|codec») */
+function formatiQui() {
+  if (FQ) return FQ;
+  const a = document.createElement("audio"), p = x => { try { return !!a.canPlayType(x); } catch { return false; } }, L = [];
+  if (p("audio/mpeg")) L.push("mp3");
+  if (p('audio/mp4; codecs="mp4a.40.2"')) L.push("aac", "m4a|aac", "m4b|aac", "mp4|aac");
+  if (p('audio/mp4; codecs="alac"')) L.push("m4a|alac", "m4b|alac");
+  if (p("audio/flac")) L.push("flac");
+  if (p('audio/ogg; codecs="vorbis"')) L.push("ogg|vorbis", "oga|vorbis");
+  if (p('audio/ogg; codecs="opus"')) L.push("ogg|opus", "oga|opus", "opus");
+  if (p('audio/webm; codecs="opus"')) L.push("webma|opus", "webm|opus");
+  if (p('audio/wav; codecs="1"') || p("audio/wav")) L.push("wav");
+  return FQ = (L.length ? L : ["mp3"]).join(",");
+}
+/* le casse (Music Assistant) leggono quasi tutto: chiedo il file com'è quando possibile, altrimenti mp3 */
+const FORMATI_CASSA = "mp3,aac,m4a|aac,m4b|aac,flac,ogg|vorbis,ogg|opus,oga,opus,wav";
+/** l'indirizzo di Jellyfin con i formati giusti (gli altri indirizzi restano come sono) */
+function jellyfinUrl(url, formati) {
+  if (!isJellyfin(url)) return url;
+  try {
+    const u = new URL(url, location.href), q = u.searchParams;
+    q.set("Container", formati);
+    /* la conversione per chi non sa suonare il file: mp3 va ovunque (sostituisce anche il codec scelto nelle opzioni di Jellyfin in Home Assistant) */
+    q.set("TranscodingContainer", "mp3"); q.set("TranscodingProtocol", "http"); q.set("AudioCodec", "mp3");
+    return u.href;
+  } catch { return url; }
+}
+/** ultima prova: Jellyfin converte il brano in mp3 (stesso permesso dell'indirizzo di Home Assistant) */
+function jellyfinMp3(url) {
+  try {
+    const u = new URL(url, location.href), id = JF_UNI.exec(u.pathname)[1], k = u.searchParams.get("api_key") || u.searchParams.get("ApiKey") || "";
+    const v = new URL(u.pathname.replace(JF_UNI, `/Audio/${id}/stream.mp3`), u.origin);
+    v.search = new URLSearchParams({ static: "false", AudioCodec: "mp3", AudioBitRate: "192000", ...(u.searchParams.get("DeviceId") ? { DeviceId: u.searchParams.get("DeviceId") } : {}), ...(k ? { api_key: k } : {}) }).toString();
+    return v.href;
+  } catch { return null; }
+}
+const locale = h => /^(localhost$|127\.|\[?::1\]?$|0\.0\.0\.0$)/i.test(h);
+/** un indirizzo che va bene solo dentro il computer di Home Assistant: «localhost» o un nome interno senza punti (docker), se la plancia non è aperta lì */
+const nascosto = h => h !== location.hostname && (locale(h) ? !locale(location.hostname) : !/[.:]/.test(h));
+/** quando il brano non parte: chiedo a chi lo manda cosa succede e lo dico in chiaro */
+async function diagnosi(url, b) {
+  let u; try { u = new URL(url, location.href); } catch { return motivo(url, b); }
+  const f = fonteDi(b?.id) || u.host, mio = u.origin === location.origin;
+  if (!mio && location.protocol === "https:" && u.protocol === "http:") return motivo(url, b);
+  if (!mio && nascosto(u.hostname))
+    return t(`${f} è collegato a Home Assistant con l'indirizzo ${u.origin}, che questo dispositivo non raggiunge. In Home Assistant: Impostazioni → Dispositivi e servizi → ${f} → ⋮ → Riconfigura, e metti l'indirizzo di rete (per esempio http://192.168.1.10:8096)`,
+      `${f} is connected to Home Assistant with the address ${u.origin}, which this device can't reach. In Home Assistant: Settings → Devices & services → ${f} → ⋮ → Reconfigure, and use the network address (for example http://192.168.1.10:8096)`);
+  let r;
+  try { r = await fetch(u.href, { headers: { Range: "bytes=0-1" }, cache: "no-store", credentials: mio ? "same-origin" : "omit" }); }
+  catch { return t(`questo dispositivo non riesce a parlare con ${f} (${u.host}): controlla che sia acceso e raggiungibile da qui`, `this device can't talk to ${f} (${u.host}): check it's on and reachable from here`); }
+  try { r.body?.cancel(); } catch {}
+  const n = r.status, jf = isJellyfin(url);
+  if (n === 401 || n === 403) return t(`${f} rifiuta l'accesso (errore ${n}): ricollega ${f} in Home Assistant (Impostazioni → Dispositivi e servizi → ${f} → ⋮ → Riconfigura)`, `${f} refuses access (error ${n}): reconnect ${f} in Home Assistant (Settings → Devices & services → ${f} → ⋮ → Reconfigure)`);
+  if (n === 404) return t(`${f} non trova il brano (errore 404): aggiorna la libreria in ${f} e riprova`, `${f} can't find the track (error 404): refresh the library in ${f} and try again`);
+  if (n >= 500) return jf ? t(`Jellyfin non riesce a preparare il brano (errore ${n}). In Jellyfin: Pannello di controllo → Utenti → il tuo utente → attiva «Consenti la riproduzione audio che richiede la transcodifica», e controlla in Pannello di controllo → Riproduzione che la transcodifica funzioni`, `Jellyfin can't prepare the track (error ${n}). In Jellyfin: Dashboard → Users → your user → turn on «Allow audio playback that requires transcoding», and check in Dashboard → Playback that transcoding works`)
+    : t(`${f} risponde con un errore (${n})`, `${f} answers with an error (${n})`);
+  const ty = (r.headers.get("content-type") || "").split(";")[0];
+  return ty ? t(`${f} manda il brano come «${ty}», che questo browser non sa suonare`, `${f} sends the track as «${ty}», which this browser can't play`) : motivo(url, b);
+}
+
 let tok = 0;
 async function apri() {
   const b = brano(); if (!b) return;
   const mio = ++tok;
-  Object.assign(QUI, { stato: "carica", err: "", attesa: false }); render(); sessione();
+  Object.assign(QUI, { stato: "carica", err: "", attesa: false, mp3: false, orig: "" }); render(); sessione();
   try {
     /* indirizzo firmato valido 6 ore: serve anche per saltare avanti dopo un po' */
     const r = await ws({ type: "media_source/resolve_media", media_content_id: b.id, expires: 21600 })
       .catch(e => e?.code === "invalid_format" ? ws({ type: "media_source/resolve_media", media_content_id: b.id }) : Promise.reject(e));
     if (mio !== tok) return;
-    QUI.url = r.url; AU.src = r.url;
+    QUI.url = QUI.orig = jellyfinUrl(r.url, formatiQui()); AU.src = QUI.url;
     await AU.play();
   } catch (e) {
     if (mio !== tok) return;
     if (e?.name === "NotAllowedError") { QUI.stato = "pausa"; render(); sessione(); return; }   // il browser vuole un tocco: resta pronto su ▶
+    if (e?.name === "NotSupportedError" && vero()) return;   // ci pensa l'evento «error» dell'audio (ripiego o spiegazione)
     errore(e?.message || e?.code || "");
   }
+}
+/** il brano non si apre: con Jellyfin provo una volta la versione in mp3, poi spiego perché */
+async function nonSiApre() {
+  const b = brano(), url = QUI.orig || QUI.url, mio = tok;
+  if (isJellyfin(url) && !QUI.mp3) {
+    const m = jellyfinMp3(url);
+    if (m) { QUI.mp3 = true; QUI.url = m; AU.src = m; AU.play().catch(() => {}); return; }   // la spiegazione, se serve, resta sull'indirizzo di prima
+  }
+  QUI.stato = "carica"; render();
+  const msg = await diagnosi(url, b).catch(() => motivo(url, b));
+  if (mio === tok) errore(msg);
 }
 /** da dove arriva un brano dei media di Home Assistant: «Jellyfin», «Plex»… (null per i file di casa e Music Assistant) */
 const fonteDi = id => { const m = /^media-source:\/\/([a-z0-9_]+)/.exec(id || ""); if (!m || ["media_source", "music_assistant"].includes(m[1])) return null;
@@ -162,7 +243,8 @@ AU.addEventListener("playing", () => { if (!vero()) return; Object.assign(QUI, {
 AU.addEventListener("pause", () => { if (vero() && QUI.stato === "play" && !AU.ended) { QUI.stato = "pausa"; render(); sessione(); } });
 AU.addEventListener("waiting", () => { if (vero() && QUI.stato === "play") { QUI.attesa = true; render(); } });
 AU.addEventListener("ended", () => { if (vero()) avanti(1); });
-AU.addEventListener("error", () => { if (vero() && brano() && QUI.stato !== "") errore(AU.error?.code === 4 || AU.error?.code === 2 ? motivo(QUI.url, brano()) : ""); });
+AU.addEventListener("error", () => { if (!vero() || !brano() || QUI.stato === "" || QUI.stato === "errore") return;
+  if (AU.error?.code === 4 || AU.error?.code === 2) nonSiApre(); else errore(""); });
 AU.addEventListener("loadedmetadata", () => { if (vero()) render(); });
 AU.addEventListener("timeupdate", avanzamento);
 /** aggiorna solo la barra e i minuti (senza ridisegnare la pagina a ogni secondo) */
@@ -285,9 +367,11 @@ function cardSfoglia(chi) {
     const filtra = !usaCassa(chi), L = (r.children || []).filter(c => !filtra || ascoltabile(c));
     VISTI = L; NODO = r;
     const suonabili = L.filter(c => c.can_play && !c.can_expand), cassa = chi !== "qui";
+    /* su una cassa: «Riproduci «album»» se la cassa sa suonarlo intero, altrimenti «Riproduci tutto» brano per brano (per esempio un album di Jellyfin) */
+    const intero = !!nodo && r.can_play && !/^media-source:\/\/jellyfin\//.test(r.media_content_id || "");
     const azioni = [
-      chi === "qui" && suonabili.length > 1 && !suonabili.every(c => c.media_class === "channel") ? `<button class="btn sm pri" data-act="mu1tutto">▶ ${t("Riproduci tutto", "Play all")}</button><button class="btn sm" data-act="mu1tutto" data-v="1">🔀 ${t("Casuale", "Shuffle")}</button>` : "",
-      nodo && r.can_play && (cassa || !suonabili.length) ? `<button class="btn sm pri" data-act="mu1su" data-i="-1">▶ ${t("Riproduci", "Play")} «${esc(r.title)}»</button>` : "",
+      (!cassa || !intero) && suonabili.length > 1 && !suonabili.every(c => c.media_class === "channel") ? `<button class="btn sm pri" data-act="mu1tutto">▶ ${t("Riproduci tutto", "Play all")}</button><button class="btn sm" data-act="mu1tutto" data-v="1">🔀 ${t("Casuale", "Shuffle")}</button>` : "",
+      intero && (cassa || !suonabili.length) ? `<button class="btn sm pri" data-act="mu1su" data-i="-1">▶ ${t("Riproduci", "Play")} «${esc(r.title)}»</button>` : "",
       nodo && isAdmin() && preferibile(r) ? stella(chi, r, -1, true) : ""].join("");
     const tessera = (c, i) => {
       const fo = !nodo && fonte(c), ic = fo ? fo[1] : ICONE[c.media_class] || (c.can_expand ? "📁" : "🎵"), u = copertina(c.thumbnail), cls = fo ? fo[2] : CLASSI()[c.media_class] || "";
@@ -312,7 +396,8 @@ function cardSfoglia(chi) {
       ${L.length > BR.quanti ? `<button class="btn sm" data-act="mu1altri" style="margin-top:10px">${t("Mostra altri ", "Show ")}${Math.min(120, L.length - BR.quanti)}${t("", " more")}</button>` : ""}
       ${r.not_shown ? `<div class="small muted" style="margin-top:8px">${t("Altri ", "Another ")}${r.not_shown}${t(" elementi non sono mostrati dalla cassa.", " items are not shown by the speaker.")}</div>` : ""}`;
   }
-  return card("📂 " + t("Sfoglia", "Browse"), briciole + corpo, { cls: "mu1sf", right: chi !== "qui" ? `<span class="small muted">${t("suona su ", "plays on ")}${esc(nm(chi))}</span>` : "" });
+  /* dove suona quello che tocchi: sempre scritto, per non confonderlo con «Suona su» della ricerca */
+  return card("📂 " + t("Sfoglia", "Browse"), briciole + corpo, { cls: "mu1sf", right: `<span class="small muted mu1dv">${t("suona su ", "plays on ")}${esc(chi !== "qui" ? nm(chi) : questo())}</span>` });
 }
 const voce = (c, padre) => ({ id: c.media_content_id, titolo: pulisci(c.title), sotto: padre?.title || "", img: c.thumbnail || padre?.thumbnail || null, tipo: c.media_content_type || "" });
 /** ▶ su un album o una cartella: suono i brani che contiene */
@@ -323,9 +408,43 @@ async function suonaCartella(c) {
     if (L.length) suonaQui(L, 0); else if (c.can_play) suonaQui([voce(c, NODO)], 0); else toast(t("Qui non c'è niente da ascoltare.", "Nothing to listen to here."));
   } catch (e) { toast(t("Non riesco ad aprire «", "I can't open «") + pulisci(c.title) + "»", true); }
 }
-function suonaSu(chi, c) {
+/** cosa mandare alla cassa: per Music Assistant un brano di Jellyfin diventa l'indirizzo con i formati giusti (vedi jellyfinUrl) */
+async function perCassa(chi, id, tipo) {
+  if (isMA(chi) && /^media-source:\/\/jellyfin\//.test(id || "")) {
+    const r = await ws({ type: "media_source/resolve_media", media_content_id: id }).catch(() => null);
+    if (r?.url && isJellyfin(r.url)) return { media_content_id: jellyfinUrl(r.url, FORMATI_CASSA), media_content_type: "music" };
+  }
+  return { media_content_id: id, media_content_type: tipo || "music" };
+}
+/** i brani di una cartella dei media di Home Assistant (un album di Jellyfin, una cartella…) */
+async function braniDi(c) {
+  const r = await ws({ type: "media_source/browse_media", media_content_id: c.media_content_id });
+  return (r.children || []).filter(x => ascoltabile(x) && x.can_play && !x.can_expand);
+}
+/** suona un elenco di brani su una cassa: il primo subito, gli altri in coda (se la cassa ha la coda) */
+async function suonaListaSu(chi, L, nome) {
+  if (!L.length) { toast(t("Qui non c'è niente da ascoltare.", "Nothing to listen to here.")); return; }
+  try { await ws({ type: "call_service", domain: "media_player", service: "play_media", service_data: await perCassa(chi, L[0].media_content_id, L[0].media_content_type), target: { entity_id: chi } }); }
+  catch (e) { erroreCassa(chi, L[0], e); return; }
+  const resto = ha(chi, F.ENQUEUE) ? L.slice(1, 50) : [];
+  toast("▶ " + (nome || pulisci(L[0].title)) + " · " + nm(chi) + (L.length > 1 && !resto.length ? t(" (solo il primo brano: questa cassa non ha la coda)", " (first track only: this speaker has no queue)") : ""));
+  /* il resto in coda: se una voce non entra mi fermo lì, la musica è già partita */
+  try { for (const x of resto) await ws({ type: "call_service", domain: "media_player", service: "play_media", service_data: { ...await perCassa(chi, x.media_content_id, x.media_content_type), enqueue: "add" }, target: { entity_id: chi } }); } catch {}
+  if (isMA(chi)) uncache("maq:" + chi);
+}
+function erroreCassa(chi, c, e) {
+  const f = fonteDi(c.media_content_id);
+  toast(f ? t(`${nm(chi)} non riesce a suonare «${pulisci(c.title)}»: ${f} non manda il brano. Prova ad ascoltarlo direttamente in ${f}`, `${nm(chi)} can't play «${pulisci(c.title)}»: ${f} isn't sending the track. Try playing it directly in ${f}`)
+    + (isMA(chi) ? t(", oppure aggiungi " + f + " in Music Assistant e cercalo lì.", ", or add " + f + " to Music Assistant and search it there.") : ".")
+    : t("Comando non riuscito: ", "Command failed: ") + (e?.message || e?.code || "play_media"), true);
+}
+async function suonaSu(chi, c) {
   if (chi === "qui") return;
-  ws({ type: "call_service", domain: "media_player", service: "play_media", service_data: { media_content_id: c.media_content_id, media_content_type: c.media_content_type || "music" }, target: { entity_id: chi } })
+  /* una cartella o un album dei media di Home Assistant che non si suona da solo (per esempio un album di Jellyfin): suono i suoi brani */
+  if (c.can_expand && /^media-source:\/\//.test(c.media_content_id || "") && !(c.can_play && !/^media-source:\/\/jellyfin\//.test(c.media_content_id))) {
+    try { return suonaListaSu(chi, await braniDi(c), pulisci(c.title)); } catch { toast(t("Non riesco ad aprire «", "I can't open «") + pulisci(c.title) + "»", true); return; }
+  }
+  ws({ type: "call_service", domain: "media_player", service: "play_media", service_data: await perCassa(chi, c.media_content_id, c.media_content_type), target: { entity_id: chi } })
     .then(() => toast("▶ " + pulisci(c.title) + " · " + nm(chi)))
     .catch(e => { const f = fonteDi(c.media_content_id);
       toast(f ? t(`${nm(chi)} non riesce a suonare «${pulisci(c.title)}»: ${f} non manda il brano. Prova ad ascoltarlo direttamente in ${f}`, `${nm(chi)} can't play «${pulisci(c.title)}»: ${f} isn't sending the track. Try playing it directly in ${f}`)
@@ -413,12 +532,17 @@ function risultatiMA() {
 }
 function cardMA() {
   const C = casseMA(), pid = cassaMA(), chi = dove();
-  const scegli = C.length > 1 && !C.includes(chi) ? `<label class="fld1 ma1dv"><span>${t("Suona su", "Plays on")}</span><select data-chg="ma1cassa">${C.map(id => `<option value="${id}" ${id === pid ? "selected" : ""}>${esc(nm(id))}</option>`).join("")}</select></label>` : "";
+  /* 0.8.5.3: con «Questo dispositivo» la scelta qui è la stessa di «Dove ascolti» (prima valeva solo per la ricerca e «Sfoglia» suonava ancora qui).
+     Con un'altra cassa che non è di Music Assistant resta la cassa per la sola ricerca, e lo dice. */
+  const opz = id => `<option value="${id}" ${id === pid ? "selected" : ""}>${esc(nm(id))}</option>`;
+  const scegli = chi === "qui" ? `<label class="fld1 ma1dv"><span>${t("Suona su", "Plays on")}</span><select data-chg="ma1cassa" data-dove="1"><option value="qui" selected>📱 ${esc(t("Questo dispositivo", "This device"))}</option>${C.map(id => `<option value="${id}">${esc(nm(id))}</option>`).join("")}</select></label>
+      <div class="small muted">${t("Scegli una cassa e suonerà lì tutto, anche «Sfoglia». La ricerca suona sempre su una cassa di Music Assistant: se non la scegli, uso ", "Pick a speaker and everything plays there, «Browse» too. Search always plays on a Music Assistant speaker: if you don't pick one, I'll use ")}<b>${esc(nm(pid))}</b>.</div>`
+    : C.length > 1 && !C.includes(chi) ? `<label class="fld1 ma1dv"><span>${t("La ricerca suona su", "Search plays on")}</span><select data-chg="ma1cassa">${C.map(opz).join("")}</select></label>` : "";
   const corpo = !C.length ? empty(t("Music Assistant non ha ancora casse in Home Assistant: aggiungile nella sua app.", "Music Assistant has no speakers in Home Assistant yet: add them in its app."))
     : `<form class="row mu1axf" data-ma1f><input id="ma1q" type="search" enterkeyhint="search" autocomplete="off" value="${esc(MAS.q)}" placeholder="${t("Brani, artisti, album, playlist, radio…", "Songs, artists, albums, playlists, radio…")}" aria-label="${t("Cerca in Music Assistant", "Search Music Assistant")}">
         <button class="btn pri" data-act="ma1cerca">🔎 ${t("Cerca", "Search")}</button></form>
       <div class="mu1axs ma1ts">${TIPI_MA().map(([k, n]) => `<button class="${MAS.tipo === k ? "act" : ""}" data-act="ma1tipo" data-v="${k}" aria-pressed="${MAS.tipo === k}">${esc(n)}</button>`).join("")}</div>
-      ${scegli}${!C.includes(chi) && C.length === 1 ? `<div class="small muted">${t("Suona su ", "Plays on ")}<b>${esc(nm(pid))}</b>${t(", la cassa di Music Assistant.", ", the Music Assistant speaker.")}</div>` : ""}
+      ${scegli}${chi !== "qui" && !C.includes(chi) && C.length === 1 ? `<div class="small muted">${t("Suona su ", "Plays on ")}<b>${esc(nm(pid))}</b>${t(", la cassa di Music Assistant.", ", the Music Assistant speaker.")}</div>` : ""}
       <div class="ma1r">${risultatiMA()}</div>`;
   return card("🔎 " + t("Cerca in Music Assistant", "Search Music Assistant"), corpo, { cls: "ma1c" });
 }
@@ -498,10 +622,10 @@ async function sposta(da, a) {
   try {
     if (da === "qui") {
       const b = brano(), resto = ha(a, F.ENQUEUE) ? QUI.coda.slice(QUI.i + 1, QUI.i + 51) : [];
-      await svc("media_player", "play_media", { media_content_id: b.id, media_content_type: b.tipo || "music" }, { entity_id: a });
+      await svc("media_player", "play_media", await perCassa(a, b.id, b.tipo), { entity_id: a });
       ferma();
       /* il resto della coda: se una voce non entra, la musica è già passata e mi fermo lì */
-      try { for (const x of resto) await svc("media_player", "play_media", { media_content_id: x.id, media_content_type: x.tipo || "music", enqueue: "add" }, { entity_id: a }); } catch {}
+      try { for (const x of resto) await svc("media_player", "play_media", { ...await perCassa(a, x.id, x.tipo), enqueue: "add" }, { entity_id: a }); } catch {}
     } else if (isMA(da) && isMA(a)) {
       await svc("music_assistant", "transfer_queue", { source_player: da, auto_play: true }, { entity_id: a });
       uncache("maq:");
@@ -558,8 +682,10 @@ function suonaPref(p) {
     return svc("media_player", "play_media", { media_content_id: p.id, media_content_type: p.tipo || "music" }, { entity_id: p.cassa })
       .then(() => { toast("▶ " + p.titolo + " · " + nm(p.cassa)); if (chi !== p.cassa) { sSet("mu_dove", p.cassa); render(true); } }).catch(() => {});
   }
-  if (chi !== "qui" && ha(chi, F.PLAY_MEDIA) && !isAlexa(chi))
-    return svc("media_player", "play_media", { media_content_id: p.id, media_content_type: p.tipo || "music" }, { entity_id: chi }).then(() => toast("▶ " + p.titolo + " · " + nm(chi))).catch(() => {});
+  if (chi !== "qui" && ha(chi, F.PLAY_MEDIA) && !isAlexa(chi)) {
+    if (p.espandi) return suonaSu(chi, { media_content_id: p.id, media_content_type: p.tipo, title: p.titolo, can_expand: true, can_play: true });
+    return perCassa(chi, p.id, p.tipo).then(d => svc("media_player", "play_media", d, { entity_id: chi })).then(() => toast("▶ " + p.titolo + " · " + nm(chi))).catch(() => {});
+  }
   sblocca();
   if (chi !== "qui") { sSet("mu_dove", "qui"); toast("📱 " + p.titolo + " · " + t("questo dispositivo", "this device")); }
   if (p.espandi) suonaCartella({ media_content_id: p.id, title: p.titolo, thumbnail: p.img, can_play: true, media_content_type: p.tipo });
@@ -632,7 +758,8 @@ function prefCassa(id) {
 function suonaPrefSu(p, id) {
   if (p.k === "ma") return svc("music_assistant", "play_media", { media_id: p.id, media_type: p.tipo }, { entity_id: id }).then(() => { toast("▶ " + p.titolo + " · " + nm(id)); uncache("maq:" + id); }).catch(() => {});
   const a = p.k === "cassa" ? p.cassa : id;
-  return svc("media_player", "play_media", { media_content_id: p.id, media_content_type: p.tipo || "music" }, { entity_id: a }).then(() => toast("▶ " + p.titolo + " · " + nm(a))).catch(() => {});
+  if (p.espandi && p.k === "ms") return suonaSu(a, { media_content_id: p.id, media_content_type: p.tipo, title: p.titolo, can_expand: true, can_play: true });
+  return perCassa(a, p.id, p.tipo).then(d => svc("media_player", "play_media", d, { entity_id: a })).then(() => toast("▶ " + p.titolo + " · " + nm(a))).catch(() => {});
 }
 /** le casse di casa, stanza per stanza: quelle che suonano con questa sono unite; con un tocco si uniscono o si staccano */
 function stanzeCasse(id) {
@@ -755,10 +882,11 @@ Object.assign(ACT, {
     suonaQui(L.map(x => voce(x, NODO)), L.indexOf(c));
   },
   mu1tutto: el => {
-    sblocca();
-    const L = VISTI.filter(x => x.can_play && !x.can_expand).map(x => voce(x, NODO));
+    const chi = dove(), L = VISTI.filter(x => x.can_play && !x.can_expand);
     if (el.dataset.v) for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
-    suonaQui(L, 0);
+    if (chi !== "qui") return suonaListaSu(chi, L, NODO?.title ? pulisci(NODO.title) : "");
+    sblocca();
+    suonaQui(L.map(x => voce(x, NODO)), 0);
   },
   /* lettore della plancia */
   mu1play: () => { sblocca(); playPausa(); },
@@ -797,7 +925,7 @@ document.addEventListener("input", e => { if (e.target.matches?.("[data-mu1in]")
 document.addEventListener("input", e => { if (e.target.id === "ma1q") MAS.q = e.target.value; });
 document.addEventListener("submit", e => { if (e.target.matches?.("[data-ma1f]")) { e.preventDefault(); MAS.q = document.getElementById("ma1q")?.value || ""; cercaMA(); } });
 CHG.mu1cfgH = el => { const n = +el.value; salvaM(m => { if (n === 3) delete m.inHome; else m.inHome = n; }, "🏠 " + t("In Home: ", "On Home: ") + n); };
-CHG.ma1cassa = el => { sSet("mu_ma", el.value); render(true); };
+CHG.ma1cassa = el => { const v = el.value; if (v !== "qui") sSet("mu_ma", v); if (el.dataset.dove) sSet("mu_dove", v); render(true); };
 CHG.mu1vol = el => { AU.volume = +el.value / 100; sSet("mu_vol", el.value); render(); };
 CHG.mu1seek = el => { if (!inDiretta() && isFinite(AU.duration)) AU.currentTime = +el.value; };
 CHG.muVol = el => svc("media_player", "volume_set", { volume_level: +el.value / 100 }, { entity_id: el.dataset.id });

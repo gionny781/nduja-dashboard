@@ -1155,6 +1155,18 @@ export function casaFinta(O = {}) {
       brn("media-source://radio_browser/radio1", "Radio Demo Uno", { media_class: "channel", media_content_type: "audio/mpeg", thumbnail: IMG + "cover-b.svg" }),
       brn("media-source://radio_browser/radio2", "Radio Demo Due", { media_class: "channel", media_content_type: "audio/mpeg" }) ], { media_class: "app" }),
   };
+  /* Jellyfin finto (0.8.5.3, solo nelle prove con mockJF = indirizzo di tools/mock/jellyfin_finto.py): i brani arrivano da «…/Audio/<id>/universal», come in Home Assistant */
+  const JF = (() => { try { return localStorage.getItem("mockJF") || ""; } catch { return ""; } })();
+  if (JF) {
+    const J = "media-source://jellyfin/", jb = (id, n, ext) => brn(J + id, n, { media_content_type: { mp3: "audio/mpeg", flac: "audio/flac", m4a: "audio/mp4" }[ext], thumbnail: IMG + "cover-a.svg" });
+    MS[""].children.push(dir(J.slice(0, -1), "Jellyfin", [], { media_class: "app" }));
+    MS[J.slice(0, -1)] = dir(J.slice(0, -1), "Jellyfin", [dir(J + "musica", "Musica", [], { media_class: "directory" })], { media_class: "app" });
+    MS[J + "musica"] = dir(J + "musica", "Musica", [dir(J + "artista", "Trio Prova", [], { media_class: "artist", thumbnail: IMG + "cover-a.svg" })]);
+    MS[J + "artista"] = dir(J + "artista", "Trio Prova", [dir(J + "album", "Strade di prova", [], { media_class: "album", thumbnail: IMG + "cover-a.svg" })], { media_class: "artist" });
+    MS[J + "album"] = dir(J + "album", "Strade di prova", [jb("0a0a0a0a000000000000000000000001", "Primo passo", "mp3"), jb("0a0a0a0a000000000000000000000002", "Secondo passo", "flac"),
+      jb("0a0a0a0a000000000000000000000003", "Terzo passo", "m4a")], { media_class: "album", thumbnail: IMG + "cover-a.svg" });
+  }
+  const jfUrl = id => `${JF}/Audio/${id}/universal?UserId=u1&DeviceId=d1&MaxStreamingBitrate=140000000&api_key=finto`;
   const SONOS = { "": dir("", "Sonos", [dir("favorites", "Preferiti", [], { media_content_type: "favorites" }), dir("library", "Libreria musicale", [], { media_content_type: "library" })]),
     "favorites": dir("favorites", "Preferiti", [brn("FV:2/1", "Radio del mattino", { media_class: "channel", media_content_type: "favorite_item_id", thumbnail: IMG + "cover-b.svg" }), brn("FV:2/2", "Playlist cena", { media_class: "playlist", media_content_type: "favorite_item_id", thumbnail: IMG + "cover-a.svg" })], { media_content_type: "favorites" }),
     "library": dir("library", "Libreria musicale", [dir("A:ALBUM/Demo", "Album demo", [], { media_class: "album", media_content_type: "album", can_play: true, thumbnail: IMG + "cover-a.svg" })], { media_content_type: "library" }),
@@ -1727,6 +1739,8 @@ export function casaFinta(O = {}) {
         case "media_source/browse_media": { const r = MS[m.media_content_id || ""]; if (!r) throw { code: "browse_media_failed", message: "Unknown source" }; return r; }
         case "media_player/browse_media": { if (!m.entity_id.includes("sonos")) return MS[m.media_content_id || ""] || MS[""]; const r = SONOS[m.media_content_id || ""]; if (!r) throw { code: "browse_media_failed", message: "?" }; return r; }
         case "media_source/resolve_media": console.log("RESOLVE", JSON.stringify(m));
+          if (JF && m.media_content_id.startsWith("media-source://jellyfin/")) { const id = m.media_content_id.split("/").pop();
+            return { url: jfUrl(id), mime_type: { "1": "audio/mpeg", "2": "audio/flac", "3": "audio/mp4" }[id.slice(-1)] || "audio/mpeg" }; }
           if (/\/Salvaschermo\//.test(m.media_content_id)) return { url: IMG + m.media_content_id.split("/").pop(), mime_type: "image/svg+xml" };
           return { url: brano(m.media_content_id), mime_type: "audio/wav" };
         case "auth/sign_path": return { path: /\/chat_foto\//.test(m.path) ? IMG + "cam-hd.svg?authSig=finto" : m.path + "?authSig=finto" };

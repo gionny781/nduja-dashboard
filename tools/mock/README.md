@@ -48,6 +48,15 @@ Libreria), `media_player.echo_cucina` è di `alexa_media` («Chiedi ad Alexa»),
 node tools/mock/shot.mjs musica 1280 900 musica.png '.mu1tb >> nth=0|.mu1tb >> nth=0|.mu1lr >> nth=1'
 ```
 
+**Jellyfin** (0.8.5.3): con `mockJF` in `LS` (l'indirizzo di `tools/mock/jellyfin_finto.py`) in «Sfoglia» compare Jellyfin → Musica → Trio Prova → «Strade di prova»,
+con un brano mp3, uno FLAC e uno ALAC. `resolve_media` dà l'indirizzo `…/Audio/<id>/universal?…&api_key=finto` come Home Assistant; il finto Jellyfin risponde
+come quello vero (senza `Container` non manda niente di suonabile). `JF_MODO=rotto` (500) e `JF_MODO=chiave` (401) provano i messaggi.
+```bash
+python3 tools/mock/jellyfin_finto.py 8766 &
+node tools/mock/prova_jellyfin.mjs chromium "Secondo passo" qui jf.png
+node tools/mock/prova_jellyfin.mjs chromium tutto sel:media_player.ma_cucina jf-cassa.png
+```
+
 **Luci** (0.7.27): i comandi `light.*` e `switch.*` (accendi, spegni, luminosità, bianco, colore, effetto) cambiano davvero lo stato finto, anche dei membri dei gruppi.
 `light.soggiorno` è bianca regolabile, `light.led_tv_soggiorno` è a colori con gli effetti, `light.giardino` è un gruppo (vialetto e portico, in Esterno),
 `switch.luce_cantina` e `switch.relay_1` si possono aggiungere come luci. Con `mockPiani` in `LS` le stanze sono divise in due piani.
