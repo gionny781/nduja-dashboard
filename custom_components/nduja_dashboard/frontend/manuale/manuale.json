@@ -1,8 +1,8 @@
 {
- "versione": "0.8.5",
+ "versione": "0.8.5.1",
  "data": "2026-12-02",
  "it": {
-  "byte": 5889387,
+  "byte": 5898423,
   "pagine": 68,
   "indice": [
    "Benvenuto",
@@ -15,7 +15,7 @@
   ]
  },
  "en": {
-  "byte": 5827901,
+  "byte": 5837564,
   "pagine": 68,
   "indice": [
    "Welcome",

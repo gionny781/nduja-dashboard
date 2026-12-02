@@ -4161,3 +4161,39 @@ body.lite .mf1d .gc{animation:none}
 .av5ok .ic{color:var(--green);font-weight:800}
 .av5p .btn{flex:none}
 .av5w{color:var(--orange);font-weight:600;margin:0 0 8px}
+/* pompa di calore collegata alla caldaia (0.8.5.1): unità esterna con la ventola che gira e i tubi verso la caldaia */
+.cd1s .pc{fill:var(--cdb);stroke:var(--cds);stroke-width:1.6}
+.cd1s .gr{fill:var(--cdin);stroke:var(--cds);stroke-width:1.2}.cd1s .gr.g2{fill:none;stroke-dasharray:2 3;opacity:.6}
+.cd1s .ve{transform-origin:262px 49px;transition:opacity .6s}.cd1s .ve path{fill:var(--cdk);opacity:.7}
+.cd1s.hp .ve path{fill:#64d2ff;opacity:.95}
+.cd1s .gl{fill:none;stroke:var(--cds);stroke-width:1.6;stroke-linecap:round;opacity:.7}
+.cd1s .led2{fill:var(--cdk);opacity:.35}.cd1s.hp .led2{fill:#30d158;opacity:1}
+.cd1s .tu.p{stroke:var(--cdt)}.cd1s.hp .tu.p{stroke:rgba(100,210,255,.42)}.cd1s.hp .tu.p.q{stroke:rgba(74,168,255,.32)}
+.cd1s .fx.p{stroke:#64d2ff}.cd1s.hp .fx.p{opacity:1}
+.cd1s .ari path{fill:none;stroke:#64d2ff;stroke-width:1.5;stroke-linecap:round;opacity:0}
+.cd1s .et.p{fill:var(--tx3)}.cd1s.hp .et.p{fill:#64d2ff}
+@media (prefers-reduced-motion:no-preference){
+  .cd1s.hp .ve{animation:cdVentola 1.1s linear infinite}
+  .cd1s.hp .fx.p{animation:cdScorre 1.4s linear infinite}
+  .cd1s.hp .ari path{animation:cdAria 2.2s ease-out infinite}.cd1s .ari path:nth-child(2){animation-delay:-.7s}.cd1s .ari path:nth-child(3){animation-delay:-1.4s}
+}
+@keyframes cdVentola{to{transform:rotate(360deg)}}
+@keyframes cdAria{0%{opacity:0;transform:translateY(0)}30%{opacity:.7}100%{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.cd1s.hp .ari path{opacity:.5}}
+body.lite .cd1s.hp .ari path{opacity:.5}
+.cd1ib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cd1gen{display:flex;gap:10px;align-items:center;padding:12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:left;min-width:0}
+.cd1gen .ic{font-size:22px;line-height:1}.cd1gen .tx{min-width:0;display:flex;flex-direction:column;gap:2px}.cd1gen .tx span{font-size:12.5px;color:var(--tx3)}
+.cd1gen.on{border-color:rgba(100,210,255,.55);background:rgba(100,210,255,.1)}.cd1gen.fi.on{border-color:rgba(255,159,10,.55);background:rgba(255,159,10,.1)}
+.cd1ibw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:start}
+.cd1qt{display:flex;height:12px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.07);margin:6px 0 4px}.cd1qt i{display:block;height:100%}.cd1qt .e{background:#64d2ff}.cd1qt .g{background:#ff9f0a}
+.cd1qr{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--tx3)}.cd1qr b{color:var(--tx);font-weight:650}
+.cd1per{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.cd1per>div{padding:10px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);min-width:0}
+.cd1per small{display:block;color:var(--tx3);font-size:11.5px}.cd1per b{display:block;font-size:13.5px;margin-top:3px}.cd1per span{display:block;font-size:12px;color:var(--tx3);margin-top:2px}
+.cd1cv{margin-top:12px;padding:12px;border-radius:14px;background:rgba(48,209,88,.09);border:1px solid rgba(48,209,88,.32);font-size:13.5px;line-height:1.45}
+.cd1cv.g{background:rgba(255,159,10,.09);border-color:rgba(255,159,10,.35)}.cd1cv small{display:block;color:var(--tx3);margin-top:4px;font-size:12px}
+@media (max-width:760px){.cd1ibw{grid-template-columns:1fr}.cd1per{grid-template-columns:1fr 1fr 1fr}}
+@media (max-width:420px){.cd1ib{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.cd1s.hp.ch:not(.acs) .ond path{animation:cdSale 2.6s ease-out infinite}}
+.cd1k.hp b{color:#64d2ff}body.light .cd1k.hp b{color:#0a84ff}
