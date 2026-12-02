@@ -496,28 +496,32 @@ export const PAGINE = [
     id: "aria", scatto: { p: "aria" },
     it: {
       sotto: "Com'è l'aria in ogni stanza, e cosa fare.",
-      serve: "Per ogni stanza un giudizio semplice: **Ottima, Buona, Discreta, Scarsa**, con particelle che si muovono più fitte quando l'aria è peggiore. CO₂, polveri sottili (PM2.5, PM10), VOC, NO₂, formaldeide, radon e umidità; **consigli** in parole semplici con il pulsante per agire («In camera la CO₂ è alta: apri la finestra 10 minuti»); purificatori, deumidificatori e umidificatori con il filtro.",
+      serve: "Per ogni stanza un giudizio semplice: **Ottima, Buona, Discreta, Scarsa**, con particelle che si muovono più fitte quando l'aria è peggiore. CO₂, polveri sottili (PM2.5, PM10), VOC, NO₂, formaldeide, radon, umidità e temperatura; **consigli** in parole semplici con il pulsante per agire («In camera la CO₂ è alta: apri la finestra 10 minuti»); purificatori, deumidificatori e umidificatori con il filtro. In cima il **🍄 rischio muffa**: «Nessun rischio in casa», «Rischio moderato: Camera (64%)» o «⚠️ Rischio elevato: Bagno (73%)».",
       tocchi: [
         "**Tocco su una stanza**: ogni valore sulla sua scala colorata.",
         "**Tocco su un valore**: grafico di 24 ore, 7 o 30 giorni.",
-        "**ℹ️** spiega le soglie; **⚙️** (amministratori) le cambia.",
+        "**🍄 Muffa**: il valore da 0 a 100 e da dove viene: il tuo sensore della muffa (per esempio «Mold Indicator») o il calcolo della plancia da temperatura, umidità e temperatura di fuori.",
+        "**ℹ️** spiega soglie e rischio muffa; **⚙️** (amministratori) cambia soglie (muffa: 60 e 70), isolamento delle pareti e quando mostrare la scheda nella Home.",
       ],
-      sola: "Compare solo se hai sensori dell'aria, purificatori o deumidificatori. I sensori di fuori servono ai consigli, non sono stanze.",
+      sola: "Compare solo se hai sensori dell'aria o della muffa, purificatori o deumidificatori. I sensori senza stanza vanno nella stanza che hanno nel nome; quelli di fuori (stazione meteo, servizi online) servono ai consigli, non sono stanze.",
       consigli: [
-        "Se una stanza resta «Scarsa» per più di 30 minuti arriva un avviso nella Home (minuti in ⚙️).",
+        "Se una stanza resta «Scarsa» per più di 30 minuti, o il rischio muffa è elevato, arriva un avviso nella Home.",
+        "Una stanza che non vedi: ✏️ Modifica → «＋ Aggiungi una stanza che non vedo».",
       ],
     },
     en: {
       sotto: "How the air is in each room, and what to do.",
-      serve: "Each room gets a simple rating: **Excellent, Good, Fair, Poor**, with particles moving more densely when the air is worse. CO₂, fine dust (PM2.5, PM10), VOC, NO₂, formaldehyde, radon and humidity; plain-words **tips** with a button to act («CO₂ is high in the bedroom: open the window for 10 minutes»); purifiers, dehumidifiers and humidifiers with their filter.",
+      serve: "Each room gets a simple rating: **Excellent, Good, Fair, Poor**, with particles moving more densely when the air is worse. CO₂, fine dust (PM2.5, PM10), VOC, NO₂, formaldehyde, radon, humidity and temperature; plain-words **tips** with a button to act («CO₂ is high in the bedroom: open the window for 10 minutes»); purifiers, dehumidifiers and humidifiers with their filter. At the top the **🍄 mould risk**: «No risk at home», «Moderate risk: Bedroom (64%)» or «⚠️ High risk: Bathroom (73%)».",
       tocchi: [
         "**Tap a room**: each value on its coloured scale.",
         "**Tap a value**: 24-hour, 7- or 30-day chart.",
-        "**ℹ️** explains the thresholds; **⚙️** (admins) changes them.",
+        "**🍄 Mould**: the 0–100 value and where it comes from: your mould sensor (for example «Mold Indicator») or the dashboard's calculation from temperature, humidity and outdoor temperature.",
+        "**ℹ️** explains thresholds and mould risk; **⚙️** (admins) changes thresholds (mould: 60 and 70), wall insulation and when to show the card on Home.",
       ],
-      sola: "It appears only if you have air sensors, purifiers or dehumidifiers. Outdoor sensors feed the tips, they're not rooms.",
+      sola: "It appears only if you have air or mould sensors, purifiers or dehumidifiers. Sensors without a room go to the room in their name; outdoor ones (weather station, online services) feed the tips, they're not rooms.",
       consigli: [
-        "If a room stays «Poor» for more than 30 minutes you get an alert on Home (minutes in ⚙️).",
+        "If a room stays «Poor» for more than 30 minutes, or the mould risk is high, you get an alert on Home.",
+        "A room you don't see: ✏️ Edit → «＋ Add a room I don't see».",
       ],
     },
   },
@@ -757,26 +761,26 @@ export const PAGINE = [
     id: "robot", scatto: { p: "robot" },
     it: {
       sotto: "Il robot aspirapolvere: stato, mappa, stanze, ricambi.",
-      serve: "Il robot visto dall'alto mentre pulisce, torna alla base o si ricarica; batteria, mappa, pulizia per stanza, impostazioni rapide e lo stato di spazzole e filtri.",
+      serve: "Il robot visto dall'alto mentre pulisce, torna alla base o si ricarica; batteria, mappa (quella del piano in uso), pulizia per stanza, impostazioni rapide, lo stato di spazzole e filtri e la **🏠 Base**: svuotamento, lavaggio dei panni, acqua pulita e sporca, asciugatura.",
       tocchi: [
         "**Pulisci tutto · Pausa · Alla base**: pulsanti grandi; «Trova» lo fa suonare.",
         "**Pulisci solo alcune stanze**: toccale nell'ordine in cui vuoi pulirle.",
-        "**✏️**: soglia dei ricambi, numero di passate.",
+        "**✏️**: mappa (telecamera o immagine, anche di un altro dispositivo), base, comandi della base da mostrare, soglia dei ricambi, passate.",
       ],
-      sola: "Compare se c'è un robot in Home Assistant e trova da solo la sua mappa.",
+      sola: "Compare se c'è un robot in Home Assistant. Mappa e base le trova da solo; se la mappa manca, la scheda dice cosa installare per la tua marca.",
       consigli: [
         "Nella scheda grande la frase racconta cosa fa: «Sto pulendo la cucina, poi il corridoio».",
       ],
     },
     en: {
       sotto: "The robot vacuum: state, map, rooms, parts.",
-      serve: "The robot seen from above while it cleans, goes home or charges; battery, map, room cleaning, quick settings and the state of brushes and filters.",
+      serve: "The robot seen from above while it cleans, goes home or charges; battery, map (the floor in use), room cleaning, quick settings, the state of brushes and filters and the **🏠 Dock**: emptying, mop washing, clean and dirty water, drying.",
       tocchi: [
         "**Clean all · Pause · Dock**: big buttons; «Locate» makes it beep.",
         "**Clean some rooms only**: tap them in the order you want them cleaned.",
-        "**✏️**: parts threshold, number of passes.",
+        "**✏️**: map (camera or image, from another device too), dock, dock controls to show, parts threshold, passes.",
       ],
-      sola: "It appears if Home Assistant has a robot vacuum and finds its map by itself.",
+      sola: "It appears if Home Assistant has a robot vacuum. It finds map and dock by itself; if the map is missing, the card says what to install for your brand.",
       consigli: [
         "In the big card the sentence tells what it's doing: «I'm cleaning the kitchen, then the hallway».",
       ],
@@ -1283,6 +1287,62 @@ export const PAGINE = [
       consigli: [
         "**Safety copies** are made by themselves; «Export» is for keeping a file of your own or moving the dashboard to another Home Assistant.",
       ],
+    },
+  },
+  {
+    id: "avvio", dopo: "impostazioni", icona: "🚀", scatto: { p: "impostazioni", ls: { mockDash: '[{"id":"dash_0","url_path":"nduja-avvio","title":"\'Nduja"}]' }, scorri: ".av5" },
+    it: {
+      titolo: "Aprire 'Nduja subito",
+      sotto: "Aprendo Home Assistant vedi subito la plancia.",
+      serve: "Home Assistant all'apertura mostra la **dashboard predefinita**. In ⚙️ Impostazioni → **🚀 Apri 'Nduja all'avvio** un amministratore crea con un tocco la dashboard **«'Nduja»**: una dashboard «pagina web» di Home Assistant che mostra la plancia a tutto schermo e resta giusta a ogni aggiornamento. Poi la scegli come pagina iniziale.",
+      tocchi: [
+        "**Solo per te**: Profilo (in basso nella barra laterale) → Aspetto → Dashboard → «'Nduja».",
+        "**Per tutti** (amministratori): Impostazioni → Dashboard → ⋮ accanto a «'Nduja» → Imposta come predefinita.",
+        "**🗑 Togli**: elimina la dashboard «'Nduja»; le altre non cambiano.",
+      ],
+      sola: "La scelta vale per l'utente, non per il dispositivo: per un tablet a muro diverso dagli altri usa un utente apposta. Dopo l'aggiornamento alla 0.8.5 serve un riavvio di Home Assistant.",
+      consigli: [
+        "**Echo Show**: Amazon non permette di fissare una pagina web nella schermata di Alexa. Di' «Alexa, apri Silk», vai all'indirizzo della tua Home Assistant seguito da **/nduja** e salvalo tra i **preferiti** di Silk: la volta dopo si riapre con due tocchi. In ⚙️ Impostazioni attiva la **modalità chiosco** su quell'Echo, così spariscono barra laterale e intestazione. Dopo un po' l'Echo può tornare alla sua schermata: si riapre dai preferiti.",
+      ],
+    },
+    en: {
+      titolo: "Opening 'Nduja straight away",
+      sotto: "Open Home Assistant and see the dashboard right away.",
+      serve: "When it opens, Home Assistant shows the **default dashboard**. In ⚙️ Settings → **🚀 Open 'Nduja at start-up** an admin creates the **«'Nduja»** dashboard with one tap: a Home Assistant «webpage» dashboard that shows the dashboard full screen and stays right after every update. Then you choose it as the start page.",
+      tocchi: [
+        "**Just for you**: Profile (bottom of the sidebar) → Appearance → Dashboard → «'Nduja».",
+        "**For everyone** (admins): Settings → Dashboards → ⋮ next to «'Nduja» → Set as default.",
+        "**🗑 Remove**: deletes the «'Nduja» dashboard; the others don't change.",
+      ],
+      sola: "The choice is per user, not per device: for a wall tablet that differs from the others, use a dedicated user. After updating to 0.8.5 Home Assistant needs a restart.",
+      consigli: [
+        "**Echo Show**: Amazon doesn't let you pin a web page to the Alexa screen. Say «Alexa, open Silk», go to your Home Assistant address followed by **/nduja** and save it in Silk's **bookmarks**: next time it opens in two taps. In ⚙️ Settings turn on **kiosk mode** on that Echo, so the sidebar and header disappear. After a while the Echo may go back to its own screen: reopen it from the bookmarks.",
+      ],
+    },
+  },
+  {
+    id: "stanze", dopo: "home", icona: "🏠", scatto: { p: "home", ls: { mockDoppie: "1" }, clic: '[data-act="edToggle"]|[data-act="stCoppia"]', attesa: 1200 },
+    it: {
+      titolo: "Stanze doppie",
+      sotto: "Due stanze uguali? Uniscile, anche in Home Assistant.",
+      serve: "Le stanze della plancia sono le **aree di Home Assistant**. «Nascondi» le toglie solo dalla plancia; se hai due aree per la stessa stanza (per esempio «Soggiorno» e «soggiorno 2») la plancia te lo dice in ✏️ Modifica e nella procedura guidata, e le sistema davvero.",
+      tocchi: [
+        "**🔀 Unisci in «…»**: sposta dispositivi ed entità nell'altra stanza; subito dopo puoi **↶ Annullare**.",
+        "**🗑 Elimina «…»**: poi elimina la stanza rimasta vuota, anche da Home Assistant (tocca due volte).",
+        "Da **✏️ sulla stanza** (Home → ✏️ Modifica): «Unisci con…» per scegliere tu l'altra stanza, «Elimina stanza» se è vuota.",
+      ],
+      sola: "Solo per gli amministratori. Prima di cambiare qualcosa la plancia fa una copia di sicurezza delle sue scelte e porta nome, sensori e ordine della stanza eliminata su quella che resta. L'area di Home Assistant, una volta eliminata, si ricrea a mano.",
+    },
+    en: {
+      titolo: "Duplicate rooms",
+      sotto: "Two identical rooms? Merge them, in Home Assistant too.",
+      serve: "The dashboard's rooms are **Home Assistant areas**. «Hide» only removes them from the dashboard; if you have two areas for the same room (for example «Living room» and «living room 2») the dashboard tells you in ✏️ Edit and in the setup wizard, and really fixes them.",
+      tocchi: [
+        "**🔀 Merge into «…»**: moves devices and entities to the other room; right after, you can **↶ Undo**.",
+        "**🗑 Delete «…»**: then deletes the room left empty, from Home Assistant too (tap twice).",
+        "From **✏️ on the room** (Home → ✏️ Edit): «Merge with…» to pick the other room yourself, «Delete room» if it's empty.",
+      ],
+      sola: "Admins only. Before changing anything the dashboard makes a safety copy of its choices and carries the deleted room's name, sensors and order over to the one that stays. A deleted Home Assistant area has to be recreated by hand.",
     },
   },
   {

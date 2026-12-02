@@ -4098,3 +4098,66 @@ body.lite .st1d *,body.rm .st1d *{animation:none!important}
 /* centraline e programmi di prima */
 .ip1x .lnk1{margin:0;font-size:inherit}
 .ip1x{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.5;color:var(--tx2)}.ip1x b{color:var(--tx)}
+/* ---------- 🍄 rischio muffa (0.8.5, #9): riquadro in cima alla pagina Aria, pastiglie, finestra della stanza ---------- */
+.mf1,.mf1p,.mf1g,.mf1r,.mf1h{--lv:#8e8e93}
+.mf1.l0,.mf1p.l0,.mf1g.l0,.mf1r.l0,.mf1h.l0{--lv:#30d158}
+.mf1.l2,.mf1p.l2,.mf1g.l2,.mf1r.l2,.mf1h.l2{--lv:#ff9f0a}
+.mf1.l3,.mf1p.l3,.mf1g.l3,.mf1r.l3,.mf1h.l3{--lv:#ff453a}
+.mf1{border-left:4px solid var(--lv)}
+.mf1b{display:flex;align-items:center;gap:16px;min-width:0}
+.mf1t{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.mf1t>b{font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.25;color:var(--lv)}
+.mf1t>span{font-size:13.5px;color:var(--tx2);font-weight:600}
+.mf1s{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.mf1p{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:var(--tx);font-size:12.5px;font-weight:600}
+.mf1p i{width:8px;height:8px;border-radius:50%;background:var(--lv)}
+.mf1p b{font-variant-numeric:tabular-nums}
+.mf1d{width:86px;height:72px;flex:none}
+.mf1d .pr{fill:var(--lv);fill-opacity:.10;stroke:var(--lv);stroke-opacity:.45;stroke-width:1.6;stroke-linejoin:round}
+.mf1d .an{fill:none;stroke:var(--lv);stroke-opacity:.35;stroke-width:1.4}
+.mf1d .mc circle{fill:#5d6b4f;fill-opacity:.55}
+.mf1d .gc{fill:#64d2ff;fill-opacity:.8;animation:mf1g 3.2s ease-in infinite}
+@keyframes mf1g{0%{transform:translateY(-2px);opacity:0}25%{opacity:1}100%{transform:translateY(7px);opacity:0}}
+body.lite .mf1d .gc{animation:none}
+@media (prefers-reduced-motion:reduce){.mf1d .gc{animation:none}}
+.mf1g{display:flex;align-items:center;gap:14px;margin:12px 0 4px;padding:12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+.mf1g b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;color:var(--lv);line-height:1.05}
+.mf1g span{font-size:12.5px;color:var(--tx2)}
+.mf1c{margin-top:10px}
+.mf1r{border-left:3px solid var(--lv)}
+.mf1h{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);border-left:3px solid var(--lv);text-align:left;color:var(--tx);font-size:13.5px;font-weight:600}
+.mf1h i{display:none}
+.mf1i p{font-size:13.5px;line-height:1.5;margin:0}
+.ar1m.lx i{display:none}
+.ar1hn{margin:10px 2px 0;font-size:11.5px;color:var(--tx3,var(--tx2));opacity:.85;line-height:1.4}
+@media (max-width:600px){.mf1d{width:64px;height:54px}.mf1t>b{font-size:16.5px}}
+/* ---------- 🏠 stanze doppie (0.8.5, #7): unisci ed elimina ---------- */
+.st5d{margin:0 0 12px;padding:12px;border-radius:16px;background:rgba(255,159,10,.08);border:1px solid rgba(255,159,10,.28)}
+.st5d>b{display:block;font-size:14.5px;margin-bottom:2px}
+.st5d .small{margin:0 0 8px;line-height:1.45}
+.st5d .li .btn{flex:none}
+.st5b{margin-top:6px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+.st5b p{margin:0 0 6px;font-size:14px;line-height:1.5}
+.st5b p:last-child{margin-bottom:0}
+.st5r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-weight:800;font-size:16px}
+.st5r i{font-style:normal;color:var(--orange)}
+.st5r span{padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.07)}
+.st5w{color:var(--orange,#ff9f0a);font-weight:600}
+.st5n{margin:12px 2px 0;line-height:1.45}
+/* ---------- 🤖 robot (0.8.5, #8 e #11): mappa che manca e gruppo «🏠 Base» ---------- */
+.vm1.none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;text-align:center;height:auto;min-height:200px}
+.vm1.none small{max-width:340px;line-height:1.45}
+.vb2b{gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.vb2r{margin:0}
+.vb2s{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
+.vb2s button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);text-align:left;color:var(--tx);min-width:0}
+.vb2s small{font-size:11.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.vb2s b{font-size:14px;font-variant-numeric:tabular-nums}
+.vb2s .dis{opacity:.5}
+.vb2s .ko{border-color:rgba(255,69,58,.5);background:rgba(255,69,58,.1)}
+.fl1 small{font-weight:500}
+/* ---------- 🚀 Apri 'Nduja all'avvio (0.8.5, #8) ---------- */
+.av5ok{border-left:3px solid var(--green)}
+.av5ok .ic{color:var(--green);font-weight:800}
+.av5p .btn{flex:none}
+.av5w{color:var(--orange);font-weight:600;margin:0 0 8px}

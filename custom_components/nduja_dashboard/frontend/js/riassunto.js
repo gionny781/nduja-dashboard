@@ -156,7 +156,9 @@ function piano() {
       const tp = roomTempSrc(a);
       if (co2.length || hum.length || tp) L.push({ a, n: nomeStanza(a), co2, hum, tp, F: tp ? /F/i.test(tp[1] ? attr(tp[0], "temperature_unit") || unit(tp[0]) : unit(tp[0])) : false });
     }
-    if (L.length) P.aria = { L: L.slice(0, 12) };
+    /* 🍄 rischio muffa (0.8.5, #9): dai sensori o calcolato dalla plancia */
+    const M = prova(() => Ar.muffaFonti(), null);
+    if (L.length || M?.L.length) P.aria = { L: L.slice(0, 12), M: M?.L.length ? { ...M, L: M.L.slice(0, 12) } : null };
   }
   if (argOn("energia") && prova(() => En.haEnergia(), false)) {
     const I = prova(() => En.idsPotenza(), {});
@@ -217,6 +219,10 @@ export async function datiPlancia() {
       if (c.length && Math.max(...c) > so.co2) fuori.push(r.n + t(": CO2 alta ", ": high CO2 ") + Math.round(Math.max(...c)) + " ppm");
       if (h.length && (h[0] > so.hum[1] || h[0] < so.hum[0])) fuori.push(r.n + (h[0] > so.hum[1] ? t(": umidità alta ", ": high humidity ") : t(": umidità bassa ", ": low humidity ")) + Math.round(h[0]) + "%");
       if (T != null && (T < mn || T > mx)) fuori.push(r.n + (T < mn ? t(": fredda, ", ": cold, ") : t(": calda, ", ": warm, ")) + num(T) + "°");
+    }
+    for (const x of prova(() => modulo("aria").muffaStanze(), [])) {
+      if (x.v == null) continue; n++;
+      if (x.lv >= 1) fuori.push(nomeStanza(x.a) + (x.lv === 2 ? t(": rischio muffa elevato ", ": high mould risk ") : t(": rischio muffa moderato ", ": moderate mould risk ")) + Math.round(x.v) + "%");
     }
     if (n) R.push(t("Aria nelle stanze: ", "Indoor air: ") + (fuori.length ? fuori.slice(0, 8).join("; ") : t("tutto nella norma (CO2, umidità e temperature)", "all normal (CO2, humidity and temperatures)")));
   }
@@ -292,6 +298,18 @@ function datiModello() {
       for (const id of r.co2.slice(0, 1)) R.push(`{% if ${jNum(id)} | float(0) > ${so.co2} %}{% set ns.a = ns.a + [${J(n + t(": CO2 alta ", ": high CO2 "))} ~ (${jNum(id)} | float(0) | round(0) | int) ~ ' ppm'] %}{% endif %}`);
       for (const id of r.hum) R.push(`{% set h = ${jNum(id)} | float(-1) %}{% if h > ${so.hum[1]} %}{% set ns.a = ns.a + [${J(n + t(": umidità alta ", ": high humidity "))} ~ (h | round(0) | int) ~ '%'] %}{% elif 0 <= h < ${so.hum[0]} %}{% set ns.a = ns.a + [${J(n + t(": umidità bassa ", ": low humidity "))} ~ (h | round(0) | int) ~ '%'] %}{% endif %}`);
       if (r.tp) R.push(`{% set tt = ${jNum(r.tp[0], r.tp[1])} | float(-99) %}{% if -99 < tt < ${mn} %}{% set ns.a = ns.a + [${J(n + t(": fredda, ", ": cold, "))} ~ (tt | round(1)) ~ '°'] %}{% elif tt > ${mx} %}{% set ns.a = ns.a + [${J(n + t(": calda, ", ": warm, "))} ~ (tt | round(1)) ~ '°'] %}{% endif %}`);
+    }
+    if (P.aria.M) {
+      /* rischio muffa: il sensore (Airthings da 0 a 10) o lo stesso calcolo della plancia (aria.js, calcolaMuffa) */
+      const M = P.aria.M, E = "2.718281828459045", ps = x => `(${E} ** (17.62 * ${x} / (243.12 + ${x})))`;
+      const giudica = n => `{% if m >= ${M.s[1]} %}{% set ns.a = ns.a + [${J(n + t(": rischio muffa elevato ", ": high mould risk "))} ~ (m | round(0) | int) ~ '%'] %}{% elif m >= ${M.s[0]} %}{% set ns.a = ns.a + [${J(n + t(": rischio muffa moderato ", ": moderate mould risk "))} ~ (m | round(0) | int) ~ '%'] %}{% endif %}`;
+      for (const x of M.L) {
+        const n = stessoNome(nomeStanza(x.a));
+        if (x.sens) R.push(`{% if ${jNum(x.sens)} | is_number %}{% set ns.n = ns.n + 1 %}{% set m = (${jNum(x.sens)} | float(0)) * ${x.x10 ? 10 : 1} %}${giudica(n)}{% endif %}`);
+        else R.push(`{% set ti = ${jNum(x.temp[0], x.temp[1])} | float(-99) %}{% set u = ${jNum(x.hum)} | float(-1) %}{% if ti > -99 and u > 0 %}{% set ns.n = ns.n + 1 %}`
+          + `{% set tf = ${M.fuori ? `state_attr(${JSON.stringify(M.fuori)}, 'temperature') | float(ti - 15)` : "ti - 15"} %}{% set tp = ti if tf >= ti else tf + ${M.f} * (ti - tf) %}`
+          + `{% set m = [u * ${ps("ti")} / ${ps("tp")}, 100] | min | round(0) %}${giudica(n)}{% endif %}`);
+      }
     }
     riga("ns.n > 0", t("Aria nelle stanze: ", "Indoor air: ") + `{{ ns.a[:8] | join('; ') if ns.a else ${J(t("tutto nella norma (CO2, umidità e temperature)", "all normal (CO2, humidity and temperatures)"))} }}`);
   }

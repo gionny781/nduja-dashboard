@@ -314,3 +314,5 @@ body.light .ip1lt b,body.light .ip1kr b,body.light .ip1m div.wet b,body.light .i
 body.light .ip1n.sospesa{color:#a35a00!important}
 body.light .chip1.bad{color:#c4241b}
 body.light .ip1g button.on{color:#fff}
+/* 0.8.5: sensore della base del robot con un problema (resta rosso anche nel tema chiaro) */
+body.light .vb2s button.ko{background:rgba(255,69,58,.10)!important;border-color:rgba(255,59,48,.55)!important}

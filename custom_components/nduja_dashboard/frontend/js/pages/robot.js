@@ -1,7 +1,11 @@
 /* Robot aspirapolvere: stato, batteria, mappa, comandi, pulizia per stanza, impostazioni rapide e manutenzione.
    Tutto viene dal dispositivo del robot; con ✏️ (amministratori) si scelgono, per ogni robot, in LAYOUT.vacuums[id]:
-   { map: camera | "none", quick: [select], passate: 2|3 (pulizia per stanza), ricambi: % (rosso sotto), noManut: [sensori da non mostrare] } */
-import { S, REG, ACT, CHG, LAYOUT, VISTE, AREAS, render, openSheet, UI, t, IT, esc, nm, ok, val, attr, ents, card, empty, page, svc, ws, cached, toast, isAdmin, shortName, deviceClass, DEFAULT_OFF, myHA, areaOf, fnum, idsDispositivo, idsDi } from "../core.js";
+   { map: camera | image | "none", quick: [select], passate: 2|3 (pulizia per stanza), ricambi: % (rosso sotto), noManut: [sensori da non mostrare],
+     base: dispositivo | "none", baseAdd: [entità aggiunte alla base], baseNo: [entità della base da non mostrare] }
+   0.8.5 (#8, #11): la mappa si cerca tra camera.* e image.* (Roborock, Valetudo, Dreame recenti ed Ecovacs la danno come immagine),
+   preferendo quella della mappa in uso; in ✏️ si sceglie tra tutte. La base (stazione di svuotamento e lavaggio) è spesso un dispositivo
+   a sé: la riconosco (via_device, nome con base/dock/station/stazione, stesso produttore) e metto i suoi comandi e sensori nel gruppo «🏠 Base». */
+import { S, REG, DEVICES, ACT, CHG, LAYOUT, VISTE, AREAS, render, openSheet, closeSheet, UI, t, IT, esc, nm, nmHA, ok, val, attr, unit, ents, card, empty, page, svc, ws, cached, toast, isAdmin, shortName, deviceClass, DEFAULT_OFF, myHA, areaOf, fnum, idsDispositivo, idsDi, nomeNorm, linkHacs, linkBtn, LOC } from "../core.js";
 import { item, addBtn, scegli, cambia } from "../edit.js";
 import { registra, tocca, schedeGrandi, em, articolo, frase } from "../oggetti.js";
 import { disegnoRobot } from "../disegni.js";
@@ -17,16 +21,105 @@ const sottoRic = id => { const v = +conf(id).ricambi; return v >= 1 && v <= 80 ?
 /** passate per la pulizia delle stanze (1 come prima, 2 o 3 se scelte in ✏️) */
 const passate = id => [2, 3].includes(+conf(id).passate) ? +conf(id).passate : 1;
 const delDispositivo = (id, pred) => { const d = REG[id]?.device; return d ? idsDispositivo(d).filter(x => x !== id && pred(x)) : []; };
-const MAPPA = x => x.startsWith("camera.") && /map/i.test(x) && !/data|wifi/i.test(x);
+/** è una mappa? camera o immagine con «map» (o mappa, karte, carte) nel nome, senza i dati grezzi e la mappa del Wi‑Fi */
+const MAPPA = x => /^(camera|image)\./.test(x) && /map|mappa|karte|carte|plan/i.test(x + " " + nmHA(x)) && !/map_?data|wifi|calibrat|raw/i.test(x);
 /* le mappe dei robot non sono telecamere: fuori dalla pagina Telecamere finché non le aggiungi */
 DEFAULT_OFF.push(id => id.startsWith("camera.") && /(^|_)map(_\d+)?$|map_data|wifi_map/.test(id));
-
+/** nome della mappa in uso: attributo del robot o selettore della mappa dello stesso dispositivo (Roborock: «Mappa selezionata») */
+function mappaInUso(id) {
+  const a = attr(id, "selected_map") ?? attr(id, "map_name") ?? attr(id, "current_map"); if (a != null && typeof a !== "object" && a !== "") return String(a);
+  const s = delDispositivo(id, x => x.startsWith("select.") && /selected_map|current_map|map_select|mappa|active_map/i.test(x) && ok(x))[0];
+  return s ? S[s].state : null;
+}
+/** tutte le mappe possibili di un robot: prima quelle del suo dispositivo, poi (con un solo robot) quelle sparse, per esempio Xiaomi Cloud Map Extractor */
+function mappeDi(id) {
+  /* sul dispositivo del robot ogni immagine è una mappa (Roborock le chiama col nome del piano: «Piano terra»), le telecamere solo con «map» */
+  const L = delDispositivo(id, x => MAPPA(x) || (x.startsWith("image.") && !/wifi|calibrat|raw|room_?\d/i.test(x)));
+  if (L.length) return L;
+  const sparse = [...idsDi("camera"), ...idsDi("image")].filter(x => MAPPA(x) && !REG[x]?.hidden && (!REG[x]?.device || !idsDispositivo(REG[x].device).some(y => y.startsWith("vacuum."))));
+  const mio = sparse.filter(x => nomeNorm(nmHA(x)).includes(nomeNorm(nmHA(id))));
+  return mio.length ? mio : ents("vacuum").length === 1 ? sparse : [];
+}
 function mappa(id) {
   const c = conf(id).map;
   if (c === "none") return null;
   if (c && S[c]) return c;
-  const L = delDispositivo(id, MAPPA);
-  return L.find(x => /_map$/.test(x)) || L[0] || null;
+  const L = mappeDi(id); if (!L.length) return null;
+  const inUso = mappaInUso(id), n = inUso ? nomeNorm(inUso) : "";
+  const punti = x => (n && n.length > 1 && nomeNorm(x.split(".")[1] + " " + nmHA(x)).includes(n) ? 8 : 0) + (ok(x) ? 4 : 0) + (/_map$/.test(x) ? 2 : 0) + (x.startsWith("camera.") ? 1 : 0) - (/_\d+$/.test(x) ? 1 : 0);
+  return [...L].sort((a, b) => punti(b) - punti(a) || a.localeCompare(b))[0];
+}
+/** indirizzo dell'immagine della mappa: per le immagini (image.*) cambia quando cambia lo stato (l'ora dell'ultimo aggiornamento), così il browser la ricarica */
+function srcMappa(m) {
+  const p = attr(m, "entity_picture") || ""; if (!p) return "";
+  return m.startsWith("image.") && S[m]?.state ? p + (p.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(S[m].state) : p;
+}
+/** cosa installare per avere la mappa, secondo la marca del robot */
+function senzaMappa(id) {
+  const dev = DEVICES[REG[id]?.device] || {}, pl = REG[id]?.platform || "", mk = (dev.maker || "") + " " + (dev.model || "") + " " + pl;
+  if (/xiaomi_miio/.test(pl) || (/xiaomi|roidmi|viomi/i.test(mk) && !/roborock|dreame/i.test(mk)))
+    return [t("Con l'integrazione Xiaomi la mappa non arriva: installa «Xiaomi Cloud Map Extractor» da HACS, poi sceglila qui con ✏️.", "The Xiaomi integration doesn't provide the map: install «Xiaomi Cloud Map Extractor» from HACS, then pick it here with ✏️."), linkHacs("PiotrMachowski", "Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor")];
+  if (/roborock/i.test(mk)) return [t("Roborock dà la mappa come immagine, una per piano: in Home Assistant apri il dispositivo del robot e attiva l'entità della mappa se è disattivata.", "Roborock provides the map as an image, one per floor: in Home Assistant open the robot's device and enable the map entity if it's disabled."), null];
+  if (/dreame/i.test(mk)) return [t("Con l'integrazione Dreame Vacuum la mappa è una telecamera «… Map»: controlla nelle opzioni dell'integrazione che la mappa sia attiva.", "With the Dreame Vacuum integration the map is a «… Map» camera: check in the integration options that the map is enabled."), null];
+  if (/ecovacs|deebot/i.test(mk)) return [t("Ecovacs dà la mappa come immagine: in Home Assistant apri il dispositivo del robot e attiva l'entità «Mappa» se è disattivata.", "Ecovacs provides the map as an image: in Home Assistant open the robot's device and enable the «Map» entity if it's disabled."), null];
+  if (/valetudo|mqtt/i.test(mk)) return [t("Con Valetudo cerca l'entità della mappa nel dispositivo del robot (via MQTT): se c'è, sceglila con ✏️.", "With Valetudo look for the map entity in the robot's device (via MQTT): if it's there, pick it with ✏️."), null];
+  return [t("Questo robot non dà la mappa a Home Assistant, o la sua entità è disattivata. Se hai una mappa (telecamera o immagine), sceglila con ✏️.", "This robot doesn't give Home Assistant a map, or its entity is disabled. If you have a map (camera or image), pick it with ✏️."), null];
+}
+
+/* ---------- 🏠 la base (0.8.5, #11) ---------- */
+const DOCK = /\b(base|dock|docking|station|stazione|stazioni|basis|clean ?base|auto ?empty|svuotamento)\b/i;
+/** il dispositivo della base: scelto in ✏️, altrimenti riconosciuto (via_device, nome, produttore) */
+function baseDi(id) {
+  const c = conf(id).base; if (c === "none") return null; if (c && DEVICES[c]) return c;
+  const dev = REG[id]?.device, D = DEVICES[dev]; if (!dev || !D) return null;
+  const nomeD = d => (DEVICES[d]?.name || "") + " " + (DEVICES[d]?.model || "");
+  const vivi = Object.keys(DEVICES).filter(d => d !== dev && !DEVICES[d].disabled && idsDispositivo(d).length && !idsDispositivo(d).some(x => x.startsWith("vacuum.")));
+  const figli = vivi.filter(d => DEVICES[d].via === dev);
+  if (figli.length === 1) return figli[0];
+  const figliDock = figli.filter(d => DOCK.test(nomeD(d))); if (figliDock.length) return figliDock[0];
+  if (D.via && DEVICES[D.via] && DOCK.test(nomeD(D.via))) return D.via;
+  const L = vivi.filter(d => DOCK.test(nomeD(d)) && (!D.maker || !DEVICES[d].maker || DEVICES[d].maker === D.maker));
+  const conNome = L.filter(d => { const n = nomeNorm(DEVICES[d].name); return n.includes(nomeNorm(D.name)) || n.includes(nomeNorm(nm(id))); });
+  return conNome[0] || (ents("vacuum").length === 1 && L.length === 1 ? L[0] : null);
+}
+const BASE_DOM = /^(button|switch|select|number|sensor|binary_sensor|input_boolean)\./;
+/** le entità della base da mostrare: quelle del suo dispositivo (meno le tolte in ✏️) più quelle aggiunte */
+function entitaBase(id, tutte = false) {
+  const b = baseDi(id), no = new Set(tutte ? [] : conf(id).baseNo || []);
+  const L = b ? idsDispositivo(b).filter(x => BASE_DOM.test(x) && !REG[x]?.hidden && S[x]) : [];
+  return [...new Set([...L, ...(conf(id).baseAdd || []).filter(x => S[x])])].filter(x => !no.has(x))
+    .sort((x, y) => ord(x) - ord(y) || nm(x).localeCompare(nm(y), LOC));
+}
+const ord = x => ({ button: 0, switch: 1, input_boolean: 1, select: 2, number: 3, binary_sensor: 4, sensor: 5 }[x.split(".")[0]] ?? 9);
+/** nome corto di un'entità della base: senza il nome del dispositivo davanti */
+const nomeBase = (id, x) => { const b = baseDi(id), n = b ? DEVICES[b]?.name || "" : ""; const s = shortName(x); return n && s.toLowerCase().startsWith(n.toLowerCase() + " ") ? s.slice(n.length + 1) : s; };
+/* i pulsanti di Home Assistant restano «unknown» finché non si premono: non sono «non raggiungibili» */
+const giu = x => !S[x] || (x.startsWith("button.") ? S[x].state === "unavailable" : !ok(x));
+const statoTx = x => {
+  const d = x.split(".")[0];
+  if (giu(x)) return t("non raggiungibile", "unavailable");
+  if (d === "button") return t("pulsante", "button");
+  const st = S[x].state;
+  if (d === "binary_sensor") return st === "on" ? (deviceClass(x) === "problem" ? t("problema", "problem") : t("sì", "yes")) : (deviceClass(x) === "problem" ? "ok" : t("no", "no"));
+  if (d === "switch" || d === "input_boolean") return st === "on" ? t("acceso", "on") : t("spento", "off");
+  const v = parseFloat(st); return (isNaN(v) || /^\d{4}-\d\d-\d\d/.test(st) ? String(st).replace(/_/g, " ") : fnum(v, v % 1 ? 1 : 0)) + (unit(x) ? " " + unit(x) : "");
+};
+/** il gruppo «🏠 Base» nella scheda del robot */
+function gruppoBase(id) {
+  const L = entitaBase(id); if (!L.length) return "";
+  const b = baseDi(id), comandi = L.filter(x => /^(button|switch|input_boolean|select|number)\./.test(x)), stato = L.filter(x => !comandi.includes(x));
+  const riga = x => { const d = x.split(".")[0], n = esc(nomeBase(id, x)), un = giu(x);
+    if (d === "button") return `<button class="btn sm vb2c" data-act="vacBaseBtn" data-id="${x}" ${un ? "disabled" : ""}>▶ ${n}</button>`;
+    if (d === "switch" || d === "input_boolean") return `<div class="li vb2r ${un ? "dis" : ""}"><div class="tx"><b>${n}</b><span>${statoTx(x)}</span></div>${un ? "" : `<button class="sw ${S[x].state === "on" ? "on" : ""}" data-act="toggle" data-id="${x}" aria-label="${n}"><i></i></button>`}</div>`;
+    if (d === "select") return `<label class="fld1 vb2r"><span>${n}</span><select data-chg="vacSel" data-id="${x}" ${un ? "disabled" : ""}>${(attr(x, "options") || []).map(o => `<option value="${esc(o)}" ${S[x].state === o ? "selected" : ""}>${esc(String(o).replace(/_/g, " "))}</option>`).join("")}</select></label>`;
+    if (d === "number") { const s = +attr(x, "step") || 1; return `<div class="li vb2r ${un ? "dis" : ""}"><div class="tx"><b>${n}</b><span>${statoTx(x)}</span></div>${un ? "" : `<span class="row" style="gap:6px"><button class="step" data-act="vacNum" data-id="${x}" data-d="${-s}" aria-label="−">−</button><button class="step" data-act="vacNum" data-id="${x}" data-d="${s}" aria-label="+">+</button></span>`}</div>`; }
+    return "";
+  };
+  const bottoni = comandi.filter(x => x.startsWith("button.")), altri = comandi.filter(x => !x.startsWith("button."));
+  return `<div class="fl1">🏠 ${t("Base", "Dock")}${b ? ` <small class="muted">· ${esc(DEVICES[b]?.name || "")}</small>` : ""}</div>
+    ${bottoni.length ? `<div class="row vb2b">${bottoni.map(riga).join("")}</div>` : ""}
+    ${altri.length ? `<div class="stack">${altri.map(riga).join("")}</div>` : ""}
+    ${stato.length ? `<div class="vb2s">${stato.map(x => `<button data-act="more" data-id="${x}" class="${ok(x) ? "" : "dis"} ${x.startsWith("binary_sensor.") && S[x].state === "on" && deviceClass(x) === "problem" ? "ko" : ""}"><small>${esc(nomeBase(id, x))}</small><b>${esc(statoTx(x))}</b></button>`).join("")}</div>` : ""}`;
 }
 const batteria = id => attr(id, "battery_level") ?? attr(id, "battery") ?? (() => { const b = delDispositivo(id, x => x.startsWith("sensor.") && deviceClass(x) === "battery")[0]; return b ? val(b) : null; })();
 const STATO = () => ({ cleaning: t("Sta pulendo", "Cleaning"), docked: t("Alla base", "Docked"), returning: t("Torna alla base", "Returning"), paused: t("In pausa", "Paused"), idle: t("Fermo", "Idle"), error: t("Errore", "Error") });
@@ -101,7 +194,9 @@ function robot(id) {
           <select data-chg="vacSel" data-id="${q}">${(attr(q, "options") || []).map(o => `<option value="${esc(o)}" ${S[q].state === o ? "selected" : ""}>${esc(String(o).replace(/_/g, " "))}</option>`).join("")}</select></label>`).join("")}` : ""}
       </div>
       <div>
-        ${m ? `<img class="vm1" src="${esc(attr(m, "entity_picture") || "")}" alt="${t("Mappa", "Map")}" data-act="more" data-id="${m}">` : `<div class="vm1 none">🗺️<small>${t("Nessuna mappa: sceglila con ✏️", "No map: choose one with ✏️")}</small></div>`}
+        ${m ? `<img class="vm1" src="${esc(srcMappa(m))}" alt="${t("Mappa", "Map")}" data-act="more" data-id="${m}">` : conf(id).map === "none" ? "" : (() => { const [tx, ln] = senzaMappa(id);
+          return `<div class="vm1 none">🗺️<small>${esc(tx)}</small>${isAdmin() || ln ? `<span class="row" style="gap:6px;flex-wrap:wrap;justify-content:center">${isAdmin() ? `<button class="btn sm" data-act="vacMap" data-id="${id}">✏️ ${t("Scegli la mappa", "Choose the map")}</button>` : ""}${ln ? linkBtn("HACS", ln) : ""}</span>` : ""}</div>`; })()}
+        ${gruppoBase(id)}
         ${M.length ? `<div class="fl1">${t("Manutenzione", "Maintenance")}</div><div class="stack">${M.map(x => `<div class="vmn1"><span>${esc(nomeRic(id, x.id))}</span><span class="bar1"><i style="width:${Math.max(3, x.v)}%;background:${x.v < sottoRic(id) ? "var(--red)" : x.v < sottoRic(id) + 20 ? "var(--orange)" : "var(--green)"}"></i></span><b>${Math.round(x.v)}%</b>${x.reset && isAdmin() ? `<button class="btn sm" data-act="vacReset" data-id="${x.reset}" title="${t("Azzera dopo la sostituzione", "Reset after replacing")}">↺</button>` : ""}</div>`).join("")}</div>` : ""}
       </div>
     </div></section>`;
@@ -112,7 +207,12 @@ function config(id) {
   const Q = rapide(id), L = delDispositivo(id, x => x.startsWith("select.") && ok(x) && !/room_\d/.test(x));
   const M = manutenzione(id, true), no = new Set(conf(id).noManut || []), P = passate(id);
   return `<div class="sh-head"><div><h3>✏️ ${esc(nm(id))}</h3><div class="small muted">${t("Vale per tutta la casa.", "It applies to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <button class="li" data-act="vacMap" data-id="${id}"><span class="ic">🗺️</span><div class="tx"><b>${t("Mappa", "Map")}</b><span>${conf(id).map === "none" ? t("nessuna", "none") : mappa(id) ? esc(nm(mappa(id))) : "—"}</span></div><span class="st">›</span></button>
+    <button class="li" data-act="vacMap" data-id="${id}"><span class="ic">🗺️</span><div class="tx"><b>${t("Mappa", "Map")}</b><span>${conf(id).map === "none" ? t("nessuna", "none") : mappa(id) ? esc(nm(mappa(id))) + (conf(id).map ? "" : " · ✨ " + t("trovata da sola", "found automatically")) : "—"}</span></div><span class="st">›</span></button>
+    <button class="li" data-act="vacBase" data-id="${id}"><span class="ic">🏠</span><div class="tx"><b>${t("Base", "Dock")}</b><span>${conf(id).base === "none" ? t("nessuna", "none") : baseDi(id) ? esc(DEVICES[baseDi(id)]?.name || "") + (conf(id).base ? "" : " · ✨ " + t("trovata da sola", "found automatically")) : t("nessuna trovata: sceglila tu", "none found: choose it")}</span></div><span class="st">›</span></button>
+    ${(() => { const T = entitaBase(id, true), no = new Set(conf(id).baseNo || []), add = new Set(conf(id).baseAdd || []); return `<div class="fl1">🏠 ${t("Comandi e sensori della base", "Dock controls and sensors")}</div>
+      <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Svuotamento, lavaggio, acqua pulita e sporca, asciugatura…: quelli del dispositivo della base. Togli la spunta a quelli che non vuoi vedere, ＋ ne aggiunge altri.", "Emptying, washing, clean and dirty water, drying…: the ones on the dock's device. Untick the ones you don't want to see, ＋ adds others.")}</p>
+      <div class="stack">${T.map(x => `<label class="li rfc1"><input type="checkbox" data-chg="vacBaseNo" data-id="${id}" data-v="${x}" ${no.has(x) ? "" : "checked"}><div class="tx"><b>${add.has(x) ? "✋ " : ""}${esc(nomeBase(id, x))}</b><span>${esc(statoTx(x) || x)}</span></div></label>`).join("")}</div>
+      <button class="add1" data-act="vacBaseAdd" data-id="${id}" style="margin-top:8px"><span>＋</span>${t("Aggiungi un comando o un sensore", "Add a control or sensor")}</button>`; })()}
     <div class="fl1">${t("Impostazioni rapide da mostrare", "Quick settings to show")}</div>
     <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("I menu del robot (potenza, modalità, acqua del mop…) da avere sulla scheda. Senza scelta mostro i primi quattro adatti.", "The robot's menus (power, mode, mop water…) to keep on the card. Without a choice I show the first four that fit.")}</p>
     <div class="stack">${L.map(x => `<label class="li rfc1"><input type="checkbox" data-chg="vacQuick" data-id="${id}" data-v="${x}" ${Q.includes(x) ? "checked" : ""}><div class="tx"><b>${esc(shortName(x))}</b><span>${esc(S[x].state)}</span></div></label>`).join("") || `<div class="small muted">—</div>`}</div>
@@ -126,6 +226,25 @@ function config(id) {
       <small>${t(`Sotto questa percentuale la barra è rossa, fino a 20 punti sopra è arancione. Di partenza ${RIC_DEF}%.`, `Below this percentage the bar is red, up to 20 points above it's orange. Default ${RIC_DEF}%.`)}</small></label>` : ""}`;
 }
 
+/** la mappa che sceglierei da solo (per «✨ Automatico» quando ne è stata scelta una a mano) */
+function mappaAuto(id) { if (!conf(id).map) return mappa(id); const v = LAYOUT.vacuums[id].map; delete LAYOUT.vacuums[id].map; try { return mappa(id); } finally { LAYOUT.vacuums[id].map = v; } }
+/* ✏️ → Base: tutti i dispositivi della casa, prima quelli che sembrano una base e quelli dello stesso produttore */
+const BS = { id: null, q: "" };
+function sceltaBase() {
+  const id = BS.id, dev = REG[id]?.device, D = DEVICES[dev] || {}, c = conf(id).base, q = BS.q.toLowerCase();
+  const prima = { ...(LAYOUT.vacuums?.[id] || {}) }; let auto = null;
+  if (c) { LAYOUT.vacuums[id] = { ...prima, base: undefined }; try { auto = baseDi(id); } finally { LAYOUT.vacuums[id] = prima; } } else auto = baseDi(id);
+  const punti = d => (DOCK.test((DEVICES[d].name || "") + " " + (DEVICES[d].model || "")) ? 4 : 0) + (D.maker && DEVICES[d].maker === D.maker ? 2 : 0) + (DEVICES[d].via === dev ? 3 : 0);
+  const L = Object.keys(DEVICES).filter(d => d !== dev && !DEVICES[d].disabled && idsDispositivo(d).some(x => BASE_DOM.test(x)) && (!q || ((DEVICES[d].name || "") + " " + (DEVICES[d].maker || "") + " " + (DEVICES[d].model || "")).toLowerCase().includes(q)))
+    .sort((a, b) => punti(b) - punti(a) || String(DEVICES[a].name).localeCompare(String(DEVICES[b].name), LOC)).slice(0, 80);
+  const riga = d => `<button class="pk1 ${c === d ? "sel1" : ""}" data-act="vacBasePick" data-v="${esc(d)}"><span class="tx"><b>${esc(DEVICES[d].name || d)}</b><small>${esc([DEVICES[d].maker, DEVICES[d].model].filter(Boolean).join(" · "))} · ${idsDispositivo(d).length} ${t("entità", "entities")}</small></span></button>`;
+  return `<div class="sh-head"><div><h3>🏠 ${t("Base di", "Dock of")} ${esc(nm(id))}</h3><div class="small muted">${t("Il dispositivo della stazione: svuotamento, lavaggio dei panni, acqua…", "The station's device: emptying, mop washing, water…")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <input id="vb2q" class="pk1q" type="search" placeholder="🔍 ${t("Cerca un dispositivo…", "Search a device…")}" value="${esc(BS.q)}" autocomplete="off">
+    <div class="pkl1"><button class="pk1 ${!c ? "sel1" : ""}" data-act="vacBasePick" data-v=""><span class="tx"><b>✨ ${t("Automatico", "Automatic")}</b><small>${auto ? esc(DEVICES[auto]?.name || "") : t("non ne trovo una", "I can't find one")}</small></span></button>
+      <button class="pk1 ${c === "none" ? "sel1" : ""}" data-act="vacBasePick" data-v="none"><span class="tx"><b>🚫 ${t("Nessuna", "None")}</b><small>${t("il robot non ha una base a parte", "the robot has no separate dock")}</small></span></button></div>
+    <div class="fl1">${t("Dispositivi", "Devices")}</div><div class="pkl1">${L.map(riga).join("") || `<div class="empty">${t("Nessun risultato.", "No results.")}</div>`}</div>`;
+}
+document.addEventListener("input", e => { if (e.target.id === "vb2q") { BS.q = e.target.value; render(); } });
 Object.assign(ACT, {
   vac: el => svc("vacuum", el.dataset.v, {}, { entity_id: el.dataset.id }),
   vacRoom: el => { const id = el.dataset.id, v = isNaN(+el.dataset.v) ? el.dataset.v : +el.dataset.v, L = sel[id] = sel[id] || []; const i = L.indexOf(v); i < 0 ? L.push(v) : L.splice(i, 1); render(); },
@@ -134,14 +253,26 @@ Object.assign(ACT, {
   vacReset: el => svc("button", "press", {}, { entity_id: el.dataset.id }).then(() => toast("↺ " + nm(el.dataset.id))),
   vacEdit: el => { const id = el.dataset.id; openSheet(() => config(id)); },
   vacPass: el => { const id = el.dataset.id, n = +el.dataset.v; salvaV(id, c => { if (n > 1) c.passate = n; else delete c.passate; }, "🤖 " + (n === 1 ? t("1 passata", "1 pass") : t(`${n} passate`, `${n} passes`))); },
-  vacMap: el => { const id = el.dataset.id; scegli({ titolo: "🗺️ " + esc(nm(id)), filtro: x => x.startsWith("camera."), attuale: conf(id).map || "", auto: mappa(id), nessuno: true,
-    onPick: v => cambia(l => { l.vacuums = l.vacuums || {}; l.vacuums[id] = { ...(l.vacuums[id] || {}), map: v || undefined }; }) }); },
+  vacMap: el => { const id = el.dataset.id, c = conf(id).map; scegli({ titolo: "🗺️ " + esc(nm(id)), sotto: t("Tutte le telecamere e le immagini della casa, anche di altri dispositivi.", "Every camera and image in the house, from other devices too."), area: areaOf(id),
+    filtro: x => /^(camera|image)\./.test(x), attuale: c || "", auto: mappaAuto(id), nessuno: true,
+    onPick: v => salvaV(id, x => { x.map = v || undefined; }, "🗺️ " + (v === "none" ? t("Nessuna mappa", "No map") : v ? nm(v) : t("Automatica", "Automatic"))) }); },
+  vacBase: el => { BS.id = el.dataset.id; BS.q = ""; openSheet(sceltaBase); },
+  vacBasePick: el => { const id = BS.id, v = el.dataset.v; closeSheet(); salvaV(id, c => { c.base = v || undefined; }, "🏠 " + (v === "none" ? t("Nessuna base", "No dock") : v ? DEVICES[v]?.name || v : t("Automatica", "Automatic"))); },
+  vacBaseAdd: el => { const id = el.dataset.id, qui = new Set(entitaBase(id, true));
+    scegli({ titolo: "＋ " + t("Base", "Dock"), sotto: t("Pulsanti, interruttori, menu e sensori: compaiono nel gruppo «🏠 Base».", "Buttons, switches, menus and sensors: they show in the «🏠 Dock» group."), auto: false, attuale: null,
+      filtro: x => BASE_DOM.test(x) && !qui.has(x), onPick: x => x && x !== "none" && salvaV(id, c => { c.baseAdd = [...new Set([...(c.baseAdd || []), x])]; c.baseNo = (c.baseNo || []).filter(y => y !== x); if (!c.baseNo.length) c.baseNo = undefined; }, "＋ " + nm(x)) }); },
+  vacBaseBtn: el => svc("button", "press", {}, { entity_id: el.dataset.id }).then(() => toast("▶ " + nm(el.dataset.id))).catch(() => {}),
+  vacNum: el => { const x = el.dataset.id, a = S[x].attributes, v = Math.round((+S[x].state + +el.dataset.d) * 1000) / 1000;
+    svc("number", "set_value", { value: Math.max(+(a.min ?? -Infinity), Math.min(+(a.max ?? Infinity), v)) }, { entity_id: x }).catch(() => {}); },
 });
 {
   CHG.vacSel = el => svc("select", "select_option", { option: el.value }, { entity_id: el.dataset.id });
   CHG.vacQuick = el => { const id = el.dataset.id, x = el.dataset.v, cur = rapide(id);
     cambia(l => { l.vacuums = l.vacuums || {}; l.vacuums[id] = { ...(l.vacuums[id] || {}), quick: el.checked ? [...new Set([...cur, x])] : cur.filter(q => q !== x) }; }); };
   /* manutenzione: spunta tolta = non la mostro; soglia dei ricambi */
+  CHG.vacBaseNo = el => { const id = el.dataset.id, x = el.dataset.v, on = el.checked;
+    salvaV(id, c => { const L = new Set(c.baseNo || []); if (on) L.delete(x); else L.add(x); c.baseNo = L.size ? [...L] : undefined;
+      if (!on && (c.baseAdd || []).includes(x)) { c.baseAdd = c.baseAdd.filter(y => y !== x); c.baseNo = [...L].filter(y => y !== x); if (!c.baseAdd.length) c.baseAdd = undefined; if (!c.baseNo.length) c.baseNo = undefined; } }); };
   CHG.vacMan = el => { const id = el.dataset.id, x = el.dataset.v, on = el.checked;
     salvaV(id, c => { const L = new Set(c.noManut || []); if (on) L.delete(x); else L.add(x); c.noManut = L.size ? [...L] : undefined; }); };
   CHG.vacRic = el => { const id = el.dataset.id, v = Math.round(+String(el.value).replace(",", "."));
@@ -215,7 +346,7 @@ registra("robot", {
   frase: fraseRobot,
   semplice: id => { if (!ok(id)) return t("Non raggiungibile", "Unavailable"); const st = S[id].state, b = batteria(id), ora = st === "cleaning" ? stanzaOra(id) : null;
     return [STATO()[st] || String(attr(id, "status") || st).replace(/_/g, " "), ora, b != null ? Math.round(b) + "%" + (inCarica(id) ? " ⚡" : "") : ""].filter(Boolean).join(" · "); },
-  disegno: (id, m) => m === "xl" && vistaMappa[id] && mappa(id) ? `<img class="vm1 og1mp" src="${esc(attr(mappa(id), "entity_picture") || "")}" alt="${t("Mappa", "Map")}">`
+  disegno: (id, m) => m === "xl" && vistaMappa[id] && mappa(id) ? `<img class="vm1 og1mp" src="${esc(srcMappa(mappa(id)))}" alt="${t("Mappa", "Map")}">`
     : `<span class="apv1 og1v ${m}">${disegnoRobot(kRobot(id), { off: !ok(id), carica: inCarica(id), piccolo: m !== "xl" })}</span>`,
   angolo: id => mappa(id) ? `<button class="og1sw" data-act="ogMappa" data-id="${id}">${vistaMappa[id] ? "🤖 " + t("Robot", "Robot") : "🗺️ " + t("Mappa", "Map")}</button>` : "",
   comandi: comandiRobot,

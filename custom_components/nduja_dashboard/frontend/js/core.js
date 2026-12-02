@@ -770,9 +770,30 @@ async function loadRegistry() {
   for (const k in FLOORS) delete FLOORS[k]; for (const k in AREAS) delete AREAS[k]; for (const k in DEVICES) delete DEVICES[k]; for (const k in REG) delete REG[k];
   (fr || []).forEach(f => FLOORS[f.floor_id] = { name: f.name, level: f.level ?? 0, icon: f.icon });
   (ar || []).forEach(a => AREAS[a.area_id] = { name: LAYOUT.areaNames?.[a.area_id] || a.name, nameHA: a.name, floor: a.floor_id, icon: a.icon });
-  (dr || []).forEach(d => DEVICES[d.id] = { name: d.name_by_user || d.name, area: d.area_id, model: d.model, maker: d.manufacturer, disabled: !!d.disabled_by });
-  (er?.entities || []).forEach(e => REG[e.ei] = { area: e.ai || (e.di && DEVICES[e.di]?.area) || null, device: e.di || null, hidden: !!e.hb, cat: e.ec ?? null, platform: e.pl, labels: e.lb || [] });
+  (dr || []).forEach(d => DEVICES[d.id] = { name: d.name_by_user || d.name, area: d.area_id, model: d.model, maker: d.manufacturer, disabled: !!d.disabled_by, via: d.via_device_id || null });
+  /* areaOwn: l'area scelta proprio per l'entità (non quella del dispositivo): serve a «Unisci con…» delle stanze (0.8.5) */
+  (er?.entities || []).forEach(e => REG[e.ei] = { area: e.ai || (e.di && DEVICES[e.di]?.area) || null, areaOwn: e.ai || null, device: e.di || null, hidden: !!e.hb, cat: e.ec ?? null, platform: e.pl, labels: e.lb || [] });
   nuovaGen();
+}
+/** rilegge subito aree, dispositivi ed entità (dopo averli cambiati dalla plancia, per esempio unendo due stanze) */
+export const ricaricaRegistro = () => loadRegistry().then(() => render());
+/* ---------- stanza dal nome (0.8.5, #9 e #12) ----------
+   Sensori senza stanza in Home Assistant (sensori modello, «muffa» calcolati…) ma con il nome della stanza dentro
+   («sensor.t_h_taverna_pm25», «Muffa soggiorno»): la stanza la ricavo dal nome. Solo se il nome di UNA stanza compare intero
+   (le parole più lunghe vincono: «Camera ospiti» prima di «Camera»); con due stanze diverse dello stesso peso, niente. */
+const normNome = s => " " + String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
+export const nomeNorm = s => normNome(s).trim();
+let SDN = null, SDNg = -1;
+export function stanzaDalNome(id) {
+  if (SDNg !== VERS.gen) { SDNg = VERS.gen; SDN = new Map(); }
+  if (SDN.has(id)) return SDN.get(id);
+  const tx = normNome(id.split(".")[1] + " " + nmHA(id));
+  let best = null, lun = 0, pari = false;
+  for (const a in AREAS) for (const n of new Set([AREAS[a].nameHA, AREAS[a].name, a])) {
+    const k = normNome(n); if (k.trim().length < 3 || !tx.includes(k)) continue;
+    if (k.length > lun) { best = a; lun = k.length; pari = false; } else if (k.length === lun && best !== a) pari = true;
+  }
+  const r = pari ? null : best; SDN.set(id, r); return r;
 }
 async function loadConfig() {
   try { const c = await ws({ type: "nduja_dashboard/config" }); UI.opt = c.options || {}; UI.version = c.version || "";

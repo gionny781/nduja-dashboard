@@ -422,3 +422,20 @@ ORA="2026-12-01T19:40" LS='{"mockCasa":"prese"}' node tools/mock/shot.mjs energi
 node tools/mock/irrigazione.mjs /tmp/irr          # scrive /tmp/nduja-irr-cfg.json (script e automazioni) e controlla la pagina
 /tmp/hav/bin/python tools/mock/irrigazione_ha.py   # le fa girare nel Home Assistant vero: zone, pioggia, umidità, stagione, coda, avvisi (-lungo: anche la zona che non si apre, 45 s)
 ```
+
+**0.8.5** (#7, #8, #9, #11, #12): `sensor.indicatore_muffa_lavanderia` è un «Mold Indicator» senza stanza (va in Lavanderia dal nome); nelle altre stanze il rischio muffa lo calcola la plancia.
+Con `mockTaverna` c'è l'area Taverna con i sensori «T&H Taverna» senza stanza (vanno in Taverna dal nome, termometro compreso), una stazione Ecowitt senza stanza (`sensor.gw2000a_pm2_5` con il vento sullo stesso
+dispositivo: va «Fuori») e `sensor.gw2000a_muffa_soggiorno` (muffa del Soggiorno dal nome). Con `mockDoppie` c'è l'area «soggiorno 2» (una lampada col suo dispositivo e un termometro con la stanza scelta a mano):
+`config/device_registry/update`, `config/entity_registry/update` e `config/area_registry/delete` cambiano davvero il registro finto (`mockNoAreaDelete` = eliminazione rifiutata). Con `mockRoborock` c'è un Roborock S8
+con le mappe come immagini (`image.*`, una per piano, e `select.roborock_s8_mappa_selezionata`) e la base «Roborock S8 Dock» come dispositivo a sé (`via_device_id`). Le dashboard di Lovelace di «Apri 'Nduja all'avvio»
+stanno in `mockDash`; con il semplice `http.server` l'indirizzo `/api/nduja_dashboard/apri` risponde 404 e la scheda chiede di riavviare Home Assistant.
+```bash
+LS='{"mockTaverna":"1"}' node tools/mock/shot.mjs aria 1280 2300 aria.png
+LS='{"mockDoppie":"1"}' node tools/mock/shot.mjs home 390 844 doppie.png '[data-act="edToggle"]|[data-act="stCoppia"]'
+LS='{"mockRoborock":"1","nduja_oggetti":"0"}' node tools/mock/shot.mjs robot 1280 1600 robot.png
+```
+I comandi websocket di «Unisci», «Annulla», «Elimina stanza» e della dashboard «'Nduja» (crea, salva, togli), e l'indirizzo `/api/nduja_dashboard/apri`, si provano con il Home Assistant vero:
+```bash
+python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant   # una volta
+/tmp/hav/bin/python tools/mock/stanze_ha.py
+```

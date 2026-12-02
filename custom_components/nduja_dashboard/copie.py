@@ -46,7 +46,7 @@ STORE_COPIE = f"{DOMAIN}.copie"
 ULTIME = 10                  # copie più recenti tenute
 VERSIONI = 3                 # versioni di 'Nduja di cui tengo sempre l'ultima copia
 ESCLUSE = frozenset({"pause", "irrigazione", "riassunto", "distacco"})   # stato del momento, non scelte: non si copiano e non si ripristinano
-MOTIVI_PLANCIA = ("guidata", "importa", "predefiniti")   # copie chieste dalla plancia prima di un cambiamento grosso
+MOTIVI_PLANCIA = ("guidata", "importa", "predefiniti", "stanze")   # copie chieste dalla plancia prima di un cambiamento grosso
 OGNI = timedelta(hours=24)   # copia di ogni giorno: al massimo una ogni 24 ore, e solo se qualcosa è cambiato
 CONTROLLO = timedelta(hours=1)
 MAX_TUTTE = 8 * 1024 * 1024  # tetto di sicurezza per tutte le copie insieme (compresse)

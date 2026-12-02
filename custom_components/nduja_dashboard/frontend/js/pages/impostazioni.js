@@ -19,6 +19,8 @@ import { esitoMisura, fpsMisurati, sogliaFps } from "../fluido.js";
 import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, t, LOC, esc, nm, ok, attr, allEnts, shortName, climateSensors,
   saveLayout, mettiLayout, render, toast, go, page, ws, openSheet, isAdmin, deviceClass, HVAC, manualKind, excluded, tema, navMode, chiosco, sGet, sSet, sDel, grafica, leggera, applyTheme, ESEMPIO, motoScelta, menoMoto, barraPos, barraDim, edPos, edPosAuto, edConferma, puoModificare, visible } from "../core.js";
 import { scorriAcceso } from "../scorri.js";
+import { avvisoDoppie } from "../stanze.js";
+import { avvioCard } from "../avvio.js";
 
 const DEV = ["cover", "switch", "fan", "lock", "media_player", "humidifier", "vacuum", "siren", "valve"];
 const OPEN = ["door", "window", "opening", "garage_door"];
@@ -100,7 +102,7 @@ function passoStanze() {
   const riga = a => { const on = !d.hiddenAreas.includes(a), n = Object.keys(S).filter(id => REG[id]?.area === a).length;
     return `<div class="ck1 ar ${on ? "on" : ""}" data-tri="${a}"><button class="ckb" data-act="wzA" data-id="${a}"><span class="bx"></span><span class="tx"><b>${esc(AREAS[a].name)}</b><small>${n} ${t("entità", "entities")}</small></span></button>
       <span class="row" style="gap:4px"><button class="btn sm" data-act="wzMove" data-id="${a}" data-v="-1" aria-label="${t("Sposta su", "Move up")}">▲</button><button class="btn sm" data-act="wzMove" data-id="${a}" data-v="1" aria-label="${t("Sposta giù", "Move down")}">▼</button></span></div>`; };
-  return `<p class="wz-p">${t("Scegli le stanze da mostrare e trascinale nell'ordine che preferisci (o usa ▲▼). Le stanze nascoste spariscono da tutte le pagine, con i loro dispositivi.", "Choose which rooms to show and drag them into your order (or use ▲▼). Hidden rooms disappear from every page, with their devices.")}</p>`
+  return avvisoDoppie() + `<p class="wz-p">${t("Scegli le stanze da mostrare e trascinale nell'ordine che preferisci (o usa ▲▼). Le stanze nascoste spariscono da tutte le pagine, con i loro dispositivi.", "Choose which rooms to show and drag them into your order (or use ▲▼). Hidden rooms disappear from every page, with their devices.")}</p>`
     + piani.map(f => `${piani.length > 1 || f ? `<div class="fl1">${esc(FLOORS[f]?.name || t("Senza piano", "No floor"))}</div>` : ""}<div class="wz1st" data-tr="wzstanze" data-trc="${esc(f)}">${A.filter(a => (AREAS[a].floor || "") === f).map(riga).join("")}</div>`).join("");
 }
 /* trascina le stanze nel wizard: cambia la bozza (si salva alla fine del wizard, come ▲▼); «Annulla» la rimette com'era */
@@ -241,9 +243,9 @@ function esempioCard() {
 
 const inCorso = () => W.inCima && !!W.d;
 function pagina() {
-  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section></div>`;
+  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section></div>`;
   const P = PASSI(), s = W.step, corpo = [passoInizio, passoStanze, passoLuci, passoClima, passoDispositivi, passoCasa, passoPagine, passoFine][s]();
-  const altre = `${manualeCard()}${esempioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
+  const altre = `${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
       <div style="flex:1;min-width:200px"><b>${t("Ricomincia dal benvenuto", "Restart from the welcome screen")}</b><div class="small muted">${t("Riparte la configurazione da zero: scegli di nuovo Automatica o Manuale. Le pagine create da te restano.", "Setup starts over: choose Automatic or Manual again. Pages you created are kept.")}</div></div>
       <button class="btn warm" data-act="wzRestart">🔄 ${t("Riavvia il wizard", "Restart the wizard")}</button></div></section>
     <section class="card"><div class="ch"><h2>👥 ${t("Plancia per persona", "Per-person dashboard")}</h2></div>

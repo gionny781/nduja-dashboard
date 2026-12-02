@@ -14,7 +14,8 @@ import { aggiungiHome } from "../aggiungi.js";
 import { vistaClima, momentoClima } from "../climadisegni.js";
 import { luciStanza } from "../luce.js";
 import { TRASCINA, riordina, salvaOrdine } from "../trascina.js";
-import "../oggetti.js";   // la scheda «Oggetti in primo piano» (HOME_EXTRA.oggetti) e le schede grandi degli oggetti
+import "../oggetti.js";
+import { unisci, elimina, similiA, avvisoDoppie } from "../stanze.js";   // la scheda «Oggetti in primo piano» (HOME_EXTRA.oggetti) e le schede grandi degli oggetti
 
 const saluto = () => { const h = new Date().getHours(); return h < 6 ? t("Buonanotte", "Good night") : h < 13 ? t("Buongiorno", "Good morning") : h < 18 ? t("Buon pomeriggio", "Good afternoon") : t("Buonasera", "Good evening"); };
 const climaAttivi = () => ents("climate", id => ok(id) && S[id].state !== "off");
@@ -72,7 +73,7 @@ function stanze() {
     + (ESEMPIO ? "" : manca(t("Vuoi vedere com'è la plancia in una casa già pronta? Prova la casa di esempio: niente arriva a Home Assistant.", "Want to see the dashboard in a home that's all set up? Try the sample home: nothing reaches Home Assistant."), `<button class="btn sm" data-act="esEntra">👀 ${t("Casa di esempio", "Sample home")}</button>`)), { cls: "span3" });
   const perPiano = {}; A.forEach(a => (perPiano[AREAS[a].floor || "_"] = perPiano[AREAS[a].floor || "_"] || []).push(a));
   const piani = Object.keys(perPiano).sort((x, y) => (FLOORS[x]?.level ?? 99) - (FLOORS[y]?.level ?? 99));
-  return card(t("🏠 Stanze", "🏠 Rooms"), piani.map(f => `${piani.length > 1 ? `<div class="fl1">${esc(FLOORS[f]?.name || t("Altre", "Other"))}</div>` : ""}<div class="rms1" ${UI.edit ? `data-tr="stanze" data-trc="${esc(f)}"` : ""}>${perPiano[f].map(a => UI.edit ? `<div class="ed1" data-tri="${a}">${stanza(a)}<div class="edb"><button data-act="rmEdit" data-id="${a}" aria-label="${t("Modifica", "Edit")}">✏️</button></div></div>` : stanza(a)).join("")}</div>`).join(""), { cls: "span3" });
+  return card(t("🏠 Stanze", "🏠 Rooms"), (UI.edit ? avvisoDoppie() : "") + piani.map(f => `${piani.length > 1 ? `<div class="fl1">${esc(FLOORS[f]?.name || t("Altre", "Other"))}</div>` : ""}<div class="rms1" ${UI.edit ? `data-tr="stanze" data-trc="${esc(f)}"` : ""}>${perPiano[f].map(a => UI.edit ? `<div class="ed1" data-tri="${a}">${stanza(a)}<div class="edb"><button data-act="rmEdit" data-id="${a}" aria-label="${t("Modifica", "Edit")}">✏️</button></div></div>` : stanza(a)).join("")}</div>`).join(""), { cls: "span3" });
 }
 
 /* ✏️ meteo: quale previsione usare */
@@ -141,7 +142,7 @@ function editStanza(a) {
   const voce = (k, ic, label, fil) => { const v = sc[k];
     return `<button class="li" data-act="rmSensor" data-id="${a}" data-k="${k}"><span class="ic">${ic}</span><div class="tx"><b>${label}</b><span>${v === "none" ? t("nessuno", "none") : v && S[v] ? esc(nm(v)) + " · " + esc(S[v].state) + " " + esc(attr(v, "unit_of_measurement") || "") : "✨ " + t("automatico", "automatic") + (k === "temp" ? (roomTemp(a) != null ? " · " + fnum(roomTemp(a)) + "°" : "") : (roomHum(a) != null ? " · " + Math.round(roomHum(a)) + "%" : ""))}</span></div><span class="st">›</span></button>`; };
   const nascosta = (LAYOUT.hiddenAreas || []).includes(a);
-  return `<div class="sh-head"><div><h3>✏️ ${esc(ar.name)}</h3><div class="small muted">${t("Cambia solo nella plancia, non in Home Assistant.", "Changes only the dashboard, not Home Assistant.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+  return `<div class="sh-head"><div><h3>✏️ ${esc(ar.name)}</h3><div class="small muted">${t("Nome, sensori, ordine e «Nascondi» cambiano solo nella plancia.", "Name, sensors, order and «Hide» change only the dashboard.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <label class="fld1"><span>${t("Nome della stanza", "Room name")}</span><input id="rm1n" type="text" data-chg="rmName" data-id="${a}" enterkeyhint="done" value="${esc(LAYOUT.areaNames?.[a] || "")}" placeholder="${esc(ar.nameHA || ar.name)}"></label>
     <div class="stack" style="margin-top:12px">${voce("temp", "🌡️", t("Sensore di temperatura", "Temperature sensor"))}${voce("hum", "💧", t("Sensore di umidità", "Humidity sensor"))}</div>
     ${(() => { const c = snConf(a), SN = sensoriStanza(a), via = (c.hide || []).filter(id => S[id]);
@@ -155,6 +156,11 @@ function editStanza(a) {
       <button class="btn pri" data-act="rmSave" data-id="${a}">💾 ${t("Salva nome", "Save name")}</button>
       <button class="btn sm" data-act="rmMove" data-id="${a}" data-v="-1">▲ ${t("Prima", "Earlier")}</button><button class="btn sm" data-act="rmMove" data-id="${a}" data-v="1">▼ ${t("Dopo", "Later")}</button>
       <button class="btn ${nascosta ? "" : "bad"}" data-act="rmHide" data-id="${a}">${nascosta ? "👁 " + t("Mostra la stanza", "Show room") : "🙈 " + t("Nascondi la stanza", "Hide room")}</button></div>
+    <p class="small muted" style="margin:8px 0 0">${t("«Nascondi» la toglie solo dalla plancia: in Home Assistant resta.", "«Hide» only removes it from the dashboard: it stays in Home Assistant.")}</p>
+    <div class="fl1">🧹 ${t("Stanza doppia o da togliere", "Duplicate room or one to remove")}</div>
+    ${similiA(a).length ? `<p class="small" style="margin:0 0 8px">✨ ${t("Ha quasi lo stesso nome di", "It has almost the same name as")} ${similiA(a).map(b => "«" + esc(AREAS[b].name) + "»").join(", ")}.</p>` : ""}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="stUnisciDa" data-id="${a}">🔀 ${t("Unisci con…", "Merge with…")}</button><button class="btn bad" data-act="stEliminaDa" data-id="${a}">🗑 ${t("Elimina stanza", "Delete room")}</button></div>
+    <p class="small muted" style="margin:8px 0 0">${t("Queste cambiano anche Home Assistant: «Unisci» sposta dispositivi ed entità nell'altra stanza, «Elimina» cancella l'area. Prima chiedo conferma e faccio una copia di sicurezza delle scelte della plancia.", "These also change Home Assistant: «Merge» moves devices and entities to the other room, «Delete» removes the area. I ask first and make a safety copy of the dashboard's choices.")}</p>
     <p class="small muted" style="margin-top:12px">${t("Per aggiungere o togliere luci, clima e dispositivi di questa stanza usa ✏️ Modifica nelle pagine Luci, Clima e Prese.", "To add or remove lights, climate and devices of this room use ✏️ Edit on the Lights, Climate and Plugs pages.")}</p>`;
 }
 /** cambia i sensori della finestra di una stanza; liste vuote e stanze senza scelte si cancellano */

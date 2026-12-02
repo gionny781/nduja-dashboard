@@ -38,6 +38,7 @@ function motivo(c) {
     case "ripristino": return ["↩️", p.ts ? t(`Prima di ripristinare la copia di ${quando(p.ts)}`, `Before restoring the copy from ${quando(p.ts)}`) : t("Prima di un ripristino", "Before a restore")];
     case "predefiniti": return ["🔄", t("Prima di ricominciare dal benvenuto", "Before restarting from the welcome screen")];
     case "giorno": return ["📅", t("Copia di ogni giorno", "Daily copy")];
+    case "stanze": return ["🏠", t("Prima di unire o eliminare una stanza", "Before merging or deleting a room")];
     default: return ["💾", c.motivo || t("Copia", "Copy")];
   }
 }

@@ -4,7 +4,20 @@
    stanze: servono solo ai consigli («fuori l'aria è peggiore»).
    Scelte in LAYOUT.aria = { soglie:{ tipo:[a,b,c] } (umidità: [ottima da, a, buona da, a, discreta da, a]), avviso:{ on, min }, ricambio: minuti,
    filtro: %, extra:[sensori aggiunti], tolti:[sensori tolti], tipi:{ id: tipo }, dispExtra:[], dispTolti:[],
-   consigliDa: 2 (Discreta) | 3 (solo Scarsa), fuori:{ area: true|false } (stanza di fuori o no, scelta a mano), dispTipi:{ id: purif|deum|umid } }
+   consigliDa: 2 (Discreta) | 3 (solo Scarsa), fuori:{ area: true|false } (stanza di fuori o no, scelta a mano), dispTipi:{ id: purif|deum|umid },
+   fuoriId:{ id: true|false } (un sensore senza stanza: di fuori o no, 0.8.5), home: "sempre" | "avvisi" (la scheda della Home, 0.8.5, #12),
+   muffa:{ off, s:[moderato da, elevato da], f (fattore della parete), avviso:false, sens:{ area: sensore | "calc" | "none" } } (rischio muffa, 0.8.5, #9) }
+
+   🍄 Rischio muffa (0.8.5, #9): per ogni stanza un valore da 0 a 100, giudicato Basso / Moderato / Elevato (soglie 60 e 70, regolabili).
+   1. Se la stanza ha un sensore che lo dà già (nome con muffa, mold, mould, schimmel; integrazione mold_indicator; Airthings, che va da 0 a 10)
+      uso quello. Un sensore senza stanza in Home Assistant va nella stanza che ha nel nome («Muffa bagno» → Bagno).
+   2. Altrimenti lo calcolo io da temperatura e umidità della stanza e dalla temperatura di fuori: è l'umidità relativa che l'aria
+      della stanza avrebbe vicino alla parete più fredda. La parete sta tra la temperatura di dentro e quella di fuori:
+      Tparete = Tfuori + f × (Tdentro − Tfuori), con f = 0,75 di partenza (0,7 è il minimo richiesto alle pareti per evitare la muffa,
+      le case vecchie stanno sotto, quelle ben isolate verso 0,85). Il vapore dell'aria è lo stesso, quindi
+      indice = U × ps(Tdentro) / ps(Tparete), con la pressione del vapore saturo ps(T) = 6,112 × e^(17,62·T / (243,12 + T)) (formula di Magnus).
+      Senza temperatura di fuori uso 15 °C di differenza tra dentro e fuori; d'estate (fuori più caldo) la parete non è più fredda.
+      Sopra circa 70–80% vicino a una parete le muffe crescono: per questo le soglie partono da 60 e 70.
 
    Come giudico l'aria (valori predefiniti, scritti per 'Nduja partendo da riferimenti pubblici; gli amministratori li cambiano in ⚙️):
    tipo        unità    Ottima fino a   Buona fino a   Discreta fino a   oltre = Scarsa     riferimento
@@ -20,7 +33,8 @@
    Umidità     %          40–60           35–65           30–70        fuori da 30–70     muffe e acari sopra, aria secca sotto
    Il giudizio della stanza è quello della misura peggiore. */
 import { VERS, S, AREAS, FLOORS, REG, DEVICES, ACT, CHG, LAYOUT, UI, VISTE, HOME_EXTRA, PAGES, t, LOC, esc, nm, nmHA, ok, attr, unit, fnum, ents, allEnts, areaOf, areasSorted,
-  deviceClass, card, page, svc, toast, openSheet, closeSheet, render, isAdmin, ws, cached, sGet, sSet, utenteCfg, openings, isOn, durata, shortName, myHA, idsDispositivo } from "../core.js";
+  deviceClass, card, page, svc, toast, openSheet, closeSheet, render, isAdmin, ws, cached, sGet, sSet, utenteCfg, openings, isOn, durata, shortName, myHA, idsDispositivo,
+  memoGen, memoVer, stanzaDalNome, roomTemp, roomTempSrc, roomHum, weatherEnt, tempFuori, val } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { grafico, periodi, FASCE } from "../grafici.js";
 
@@ -125,11 +139,27 @@ const PIATT_FUORI = /^(waqi|airvisual|openaq|airly|luftdaten|sensor_community|go
 const stanzaFuoriAuto = a => !!a && FUORI.test((AREAS[a]?.nameHA || "") + " " + (AREAS[a]?.name || "") + " " + a);
 /** stanza di fuori: la scelta dell'amministratore (⚙️), altrimenti dal nome (giardino, terrazzo…) */
 const stanzaFuori = a => { const v = C().fuori?.[a]; return typeof v === "boolean" ? v : stanzaFuoriAuto(a); };
-/** è un sensore di fuori? (area esterna, oppure senza stanza scelta a mano e con un nome o un servizio di fuori) */
+/* stazioni meteo (0.8.5, #12): un dispositivo con vento o pioggia è una stazione; i suoi sensori senza stanza sono di fuori,
+   tranne quelli «interni» (molte stazioni, come le Ecowitt, hanno anche temperatura e umidità di casa sullo stesso dispositivo) */
+const STAZIONE = memoGen(() => { const out = new Set();
+  for (const id of allEnts("sensor")) { const dc = deviceClass(id), dev = REG[id]?.device;
+    if (dev && (["wind_speed", "precipitation", "precipitation_intensity", "wind_direction"].includes(dc) || /(^| )(wind|vento|rain|pioggia|raffica|gust)( |$)/.test(testo(id)))) out.add(dev); }
+  for (const d in DEVICES) if (/weather ?station|stazione ?meteo|wetterstation|\bws ?\d{3,4}\b|\bgw ?\d{4}/i.test((DEVICES[d].model || "") + " " + (DEVICES[d].name || ""))) out.add(d);
+  return out; });
+const INTERNO = /indoor|inside|intern|in casa|innen|interieur/;
+const daStazione = id => { const dev = REG[id]?.device; return !!dev && STAZIONE().has(dev) && !INTERNO.test(testo(id)); };
+/** di fuori o no scelto a mano per un sensore (✏️ del sensore): true, false o null (decido io) */
+const fuoriScelto = id => { const v = C().fuoriId?.[id]; return typeof v === "boolean" ? v : null; };
+/** è un sensore di fuori? (scelta a mano; area esterna; senza stanza: nome o servizio di fuori, stanza nel nome, stazione meteo) */
 function diFuori(id) {
+  const m = fuoriScelto(id); if (m != null) return m;
   const a = areaOf(id); if (a) return stanzaFuori(a) || (!LAYOUT.rooms?.[id] && PIATT_FUORI.test(REG[id]?.platform || ""));
-  return FUORI.test(nmHA(id) + " " + id) || PIATT_FUORI.test(REG[id]?.platform || "");
+  if (FUORI.test(nmHA(id) + " " + id) || PIATT_FUORI.test(REG[id]?.platform || "")) return true;
+  const n = stanzaDalNome(id); if (n) return stanzaFuori(n);
+  return daStazione(id);
 }
+/** la stanza di un sensore: quella di Home Assistant (o scelta nella plancia), altrimenti quella che ha nel nome; "_" se nessuna */
+const stanzaSens = id => { const a = areaOf(id); if (a && AREAS[a]) return a; const n = stanzaDalNome(id); return n && AREAS[n] ? n : "_"; };
 /* l'umidità di una stanza: una sola, quella scelta per la stanza (Home → ✏️) oppure la più adatta */
 function umiditaStanza(a, L) {
   if (!L.length) return [];
@@ -148,7 +178,7 @@ export function sensori() {
   const out = [], umid = {};
   for (const id of new Set([...trovati, ...extra])) {
     const tp = tipoDi(id); if (!tp) continue;
-    const fu = diFuori(id), a = areaOf(id) && AREAS[areaOf(id)] ? areaOf(id) : "_";
+    const fu = diFuori(id), a = stanzaSens(id);
     if (tp === "hum" && !fu && !extra.includes(id)) { (umid[a] = umid[a] || []).push(id); continue; }
     if (tp === "hum" && fu) continue;   // l'umidità di fuori è della pagina Meteo
     out.push({ id, k: tp, a, fuori: fu });
@@ -202,12 +232,13 @@ const nomeModo = m => NOMI_MODI()[String(m).toLowerCase().replace(/[\s-]+/g, "_"
 /* ================= stanze ================= */
 const nomeStanza = a => a === "_" ? t("Senza stanza", "No room") : AREAS[a]?.name || a;
 /** misure di ogni stanza (non di fuori): { a: [{ id, k, v, lv }] } in ordine di importanza */
-function perStanza() {
+/* calcolato una volta per versione degli stati (VERS.ver): Home, Avvisi, riassunto e pagina lo chiedono più volte per ogni ridisegno */
+const perStanza = memoVer(() => {
   const g = {};
   for (const s of sensori()) { if (s.fuori) continue; const v = valore(s.id, s.k); (g[s.a] = g[s.a] || []).push({ ...s, v, lv: livello(s.k, v) }); }
   for (const a in g) g[a].sort((x, y) => (y.lv ?? -1) - (x.lv ?? -1) || ORDINE.indexOf(x.k) - ORDINE.indexOf(y.k));
   return g;
-}
+});
 const stanzeOrdinate = g => { const o = areasSorted(true); return Object.keys(g).sort((a, b) => (o.indexOf(a) < 0 ? 999 : o.indexOf(a)) - (o.indexOf(b) < 0 ? 999 : o.indexOf(b))); };
 /** giudizio di una stanza: { lv, peggio (la misura peggiore) } */
 function giudizio(M) { const V = (M || []).filter(m => m.lv != null); return V.length ? { lv: Math.max(...V.map(m => m.lv)), peggio: V[0] } : { lv: null, peggio: null }; }
@@ -219,6 +250,147 @@ function fuori(k) {
 const fmt = (v, id) => { const x = parseFloat(v); if (isNaN(x)) return "—"; const a = Math.abs(x); return fnum(x, a < 1 && a > 0 ? (a < .1 ? 3 : 2) : a < 10 && x % 1 ? 1 : 0); };
 const valTxt = id => !ok(id) ? "—" : fmt(S[id].state, id) + (unit(id) === "%" ? "%" : unit(id) ? " " + unit(id) : "");
 const etichetta = m => m.k === "hum" ? t("Umidità", "Humidity") : nomeTipo(m.k);
+
+/* ================= 🍄 rischio muffa (0.8.5, #9) ================= */
+const CM = () => C().muffa || {};
+const muffaOn = () => CM().off !== true;
+const MUFFA_DEF = [60, 70], PARETE_DEF = .75;
+/** soglie: [moderato da, elevato da] */
+export const soglieMuffa = () => { const v = CM().s; return Array.isArray(v) && v.length === 2 && v.every(x => typeof x === "number" && x > 0 && x <= 100) && v[0] < v[1] ? v : MUFFA_DEF; };
+const fParete = () => { const v = +CM().f; return v >= .4 && v <= .95 ? v : PARETE_DEF; };
+const muffaAvviso = () => CM().avviso !== false;
+/** 0 basso, 1 moderato, 2 elevato */
+const livMuffa = v => v == null ? null : v >= soglieMuffa()[1] ? 2 : v >= soglieMuffa()[0] ? 1 : 0;
+const LIV_M = () => [[t("Basso", "Low"), "l0"], [t("Moderato", "Moderate"), "l2"], [t("Elevato", "High"), "l3"]];
+const MUFFA_RE = /(^| )(muffa|muffe|mold|mould|schimmel|moisissure|moho)/;
+/** è un sensore del rischio muffa? */
+const eMuffa = id => id.startsWith("sensor.") && (REG[id]?.platform === "mold_indicator" || MUFFA_RE.test(testo(id))) && !["timestamp", "enum", "date"].includes(deviceClass(id));
+/** il valore 0–100 di un sensore della muffa (Airthings va da 0 a 10) */
+function valMuffa(id) {
+  if (!ok(id)) return null; const v = parseFloat(S[id].state); if (isNaN(v)) return null;
+  return clamp(/^airthings/.test(REG[id]?.platform || "") && unit(id) !== "%" ? v * 10 : v, 0, 100);
+}
+/** sensori della muffa per stanza (con la stanza nel nome se in Home Assistant non ce l'hanno): { area: [id] } */
+const sensMuffa = memoGen(() => { const g = {};
+  for (const id of allEnts("sensor", eMuffa)) { const a = stanzaSens(id); if (a === "_" || stanzaFuori(a)) continue; (g[a] = g[a] || []).push(id); }
+  return g; });
+/** pressione del vapore saturo (hPa), formula di Magnus */
+const ps = T => 6.112 * Math.exp(17.62 * T / (243.12 + T));
+const inC = (v, u) => v == null ? null : /F/i.test(u || "") ? (v - 32) * 5 / 9 : v;
+/** temperatura di fuori in °C: la stazione di casa o il meteo */
+function tFuoriC() { const w = weatherEnt(); if (!w) return null; const v = tempFuori(w); return v == null || isNaN(+v) ? null : inC(+v, attr(w, "temperature_unit")); }
+/** da dove viene la temperatura della stanza: quella della Home, altrimenti un termometro senza stanza con la stanza nel nome («T&H Taverna Temperatura») */
+const tempNome = memoGen(() => { const g = {};
+  for (const id of allEnts("sensor", x => deviceClass(x) === "temperature" && !areaOf(x))) { const a = stanzaDalNome(id); if (a && !g[a] && !/estern|outdoor|fuori|dew|rugiada|percepita|feels/i.test(testo(id))) g[a] = id; }
+  return g; });
+const tSrc = a => roomTempSrc(a) || (tempNome()[a] && ok(tempNome()[a]) ? [tempNome()[a], null] : null);
+const tVal = a => { const s = tSrc(a); if (!s) return null; const v = s[1] ? attr(s[0], s[1]) : val(s[0]); return v == null || isNaN(+v) ? null : +v; };
+/** temperatura della stanza in °C */
+function tStanzaC(a) { const T = tVal(a); if (T == null) return null; const src = tSrc(a); return inC(T, src[1] ? attr(src[0], "temperature_unit") : unit(src[0])); }
+/** il calcolo della plancia: { v, T, U, Tf, Tp, rug } oppure null */
+export function calcolaMuffa(T, U, Tf) {
+  if (T == null || U == null || isNaN(T) || isNaN(U) || U <= 0) return null;
+  const fu = Tf == null ? T - 15 : Tf, Tp = fu >= T ? T : fu + fParete() * (T - fu);
+  const e = U / 100 * ps(T), rug = 243.12 * Math.log(e / 6.112) / (17.62 - Math.log(e / 6.112));
+  return { v: clamp(Math.round(100 * e / ps(Tp)), 0, 100), T, U, Tf, Tp, rug, stima: Tf == null };
+}
+/** umidità della stanza (quella della pagina, altrimenti quella della Home) */
+const umidStanza = (a, g) => { const h = (g?.[a] || []).find(m => m.k === "hum"); return h?.v ?? roomHum(a); };
+/** rischio muffa di ogni stanza: [{ a, v, lv, fonte: sensore | "calc", calc }] nell'ordine delle stanze */
+export const muffaStanze = memoVer(() => {
+  if (!muffaOn()) return [];
+  const g = perStanza(), SM = sensMuffa(), scelta = CM().sens || {}, Tf = tFuoriC(), out = [];
+  const A = [...new Set([...Object.keys(g), ...Object.keys(SM), ...Object.keys(scelta)])].filter(a => a !== "_" && AREAS[a] && !stanzaFuori(a));
+  for (const a of stanzeOrdinate(Object.fromEntries(A.map(x => [x, 1])))) {
+    const sc = scelta[a]; if (sc === "none") continue;
+    const sid = sc && sc !== "calc" && S[sc] ? sc : sc === "calc" ? null : (SM[a] || []).find(x => valMuffa(x) != null) || (SM[a] || [])[0];
+    if (sid) { const v = valMuffa(sid); out.push({ a, v, lv: livMuffa(v), fonte: sid }); continue; }
+    const c = calcolaMuffa(tStanzaC(a), umidStanza(a, g), Tf);
+    if (c) out.push({ a, v: c.v, lv: livMuffa(c.v), fonte: "calc", calc: c });
+  }
+  return out;
+});
+const muffaDi = a => muffaStanze().find(x => x.a === a) || null;
+const elencoM = L => L.map(x => `${nomeStanza(x.a)} (${Math.round(x.v)}%)`).join(", ");
+/** frase della casa: { lv, testo } */
+function muffaFrase() {
+  const M = muffaStanze().filter(x => x.lv != null); if (!M.length) return null;
+  const el = M.filter(x => x.lv === 2).sort((x, y) => y.v - x.v), mo = M.filter(x => x.lv === 1).sort((x, y) => y.v - x.v);
+  if (el.length) return { lv: 2, testo: t("Rischio elevato: ", "High risk: ") + elencoM(el), poi: mo.length ? t("Moderato: ", "Moderate: ") + elencoM(mo) : "" };
+  if (mo.length) return { lv: 1, testo: t("Rischio moderato: ", "Moderate risk: ") + elencoM(mo), poi: "" };
+  return { lv: 0, testo: t("Nessun rischio in casa", "No risk at home"), poi: "" };
+}
+/* disegno della plancia: un angolo di parete con le goccioline (più goccioline e macchie quando il rischio sale) */
+function disegnoMuffa(lv) {
+  const gocce = [[30, 34], [52, 22], [70, 40], [42, 52], [86, 26], [62, 58]].slice(0, lv === 2 ? 6 : lv === 1 ? 4 : 2);
+  const macchie = lv === 2 ? `<g class="mc"><circle cx="18" cy="70" r="7"/><circle cx="27" cy="74" r="4.5"/><circle cx="12" cy="62" r="3.5"/></g>` : lv === 1 ? `<g class="mc"><circle cx="16" cy="72" r="4"/></g>` : "";
+  return `<svg class="mf1d" viewBox="0 0 100 84" aria-hidden="true"><path class="pr" d="M8 4h84v76H8z"/><path class="an" d="M8 4 22 16v64"/>${macchie}
+    ${gocce.map(([x, y], i) => `<path class="gc" style="animation-delay:${(-i * .9).toFixed(1)}s" d="M${x} ${y - 6}c-3 4.2-4.4 6.2-4.4 8a4.4 4.4 0 0 0 8.8 0c0-1.8-1.4-3.8-4.4-8z"/>`).join("")}</svg>`;
+}
+/** da dove viene il rischio muffa di ogni stanza, per il riassunto fatto dall'automazione (riassunto.js, modelli di Home Assistant) */
+export function muffaFonti() {
+  const g = perStanza(), w = weatherEnt();
+  const L = muffaStanze().map(x => {
+    if (x.fonte !== "calc") return { a: x.a, sens: x.fonte, x10: /^airthings/.test(REG[x.fonte]?.platform || "") && unit(x.fonte) !== "%" };
+    const tp = tSrc(x.a), h = (g[x.a] || []).find(m => m.k === "hum")?.id || null;
+    const F = tp ? /F/i.test(tp[1] ? attr(tp[0], "temperature_unit") || "" : unit(tp[0])) : false;
+    return tp && h && !F ? { a: x.a, temp: tp, hum: h } : null;
+  }).filter(Boolean);
+  return { s: soglieMuffa(), f: fParete(), fuori: w && !/F/i.test(attr(w, "temperature_unit") || "") ? w : null, L };
+}
+/** riquadro in cima alla pagina Aria */
+function schedaMuffa() {
+  const F = muffaFrase(); if (!F) return "";
+  const k = LIV_M()[F.lv][1], ic = F.lv === 2 ? "⚠️ " : F.lv === 0 ? "✓ " : "";
+  return `<section class="card span3 mf1 ${k}"><div class="ch"><h2>🍄 ${t("Rischio muffa negli ambienti", "Mould risk in the rooms")}</h2><div class="row" style="gap:6px">
+      <button class="btn sm" data-act="arMfInfo" aria-label="${t("Come calcolo il rischio muffa", "How I work out mould risk")}">ℹ️</button>${isAdmin() ? `<button class="btn sm" data-act="arCfg" data-v="muffa" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}</div></div>
+    <div class="mf1b">${disegnoMuffa(F.lv)}<div class="mf1t"><b>${ic}${esc(F.testo)}</b>${F.poi ? `<span>${esc(F.poi)}</span>` : ""}</div></div>
+    <div class="mf1s">${muffaStanze().filter(x => x.lv != null).map(x => `<button class="mf1p ${LIV_M()[x.lv][1]}" data-act="arMf" data-id="${esc(x.a)}"><i></i>${esc(nomeStanza(x.a))} <b>${Math.round(x.v)}%</b></button>`).join("")}</div></section>`;
+}
+/** pastiglia del rischio muffa nella scheda di una stanza */
+const chipMuffa = x => `<button class="ar1m ${LIV_M()[x.lv ?? 0][1]}" data-act="arMf" data-id="${esc(x.a)}" title="${t("Rischio muffa", "Mould risk")}"><i></i><span>🍄 ${t("Muffa", "Mould")}</span><b>${x.v == null ? "—" : Math.round(x.v) + "%"}</b><small>${x.lv == null ? "" : esc(LIV_M()[x.lv][0].toLowerCase())}</small></button>`;
+/** pastiglia della temperatura della stanza (senza giudizio) */
+const chipTemp = a => { const T = tVal(a), src = tSrc(a); return T == null ? "" : `<button class="ar1m lx" ${src ? `data-act="more" data-id="${esc(src[0])}"` : ""}><span>🌡️ ${t("Temperatura", "Temperature")}</span><b>${fnum(T)}°</b></button>`; };
+/** consiglio per il rischio elevato (se per quella stanza non c'è già un consiglio sull'umidità) */
+function consigliMuffa(Cs) {
+  return muffaStanze().filter(x => x.lv === 2 && !Cs.some(c => c.a === x.a && c.k === "hum")).map(x => {
+    const R = esc(nomeStanza(x.a)), D = dispStanza(x.a, "deum").filter(id => !acceso(id)), m = ricambio();
+    const tx = t(`In ${R} il rischio muffa è elevato (<b>${Math.round(x.v)}%</b>): arieggia ${m} minuti${D.length ? " o accendi il deumidificatore" : ""}, e non stendere i panni in quella stanza.`,
+      `In ${R} the mould risk is high (<b>${Math.round(x.v)}%</b>): air the room for ${m} minutes${D.length ? " or turn on the dehumidifier" : ""}, and don't dry laundry in that room.`);
+    return { a: x.a, lv: 3, k: "muffa", testo: tx, az: D.length ? { act: "arFai", id: D[0], v: "on", n: "▶ " + t("Deumidificatore", "Dehumidifier") } : null };
+  });
+}
+/** finestra di una stanza: il valore, da dove viene, il calcolo e (amministratori) la scelta della fonte */
+let MF = null;
+function foglioMuffa() {
+  const a = MF, x = muffaDi(a), sc = CM().sens?.[a] || "", s = soglieMuffa();
+  const fonte = !x ? t("Niente da cui calcolarlo: servono temperatura e umidità della stanza, o un sensore della muffa.", "Nothing to work it out from: it needs the room's temperature and humidity, or a mould sensor.")
+    : x.fonte === "calc" ? t("Calcolato dalla plancia", "Worked out by the dashboard") : t("Dal sensore ", "From the sensor ") + nm(x.fonte);
+  const c = x?.calc, f1 = v => fnum(v, 1);
+  return `<div class="sh-head"><div><h3>🍄 ${esc(nomeStanza(a))}</h3><div class="small muted">${esc(fonte)}</div></div>${x?.lv != null ? `<span class="ar1l ${LIV_M()[x.lv][1]}">${esc(LIV_M()[x.lv][0])}</span>` : ""}<button class="x" data-act="sheetClose">×</button></div>
+    ${x ? `<div class="mf1g ${LIV_M()[x.lv ?? 0][1]}">${disegnoMuffa(x.lv ?? 0)}<div><b>${x.v == null ? "—" : Math.round(x.v) + "%"}</b><span>${t("Moderato da", "Moderate from")} ${s[0]}% · ${t("elevato da", "high from")} ${s[1]}%</span></div></div>` : ""}
+    ${c ? `<div class="stack mf1c">
+      <div class="li"><div class="tx"><b>${t("Dentro", "Indoors")}</b><span>${f1(c.T)} °C · ${t("umidità", "humidity")} ${Math.round(c.U)}% · ${t("punto di rugiada", "dew point")} ${f1(c.rug)} °C</span></div></div>
+      <div class="li"><div class="tx"><b>${t("Fuori", "Outdoors")}</b><span>${c.stima ? t("non so la temperatura di fuori: conto 15 °C meno di dentro", "I don't know the outdoor temperature: I assume 15 °C below indoors") : f1(c.Tf) + " °C"}</span></div></div>
+      <div class="li"><div class="tx"><b>${t("Parete più fredda", "Coldest wall")}</b><span>${t("circa", "about")} ${f1(c.Tp)} °C · ${t("lì l'umidità arriva al", "there the humidity reaches")} ${c.v}%</span></div></div></div>` : ""}
+    ${x && x.fonte !== "calc" ? `<button class="li" data-act="more" data-id="${esc(x.fonte)}" style="margin-top:10px"><span class="ic">📈</span><div class="tx"><b>${esc(nm(x.fonte))}</b><span>${esc(x.fonte)}</span></div><span class="st">›</span></button>` : ""}
+    ${isAdmin() ? `<div class="fl1">${t("Da dove prendo il rischio", "Where the risk comes from")}</div>
+      <div class="stack"><button class="li ${!sc ? "sel1" : ""}" data-act="arMfSrc" data-v=""><span class="ic">✨</span><div class="tx"><b>${t("Automatico", "Automatic")}</b><span>${t("il sensore della muffa della stanza, se c'è; altrimenti lo calcolo", "the room's mould sensor if there is one; otherwise I work it out")}</span></div></button>
+        <button class="li ${sc === "calc" ? "sel1" : ""}" data-act="arMfSrc" data-v="calc"><span class="ic">🧮</span><div class="tx"><b>${t("Calcolato dalla plancia", "Worked out by the dashboard")}</b><span>${t("da temperatura e umidità della stanza", "from the room's temperature and humidity")}</span></div></button>
+        <button class="li ${sc && sc !== "calc" && sc !== "none" ? "sel1" : ""}" data-act="arMfSrc" data-v="pick"><span class="ic">📈</span><div class="tx"><b>${t("Un sensore che scegli tu", "A sensor you choose")}</b><span>${sc && sc !== "calc" && sc !== "none" && S[sc] ? esc(nm(sc)) : t("muffa in % (per esempio «Mold Indicator»)", "mould in % (for example «Mold Indicator»)")}</span></div></button>
+        <button class="li ${sc === "none" ? "sel1" : ""}" data-act="arMfSrc" data-v="none"><span class="ic">🚫</span><div class="tx"><b>${t("Nessuno", "None")}</b><span>${t("non mostrare il rischio muffa per questa stanza", "don't show mould risk for this room")}</span></div></button></div>` : ""}`;
+}
+/** ℹ️ come calcolo il rischio muffa */
+function infoMuffa() {
+  const s = soglieMuffa();
+  return `<div class="sh-head"><div><h3>ℹ️ ${t("Rischio muffa", "Mould risk")}</h3><div class="small muted">${t("Un numero da 0 a 100 per ogni stanza", "A number from 0 to 100 for each room")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <div class="stack mf1i">
+      <p>${t("La muffa cresce dove l'aria è molto umida: di solito vicino alle pareti più fredde (angoli, dietro gli armadi, sotto le finestre), anche quando nella stanza l'umidità sembra giusta.", "Mould grows where the air is very damp: usually near the coldest walls (corners, behind wardrobes, under windows), even when the room's humidity looks fine.")}</p>
+      <p><b>${t("Se hai un sensore della muffa", "If you have a mould sensor")}</b> ${t("(per esempio l'integrazione «Mold Indicator» di Home Assistant, o Airthings) uso il suo valore.", "(for example Home Assistant's «Mold Indicator» integration, or Airthings) I use its value.")}</p>
+      <p><b>${t("Altrimenti lo calcolo io", "Otherwise I work it out")}</b>: ${t("dalla temperatura e dall'umidità della stanza e dalla temperatura di fuori stimo quanto è fredda la parete e che umidità avrebbe l'aria lì. Quello è l'indice: 100 vuol dire che sulla parete si forma la condensa.", "from the room's temperature and humidity and the outdoor temperature I estimate how cold the wall is and what humidity the air would have there. That's the index: 100 means condensation forms on the wall.")}</p>
+      <p>${t(`Sotto ${s[0]} il rischio è basso, da ${s[0]} a ${s[1]} moderato, da ${s[1]} in su elevato.`, `Below ${s[0]} the risk is low, from ${s[0]} to ${s[1]} moderate, from ${s[1]} up high.`)} ${t("Cosa aiuta: arieggiare pochi minuti più volte al giorno, non asciugare i panni in casa, non lasciare la casa troppo fredda.", "What helps: airing for a few minutes several times a day, not drying laundry indoors, not letting the house get too cold.")}</p>
+      <p class="small muted">${t("È una stima per accorgersi in tempo, non una misura della muffa.", "It's an estimate to notice in time, not a mould measurement.")}${isAdmin() ? " " + t("Soglie e parete si cambiano in ⚙️.", "Thresholds and wall are changed in ⚙️.") : ""}</p></div>`;
+}
 
 /* ================= disegni della plancia: l'aria della stanza con le particelle (SVG + CSS, più fitte quando l'aria è peggiore) ================= */
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -306,6 +478,7 @@ function consigli(g = perStanza()) {
       if (tx) out.push({ a, lv: x.lv, k: x.k, testo: tx, az });
     }
   }
+  if (muffaOn()) try { out.push(...consigliMuffa(out)); } catch (e) { console.error(e); }   // 🍄 rischio elevato (0.8.5)
   return out.sort((x, y) => y.lv - x.lv);
 }
 const rigaConsiglio = c => `<div class="ar1c l${c.lv}"><i></i><p>${c.testo}</p>${c.az ? `<button class="btn sm" data-act="${c.az.act}" data-id="${c.az.id}" data-v="${c.az.v}">${c.az.n}</button>` : ""}</div>`;
@@ -336,9 +509,13 @@ function scarseDaTempo(g = perStanza()) {
 const pagAttiva = () => !!PAGES.aria?.show() && LAYOUT.pages?.aria !== false && utenteCfg().pages?.aria !== false;
 /* avvisi della Home (avvisi.js) */
 VISTE.ariaAvvisi = () => {
-  if (!avvisoOn()) return [];
-  return scarseDaTempo().map(({ a, m, da }) => ({ k: "ar:" + a + ":" + Math.round(da / MIN), ic: "🍃", b: t("Aria scarsa in ", "Poor air in ") + esc(a === "_" ? shortName(m.id) : nomeStanza(a)),
-      s: `${esc(etichetta(m))} ${esc(valTxt(m.id))} · ${t("da", "for")} ${durata((Date.now() - da) / 1000)}`, ...(pagAttiva() ? { go: "aria" } : { id: m.id }), cls: "alert" }));
+  /* 🍄 rischio muffa elevato (0.8.5): un avviso per stanza, che si può togliere fino al giorno dopo */
+  const giorno = new Date().toDateString(), M = muffaOn() && muffaAvviso() ? muffaStanze().filter(x => x.lv === 2).map(x => ({ k: "ar:mf:" + x.a + ":" + giorno, ic: "🍄",
+    b: t("Rischio muffa elevato in ", "High mould risk in ") + esc(nomeStanza(x.a)) + t(": arieggia", ": air the room"), s: `${Math.round(x.v)}% · ${t("elevato da", "high from")} ${soglieMuffa()[1]}%`,
+    ...(pagAttiva() ? { go: "aria" } : x.fonte !== "calc" ? { id: x.fonte } : {}), cls: "alert" })) : [];
+  if (!avvisoOn()) return M;
+  return [...M, ...scarseDaTempo().map(({ a, m, da }) => ({ k: "ar:" + a + ":" + Math.round(da / MIN), ic: "🍃", b: t("Aria scarsa in ", "Poor air in ") + esc(a === "_" ? shortName(m.id) : nomeStanza(a)),
+      s: `${esc(etichetta(m))} ${esc(valTxt(m.id))} · ${t("da", "for")} ${durata((Date.now() - da) / 1000)}`, ...(pagAttiva() ? { go: "aria" } : { id: m.id }), cls: "alert" }))];
 };
 
 /* ================= pagina ================= */
@@ -351,11 +528,11 @@ function fonte(id) {
 }
 const chip = (m, doppio) => `<button class="ar1m l${m.lv ?? "x"}" data-act="more" data-id="${m.id}" title="${esc(nm(m.id))}"><i></i><span>${esc(etichetta(m))}${doppio ? ` <small>${esc(fonte(m.id))}</small>` : ""}</span><b>${esc(valTxt(m.id))}</b></button>`;
 function tesseraStanza(a, M, Cs) {
-  const { lv, peggio } = giudizio(M), adm = isAdmin() && UI.edit, c = Cs.find(x => x.a === a), D = dispositivi().filter(id => (areaOf(id) || "_") === a);
-  const sotto = peggio ? `${esc(etichetta(peggio))} ${esc(valTxt(peggio.id))}` : t("sensori non raggiungibili", "sensors unavailable"), doppio = m => M.filter(x => x.k === m.k).length > 1;
+  const { lv, peggio } = giudizio(M), adm = isAdmin() && UI.edit, c = Cs.find(x => x.a === a), D = dispositivi().filter(id => (areaOf(id) || "_") === a), mf = a !== "_" ? muffaDi(a) : null;
+  const sotto = peggio ? `${esc(etichetta(peggio))} ${esc(valTxt(peggio.id))}` : !M.length && mf ? `🍄 ${t("Muffa", "Mould")} ${mf.v == null ? "—" : Math.round(mf.v) + "%"}` : t("sensori non raggiungibili", "sensors unavailable"), doppio = m => M.filter(x => x.k === m.k).length > 1;
   return card(esc(nomeStanza(a)), `<button class="ar1st" data-act="arSt" data-id="${esc(a)}" aria-label="${t("Dettagli", "Details")} · ${esc(nomeStanza(a))}">${scenaAria(lv, a)}
       <span class="ar1sv"><b>${lv == null ? "—" : esc(LIV()[lv][0])}</b><small>${sotto}</small></span><span class="ar1go">${t("Dettagli", "Details")} ›</span></button>
-    <div class="ar1ms">${M.map(m => adm ? `<span class="ar1me">${chip(m, doppio(m))}<button data-act="arSEd" data-id="${m.id}" aria-label="${t("Modifica", "Edit")} · ${esc(nm(m.id))}">✏️</button><button class="x" data-act="arSTogli" data-id="${m.id}" aria-label="${t("Togli", "Remove")} · ${esc(nm(m.id))}">✕</button></span>` : chip(m, doppio(m))).join("")}</div>
+    <div class="ar1ms">${mf ? chipMuffa(mf) : ""}${a !== "_" ? chipTemp(a) : ""}${M.map(m => adm ? `<span class="ar1me">${chip(m, doppio(m))}<button data-act="arSEd" data-id="${m.id}" aria-label="${t("Modifica", "Edit")} · ${esc(nm(m.id))}">✏️</button><button class="x" data-act="arSTogli" data-id="${m.id}" aria-label="${t("Togli", "Remove")} · ${esc(nm(m.id))}">✕</button></span>` : chip(m, doppio(m))).join("")}</div>
     ${c ? rigaConsiglio(c) : ""}
     ${D.length ? `<div class="ar1dm">${D.map(id => `<button class="ar1dx ${acceso(id) ? "on" : ""} ${ok(id) ? "" : "dis"}" data-act="arTog" data-id="${id}" aria-pressed="${acceso(id)}">${disegnoDisp(id)}<span>${esc(shortName(id))}</span><em>${ok(id) ? (acceso(id) ? t("acceso", "on") : t("spento", "off")) : t("non raggiungibile", "unavailable")}</em></button>`).join("")}</div>` : ""}`,
     { cls: "ar1r l" + (lv ?? "x") });
@@ -406,13 +583,16 @@ function schedaModifica() {
   if (!UI.edit || !isAdmin()) return "";
   const c = C(), tolti = (c.tolti || []).filter(id => S[id]), dt = (c.dispTolti || []).filter(id => S[id]);
   return card("✏️ " + t("Sensori dell'aria", "Air sensors"), `<div class="stack"><button class="add1" data-act="arSAdd"><span>＋</span>${t("Aggiungi un sensore", "Add a sensor")}</button>
+    <button class="add1" data-act="arStAdd"><span>＋</span>${t("Aggiungi una stanza che non vedo", "Add a room I don't see")}</button>
     ${[...tolti, ...dt].map(id => `<div class="li"><div class="tx"><b>${esc(nm(id))}</b><span>${t("tolto da questa pagina", "removed from this page")}</span></div><button class="btn sm" data-act="arRimetti" data-id="${id}">↺ ${t("Rimetti", "Restore")}</button></div>`).join("")}</div>
-    <p class="small muted ar1nt">${t("Tocca ✏️ su una misura per cambiarne stanza o tipo. L'umidità di una stanza è una sola: la stessa scelta in Home (✏️ sulla stanza); con ＋ ne aggiungi altre. I sensori di giardini, terrazzi e servizi online servono solo ai consigli.", "Tap ✏️ on a reading to change its room or type. Each room has one humidity reading: the one chosen on Home (✏️ on the room); add more with ＋. Sensors in gardens, terraces and online services are used only for tips.")}</p>`, { cls: "span3" });
+    <p class="small muted ar1nt">${t("Tocca ✏️ su una misura per cambiarne stanza o tipo. L'umidità di una stanza è una sola: la stessa scelta in Home (✏️ sulla stanza); con ＋ ne aggiungi altre. I sensori di giardini, terrazzi e servizi online servono solo ai consigli.", "Tap ✏️ on a reading to change its room or type. Each room has one humidity reading: the one chosen on Home (✏️ on the room); add more with ＋. Sensors in gardens, terraces and online services are used only for tips.")} ${t("Un sensore senza stanza in Home Assistant va nella stanza che ha nel nome («T&H Taverna» → Taverna); quelli delle stazioni meteo vanno «Fuori».", "A sensor with no room in Home Assistant goes to the room in its name («T&H Basement» → Basement); weather station ones go «Outside».")}</p>`, { cls: "span3" });
 }
 function pagina() {
   const g = perStanza(), A = stanzeOrdinate(g), Cs = consigli(g);
-  if (!A.length && !dispositivi().length) return `<div class="g g3">${card("🍃 " + t("Qualità dell'aria", "Air quality"), `<div class="empty">${t("Nessun sensore dell'aria in casa: premi ✏️ Modifica e ＋ per aggiungerne.", "No air sensors at home: press ✏️ Edit and ＋ to add some.")}</div>`, { cls: "span3" })}${schedaModifica()}</div>`;
-  return `<div class="g g3 ar1p">${A.length ? hero(g, Cs) : ""}${A.map(a => tesseraStanza(a, g[a], Cs)).join("")}${schedaDisp()}${schedaModifica()}</div>`;
+  /* stanze con il solo rischio muffa (un sensore «muffa» e nient'altro): anche loro hanno la loro scheda */
+  const soloM = muffaStanze().map(x => x.a).filter(a => !g[a]), tutte = stanzeOrdinate(Object.fromEntries([...A, ...soloM].map(a => [a, 1])));
+  if (!A.length && !soloM.length && !dispositivi().length) return `<div class="g g3">${card("🍃 " + t("Qualità dell'aria", "Air quality"), `<div class="empty">${t("Nessun sensore dell'aria in casa: premi ✏️ Modifica e ＋ per aggiungerne.", "No air sensors at home: press ✏️ Edit and ＋ to add some.")}</div>`, { cls: "span3" })}${schedaModifica()}</div>`;
+  return `<div class="g g3 ar1p">${schedaMuffa()}${A.length ? hero(g, Cs) : ""}${tutte.map(a => tesseraStanza(a, g[a] || [], Cs)).join("")}${schedaDisp()}${schedaModifica()}</div>`;
 }
 
 /* ---------- pannello di una stanza: valori, scala, grafici, dispositivi ---------- */
@@ -432,11 +612,12 @@ const soglieTxt = k => { const s = soglie(k), u = TIPI()[k].u, L = LIV(), f = v 
   return k === "hum" ? `${L[0][0]} ${f(s[0])}–${f(s[1])}% · ${L[1][0]} ${f(s[2])}–${f(s[3])}% · ${L[2][0]} ${f(s[4])}–${f(s[5])}%`
     : `${L[0][0]} ≤ ${f(s[0])} · ${L[1][0]} ≤ ${f(s[1])} · ${L[2][0]} ≤ ${f(s[2])}${u ? " " + u : ""}`; };
 function pannello() {
-  const a = PAN, g = perStanza(), M = g[a]; if (!M) return `<div class="sh-head"><div><h3>🍃</h3></div><button class="x" data-act="sheetClose">×</button></div>`;
+  const a = PAN, g = perStanza(), M = g[a] || (muffaDi(a) ? [] : null); if (!M) return `<div class="sh-head"><div><h3>🍃</h3></div><button class="x" data-act="sheetClose">×</button></div>`;
   const { lv } = giudizio(M), Cs = consigli(g).filter(c => c.a === a), D = dispositivi().filter(id => (areaOf(id) || "_") === a), p = periodo();
   return `<div class="sh-head"><div><h3>🍃 ${esc(nomeStanza(a))}</h3><div class="small muted">${lv == null ? "" : t("Aria ", "Air: ") + esc(LIV()[lv][0].toLowerCase())}${a !== "_" && AREAS[a]?.floor && FLOORS[AREAS[a].floor] ? " · " + esc(FLOORS[AREAS[a].floor].name) : ""}</div></div>${pill(lv)}<button class="x" data-act="sheetClose">×</button></div>
     <div class="ar1pn">${scenaAria(lv, a, "pan")}</div>
     ${Cs.length ? `<div class="stack" style="margin-top:12px">${Cs.map(rigaConsiglio).join("")}</div>` : ""}
+    ${muffaDi(a) ? `<div class="stack" style="margin-top:12px">${(() => { const x = muffaDi(a); return `<button class="li mf1r ${LIV_M()[x.lv ?? 0][1]}" data-act="arMf" data-id="${esc(a)}"><span class="ic">🍄</span><div class="tx"><b>${t("Rischio muffa", "Mould risk")} ${x.v == null ? "—" : Math.round(x.v) + "%"}${x.lv != null ? " · " + esc(LIV_M()[x.lv][0].toLowerCase()) : ""}</b><span>${x.fonte === "calc" ? t("calcolato da temperatura e umidità", "worked out from temperature and humidity") : esc(nm(x.fonte))}</span></div><span class="st">›</span></button>`; })()}</div>` : ""}
     <div class="fl1">${t("Valori", "Readings")}</div>
     <div class="stack">${M.map(m => `<div class="ar1v l${m.lv ?? "x"}"><div class="hd"><b>${esc(etichetta(m))}</b><span>${esc(valTxt(m.id))}</span>${pill(m.lv)}</div>${scala(m)}
       <small>${esc(soglieTxt(m.k))} · ${esc(nm(m.id))}</small></div>`).join("")}</div>
@@ -474,6 +655,9 @@ function impostazioni() {
     return `<div class="ar1sz"><div class="hd"><b>${esc(T[k].ic)} ${esc(T[k].n)}</b>${mio ? `<button class="btn sm" data-act="arSgReset" data-k="${k}">↺ ${t("Predefinite", "Defaults")}</button>` : ""}</div><div class="ar1sr">${corpo}</div>
       <small>${k === "hum" ? t("Fuori dall'ultima fascia: Scarsa.", "Outside the last range: Poor.") : t("Oltre l'ultima: Scarsa.", "Above the last one: Poor.")}</small></div>`; };
   return `<div class="sh-head"><div><h3>⚙️ ${t("Qualità dell'aria", "Air quality")}</h3><div class="small muted">${t("Valgono per tutta la casa. Si salvano appena esci da un campo.", "They apply to the whole home. Saved when you leave a field.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <div class="fl1">🏠 ${t("Scheda «Aria» nella Home", "«Air» card on Home")}</div>
+    <div class="seg" style="align-self:flex-start">${[["sempre", t("Sempre", "Always")], ["avvisi", t("Solo quando c'è qualcosa da fare", "Only when there's something to do")]].map(([v, n]) => `<button class="${homeModo() === v ? "act" : ""}" data-act="arHome" data-v="${v}" aria-pressed="${homeModo() === v}">${esc(n)}</button>`).join("")}</div>
+    <p class="small muted" style="margin:6px 2px 0">${t("«Qualcosa da fare»: un consiglio, una stanza Discreta o Scarsa, o il rischio muffa moderato o elevato. Puoi anche nasconderla del tutto dalla Home in ✏️ Modifica.", "«Something to do»: a tip, a Fair or Poor room, or moderate or high mould risk. You can also hide it from Home altogether in ✏️ Edit.")}</p>
     <div class="fl1">🔔 ${t("Avviso in Home", "Alert on Home")}</div>
     <div class="li"><div class="tx"><b>${t("Quando una stanza resta «Scarsa»", "When a room stays «Poor»")}</b><span>${t("L'avviso compare negli Avvisi della Home.", "The alert shows in Home Alerts.")}</span></div><button class="sw ${avvisoOn() ? "on" : ""}" data-act="arAvOn" aria-pressed="${avvisoOn()}" aria-label="${t("Avviso in Home", "Alert on Home")}"><i></i></button></div>
     ${avvisoOn() ? `<label class="fld1"><span>${t("Dopo quanti minuti di aria scarsa", "After how many minutes of poor air")}</span><span class="ar1in"><input type="number" min="5" max="720" step="5" value="${minAvviso()}" data-chg="arCfgN" data-f="avviso"><em>min</em></span></label>` : ""}
@@ -489,6 +673,15 @@ function impostazioni() {
     <div class="stack">${stanzeSensori().map(a => { const f = stanzaFuori(a), mio = typeof c.fuori?.[a] === "boolean";
       return `<div class="li"><div class="tx"><b>${esc(nomeStanza(a))}</b><span>${f ? t("di fuori", "outdoor") : t("in casa", "indoor")}${mio ? " · " + t("scelto da te", "your choice") : " · " + t("riconosciuto da solo", "detected")}</span></div>
         ${mio ? `<button class="btn sm" data-act="arFuori" data-id="${esc(a)}" data-v="" aria-label="${t("Riconosci da solo", "Detect automatically")}">✨</button>` : ""}<button class="sw ${f ? "on" : ""}" data-act="arFuori" data-id="${esc(a)}" data-v="${f ? "0" : "1"}" aria-pressed="${f}" aria-label="${t("Di fuori", "Outdoor")} · ${esc(nomeStanza(a))}"><i></i></button></div>`; }).join("")}</div>` : ""}
+    <div class="fl1" id="ar1cfgmf">🍄 ${t("Rischio muffa", "Mould risk")}</div>
+    <div class="li"><div class="tx"><b>${t("Mostra il rischio muffa", "Show mould risk")}</b><span>${t("In cima alla pagina e in ogni stanza. Viene dai sensori della muffa o lo calcolo da temperatura e umidità (ℹ️ sul riquadro).", "At the top of the page and in every room. It comes from mould sensors or I work it out from temperature and humidity (ℹ️ on the box).")}</span></div><button class="sw ${muffaOn() ? "on" : ""}" data-act="arMfOn" aria-pressed="${muffaOn()}" aria-label="${t("Mostra il rischio muffa", "Show mould risk")}"><i></i></button></div>
+    ${muffaOn() ? `<div class="ar1sz"><div class="hd"><b>${t("Soglie", "Thresholds")}</b>${CM().s ? `<button class="btn sm" data-act="arMfReset" data-f="s">↺ ${t("Predefinite", "Defaults")}</button>` : ""}</div><div class="ar1sr">
+        <label><span class="l2"><i></i>${t("Moderato da", "Moderate from")}</span><span class="ar1in"><input type="number" inputmode="numeric" min="1" max="99" step="1" value="${soglieMuffa()[0]}" data-chg="arMfS" data-i="0" aria-label="${t("Moderato da", "Moderate from")}"><em>%</em></span></label>
+        <label><span class="l3"><i></i>${t("Elevato da", "High from")}</span><span class="ar1in"><input type="number" inputmode="numeric" min="2" max="100" step="1" value="${soglieMuffa()[1]}" data-chg="arMfS" data-i="1" aria-label="${t("Elevato da", "High from")}"><em>%</em></span></label></div>
+      <small>${t(`Di partenza ${MUFFA_DEF[0]} e ${MUFFA_DEF[1]}: valgono per i sensori e per il calcolo.`, `Defaults ${MUFFA_DEF[0]} and ${MUFFA_DEF[1]}: they apply to sensors and to the calculation.`)}</small></div>
+    <label class="fld1"><span>${t("Isolamento delle pareti (per il calcolo)", "Wall insulation (for the calculation)")}</span><span class="ar1in"><input type="number" inputmode="decimal" min="0.4" max="0.95" step="0.05" value="${fParete()}" data-chg="arMfF"><em>${fParete() === PARETE_DEF ? t("predefinito", "default") : ""}</em></span></label>
+    <p class="small muted" style="margin:6px 2px 0">${t("Quanto la parete resta vicina alla temperatura della stanza quando fuori fa freddo: 0,6 casa vecchia o angoli freddi, 0,75 normale, 0,85 casa ben isolata. Più basso = rischio più alto. Serve solo alle stanze senza sensore della muffa.", "How close the wall stays to the room's temperature when it's cold outside: 0.6 old house or cold corners, 0.75 normal, 0.85 well-insulated house. Lower = higher risk. Only used for rooms without a mould sensor.")}</p>
+    <div class="li" style="margin-top:8px"><div class="tx"><b>${t("Avviso quando il rischio è elevato", "Alert when the risk is high")}</b><span>${t("«🍄 Rischio muffa elevato in …: arieggia» negli Avvisi della Home.", "«🍄 High mould risk in …: air the room» in Home Alerts.")}</span></div><button class="sw ${muffaAvviso() ? "on" : ""}" data-act="arMfAv" aria-pressed="${muffaAvviso()}" aria-label="${t("Avviso", "Alert")}"><i></i></button></div>` : ""}
     <div class="fl1">📏 ${t("Soglie", "Thresholds")}</div>
     <p class="small muted" style="margin:0 2px 8px">${t("Quando una misura è Ottima, Buona o Discreta. Compaiono solo le misure che hai in casa; i valori predefiniti e da dove vengono sono in ℹ️.", "When a reading is Excellent, Good or Fair. Only the readings you have at home are listed; defaults and their sources are in ℹ️.")}</p>
     <div class="stack">${K.map(riga).join("") || `<div class="small muted">${t("Nessun sensore.", "No sensors.")}</div>`}</div>`;
@@ -504,8 +697,10 @@ function foglioSensore() {
   const r = LAYOUT.rooms?.[id] || "", haA = REG[id]?.area, k = tipoDi(id), mio = C().tipi?.[id] || "";
   const scelte = ORDINE.filter(x => fattore(x, unit(id)) != null);
   return `<div class="sh-head"><div><h3>✏️ ${esc(nm(id))}</h3><div class="small muted mono">${esc(id)} · ${esc(valTxt(id))}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <label class="fld1"><span>${t("Stanza", "Room")}</span><select id="ar1rr"><option value="">${haA && AREAS[haA] ? t("Come in Home Assistant", "As in Home Assistant") + ` (${esc(AREAS[haA].name)})` : t("Nessuna stanza", "No room")}</option>
+    <label class="fld1"><span>${t("Stanza", "Room")}</span><select id="ar1rr"><option value="">${haA && AREAS[haA] ? t("Come in Home Assistant", "As in Home Assistant") + ` (${esc(AREAS[haA].name)})` : stanzaDalNome(id) && AREAS[stanzaDalNome(id)] ? t("Dal nome", "From its name") + ` (${esc(AREAS[stanzaDalNome(id)].name)})` : t("Nessuna stanza", "No room")}</option>
       ${areasSorted(true).map(a => `<option value="${a}" ${r === a ? "selected" : ""}>${esc(AREAS[a].name)}${stanzaFuori(a) ? " · " + t("fuori", "outside") : ""}</option>`).join("")}</select></label>
+    <div class="li" style="margin-top:10px"><div class="tx"><b>🌳 ${t("È un sensore di fuori", "It's an outdoor sensor")}</b><span>${fuoriScelto(id) == null ? t("deciso da solo", "detected") + " · " + (diFuori(id) ? t("di fuori", "outdoor") : t("in casa", "indoor")) : t("scelto da te", "your choice")}${t(" · di fuori serve solo ai consigli, non è una stanza", " · outdoor is only used for tips, it's not a room")}</span></div>
+      ${fuoriScelto(id) != null ? `<button class="btn sm" data-act="arFuoriId" data-v="" aria-label="${t("Decidi da solo", "Detect automatically")}">✨</button>` : ""}<button class="sw ${diFuori(id) ? "on" : ""}" data-act="arFuoriId" data-v="${diFuori(id) ? "0" : "1"}" aria-pressed="${diFuori(id)}" aria-label="${t("Di fuori", "Outdoor")}"><i></i></button></div>
     <div class="fl1">${t("Che cosa misura", "What it measures")}</div>
     <div class="vr1">${scelte.map(x => `<button class="${(mio || k) === x ? "on" : ""}" data-act="arTipo" data-v="${x}" aria-pressed="${(mio || k) === x}">${esc(TIPI()[x].ic)} ${esc(TIPI()[x].n)}${TIPI()[x].u ? ` <small>${esc(TIPI()[x].u)}</small>` : ""}</button>`).join("")}</div>
     ${mio ? `<button class="btn sm" data-act="arTipo" data-v="" style="margin-top:8px">✨ ${t("Riconosci da solo", "Detect automatically")}</button>` : ""}
@@ -536,7 +731,7 @@ Object.assign(ACT, {
   arSt: el => { PAN = el.dataset.id; openSheet(pannello); },
   arPer: el => { sSet("arPer", el.dataset.v); render(); },
   arInfo: () => openSheet(info),
-  arCfg: () => openSheet(impostazioni),
+  arCfg: el => { openSheet(impostazioni); if (el?.dataset?.v === "muffa") setTimeout(() => document.getElementById("ar1cfgmf")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120); },
   arFai: el => { const id = el.dataset.id, v = el.dataset.v;
     const p = v === "on" ? svc("homeassistant", "turn_on", {}, { entity_id: id }) : v === "off" ? svc("homeassistant", "turn_off", {}, { entity_id: id })
       : v === "max" ? svc("fan", "set_percentage", { percentage: 100 }, { entity_id: id }) : v === "dry" ? svc("climate", "set_hvac_mode", { hvac_mode: "dry" }, { entity_id: id }) : null;
@@ -575,7 +770,34 @@ Object.assign(ACT, {
   arConsDa: el => arCambia(c => { if (+el.dataset.v === 3) c.consigliDa = 3; else delete c.consigliDa; }, "💡"),
   arFuori: el => { const a = el.dataset.id, v = el.dataset.v; arCambia(c => { c.fuori = { ...(c.fuori || {}) }; if (v === "") delete c.fuori[a]; else c.fuori[a] = v === "1"; }, "🌳 " + nomeStanza(a)); },
   arSgReset: el => { const k = el.dataset.k; arCambia(c => { if (c.soglie) delete c.soglie[k]; }, "↺ " + nomeTipo(k)); },
+  /* 0.8.5: scheda della Home (#12), sensori di fuori e stanze aggiunte a mano (#12), rischio muffa (#9) */
+  arHome: el => arCambia(c => { if (el.dataset.v === "avvisi") c.home = "avvisi"; else delete c.home; }, el.dataset.v === "avvisi" ? "🏠 " + t("Solo quando c'è qualcosa da fare", "Only when there's something to do") : "🏠 " + t("Sempre nella Home", "Always on Home")),
+  arFuoriId: el => { const id = ED, v = el.dataset.v; arCambia(c => { c.fuoriId = { ...(c.fuoriId || {}) }; if (v === "") delete c.fuoriId[id]; else c.fuoriId[id] = v === "1"; if (!Object.keys(c.fuoriId).length) delete c.fuoriId; }, v === "" ? "✨" : v === "1" ? "🌳 " + t("Di fuori", "Outdoor") : "🏠 " + t("In casa", "Indoor")); },
+  arStAdd: () => openSheet(foglioNuovaStanza),
+  arStPick: el => { const a = el.dataset.id, qui = new Set(sensori().map(s => s.id)); closeSheet();
+    scegli({ titolo: "＋ " + esc(nomeStanza(a)), sotto: t("Scegli un sensore della stanza (umidità, CO₂, PM2,5, VOC…): lo metto in questa stanza. Poi ne aggiungi altri con ＋.", "Pick one of the room's sensors (humidity, CO₂, PM2.5, VOC…): I'll put it in this room. Add more afterwards with ＋."), area: a, auto: false, attuale: null,
+      filtro: id => id.startsWith("sensor.") && !qui.has(id) && !isNaN(parseFloat(S[id]?.state)) && deviceClass(id) !== "timestamp",
+      onPick: id => { if (!id || id === "none") return;
+        cambia(l => { const c = l.aria = JSON.parse(JSON.stringify(l.aria || {})); c.tolti = (c.tolti || []).filter(x => x !== id); c.extra = [...new Set([...(c.extra || []), id])];
+          if (c.fuoriId) delete c.fuoriId[id]; if (areaOf(id) !== a) l.rooms = { ...(l.rooms || {}), [id]: a }; }, "＋ " + nm(id) + " · " + nomeStanza(a)).then(() => { ED = id; openSheet(foglioSensore); }); } }); },
+  arMf: el => { MF = el.dataset.id; openSheet(foglioMuffa); },
+  arMfInfo: () => openSheet(infoMuffa),
+  arMfSrc: el => { const a = MF, v = el.dataset.v, metti = x => arCambia(c => { c.muffa = { ...(c.muffa || {}) }; const sn = { ...(c.muffa.sens || {}) }; if (x) sn[a] = x; else delete sn[a];
+      if (Object.keys(sn).length) c.muffa.sens = sn; else delete c.muffa.sens; }, "🍄 " + nomeStanza(a)).then(() => { MF = a; openSheet(foglioMuffa); });
+    if (v !== "pick") return metti(v);
+    scegli({ titolo: "🍄 " + esc(nomeStanza(a)), sotto: t("Un sensore che dà il rischio muffa in % (0–100).", "A sensor that gives mould risk in % (0–100)."), area: a, auto: false, attuale: CM().sens?.[a] || null,
+      filtro: id => id.startsWith("sensor.") && !isNaN(parseFloat(S[id]?.state)) && deviceClass(id) !== "timestamp", onPick: id => id && id !== "none" && metti(id) }); },
+  arMfOn: () => arCambia(c => { c.muffa = { ...(c.muffa || {}) }; if (muffaOn()) c.muffa.off = true; else delete c.muffa.off; if (!Object.keys(c.muffa).length) delete c.muffa; }, muffaOn() ? t("Rischio muffa nascosto", "Mould risk hidden") : "🍄 " + t("Rischio muffa", "Mould risk")),
+  arMfAv: () => arCambia(c => { c.muffa = { ...(c.muffa || {}) }; if (muffaAvviso()) c.muffa.avviso = false; else delete c.muffa.avviso; if (!Object.keys(c.muffa).length) delete c.muffa; }, muffaAvviso() ? t("Avviso spento", "Alert off") : "🔔 " + t("Avviso acceso", "Alert on")),
+  arMfReset: el => arCambia(c => { if (c.muffa) { delete c.muffa[el.dataset.f]; if (!Object.keys(c.muffa).length) delete c.muffa; } }, "↺"),
 });
+/* ＋ una stanza che non compare (#12): le stanze di Home Assistant che qui non hanno ancora sensori */
+function foglioNuovaStanza() {
+  const ci = new Set([...Object.keys(perStanza()), ...muffaStanze().map(x => x.a)]), L = areasSorted(true).filter(a => !ci.has(a) && !stanzaFuori(a));
+  return `<div class="sh-head"><div><h3>＋ ${t("Stanza", "Room")}</h3><div class="small muted">${t("Le stanze di Home Assistant che qui non hanno ancora sensori dell'aria.", "Home Assistant rooms that don't have air sensors here yet.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <div class="pkl1">${L.map(a => `<button class="pk1" data-act="arStPick" data-id="${esc(a)}"><span class="tx"><b>${esc(nomeStanza(a))}</b><small>${(LAYOUT.hiddenAreas || []).includes(a) ? "🙈 " + t("nascosta nella plancia: i suoi sensori non compaiono finché non la mostri (Home → ✏️ sulla stanza)", "hidden in the dashboard: its sensors don't show until you show it (Home → ✏️ on the room)") : t("tocca e scegli un suo sensore", "tap and pick one of its sensors")}</small></span><span class="plus">＋</span></button>`).join("") || `<div class="empty">${t("Tutte le stanze hanno già i loro sensori.", "Every room already has its sensors.")}</div>`}</div>`;
+}
+const homeModo = () => C().home === "avvisi" ? "avvisi" : "sempre";
 CHG.arVel = el => svc("fan", "set_percentage", { percentage: +el.value }, { entity_id: el.dataset.id }).catch(() => {});
 CHG.arSg = el => {
   const k = el.dataset.k, i = +el.dataset.i, v = parseFloat(String(el.value).replace(",", "."));
@@ -584,6 +806,12 @@ CHG.arSg = el => {
   if (!validaSoglie(k, s)) { el.value = soglie(k)[i]; toast(k === "hum" ? t("Ogni fascia deve contenere quella prima (es. 40–60 dentro 35–65)", "Each range must contain the previous one (e.g. 40–60 inside 35–65)") : t("Le soglie devono crescere: Ottima < Buona < Discreta", "Thresholds must increase: Excellent < Good < Fair"), true); return; }
   arCambia(c => { c.soglie = { ...(c.soglie || {}), [k]: s }; }, "📏 " + nomeTipo(k));
 };
+CHG.arMfS = el => { const i = +el.dataset.i, v = Math.round(+String(el.value).replace(",", ".")), s = [...soglieMuffa()]; s[i] = v;
+  if (!(v >= 1 && v <= 100) || !(s[0] < s[1])) { el.value = soglieMuffa()[i]; return toast(t("«Moderato da» deve essere più basso di «Elevato da» (da 1 a 100)", "«Moderate from» must be lower than «High from» (1 to 100)"), true); }
+  arCambia(c => { c.muffa = { ...(c.muffa || {}) }; if (s[0] === MUFFA_DEF[0] && s[1] === MUFFA_DEF[1]) delete c.muffa.s; else c.muffa.s = s; if (!Object.keys(c.muffa).length) delete c.muffa; }, "🍄 " + s[0] + " / " + s[1] + "%"); };
+CHG.arMfF = el => { const v = Math.round(+String(el.value).replace(",", ".") * 100) / 100;
+  if (!(v >= .4 && v <= .95)) { el.value = fParete(); return toast(t("Scegli un numero da 0,4 a 0,95", "Pick a number from 0.4 to 0.95"), true); }
+  arCambia(c => { c.muffa = { ...(c.muffa || {}) }; if (v === PARETE_DEF) delete c.muffa.f; else c.muffa.f = v; if (!Object.keys(c.muffa).length) delete c.muffa; }, "🍄 " + fnum(v, 2)); };
 CHG.arCfgN = el => {
   const f = el.dataset.f, v = Math.round(+el.value), lim = { avviso: [5, 720], ricambio: [1, 120], filtro: [0, 50] }[f];
   if (el.value === "" || isNaN(v) || v < lim[0] || v > lim[1]) { toast(t(`Scegli un numero da ${lim[0]} a ${lim[1]}`, `Pick a number from ${lim[0]} to ${lim[1]}`), true); el.value = { avviso: minAvviso(), ricambio: ricambio(), filtro: filtroMin() }[f]; return; }
@@ -596,9 +824,17 @@ function homeCard() {
   const lv = A.length ? Math.max(...A.map(x => x.lv)) : null, V = [...A].sort((x, y) => y.lv - x.lv).slice(0, 5);
   return card("🍃 " + t("Aria", "Air"), `<button class="ar1hm l${lv ?? "x"}" data-act="go" data-id="aria">${scenaAria(lv, "home", "sm")}<span class="ar1hv"><b>${lv == null ? "—" : esc(LIV()[lv][0])}</b><span>${lv == null ? "" : lv <= 1 ? t("in tutta la casa", "all over the house") : t("nella stanza peggiore", "in the worst room")}</span></span></button>
     <div class="ar1hl">${V.map(x => `<button class="l${x.lv}" data-act="arSt" data-id="${esc(x.a)}"><i></i><b>${esc(nomeStanza(x.a))}</b><span>${esc(etichetta(x.peggio))} ${esc(valTxt(x.peggio.id))}</span><em>${esc(LIV()[x.lv][0])}</em></button>`).join("")}</div>
-    ${Cs[0] ? rigaConsiglio(Cs[0]) : ""}`, { link: [t("Dettagli", "Details"), "aria"] });
+    ${(() => { const F = muffaFrase(); return F && F.lv > 0 ? `<button class="mf1h ${LIV_M()[F.lv][1]}" data-act="go" data-id="aria"><i></i><span>🍄 ${esc(F.testo)}</span></button>` : ""; })()}
+    ${Cs[0] ? rigaConsiglio(Cs[0]) : ""}
+    <p class="ar1hn">${homeModo() === "avvisi" ? t("È qui perché c'è qualcosa da fare: quando l'aria torna buona sparisce.", "It's here because there's something to do: it goes away when the air is good again.") : t("Questa scheda c'è sempre.", "This card is always here.")}${isAdmin() ? " " + t("Si cambia in ⚙️ della pagina Aria.", "Change it in ⚙️ on the Air page.") : ""}</p>`, { link: [t("Dettagli", "Details"), "aria"] });
 }
-HOME_EXTRA.aria = { title: () => t("Aria", "Air"), render: homeCard, show: () => pagAttiva() && Object.keys(perStanza()).length > 0 };
+/** c'è qualcosa da fare? un consiglio, una stanza Discreta o Scarsa, il rischio muffa moderato o elevato (per la scheda «solo quando serve», #12) */
+const daFare = memoVer(() => {
+  const g = perStanza();
+  return consigli(g).length > 0 || Object.values(g).some(M => (giudizio(M).lv ?? 0) >= 2) || muffaStanze().some(x => x.lv >= 1);
+});
+HOME_EXTRA.aria = { title: () => t("Aria", "Air"), render: homeCard, cfg: "arCfg",
+  show: () => pagAttiva() && (Object.keys(perStanza()).length > 0 || muffaStanze().length > 0) && (homeModo() === "sempre" || UI.edit || daFare()) };
 /** segno sulla stanza della Home: solo se l'aria è discreta o scarsa */
 VISTE.ariaChip = a => { if (!pagAttiva()) return ""; const { lv } = giudizio(perStanza()[a]); return lv >= 2 ? `<i class="ar1hc l${lv}" title="${esc(t("Aria ", "Air: ") + LIV()[lv][0].toLowerCase())}">🍃</i>` : ""; };
 /** riga nella finestra della stanza (Home) */
@@ -613,5 +849,5 @@ const RICHIEDE = {
   serve: t("Un sensore della qualità dell'aria (CO₂, PM2,5, VOC…) oppure un purificatore o un (de)umidificatore.", "An air quality sensor (CO₂, PM2.5, VOC…) or a purifier or (de)humidifier."),
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca la marca o il sistema del dispositivo e segui i passi.", "Settings → Devices & services → ＋ Add integration: search for the device's brand or system and follow the steps.")], link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]], scegli: ["arSAdd", t("Ce l'ho già: scegli il sensore", "I have one: pick the sensor")] };
 page("aria", { richiede: RICHIEDE, title: t("Qualità dell'aria", "Air quality"), short: t("Aria", "Air"), icon: "🍃", order: 22, editable: true,
-  show: () => sensori().some(s => !s.fuori) || dispositivi().length > 0,
+  show: () => sensori().some(s => !s.fuori) || dispositivi().length > 0 || Object.keys(sensMuffa()).length > 0,
   badge: () => { try { return scarseDaTempo().length > 0; } catch { return false; } }, render: pagina });

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import web
 from homeassistant.components import frontend, websocket_api
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
@@ -56,6 +57,22 @@ class NdujaAppView(HomeAssistantView):
         return self.json({"version": VERSION, "url": f"{STATIC_URL}/{self._build}/index.html"})
 
 
+class NdujaApriView(HomeAssistantView):
+    """«Apri 'Nduja all'avvio» (0.8.5, #8): un indirizzo che non cambia con le versioni e porta alla plancia installata.
+    Lo usa la dashboard «pagina web» che la plancia crea in Home Assistant (Impostazioni → Dashboard), così si può scegliere
+    come pagina iniziale. Come i file della plancia, non contiene dati della casa: l'accesso lo chiede poi la plancia."""
+
+    url = f"/api/{DOMAIN}/apri"
+    name = f"api:{DOMAIN}:apri"
+    requires_auth = False
+
+    def __init__(self, build: str) -> None:
+        self._build = build
+
+    async def get(self, request):
+        raise web.HTTPFound(f"{STATIC_URL}/{self._build}/index.html")
+
+
 STORE_VERSION = 1
 EVENT_LAYOUT = f"{DOMAIN}_layout_updated"
 
@@ -80,6 +97,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             [StaticPathConfig(f"{STATIC_URL}/{data['build']}", str(FRONTEND_DIR), True)]
         )
         hass.http.register_view(NdujaAppView(data["build"]))
+        hass.http.register_view(NdujaApriView(data["build"]))
         websocket_api.async_register_command(hass, ws_config)
         websocket_api.async_register_command(hass, ws_save_layout)
         websocket_api.async_register_command(hass, ws_casa_get)

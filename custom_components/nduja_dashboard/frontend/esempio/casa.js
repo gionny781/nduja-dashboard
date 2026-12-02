@@ -410,7 +410,39 @@ export function casaFinta(O = {}) {
         "sensor.radon_lavanderia": Q(180, null, "Bq/m³", "Radon lavanderia"),
         "humidifier.deumidificatore_mobile_lavanderia": st("off", { friendly_name: "Deumidificatore portatile", device_class: "dehumidifier", humidity: 50, min_humidity: 35, max_humidity: 80, current_humidity: 74, available_modes: ["normal", "laundry", "auto"], mode: "laundry", supported_features: 1 }),
         "sensor.waqi_pm25": Q(22, "pm25", "µg/m³", "Qualità dell'aria fuori PM2.5"),
+        /* rischio muffa (0.8.5): un «Mold Indicator» senza stanza, con la stanza nel nome; le altre stanze la plancia lo calcola */
+        "sensor.indicatore_muffa_lavanderia": Q(78, null, "%", "Indicatore muffa lavanderia"),
+        /* mockTaverna (0.8.5, #12): la Taverna con sensori senza stanza e un nome diverso («T&H Taverna»), una stazione meteo senza stanza
+           (PM2.5 e vento sullo stesso dispositivo: va «Fuori») e un sensore della muffa della stazione con la stanza nel nome */
+        ...(localStorage.getItem("mockTaverna") ? {
+          "sensor.t_h_taverna_pm25": Q(9, "pm25", "µg/m³", "T&H Taverna PM2.5"),
+          "sensor.t_h_taverna_umidita": Q(67, "humidity", "%", "T&H Taverna Umidità"),
+          "sensor.t_h_taverna_temperatura": Q(15.5, "temperature", "°C", "T&H Taverna Temperatura"),
+          "sensor.t_h_taverna_voc_index": Q(132, null, "", "T&H Taverna VOC index"),
+          "sensor.gw2000a_pm2_5": Q(18, "pm25", "µg/m³", "GW2000A PM2.5"),
+          "sensor.gw2000a_velocita_vento": Q(9, "wind_speed", "km/h", "GW2000A Velocità vento"),
+          "sensor.gw2000a_muffa_soggiorno": Q(64, null, "%", "GW2000A Muffa soggiorno"),
+        } : {}),
       }; })()),
+    /* mockDoppie (0.8.5, #7): una seconda area «soggiorno 2» con una lampada e un sensore (stanza doppia da unire) */
+    ...(localStorage.getItem("mockDoppie") ? { "light.lampada_lettura": st("on", { friendly_name: "Lampada lettura", brightness: 150, supported_color_modes: ["brightness"], color_mode: "brightness" }),
+      "sensor.termometro_divano_temperatura": st("21.4", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Termometro divano Temperatura" }) } : {}),
+    /* mockRoborock (0.8.5, #8 e #11): Roborock con le mappe come immagini (una per piano, con la mappa in uso) e la base come dispositivo a sé */
+    ...(localStorage.getItem("mockRoborock") ? {
+      "vacuum.roborock_s8": st("docked", { friendly_name: "Roborock S8", battery_level: 100, fan_speed: "balanced", fan_speed_list: ["quiet", "balanced", "turbo", "max"], supported_features: 14204 }),
+      "image.roborock_s8_piano_terra": st(new Date(now * 1000 - 120e3).toISOString(), { friendly_name: "Roborock S8 Piano terra", entity_picture: IMG + "mappa-robot.svg?token=finto" }),
+      "image.roborock_s8_primo_piano": st(new Date(now * 1000 - 86400e3).toISOString(), { friendly_name: "Roborock S8 Primo piano", entity_picture: IMG + "cam-sd.svg?token=finto" }),
+      "select.roborock_s8_mappa_selezionata": st("Piano terra", { friendly_name: "Roborock S8 Mappa selezionata", options: ["Piano terra", "Primo piano"] }),
+      "sensor.roborock_s8_main_brush_left": st("74", { unit_of_measurement: "%", friendly_name: "Roborock S8 Main brush left" }),
+      "button.roborock_s8_dock_svuota_contenitore": st("unknown", { friendly_name: "Roborock S8 Dock Svuota il contenitore" }),
+      "button.roborock_s8_dock_lava_il_panno": st("unknown", { friendly_name: "Roborock S8 Dock Lava il panno" }),
+      "switch.roborock_s8_dock_asciugatura_automatica": st("on", { friendly_name: "Roborock S8 Dock Asciugatura automatica" }),
+      "select.roborock_s8_dock_svuotamento": st("balanced", { friendly_name: "Roborock S8 Dock Svuotamento", options: ["light", "balanced", "max", "smart"] }),
+      "binary_sensor.roborock_s8_dock_serbatoio_acqua_pulita": st("off", { friendly_name: "Roborock S8 Dock Acqua pulita finita", device_class: "problem" }),
+      "binary_sensor.roborock_s8_dock_serbatoio_acqua_sporca": st("on", { friendly_name: "Roborock S8 Dock Acqua sporca piena", device_class: "problem" }),
+      "sensor.roborock_s8_dock_errore": st("ok", { friendly_name: "Roborock S8 Dock Errore", device_class: "enum" }),
+      "sensor.roborock_s8_dock_tempo_asciugatura": st("95", { friendly_name: "Roborock S8 Dock Tempo di asciugatura", unit_of_measurement: "min", device_class: "duration" }),
+    } : {}),
     "update.home_assistant_core_update": st("on", { title: "Home Assistant Core", friendly_name: "Core update" }),
     "switch.presa_studio": st("unavailable", { friendly_name: "Presa studio" }),
     "light.striscia_corridoio": st("unavailable", { friendly_name: "Striscia LED corridoio" }),
@@ -949,6 +981,14 @@ export function casaFinta(O = {}) {
     if (e.ei.includes("purificatore_soggiorno")) e.di = "dev_purif"; else { const m = e.ei.match(/^sensor\.aria_(soggiorno|cucina|corridoio|lavanderia)_/); if (m) e.di = "dev_aria_" + m[1]; }
     if (e.ei === "sensor.waqi_pm25") { e.pl = "waqi"; e.ai = null; }
     if (e.ei === "humidifier.deumidificatore_mobile_lavanderia") e.di = "dev_deum";
+    /* 0.8.5: muffa, Taverna, stazione senza stanza, stanza doppia, Roborock con la base */
+    if (e.ei === "sensor.indicatore_muffa_lavanderia") { e.pl = "mold_indicator"; e.ai = null; }
+    if (e.ei.startsWith("sensor.t_h_taverna_")) { e.di = "dev_th_taverna"; e.ai = null; }
+    if (e.ei.startsWith("sensor.gw2000a_")) { e.di = "dev_gw2000a"; e.ai = null; e.pl = "ecowitt"; }
+    if (e.ei === "light.lampada_lettura") { e.ai = null; e.di = "dev_lampada_lettura"; }
+    if (e.ei === "sensor.termometro_divano_temperatura") { e.ai = "soggiorno_2"; e.di = null; }
+    if (/^[a-z_]+\.roborock_s8_dock_/.test(e.ei)) { e.di = "dev_rr_dock"; e.pl = "roborock"; e.ai = null; }
+    else if (/^[a-z_]+\.roborock_s8/.test(e.ei)) { e.di = "dev_rr"; e.pl = "roborock"; e.ai = "corridoio"; }
   }
   /* rete e server (0.7.36): integrazione e dispositivo */
   const RETE = [[/^(binary_sensor|sensor|button|switch|update)\.fritz_box_7590_/, "fritz", "dev_fritz"], [/^(device_tracker|switch)\.(pixel_demo)/, "fritz", "dev_cl_pixel"], [/^device_tracker\.(portatile_lavoro|tv_cameretta|tablet_ospite|presa_smart_salotto)$/, "fritz", null],
@@ -1003,8 +1043,13 @@ export function casaFinta(O = {}) {
     if (/^(climate|sensor)\.stufa_taverna/.test(e.ei)) { e.di = "dev_stufa_wifi"; e.pl = "aguaiot"; }
   }
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
+  /* registro che cambia (0.8.5): aree eliminate e stanze dei dispositivi spostati; dispositivi delle prove nuove */
+  const AREE_TOLTE = new Set(), DEV_AREA = {};
+  const DEV_EXTRA = () => [...(localStorage.getItem("mockTaverna") ? [{ id: "dev_th_taverna", name: "T&H Taverna", manufacturer: "Demo", model: "Air monitor demo" }, { id: "dev_gw2000a", name: "GW2000A", manufacturer: "Ecowitt", model: "GW2000A" }] : []),
+    ...(localStorage.getItem("mockDoppie") ? [{ id: "dev_lampada_lettura", name: "Lampada lettura", manufacturer: "Demo", model: "Bulb demo", area_id: "soggiorno_2" }] : []),
+    ...(localStorage.getItem("mockRoborock") ? [{ id: "dev_rr", name: "Roborock S8", manufacturer: "Roborock", model: "S8 Pro Ultra" }, { id: "dev_rr_dock", name: "Roborock S8 Dock", manufacturer: "Roborock", model: "Empty Wash Fill Dock", via_device_id: "dev_rr" }] : [])];
   const REG_FULL = () => { const oggi = new Date(); oggi.setHours(0, 0, 0, 0); const prima = oggi.getTime() / 1000 - 40 * 86400;
-    return [...REG.entities.map(e => ({ entity_id: e.ei, platform: e.pl || "demo", device_id: e.di, disabled_by: null, created_at: e.ei === "device_tracker.tablet_ospite" ? Date.now() / 1000 - 40 * 60 : prima })),
+    return [...REG.entities.map(e => ({ entity_id: e.ei, platform: e.pl || "demo", device_id: e.di, area_id: e.ai || null, disabled_by: null, created_at: e.ei === "device_tracker.tablet_ospite" ? Date.now() / 1000 - 40 * 60 : prima })),
       { entity_id: "device_tracker.dispositivo_02_00_00_00_00_77", platform: "fritz", disabled_by: "integration", original_name: "ESP-7A11C3", created_at: Date.now() / 1000 - 3 * 3600 }]; };
   /* liste: integrazioni */
   for (const e of REG.entities) e.pl = { "calendar.promemoria": "local_calendar", "todo.shopping_list": "shopping_list","todo.cose_da_fare": "local_todo", "todo.commissioni": "google_tasks", "todo.scadenze": "local_todo",
@@ -1546,7 +1591,7 @@ export function casaFinta(O = {}) {
           return mockCopie(m);
         case "config/entity_registry/list_for_display": return REG;
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return [{ id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat([{ id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -1558,10 +1603,21 @@ export function casaFinta(O = {}) {
           ...[...new Set(Object.values(STAZ_IDS).map(z => z.mod || "1"))].map(m => ({ id: "dev_staz_" + m, name: SZ[1] + (m === "1" ? "" : " " + m), manufacturer: SZ[0], model: SZ[1] })), ...(FU_IDS._oggi != null ? [{ id: "dev_staz_wh57", name: "WH57", manufacturer: "ecowitt", model: "WH57" }] : []), ...(CASA_CNT ? [{ id: "dev_shelly_em", name: "Shelly EM", manufacturer: "Shelly", model: "Shelly EM" }] : []), ...(CASA_SHP ? [{ id: "dev_shp_3em", name: "Shelly Pro 3EM", manufacturer: "Shelly", model: "Shelly Pro 3EM" },
             ...["lavatrice", "lavastoviglie", "frigorifero", "forno"].map(k => ({ id: "dev_shp_" + k, name: "Presa " + k, manufacturer: "Shelly", model: "Shelly Plus Plug S" }))] : []),
           ...(CASA_PRS ? ["soggiorno", "cantina", "frigorifero", "studio", "lavatrice"].map(k => ({ id: "dev_prs_" + k, name: k === "cantina" ? "shellyplus1pm-cantina" : "Presa " + k, manufacturer: "Shelly", model: k === "cantina" ? "Shelly Plus 1PM" : "Shelly Plus Plug S" })) : []),
-          { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }];
+          { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }]).map(d => ({ ...d, area_id: DEV_AREA[d.id] !== undefined ? DEV_AREA[d.id] : d.area_id ?? null }));
         /* mockNoAree: Home Assistant appena installato, senza aree (la Home propone la casa di esempio) */
         case "config/area_registry/list": if (localStorage.getItem("mockNoAree")) return []; { const P = localStorage.getItem("mockPiani"), F = { soggiorno: "terra", cucina: "terra", esterno: "terra", corridoio: "primo", lavanderia: "primo" };
-          return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" }].map(a => P ? { ...a, floor_id: F[a.area_id] } : a); }
+          return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" },
+            ...(localStorage.getItem("mockTaverna") ? [{ area_id: "taverna", name: "Taverna" }] : []), ...(localStorage.getItem("mockDoppie") ? [{ area_id: "soggiorno_2", name: "soggiorno 2" }] : [])]
+            .filter(a => !AREE_TOLTE.has(a.area_id)).map(a => P ? { ...a, floor_id: F[a.area_id] } : a); }
+        /* stanze doppie (0.8.5, #7): eliminare un'area, spostare dispositivi ed entità (come Home Assistant: l'area eliminata sparisce da tutti) */
+        case "config/area_registry/delete": { if (localStorage.getItem("mockNoAreaDelete")) throw { code: "unauthorized", message: "Unauthorized" }; AREE_TOLTE.add(m.area_id); for (const e of REG.entities) if (e.ai === m.area_id) e.ai = null;
+          for (const d in DEV_AREA) if (DEV_AREA[d] === m.area_id) DEV_AREA[d] = null; console.log("WS", JSON.stringify(m)); return null; }
+        case "config/device_registry/update": { if ("area_id" in m) DEV_AREA[m.device_id] = m.area_id; console.log("WS", JSON.stringify(m)); return { id: m.device_id, area_id: m.area_id }; }
+        /* «Apri 'Nduja all'avvio» (0.8.5, #8): dashboard di Lovelace (mockDash in localStorage) */
+        case "lovelace/dashboards/list": return JSON.parse(localStorage.getItem("mockDash") || "[]");
+        case "lovelace/dashboards/create": { const L = JSON.parse(localStorage.getItem("mockDash") || "[]"), d = { id: "dash_" + L.length, ...m }; delete d.type; delete d.id_; L.push(d); localStorage.setItem("mockDash", JSON.stringify(L)); console.log("WS", JSON.stringify(m)); return d; }
+        case "lovelace/dashboards/delete": { localStorage.setItem("mockDash", JSON.stringify(JSON.parse(localStorage.getItem("mockDash") || "[]").filter(d => d.id !== m.dashboard_id))); console.log("WS", JSON.stringify(m)); return null; }
+        case "lovelace/config/save": console.log("WS", JSON.stringify(m)); return null;
         /* mockPiani: due piani (prova delle stanze divise per piano) */
         case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }] : [];
         case "recorder/statistic_during_period": if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
@@ -1660,7 +1716,8 @@ export function casaFinta(O = {}) {
         case "config/label_registry/list": return JSON.parse(localStorage.getItem("mockLabels") || '[{"label_id":"festa","name":"Natale"},{"label_id":"sera","name":"Sera"},{"label_id":"promemoria","name":"Promemoria"},{"label_id":"sicurezza","name":"Sicurezza"}]');
         case "config/label_registry/create": { const L = JSON.parse(localStorage.getItem("mockLabels") || '[{"label_id":"festa","name":"Natale"},{"label_id":"sera","name":"Sera"},{"label_id":"promemoria","name":"Promemoria"},{"label_id":"sicurezza","name":"Sicurezza"}]'), l = { label_id: "nduja", name: m.name, icon: m.icon }; L.push(l); localStorage.setItem("mockLabels", JSON.stringify(L)); console.log("WS", JSON.stringify(m)); return l; }
         case "config/entity_registry/get": return { entity_id: m.entity_id, labels: ["casa"], ...(m.entity_id.startsWith("media_player.ma_") ? { config_entry_id: "ma_finta", platform: "music_assistant" } : {}) };
-        case "config/entity_registry/update": console.log("WS", JSON.stringify(m)); return { entity_entry: { entity_id: m.entity_id, labels: m.labels } };
+        case "config/entity_registry/update": { console.log("WS", JSON.stringify(m)); if ("area_id" in m) { const e = REG.entities.find(x => x.ei === m.entity_id); if (e) e.ai = m.area_id; }
+          return { entity_entry: { entity_id: m.entity_id, labels: m.labels, area_id: m.area_id } }; }
         case "call_service":
           /* ogni comando finisce in window.mockSvc («dominio.servizio {dati} → {destinazione}»): per controllare che i pulsanti chiamino i servizi giusti */
           (window.mockSvc = window.mockSvc || []).push(m.domain + "." + m.service + " " + JSON.stringify(m.service_data || {}) + " → " + JSON.stringify(m.target || {}));
