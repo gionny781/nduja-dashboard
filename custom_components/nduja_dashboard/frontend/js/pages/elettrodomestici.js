@@ -237,7 +237,7 @@ function anteprima(a) {
 }
 /* suggerimento per il nome del file, es. /local/lavatrice-ferma.gif */
 const nomeFile = (a, k) => "/local/" + ({ lavatrice: t("lavatrice", "washer"), asciugatrice: t("asciugatrice", "dryer"), lavastoviglie: t("lavastoviglie", "dishwasher"),
-  forno: t("forno", "oven"), frigo: t("frigo", "fridge"), presa: t("presa", "plug") }[disegnoDi(a)]) + "-" + { idle: t("ferma", "idle"), on: t("in-funzione", "running"), done: t("finita", "done") }[k] + ".gif";
+  forno: t("forno", "oven"), friggitrice: t("friggitrice", "air-fryer"), frigo: t("frigo", "fridge"), presa: t("presa", "plug") }[disegnoDi(a)]) + "-" + { idle: t("ferma", "idle"), on: t("in-funzione", "running"), done: t("finita", "done") }[k] + ".gif";
 function campoImmagine(a, k, n) {
   const v = a.img?.[k] || "", c = fileEsiste(v);
   const nota = c === "ok" ? `<small class="ok">✓ ${t("trovata", "found")}</small>` : c === "no" ? `<small class="no">⚠️ ${t("Non trovo il file: controlla il nome e che sia in /config/www.", "File not found: check the name and that it's in /config/www.")}</small>`

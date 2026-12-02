@@ -7,14 +7,14 @@ import { t } from "./core.js";
 /** disegni disponibili: [chiave, nome] */
 export const DISEGNI = () => [
   ["lavatrice", t("Lavatrice", "Washing machine")], ["asciugatrice", t("Asciugatrice", "Dryer")], ["lavastoviglie", t("Lavastoviglie", "Dishwasher")],
-  ["forno", t("Forno", "Oven")], ["frigo", t("Frigorifero", "Fridge")], ["presa", t("Presa (generica)", "Plug (generic)")],
+  ["forno", t("Forno", "Oven")], ["friggitrice", t("Friggitrice ad aria", "Air fryer")], ["frigo", t("Frigorifero", "Fridge")], ["presa", t("Presa (generica)", "Plug (generic)")],
 ];
 /* tipi riconosciuti dal nome (l'ordine conta: «dishwasher» contiene «washer», «lavasciuga» è una lavatrice) */
 const RICONOSCI = [
   ["lavastoviglie", /lavastovigl|dishwasher/i], ["lavatrice", /lavatric|lavabianch|lavasciug|washing|washer(?!.?dryer)/i],
-  ["asciugatrice", /asciugatric|dryer|tumble/i], ["forno", /forno|oven/i], ["frigo", /frigo|fridge|refrigerat|congelator|freezer/i],
+  ["asciugatrice", /asciugatric|dryer|tumble/i], ["friggitrice", /friggitric|air.?fryer|airfryer|fritteuse|friteuse/i], ["forno", /forno|oven/i], ["frigo", /frigo|fridge|refrigerat|congelator|freezer/i],
 ];
-const DA_ICONA = { "🧺": "lavatrice", "🫧": "lavatrice", "🌀": "asciugatrice", "🍽️": "lavastoviglie", "♨️": "forno", "🧊": "frigo", "🥶": "frigo", "🔌": "presa" };
+const DA_ICONA = { "🧺": "lavatrice", "🫧": "lavatrice", "🌀": "asciugatrice", "🍽️": "lavastoviglie", "♨️": "forno", "🍟": "friggitrice", "🧊": "frigo", "🥶": "frigo", "🔌": "presa" };
 /** disegno adatto a un elettrodomestico ({ id, nome, icona }), o null se non lo riconosco */
 export function riconosci(a) {
   const s = (a.id || "") + " " + (a.nome || "");
@@ -99,6 +99,26 @@ function forno(p) {
   <rect class="k2" x="18" y="90" width="9" height="3" rx="1.5"/><rect class="k2" x="73" y="90" width="9" height="3" rx="1.5"/>
   ${fatto(84, 18)}`;
 }
+/* ---------- friggitrice ad aria: display che si accende, vortice d'aria calda, cassetto che brilla, calore che esce dall'alto;
+   finita: le patatine pronte ---------- */
+function friggitrice(p) {
+  return `<defs><clipPath id="${p}o"><rect x="34" y="27" width="32" height="20" rx="3.5"/></clipPath></defs>
+  <g class="trem"><path class="v0" d="M40 9c-2-2 2-3.4 0-5.4"/><path class="v1" d="M50 9c-2-2 2-3.4 0-5.4"/><path class="v2" d="M60 9c-2-2 2-3.4 0-5.4"/></g>
+  <path class="b" d="M31 12h38q9 0 9.6 9l4.6 61q.6 10-9.2 10H26q-9.8 0-9.2-10l4.6-61Q22 12 31 12z"/>
+  <rect class="tp" x="31" y="14.6" width="38" height="5.6" rx="2.8"/><path class="hl" d="M29 24.5V42"/>
+  <rect class="in" x="33" y="26" width="34" height="22" rx="4.5"/>
+  <g clip-path="url(#${p}o)"><rect class="luce" x="33" y="26" width="34" height="22"/></g>
+  <g class="ics"><circle cx="38" cy="30.2" r=".9"/><circle cx="43" cy="30.2" r=".9"/><circle cx="48" cy="30.2" r=".9"/><circle cx="53" cy="30.2" r=".9"/><circle cx="58" cy="30.2" r=".9"/><circle cx="62.5" cy="30.2" r=".9"/></g>
+  <g class="nt"><text class="num" x="47.5" y="40.4" text-anchor="middle">180</text><text class="num gr" x="58.4" y="36.6">°</text></g>
+  <text class="num fin" x="50" y="40.4" text-anchor="middle">${t("FINE", "END")}</text>
+  <g class="tst2"><circle cx="38.5" cy="44.6" r="1.1"/><circle cx="44" cy="44.6" r="1.1"/><circle cx="49.5" cy="44.6" r="1.1"/><circle cx="55" cy="44.6" r="1.1"/><circle cx="60.5" cy="44.6" r="1.1"/></g>
+  <path class="fuga" d="M19.7 57.5h60.6"/><path class="ln" d="M19.7 57.5h60.6"/>
+  <path class="ln" d="M21 86.5h58"/>
+  ${[[31, 72], [69, 72]].map(([x, y]) => `<g class="vor"><path d="M${x + 6} ${y}a6 6 0 0 1-6 6M${x - 6} ${y}a6 6 0 0 1 6-6M${x + 2.6} ${y}a2.6 2.6 0 0 1-2.6 2.6M${x - 2.6} ${y}a2.6 2.6 0 0 1 2.6-2.6"/><path class="pu" d="M${x - 1.2} ${y - 7.4}l1.6 1.4-1.6 1.4M${x + 1.2} ${y + 7.4}l-1.6-1.4 1.6-1.4"/></g>`).join("")}
+  <rect class="man" x="43" y="60" width="14" height="27" rx="4"/><rect class="k2" x="46.5" y="62.6" width="7" height="3" rx="1.5"/>
+  <g class="pat"><path class="pt" d="M9 76l-1.6-13M12.4 76l.2-14.5M15.8 76l1.8-12.6M10.8 76l-3.2-10.6M14.2 76l3.6-9.6"/><path class="cup" d="M5.6 74.6h14.8l-2.2 15.2a2 2 0 0 1-2 1.7H9.8a2 2 0 0 1-2-1.7z"/></g>
+  ${fatto(84, 16)}`;
+}
 /* ---------- frigorifero: fiocchi di neve e un alone freddo che respira ---------- */
 function frigo() {
   return `<rect class="alfr" x="26" y="6" width="48" height="88" rx="10"/>
@@ -117,7 +137,7 @@ function presa() {
   <circle class="gl" cx="50" cy="52" r="13"/><circle class="k3" cx="44" cy="52" r="2.6"/><circle class="k3" cx="56" cy="52" r="2.6"/>
   ${fatto(80, 14)}`;
 }
-const FN = { lavatrice, asciugatrice, lavastoviglie, forno, frigo, presa };
+const FN = { lavatrice, asciugatrice, lavastoviglie, forno, friggitrice, frigo, presa };
 
 /** svg di un disegno: kind (chiave di DISEGNI), k (on | done | idle), key (unico nella pagina, per i ritagli) */
 export function disegno(kind, k, key) {

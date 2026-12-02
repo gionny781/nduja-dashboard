@@ -299,6 +299,7 @@ export function casaFinta(O = {}) {
     "sensor.battery_power": st("-600", { device_class: "power", unit_of_measurement: "W", friendly_name: "Battery power" }),
     "sensor.battery_soc": st("78", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Inverter battery soc" }),
     "sensor.lavatrice_power": st("612", { device_class: "power", unit_of_measurement: "W", friendly_name: "Lavatrice power" }),
+    "sensor.friggitrice_power": st("1480", { device_class: "power", unit_of_measurement: "W", friendly_name: "Friggitrice power" }),
     "sensor.lavatrice_energy": st("267.6", { device_class: "energy", unit_of_measurement: "kWh", friendly_name: "Lavatrice energy" }),
     "switch.lavatrice": st("on", { friendly_name: "Lavatrice" }),
     "switch.lavatrice_internet_access": st("on", { friendly_name: "Lavatrice internet" }),

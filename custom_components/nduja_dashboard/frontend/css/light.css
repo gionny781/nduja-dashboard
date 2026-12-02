@@ -182,6 +182,8 @@ body.light .apv1>.apok1{color:#1c1c1e!important}
 body.light .apd1 .bolle circle{fill:rgba(28,28,30,.3)!important}
 body.light .apd1 .nebbia rect{fill:#1c1c1e!important}
 body.light .apd1 .ok1 circle{stroke:rgba(0,0,0,0.300)!important}
+body.light .apd1 .cup{stroke:rgba(0,0,0,0.300)!important}
+body.light .d-friggitrice.st-on .ics circle:nth-child(3){fill:#1c1c1e!important}
 body.light .apd1.st-on .dsx{fill:#1c1c1e!important}
 body.light .aph1 button{background:rgba(0,0,0,0.030)!important}
 body.light .apv2>div{background:rgba(0,0,0,0.025)!important}
