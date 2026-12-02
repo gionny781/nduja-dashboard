@@ -11,6 +11,7 @@
    ⚙️ Impostazioni → Assistente vocale. */
 import { S, ACT, CHG, UI, STRIP, FISSI, PAGES, AREAS, t, LOC, esc, sGet, sSet, ws, conn, toast, openSheet, render, sicuro,
   areasSorted, roomTemp, luci, allEnts, nmHA, hhmm } from "./core.js";
+import { codicePerFrase, codiceAttivo } from "./codice.js";
 
 /* ================= scelte (di questo dispositivo) ================= */
 const BTN = ["tutti", "alto", "no"];
@@ -80,6 +81,7 @@ async function scrivi(testo) {
   if (occupato()) { toast(t("Un attimo: sto ancora rispondendo", "Just a moment: still answering")); return; }
   zitto();
   V.nota = ""; aggiungi("io", testo); V.stato = "penso"; render();
+  if (!(await codiceOk(testo))) return;
   const p = pipeScelta(), msg = { type: "conversation/process", text: testo, conversation_id: filo(), language: lingua(p) };
   if (p?.conversation_engine) msg.agent_id = p.conversation_engine;
   try {
@@ -90,6 +92,14 @@ async function scrivi(testo) {
     aggiungi("casa", t("L'assistente non risponde: ", "The assistant isn't answering: ") + (e?.message || e?.code || "?"), { err: 1 });
   }
   V.stato = ""; render();
+}
+
+/* codice per aprire gli accessi (codice.js, 0.8.6): se la frase apre un cancello, una porta o un garage protetti,
+   prima il tastierino e solo dopo la frase va a Home Assistant (che altrimenti aprirebbe da solo) */
+async function codiceOk(testo) {
+  let ok = true; try { ok = await codicePerFrase(testo); } catch (e) { console.error(e); }
+  if (!ok) { aggiungi("casa", t("🔐 Per aprire serve il codice: non ho fatto niente.", "🔐 Opening needs the code: I didn't do anything."), { err: 1 }); V.stato = ""; render(); }
+  return ok;
 }
 
 /* ================= parlare ================= */
@@ -159,7 +169,8 @@ async function ascolta() {
   /* nel tocco: audio sbloccato (iPhone) e contesto creato subito */
   sblocca();
   let ctx; try { ctx = new (AC())(); } catch { V.nota = perchéNoMic(); render(); return; }
-  const run = R = { id: null, buf: [], fine: false, ctx, stop: null, unsub: null, lv: 0, voce: asVoce() && !!p.tts_engine, pipe: p };
+  /* con il codice per aprire acceso Home Assistant per ora trascrive soltanto: la frase la mando dopo, se si può (dopoStt) */
+  const run = R = { id: null, buf: [], fine: false, ctx, stop: null, unsub: null, lv: 0, voce: asVoce() && !!p.tts_engine, pipe: p, soloStt: codiceAttivo() };
   V.stato = "avvio"; render();
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
@@ -183,7 +194,7 @@ async function ascolta() {
       if (run.id == null) run.buf.push(pcm); else manda(pcm);
     });
     run.unsub = await conn.subscribeMessage(ev => evento(run, ev), {
-      type: "assist_pipeline/run", start_stage: "stt", end_stage: run.voce ? "tts" : "intent",
+      type: "assist_pipeline/run", start_stage: "stt", end_stage: run.soloStt ? "stt" : run.voce ? "tts" : "intent",
       input: { sample_rate: 16000 }, pipeline: p.id, conversation_id: filo(),
     }, { resubscribe: false });
     if (R !== run) { try { run.unsub?.()?.catch?.(() => {}); } catch {} return; }
@@ -195,6 +206,24 @@ async function ascolta() {
   if (V.stato === "avvio") V.stato = "ascolto";
   run.timer = setTimeout(() => { if (R === run) finisci(); }, MAX_ASCOLTO);
   render();
+}
+/** dopo la sola trascrizione (codice acceso): controllo la frase e la mando a Home Assistant con una seconda corsa,
+    che parte dall'intento e finisce con la voce, come se fosse stata detta in una volta sola */
+async function dopoStt(prima, testo) {
+  if (!testo.trim()) { V.stato = ""; render(); return; }
+  if (!(await codiceOk(testo))) return;
+  const p = prima.pipe, run = R = { id: null, buf: [], fine: true, ctx: null, stop: null, unsub: null, lv: 0, voce: prima.voce, pipe: p };
+  V.stato = "penso"; render();
+  try {
+    run.unsub = await conn.subscribeMessage(ev => evento(run, ev), {
+      type: "assist_pipeline/run", start_stage: "intent", end_stage: run.voce ? "tts" : "intent",
+      input: { text: testo }, pipeline: p.id, conversation_id: filo(),
+    }, { resubscribe: false });
+  } catch (e) {
+    chiudi(run); V.stato = "";
+    aggiungi("casa", t("L'assistente non risponde: ", "The assistant isn't answering: ") + (e?.message || e?.code || "?"), { err: 1 });
+    render();
+  }
 }
 /** smetto di ascoltare: chiudo il microfono e dico a Home Assistant che ho finito */
 function finisci() {
@@ -243,6 +272,7 @@ function evento(run, e) {
       finisci();
       if (d.stt_output?.text) aggiungi("io", d.stt_output.text, { voce: 1 });
       V.stato = "penso";
+      if (run.soloStt) { chiudi(run); dopoStt(run, d.stt_output?.text || ""); }
       break;
     case "intent-progress":                                      // risposta che arriva a pezzi (assistenti con IA)
       if (d.chat_log_delta?.content) V.scrive += d.chat_log_delta.content;
@@ -262,10 +292,11 @@ function evento(run, e) {
       if (u && run.voce) parla(u, run.continua); else if (V.stato === "penso" || V.stato === "attendo") V.stato = "";
       break;
     }
-    case "run-end":
-      chiudi(run);
-      if (V.stato !== "parla") V.stato = "";
+    case "run-end": {
+      const mia = R === run || !R; chiudi(run);
+      if (mia && !run.soloStt && V.stato !== "parla") V.stato = "";
       break;
+    }
     case "error": {
       const E = ERRORI(), c = d.code;
       chiudi(run); V.scrive = "";

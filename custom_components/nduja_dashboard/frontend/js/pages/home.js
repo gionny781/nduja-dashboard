@@ -1,6 +1,6 @@
 /* Home: saluto e riepilogo, meteo, stanze (per piano), persone, scene, cose da sistemare.
    Tutto viene dalle aree e dai dispositivi di Home Assistant: niente da configurare. */
-import { idsArea, S, HOME_EXTRA, PAGES, AREAS, FLOORS, UI, ACT, CHG, t, LOC, esc, fnum, attr, ok, val, nm, ents, inArea, areaOf, areasSorted, roomTemp, roomHum,
+import { idsArea, S, HOME_EXTRA, PAGES, AREAS, FLOORS, UI, ACT, CHG, t, LOC, esc, fnum, attr, ok, val, nm, ents, inArea, areaOf, areasSorted, roomTemp, roomHum, roomPresence, roomTempSrc, roomHumSrc, sensoriPresenza, isPresenza, presente,
   openings, lightsOn, luci, isLightSwitch, isOn, card, empty, lightTile, climateCard, entityRow, openSheet, closeSheet, page, WX, HVAC, forecast, deviceClass, shortName, svc, toast, ago, weatherEnt, LAYOUT, isAdmin, saveLayout, utenteCfg, VISTE, manca, linkBtn, myHA, ordina, ESEMPIO, tempFuori, daStazione } from "../core.js";
 import { item, addBtn, scegli, isTemp, isHum, cambia } from "../edit.js";
 import { personeCard } from "../people.js";
@@ -60,11 +60,11 @@ function meteo() {
 function stanza(a) {
   const T = roomTemp(a), H = roomHum(a), L = lightsOn(a).length, O = inArea(a, "binary_sensor", id => ["door", "window", "opening", "garage_door"].includes(deviceClass(id)) && isOn(id)).length;
   const C = inArea(a, "climate").find(id => ok(id) && S[id].state !== "off"), mc = C ? momentoClima(C).k : null;
-  const nLuci = luci(a).length;
+  const nLuci = luci(a).length, P = roomPresence(a);
   return `<button class="rm1 ${L ? "lit" : ""} ${O ? "open" : ""} ${(LAYOUT.hiddenAreas || []).includes(a) ? "off1" : ""}" data-act="room" data-id="${a}">
     <span class="rn">${esc(AREAS[a].name)}</span>
     <span class="rt">${T != null ? fnum(T) + "°" : "—"}${H != null ? `<small>${Math.round(H)}%</small>` : ""}</span>
-    <span class="ri">${nLuci ? `<i class="${L ? "on" : ""}">💡${L ? " " + L : ""}</i>` : ""}${O ? `<i class="al">🪟 ${O}</i>` : ""}${C ? `<i class="clr1 ${mc === "heat" ? "heat" : mc === "fan" ? "" : "cool"}">${vistaClima(C, "xs")}</i>` : ""}${VISTE.ariaChip?.(a) || ""}</span>
+    <span class="ri">${nLuci ? `<i class="${L ? "on" : ""}">💡${L ? " " + L : ""}</i>` : ""}${O ? `<i class="al">🪟 ${O}</i>` : ""}${C ? `<i class="clr1 ${mc === "heat" ? "heat" : mc === "fan" ? "" : "cool"}">${vistaClima(C, "xs")}</i>` : ""}${P?.on.length ? `<i class="pr1" title="${esc(P.on.map(nm).join(", "))}">${P.ic}</i>` : ""}${VISTE.ariaChip?.(a) || ""}</span>
   </button>`;
 }
 function stanze() {
@@ -139,12 +139,22 @@ function sensoriStanza(a) {
 function editStanza(a) {
   const ar = AREAS[a]; if (!ar) return "";
   const sc = LAYOUT.sensors?.[a] || {};
-  const voce = (k, ic, label, fil) => { const v = sc[k];
-    return `<button class="li" data-act="rmSensor" data-id="${a}" data-k="${k}"><span class="ic">${ic}</span><div class="tx"><b>${label}</b><span>${v === "none" ? t("nessuno", "none") : v && S[v] ? esc(nm(v)) + " · " + esc(S[v].state) + " " + esc(attr(v, "unit_of_measurement") || "") : "✨ " + t("automatico", "automatic") + (k === "temp" ? (roomTemp(a) != null ? " · " + fnum(roomTemp(a)) + "°" : "") : (roomHum(a) != null ? " · " + Math.round(roomHum(a)) + "%" : ""))}</span></div><span class="st">›</span></button>`; };
+  /* ogni badge del pulsante della stanza dice da quale sensore viene (0.8.6, #10): ✋ scelto a mano, ✨ trovato da solo */
+  const valore = id => !ok(id) ? t("non raggiungibile", "unavailable") : isPresenza(id) ? (presente(id) ? t("qualcuno", "someone") : t("nessuno", "nobody")) : esc(S[id].state) + " " + esc(attr(id, "unit_of_measurement") || "");
+  const auto = k => {
+    if (k === "pres") { const L = sensoriPresenza(a); return L.length ? esc(nm(L[0])) + (L.length > 1 ? ` ${t("e altri", "and")} ${L.length - 1}${t("", " more")}` : "") + " · " + (L.some(presente) ? t("qualcuno", "someone") : t("nessuno", "nobody")) : t("nessun sensore nella stanza", "no sensor in the room"); }
+    const r = k === "temp" ? roomTempSrc(a) : roomHumSrc(a); if (!r) return t("nessun sensore nella stanza", "no sensor in the room");
+    const v = r[1] ? attr(r[0], r[1]) : val(r[0]);
+    return esc(nm(r[0])) + (r[1] && !/termostat|thermostat/i.test(nm(r[0])) ? " (" + t("dal clima", "climate device") + ")" : "") + (v != null ? " · " + (k === "temp" ? fnum(v) + "°" : Math.round(v) + "%") : "");
+  };
+  const voce = (k, ic, label) => { const v = sc[k];
+    return `<button class="li" data-act="rmSensor" data-id="${a}" data-k="${k}"><span class="ic">${ic}</span><div class="tx"><b>${label}</b><span>${v === "none" ? "🚫 " + t("nessuno: il badge non compare", "none: the badge is hidden") : v && S[v] ? "✋ " + esc(nm(v)) + " · " + valore(v) : "✨ " + t("automatico", "automatic") + " · " + auto(k)}</span></div><span class="st">›</span></button>`; };
   const nascosta = (LAYOUT.hiddenAreas || []).includes(a);
   return `<div class="sh-head"><div><h3>✏️ ${esc(ar.name)}</h3><div class="small muted">${t("Nome, sensori, ordine e «Nascondi» cambiano solo nella plancia.", "Name, sensors, order and «Hide» change only the dashboard.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <label class="fld1"><span>${t("Nome della stanza", "Room name")}</span><input id="rm1n" type="text" data-chg="rmName" data-id="${a}" enterkeyhint="done" value="${esc(LAYOUT.areaNames?.[a] || "")}" placeholder="${esc(ar.nameHA || ar.name)}"></label>
-    <div class="stack" style="margin-top:12px">${voce("temp", "🌡️", t("Sensore di temperatura", "Temperature sensor"))}${voce("hum", "💧", t("Sensore di umidità", "Humidity sensor"))}</div>
+    <div class="fl1">🏷️ ${t("Badge del pulsante della stanza", "Room button badges")}</div>
+    <p class="small muted" style="margin:0 0 6px">${t("Temperatura e umidità in grande; sotto 💡 luci accese, 🪟 porte e finestre aperte, il clima acceso, 👤 qualcuno nella stanza (🏃 movimento) e 🍃 aria da cambiare. Tocca una voce per scegliere il sensore a mano.", "Temperature and humidity in large; below 💡 lights on, 🪟 open doors and windows, climate on, 👤 someone in the room (🏃 motion) and 🍃 air to refresh. Tap a row to pick the sensor yourself.")}</p>
+    <div class="stack">${voce("temp", "🌡️", t("Temperatura", "Temperature"))}${voce("hum", "💧", t("Umidità", "Humidity"))}${voce("pres", "👤", t("Presenza e movimento", "Presence and motion"))}</div>
     ${(() => { const c = snConf(a), SN = sensoriStanza(a), via = (c.hide || []).filter(id => S[id]);
       return `<div class="fl1">📈 ${t("Sensori nella finestra della stanza", "Sensors in the room window")}</div>
       <p class="small muted" style="margin:0 0 6px">${t("Compaiono toccando la stanza. ✨ li trovo da soli (temperatura, umidità, luce, CO₂, PM2,5, consumi), ✋ li hai aggiunti tu. ✕ toglie, ＋ aggiunge qualsiasi sensore.", "They show when you tap the room. ✨ found automatically (temperature, humidity, light, CO₂, PM2.5, power), ✋ added by you. ✕ removes, ＋ adds any sensor.")}</p>
@@ -171,9 +181,11 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id
 Object.assign(ACT, {
   rmEdit: el => { const a = el.dataset.id; openSheet(() => editStanza(a)); },
   rmSensor: el => {
-    const a = el.dataset.id, k = el.dataset.k, temp = k === "temp";
-    scegli({ titolo: (temp ? "🌡️ " : "💧 ") + esc(AREAS[a].name), sotto: temp ? t("Tutti i sensori di temperatura della casa: scegli quello della stanza.", "Every temperature sensor in the house: pick the room's one.") : t("Tutti i sensori di umidità della casa.", "Every humidity sensor in the house."),
-      filtro: temp ? isTemp : isHum, area: a, attuale: LAYOUT.sensors?.[a]?.[k] || "", nessuno: true,
+    const a = el.dataset.id, k = el.dataset.k, temp = k === "temp", pres = k === "pres";
+    scegli({ titolo: (temp ? "🌡️ " : pres ? "👤 " : "💧 ") + esc(AREAS[a].name), sotto: temp ? t("Tutti i sensori di temperatura della casa: scegli quello della stanza.", "Every temperature sensor in the house: pick the room's one.")
+        : pres ? t("Sensori di movimento, presenza e occupazione (anche i radar mmWave). In automatico basta uno acceso nella stanza.", "Motion, presence and occupancy sensors (mmWave radars too). In automatic mode one on in the room is enough.")
+        : t("Tutti i sensori di umidità della casa.", "Every humidity sensor in the house."),
+      filtro: temp ? isTemp : pres ? isPresenza : isHum, area: a, attuale: LAYOUT.sensors?.[a]?.[k] || "", nessuno: true,
       onPick: id => cambia(l => { l.sensors = l.sensors || {}; l.sensors[a] = { ...(l.sensors[a] || {}) }; if (id) l.sensors[a][k] = id; else delete l.sensors[a][k]; }, "💾 " + AREAS[a].name).then(() => openSheet(() => editStanza(a))) });
   },
   rmSave: el => { const a = el.dataset.id, n = (document.getElementById("rm1n")?.value || "").trim(); if ((LAYOUT.areaNames?.[a] || "") === n) return;

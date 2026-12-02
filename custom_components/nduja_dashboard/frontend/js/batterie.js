@@ -5,7 +5,7 @@
      extra: [entity_id aggiunti a mano], nascosti: [chiavi], d: { chiave: { soglia, tipo, qta, nome, cambio: ISO } } }
    La chiave è il dispositivo di Home Assistant; per un'entità senza dispositivo è l'entity_id.
    Qui c'è solo la logica: la pagina è pages/batterie.js, gli avvisi «pila scarica» sono in avvisi.js. */
-import { S, REG, DEVICES, AREAS, LAYOUT, UI, nm, nmHA, ok, attr, unit, deviceClass, areaOf, pronto, render, tutteLeEntita } from "./core.js";
+import { S, REG, DEVICES, AREAS, LAYOUT, UI, nm, nmHA, ok, attr, unit, deviceClass, areaOf, pronto, render, tutteLeEntita, tecnica } from "./core.js";
 
 export const SOGLIA = 20;          // avviso sotto il 20% se l'utente non sceglie altro
 export const MUTO_GG = 7;          // nessuna notizia dal dispositivo da tanti giorni: forse è scarico o scollegato (predefinito)
@@ -52,6 +52,8 @@ function esclusi() {
   for (const id in REG) if (REG[id].platform === "mobile_app") TEL.add(chiave(id));
   for (const c of Object.values(LAYOUT.people || {})) if (c?.battery) { TEL.add(c.battery); TEL.add(chiave(c.battery)); }
   TEL.forEach(x => E.add(x)); E.tel = TEL;
+  /* browser e tablet a muro (browser_mod, Fully Kiosk: 0.8.6, #14): la pila del browser non è una pila da cambiare; si aggiunge a mano se serve */
+  for (const id in REG) if (tecnica(id)) { E.add(id); E.add(chiave(id)); }
   /* auto */
   try { for (const d of M.a?.auto() || []) E.add(d); } catch {}
   /* batteria di casa (fotovoltaico) */

@@ -126,4 +126,4 @@ function markdown(md) {
 }
 
 /* ---------- registrazione ---------- */
-page("aggiornamenti", { title: t("Aggiornamenti", "Updates"), short: t("Aggiorna", "Updates"), icon: "⬆️", order: 90, render: pagina, badge: () => disponibili().length > 0 });
+page("aggiornamenti", { title: t("Aggiornamenti", "Updates"), short: t("Aggiorna", "Updates"), icon: "⬆️", order: 90, show: () => idsDi("update").length > 0, render: pagina, badge: () => disponibili().length > 0 });

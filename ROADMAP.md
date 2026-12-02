@@ -109,7 +109,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.5 ✅ | mer 2 dic | Rischio muffa, stanze doppie da unire o eliminare, mappa del robot, 'Nduja all'apertura, robot con la base, aria nella Home (#7, #8, #9, #11, #12) |
 | 0.8.5.1 ✅ | mer 2 dic | ♻️ Pompa di calore collegata alla caldaia (impianti ibridi) |
 | 0.8.5.3 ✅ | mer 2 dic | Correttiva: Musica, i brani di Jellyfin partono su questo dispositivo; «Suona su» vale anche per «Sfoglia» |
-| 0.8.6 | gio 3 dic | Meteo senza doppioni, badge delle stanze, pagine da togliere dal menu, codice per aprire gli accessi, niente entità di browser_mod (#10, #13, #14) |
+| 0.8.6 ✅ | mer 2 dic | Meteo senza doppioni, badge delle stanze, pagine da togliere dal menu, codice per aprire gli accessi, niente entità di browser_mod (#10, #13, #14) |
 | 0.8.7 | ven 4 dic | ♻️ Imposta la raccolta differenziata dalla plancia: giorni della settimana, ogni 2 settimane, calendario creato da sola |
 | 0.8.8 | sab 5 dic | Badge in alto: allarme, telecamere e potenza con le soglie; meteo di domani e pioggia in arrivo nel riassunto (#1, #9) |
 | 0.8.9 | dom 6 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie (#15) |

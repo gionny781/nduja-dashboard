@@ -448,3 +448,38 @@ I comandi websocket di «Unisci», «Annulla», «Elimina stanza» e della dashb
 python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant   # una volta
 /tmp/hav/bin/python tools/mock/stanze_ha.py
 ```
+
+**0.8.6 · Meteo (#10)**: con una stazione (`mockCasa` = `stazione`, o la stazione di sempre) «Adesso» e «La mia stazione» sono una scheda sola (la casetta con la temperatura della stazione, il riepilogo sotto o sopra, le tessere della stazione al posto di quelle uguali del meteo, i grafici). Ordine e sezioni nascoste stanno in `meteo.ordine` e `meteo.nascoste` dentro `mockLayout` (chiavi `allerte`, `adesso`, `ore`, `giorni`, `sensori`, `radar`, `astro`), il riepilogo sopra la casetta in `meteo.riepilogo` = `"sopra"`.
+```bash
+LS='{"mockCasa":"stazione"}' node tools/mock/shot.mjs meteo 390 2600 tel.png '[data-act="edToggle"]|[data-act="mtRiep"]'
+ANNULLA=1 node tools/mock/trascina.mjs meteo '.hc1[data-tri="ore"] .hct1 b' '.hc1[data-tri="adesso"] .hct1 b' mouse 1280 1000 meteo
+```
+
+**0.8.6 · codice per aprire gli accessi (#13)**: i comandi `nduja_dashboard/codice_*` fanno come `codice.py` (hash con sale, attese crescenti per utente dal terzo errore, avviso).
+Lo stato sta in `mockCodiceDati` (`{ segreto: {sale, hash}, cfg: {on, solo, chiudi, sec}, tentativi, avviso }`: mai il codice in chiaro); `mockCodiceDemo` = un codice di prova messo all'avvio
+(es. `"1234"`, acceso per tutti gli accessi), con `mockCodiceCfg` le scelte iniziali (es. `{"chiudi":true,"sec":0}`); `mockNoCodice` = Home Assistant non riavviato. Mario (`u1`) è amministratore, Anna (`mockNoAdmin`) no.
+L'assistente finto capisce «apri il cancello» (lo apre Home Assistant, senza passare dalla plancia) e `assist_pipeline/run` accetta `end_stage: "stt"` e `start_stage: "intent"` con `input.text`.
+```bash
+LS='{"mockCodiceDemo":"1234"}' node tools/mock/shot.mjs sicurezza 390 844 tastierino.png '[data-act="acCmd"][data-id="cover.cancello"] >> nth=0'
+node tools/mock/codice.mjs /tmp/codice          # 39 prove: Sicurezza, Home, scheda oggetto, Colpo d'occhio, finestre delle stanze, assistente scritto e a voce, attese, ⚙️ (nuovo, scelte, cambia, togli)
+/tmp/hav/bin/python tools/mock/codice_ha.py     # con il Home Assistant vero: hash, attese per utente, «riavvio», chi può cambiare, azzera_codice
+```
+
+**0.8.6 · entità «tecniche» (#14)**: con `mockBrowserMod` ci sono sei browser registrati in browser_mod (`platform: browser_mod`, un dispositivo ciascuno, senza stanza: percorso, visibilità, utente, misure, tema scuro,
+pila e ricarica, movimento, `light.<browser>_screen` e il lettore `media_player.<browser>`), un tablet a muro con Fully Kiosk nel corridoio (`fully_kiosk`: lettore, telecamera, schermo, salvaschermo, pulsanti e sensori
+«diagnostici») e il telefono di Mario con tanti sensori dell'app (`mobile_app`). Nessuna di queste entità deve comparire nelle pagine, in modalità automatica e manuale, finché non la aggiungi con ＋.
+```bash
+LS='{"mockBrowserMod":"1"}' node tools/mock/shot.mjs musica 1280 900 musica.png
+LAYOUT='{"configured":true,"mode":"manual","include":[]}' LS='{"mockBrowserMod":"1"}' node tools/mock/shot.mjs sicurezza 1280 900 manuale.png
+```
+
+**0.8.6 · badge delle stanze (#10)**: con `mockBadge` la cucina ha l'umidità di un igrometro senza `device_class` (solo «%») e un radar mmWave `occupancy` acceso, il corridoio l'umidità solo dal termostato
+(`current_humidity`), il soggiorno un FP2 senza tipo («Presenza») e la lavanderia lo stato di un radar Zigbee2MQTT (`sensor.radar_lavanderia_presence_state` = `presence`). La presenza scelta a mano sta in
+`sensors.<stanza>.pres` dentro `mockLayout` (entity_id o `"none"`), come `temp` e `hum`.
+```bash
+LS='{"mockBadge":"1"}' node tools/mock/shot.mjs home 1280 1300 stanze.png '[data-act="edToggle"]|[data-act="rmEdit"][data-id="cucina"]'
+```
+
+**0.8.6 · pagine nel menu (#13)**: in ✏️ Modifica ogni pagina del menu (barra laterale, barra in basso, «Altro») ha 🙈; quelle tolte stanno in `pages` dentro `mockLayout` (`{"caldaia": false}`) e compaiono in fondo al menu, con «👁 Mostra».
+Le pagine vuote non sono nel menu nemmeno per l'amministratore (si aprono da ✨ Cosa puoi aggiungere): provalo con una casa quasi vuota, per esempio
+`LS='{"mockVia":"^(?!zone\\.|sun\\.|person\\.mario$|light\\.soggiorno$)","mockNoCar":"1","mockNoCaldaia":"1","mockNoAria":"1"}'`.

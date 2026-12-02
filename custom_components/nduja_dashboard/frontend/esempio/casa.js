@@ -969,6 +969,50 @@ export function casaFinta(O = {}) {
      un sensore di pioggia sì/no (mockPiove = "1": piove) e il pluviometro della stazione (sensor.stazione_meteo_pioggia_giornaliera, cambialo con mockEnt) */
   if (!localStorage.getItem("mockNoServIrr")) { let di = {}; try { di = JSON.parse(localStorage.getItem("mockCasa") || "{}").irrigazione?.dati || {}; } catch {} ENT["sensor.nduja_irrigazione"] = st(...irrSensore(di), 600); }
   ENT["binary_sensor.sensore_pioggia"] = st(localStorage.getItem("mockPiove") ? "on" : "off", { device_class: "moisture", friendly_name: "Sensore pioggia" }, 3 * H);
+  /* entità «tecniche» (0.8.6, #14): mockBrowserMod = 6 browser registrati in browser_mod (sensori, lettore, schermo come luce, pila del tablet),
+     un tablet a muro con Fully Kiosk (lettore, telecamera, schermo, salvaschermo, pulsanti) e il telefono di Mario con tanti sensori dell'app */
+  const BMOD = {}, FKIO = {};
+  if (localStorage.getItem("mockBrowserMod")) {
+    ["3f9a1c2e_7b4d10aa", "browser_mod_8c21e5f0", "tablet_cucina", "c0ffee12_aa55bb66", "d41d8cd9_8f00b204", "ipad_di_anna"].forEach((b, i) => {
+      const N = "Browser " + b.replace(/_/g, "-"), add = (id, s, n, x = {}) => { ENT[id] = st(s, { friendly_name: (N + " " + n).trim(), ...x }, 300 + i * 60); BMOD[id] = "dev_bm_" + i; };
+      add("sensor." + b + "_browser_path", "/nduja-dashboard", "Browser path"); add("sensor." + b + "_browser_visibility", i % 2 ? "hidden" : "visible", "Browser visibility");
+      add("sensor." + b + "_browser_user", "Mario", "Browser user"); add("sensor." + b + "_browser_width", String(390 + i * 200), "Browser width", { unit_of_measurement: "px" });
+      add("sensor." + b + "_browser_height", "844", "Browser height", { unit_of_measurement: "px" }); add("binary_sensor." + b + "_browser_dark_mode", "on", "Browser dark mode");
+      add("binary_sensor." + b + "_browser_fully_kiosk", "off", "Browser FullyKiosk"); add("sensor." + b + "_browser_battery", String(30 + i * 12), "Browser battery", { device_class: "battery", unit_of_measurement: "%" });
+      add("binary_sensor." + b + "_browser_charging", i % 3 ? "off" : "on", "Browser charging", { device_class: "battery_charging" });
+      add("light." + b + "_screen", "on", "Screen", { brightness: 255, supported_color_modes: ["brightness"], color_mode: "brightness" });
+      add("media_player." + b, i === 2 ? "playing" : "idle", "", { supported_features: 152463, ...(i === 2 ? { media_title: "Suono di prova" } : {}) });
+      add("binary_sensor." + b + "_browser_motion", "off", "Browser motion", { device_class: "motion" });
+    });
+    const F = (id, s, a, ec) => { ENT[id] = st(s, a, 900); FKIO[id] = ec ?? null; };
+    F("media_player.tablet_ingresso", "idle", { friendly_name: "Tablet ingresso", supported_features: 152461 }); F("camera.tablet_ingresso", "idle", { friendly_name: "Tablet ingresso" });
+    F("switch.tablet_ingresso_screen", "on", { friendly_name: "Tablet ingresso Screen" }); F("switch.tablet_ingresso_screensaver", "off", { friendly_name: "Tablet ingresso Screensaver" });
+    F("switch.tablet_ingresso_kiosk_lock", "off", { friendly_name: "Tablet ingresso Kiosk lock" }, 2); F("switch.tablet_ingresso_maintenance_mode", "off", { friendly_name: "Tablet ingresso Maintenance mode" }, 2);
+    F("switch.tablet_ingresso_motion_detection", "off", { friendly_name: "Tablet ingresso Motion detection" }, 2);
+    F("number.tablet_ingresso_screen_brightness", "200", { friendly_name: "Tablet ingresso Screen brightness" }, 2); F("button.tablet_ingresso_restart_browser", "unknown", { friendly_name: "Tablet ingresso Restart browser" }, 2);
+    F("sensor.tablet_ingresso_battery", "88", { friendly_name: "Tablet ingresso Battery", device_class: "battery", unit_of_measurement: "%" }); F("binary_sensor.tablet_ingresso_plugged_in", "on", { friendly_name: "Tablet ingresso Plugged in", device_class: "plug" }, 1);
+    F("sensor.tablet_ingresso_current_page", "http://ha.local:8123/nduja-dashboard", { friendly_name: "Tablet ingresso Current page" }, 1); F("sensor.tablet_ingresso_free_memory", "1.2", { friendly_name: "Tablet ingresso Free memory", unit_of_measurement: "GB" }, 1);
+    F("sensor.tablet_ingresso_foreground_app", "de.ozerov.fully", { friendly_name: "Tablet ingresso Foreground app" }, 1);
+    F("notify.tablet_ingresso_overlay_message", "unknown", { friendly_name: "Tablet ingresso Overlay message" });
+    /* il telefono di Mario con i sensori dell'app (mobile_app): passi, Wi-Fi, stato della pila, prossima sveglia… */
+    [["steps", "4210", { unit_of_measurement: "steps" }], ["wifi_connection", "Casa", {}], ["battery_state", "Not Charging", {}], ["storage", "61", { unit_of_measurement: "%" }],
+     ["activity", "Stationary", {}], ["next_alarm", "unknown", { device_class: "timestamp" }], ["ssid", "Casa", {}], ["connection_type", "Wi-Fi", {}], ["audio_output", "Built-in Speaker", {}],
+     ["last_update_trigger", "Background Fetch", {}], ["sim_1", "Operatore", {}], ["geocoded_location", "Via di prova 1", {}], ["distance", "12", { unit_of_measurement: "m", device_class: "distance" }],
+     ["pressure", "1012", { unit_of_measurement: "hPa", device_class: "atmospheric_pressure" }]]
+      .forEach(([k, s, a]) => F("sensor.iphone_di_mario_" + k, s, { friendly_name: "iPhone di Mario " + k.replace(/_/g, " "), ...a }, "tel"));
+    F("binary_sensor.iphone_di_mario_focus", "off", { friendly_name: "iPhone di Mario Focus" }, "tel");
+  }
+  /* badge delle stanze (0.8.6, #10): mockBadge = presenza da sensori diversi (mmWave «occupancy» in cucina, FP2 senza tipo in soggiorno, stato «presence» di un radar
+     Zigbee2MQTT in lavanderia), umidità senza device_class in cucina (solo «%») e umidità dal termostato nel corridoio (current_humidity, senza sensore) */
+  if (localStorage.getItem("mockBadge")) {
+    delete ENT["sensor.aria_cucina_umidita"]; delete ENT["sensor.aria_corridoio_umidita"];
+    ENT["sensor.igrometro_cucina"] = st("58", { friendly_name: "Igrometro cucina", unit_of_measurement: "%", state_class: "measurement" });
+    if (ENT["climate.termostato_corridoio"]) ENT["climate.termostato_corridoio"].a = { ...ENT["climate.termostato_corridoio"].a, current_humidity: 47 };
+    ENT["binary_sensor.radar_cucina_occupancy"] = st("on", { friendly_name: "Radar cucina Occupancy", device_class: "occupancy" }, 240);
+    ENT["binary_sensor.fp2_soggiorno_presenza"] = st("on", { friendly_name: "FP2 soggiorno Presenza" }, 500);
+    ENT["sensor.radar_lavanderia_presence_state"] = st("presence", { friendly_name: "Radar lavanderia Presence state", options: ["none", "presence", "move"], device_class: "enum" }, 120);
+    ENT["binary_sensor.movimento_lavanderia"] = st("off", { friendly_name: "Movimento lavanderia", device_class: "motion" }, 3600);
+  }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
@@ -1070,6 +1114,11 @@ export function casaFinta(O = {}) {
   /* liste: integrazioni */
   for (const e of REG.entities) e.pl = { "calendar.promemoria": "local_calendar", "todo.shopping_list": "shopping_list","todo.cose_da_fare": "local_todo", "todo.commissioni": "google_tasks", "todo.scadenze": "local_todo",
     "device_tracker.iphone_di_mario": "mobile_app", "device_tracker.iphone_di_anna": "mobile_app" }[e.ei] || e.pl;
+  /* entità «tecniche» (0.8.6, #14): browser_mod senza stanza, un dispositivo per browser; Fully Kiosk nel corridoio; i sensori dell'app sul telefono di Mario */
+  for (const e of REG.entities) {
+    if (BMOD[e.ei]) { e.pl = "browser_mod"; e.di = BMOD[e.ei]; e.ai = null; }
+    if (e.ei in FKIO) { if (FKIO[e.ei] === "tel") { e.pl = "mobile_app"; e.di = "dev_g"; e.ai = null; } else { e.pl = "fully_kiosk"; e.di = "dev_fully"; e.ai = "corridoio"; if (FKIO[e.ei] != null) e.ec = FKIO[e.ei]; } }
+  }
   /* irrigazione: stanza, integrazione e dispositivo */
   for (const e of REG.entities) {
     if (/rain_bird|prato_|orto_|siepe|terreno/.test(e.ei)) e.ai = "esterno";
@@ -1410,8 +1459,52 @@ export function casaFinta(O = {}) {
     const sp = x.match(/(?:aggiungi|add)\s+(.+?)\s+(?:alla|to)\s+(?:lista della |my )?(?:spesa|shopping list)/);
     if (sp) { await conn.sendMessagePromise({ type: "call_service", domain: "todo", service: "add_item", service_data: { item: sp[1][0].toUpperCase() + sp[1].slice(1) }, target: { entity_id: "todo.shopping_list" } }).catch(() => {});
       return r(it ? `Ho aggiunto ${sp[1]} alla lista della spesa.` : `Added ${sp[1]} to the shopping list.`); }
+    if (/(apri|open)\b.*\b(cancello|gate)/.test(x)) { await conn.sendMessagePromise({ type: "call_service", domain: "cover", service: "open_cover", service_data: {}, target: { entity_id: "cover.cancello" } }).catch(() => {});
+      return r(it ? "Apro il cancello." : "Opening the gate."); }
     if (/ore sono|what time/.test(x)) return r(new Date().toLocaleTimeString(it ? "it-IT" : "en-US", { hour: "2-digit", minute: "2-digit" }), "query_answer");
     return { ...r(it ? "Scusa, non ho capito." : "Sorry, I couldn't understand that.", "error"), data: { code: "no_intent_match" } };
+  }
+  /* ---- codice per aprire gli accessi (0.8.6): stessa logica di codice.py (hash con sale, attese crescenti per utente, avviso dal terzo errore) ---- */
+  const CD_DEF = { on: false, solo: null, chiudi: false, sec: 30 };
+  async function cdHash(codice, sale) {
+    const sub = globalThis.crypto?.subtle;
+    if (sub) { const k = await sub.importKey("raw", new TextEncoder().encode(codice), "PBKDF2", false, ["deriveBits"]);
+      return [...new Uint8Array(await sub.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(sale), iterations: 20000 }, k, 256))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+    let h = 2166136261; for (let i = 0; i < 20000; i++) for (const c of sale + codice + i) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;   // pagina non sicura (casa di esempio su http): un hash semplice
+    return h.toString(16);
+  }
+  async function mockCodice(m) {
+    if (localStorage.getItem("mockNoCodice")) throw { code: "unknown_command", message: "Unknown command." };
+    let C = JSON.parse(localStorage.getItem("mockCodiceDati") || "null");
+    const demo = localStorage.getItem("mockCodiceDemo");
+    if (!C) { C = { segreto: null, cfg: { ...CD_DEF }, tentativi: {}, avviso: null };
+      if (demo) { const sale = Math.random().toString(36).slice(2); C.segreto = { sale, hash: await cdHash(demo, sale) }; C.cfg = { ...CD_DEF, on: true, ...JSON.parse(localStorage.getItem("mockCodiceCfg") || "{}") }; } }
+    const uid = localStorage.getItem("mockNoAdmin") ? "u2" : "u1", chi = uid === "u2" ? "Anna Demo" : "Mario Demo", adesso = Date.now() / 1000;
+    const salva = () => localStorage.setItem("mockCodiceDati", JSON.stringify(C));
+    const attesa = () => Math.max(0, Math.round((C.tentativi[uid]?.fino || 0) - adesso));
+    const stato = () => ({ impostato: !!C.segreto, cfg: C.segreto ? { ...CD_DEF, ...C.cfg } : { ...CD_DEF }, attesa: attesa(), ...(C.segreto && C.avviso ? { avviso: C.avviso } : {}) });
+    const admin = () => { if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" }; };
+    const verifica = async codice => {
+      if (!C.segreto) return { ok: true };
+      if (attesa() > 0) return { ok: false, attesa: attesa() };
+      if (/^\d{4,8}$/.test(codice || "") && await cdHash(codice, C.segreto.sale) === C.segreto.hash) { delete C.tentativi[uid]; salva(); return { ok: true }; }
+      const t = C.tentativi[uid] = { n: (C.tentativi[uid]?.n || 0) + 1 }; t.fino = adesso + (t.n < 3 ? 0 : Math.min(900, 30 * 2 ** (t.n - 3)));
+      if (t.n >= 3) C.avviso = { n: t.n, quando: new Date().toISOString(), chi };
+      salva(); console.log("CODICE sbagliato", t.n); return { ok: false, attesa: attesa(), errori: t.n };
+    };
+    const no = r => { throw { code: "codice_sbagliato", message: "attesa=" + (r.attesa || 0) }; };
+    salva();
+    switch (m.type.split("/")[1]) {
+      case "codice_stato": return stato();
+      case "codice_verifica": await new Promise(r => setTimeout(r, 250)); return verifica(m.codice);
+      case "codice_imposta": { admin(); const cera = !!C.segreto; if (cera) { const r = await verifica(m.vecchio); if (!r.ok) no(r); }
+        if (m.codice) { const sale = Math.random().toString(36).slice(2); C.segreto = { sale, hash: await cdHash(m.codice, sale) }; C.cfg = { ...CD_DEF, ...C.cfg, ...(cera ? {} : { on: true }), ...(m.cfg || {}) }; }
+        else { C.segreto = null; C.cfg = { ...CD_DEF }; C.avviso = null; }
+        C.tentativi = {}; salva(); console.log("CODICE imposta", JSON.stringify(stato())); return stato(); }
+      case "codice_config": { admin(); if (!C.segreto) throw { code: "nessun_codice", message: "no code" }; const r = await verifica(m.codice); if (!r.ok) no(r);
+        C.cfg = { ...CD_DEF, ...C.cfg, ...m.cfg }; salva(); console.log("CODICE config", JSON.stringify(C.cfg)); return stato(); }
+      case "codice_avviso_letto": admin(); C.avviso = null; salva(); return { ok: true };
+    }
   }
   /* voce finta della risposta: un breve suono generato qui (WAV) */
   const VOCE_FINTA = (() => { const sr = 16000, n = sr * 0.9, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -1430,9 +1523,11 @@ export function casaFinta(O = {}) {
     window.mockAssistLog.push({ msg: m, run });
     console.log("ASSIST run", JSON.stringify(m));
     run.dopoFine = async () => {
-      if (modo === "muto") return ev("error", { code: "stt-no-text-recognized", message: "No text recognized" });
-      const frase = localStorage.getItem("mockAssistFrase") || "spegni tutte le luci";
-      ev("stt-end", { stt_output: { text: frase } }); ev("intent-start", { engine: P.conversation_engine, language: P.language, intent_input: frase, conversation_id: conv });
+      if (modo === "muto" && m.start_stage !== "intent") return ev("error", { code: "stt-no-text-recognized", message: "No text recognized" });
+      const frase = m.start_stage === "intent" ? m.input?.text || "" : localStorage.getItem("mockAssistFrase") || "spegni tutte le luci";
+      if (m.start_stage !== "intent") ev("stt-end", { stt_output: { text: frase } });
+      if (m.end_stage === "stt") return ev("run-end");   // codice per aprire (0.8.6): la plancia manda la frase dopo
+      ev("intent-start", { engine: P.conversation_engine, language: P.language, intent_input: frase, conversation_id: conv });
       let res = await mockCervello(frase, P.language), domanda = modo === "domanda";
       if (domanda) res = { ...res, speech: { plain: { speech: "Fatto. Vuoi che spenga anche la TV?" } } };
       if (P.id === "pl_gemini") for (const pz of res.speech.plain.speech.match(/.{1,6}/g)) { ev("intent-progress", { chat_log_delta: { content: pz } }); await new Promise(r => setTimeout(r, 120)); }
@@ -1441,6 +1536,8 @@ export function casaFinta(O = {}) {
         await new Promise(r => setTimeout(r, 300)); ev("tts-end", { tts_output: { media_id: "media-source://tts/finto", url: VOCE_FINTA, mime_type: "audio/wav" } }); }
       ev("run-end");
     };
+    if (m.start_stage === "intent") { setTimeout(() => { ev("run-start", { pipeline: P.id, language: P.language, conversation_id: conv, runner_data: { timeout: 300 } }); run.dopoFine(); }, 80);
+      return Promise.resolve(() => { console.log("ASSIST unsub"); if (RUN === run) RUN = null; }); }
     setTimeout(() => { ev("run-start", { pipeline: P.id, language: P.language, conversation_id: conv, runner_data: { stt_binary_handler_id: 7, timeout: 300 } }); ev("stt-start", { engine: P.stt_engine, metadata: { language: P.stt_language, sample_rate: 16000, channel: 1, bit_rate: 16, codec: "pcm", format: "wav" } }); }, 80);
     return Promise.resolve(() => { console.log("ASSIST unsub"); if (RUN === run) RUN = null; });
   }
@@ -1604,6 +1701,10 @@ export function casaFinta(O = {}) {
         case "device_automation/trigger/list": return m.device_id === "dev_b_telecomando_ikea" ? [["remote_button_short_press", "turn_on"], ["remote_button_short_press", "turn_off"], ["remote_button_long_press", "dim_up"], ["remote_button_long_press", "dim_down"]]
           .map(([type, subtype]) => ({ platform: "device", domain: "zha", device_id: m.device_id, type, subtype, metadata: {} })) : [];
         /* pausa di un'automazione: spengo e salvo la scadenza nella sezione «pause» (il vero lo fa Home Assistant) */
+        /* codice per aprire gli accessi (0.8.6, come codice.py): mockCodice = { segreto: {sale, hash}, cfg, tentativi, avviso } (hash, mai il codice);
+           mockCodiceDemo = un codice di prova messo all'avvio (es. "1234"); mockNoCodice = Home Assistant non riavviato */
+        case "nduja_dashboard/codice_stato": case "nduja_dashboard/codice_verifica": case "nduja_dashboard/codice_imposta":
+        case "nduja_dashboard/codice_config": case "nduja_dashboard/codice_avviso_letto": return mockCodice(m);
         case "nduja_dashboard/pausa": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };   // Python della 0.7.10.x (non riavviato)
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.pause || { rev: 0, dati: {} }, d = { ...x.dati };
@@ -1619,7 +1720,7 @@ export function casaFinta(O = {}) {
           return mockCopie(m);
         case "config/entity_registry/list_for_display": return REG;
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat([{ id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),

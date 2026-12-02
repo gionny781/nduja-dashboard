@@ -11,12 +11,14 @@
    Scelte della casa (LAYOUT.meteo, solo amministratori):
      { sensori: { temp, hum, pioggia, intensita, piove, vento, raffica, dir, pressione, uv: entity_id | "none" },
        allerte: { piu: [entity_id], meno: [entity_id], home: 3 (2 giallo, 3 arancione, 4 rosso, 0 mai) },
-       radar: { cam: entity_id | "none", url: "", min: 5 }, pioggiaPr: % da cui la pioggia è «probabile» (senza = 50) }
+       radar: { cam: entity_id | "none", url: "", min: 5 }, pioggiaPr: % da cui la pioggia è «probabile» (senza = 50),
+       ordine: [sezione…], nascoste: [sezione…] (✏️ Modifica, 0.8.6), riepilogo: "sopra" (riepilogo della stazione sopra la casetta; senza = sotto) }
    Scelte di questo dispositivo: nduja_meteoEnt (meteo da mostrare), nduja_meteoOre (24 | 48), nduja_meteoRadar (cam | url). */
 import { S, REG, AREAS, ACT, CHG, LAYOUT, VISTE, PAGES, utenteCfg, IT, t, LOC, esc, fnum, nm, nmHA, ok, attr, unit, deviceClass, allEnts, areaOf, page,
   forecast, weatherEnt, WX, hhmm, sGet, sSet, render, openSheet, closeSheet, isAdmin, toast, durata, linkIntegrazione, memoVer, idsDispositivo, idsDi, memoGen,
-  ws, cached, DEVICES, ago } from "../core.js";
+  ws, cached, DEVICES, ago, UI } from "../core.js";
 import { cambia, scegli, indirizzoLocale } from "../edit.js";
+import { TRASCINA, riordina } from "../trascina.js";
 import { statistiche, barre, grafico } from "../grafici.js";
 import { scena, sole } from "../scenaenergia.js";
 import { astroCard, diAstro, haAstro, SOGLIE_ASTRO, sogliaAstro } from "../astro.js";
@@ -516,10 +518,11 @@ export function datiStazione() {
 function percepitaDa(T, RH, v) { if (T == null || RH == null) return null; const e = RH / 100 * 6.105 * Math.exp(17.27 * T / (237.7 + T)); return T + .33 * e - .7 * ((v || 0) / 3.6) - 4; }
 /** punto di rugiada (Magnus) */
 const rugiadaDa = (T, RH) => { if (T == null || RH == null || RH <= 0) return null; const a = 17.62, b = 243.12, g = Math.log(RH / 100) + a * T / (b + T); return b * g / (a - g); };
-function stazioneCard(w) {
-  if (!haStazione()) return "";
+/** i pezzi della stazione (0.8.6, #10): { riep (le scritte di riepilogo, senza il numero grande), conf (confronto col meteo), K (tessere), gr (grafici),
+    copre (tessere del meteo con un dato che la stazione dà già: con la stazione non si ripetono), T, tid, P (percepita), sotto (modello e aggiornamento) } */
+function stazioneParti(w) {
   const s = k => sensore(k), v = k => { const id = s(k); return id ? num(S[id]?.state) : null; };
-  const tid = s("temp"), T = v("temp"), uT = tid ? unit(tid) || "°" : "°", M = tid ? minMaxOggi(tid) : null, H = v("hum"), dev = DEVICES[REG[tid || s("pioggia") || s("vento") || s("pressione")]?.device];
+  const tid = s("temp"), T = v("temp"), M = tid ? minMaxOggi(tid) : null, H = v("hum"), dev = DEVICES[REG[tid || s("pioggia") || s("vento") || s("pressione")]?.device];
   const g = x => x == null ? "—" : fnum(x, 1) + "°";
   /* percepita e rugiada: dalla stazione, altrimenti calcolate */
   const P = s("percepita") ? { v: v("percepita"), calc: false } : T != null && H != null ? { v: percepitaDa(T, H, kmh(v("vento"), unit(s("vento") || ""))), calc: true } : null;
@@ -527,10 +530,12 @@ function stazioneCard(w) {
   /* confronto con le previsioni */
   const Tw = w && S[w] ? inC(A(w, "temperature"), w) : null, conf = T != null && Tw != null ? `<div class="mt2cf">🌐 ${t("Il meteo dice", "The forecast says")} <b>${g(Tw)}</b>, ${t("la tua stazione", "your station")} <b>${g(T)}</b>${Math.abs(T - Tw) >= .5 ? ` <i>(${T > Tw ? "+" : "−"}${fnum(Math.abs(T - Tw), 1)}°)</i>` : ""}</div>` : "";
   const quando = p => p?.t ? hhmm(p.t) : "";
-  const testa = tid ? `<div class="mt2t"><div class="mt2v" style="--tc:${coloreT(T)}">${T != null ? fnum(T, 1) : "—"}<sup>°</sup></div>
-      <div class="mt2x">${M == null ? `<span class="muted">${t("Carico la minima e la massima…", "Loading today's low and high…")}</span>` : M.min ? `<span class="mm"><b class="lo">↓ ${g(M.min.v)}</b> ${t("alle", "at")} ${quando(M.min)}</span><span class="mm"><b class="hi">↑ ${g(M.max.v)}</b> ${t("alle", "at")} ${quando(M.max)}</span>` : ""}
-        <span>${[P?.v != null ? t("Percepita ", "Feels like ") + g(P.v) + (P.calc ? `<i> · ${t("calcolata", "estimated")}</i>` : "") : "", H != null ? "💧 " + Math.round(H) + "%" : "", R?.v != null ? t("rugiada ", "dew point ") + g(R.v) : ""].filter(Boolean).join(" · ")}</span></div></div>` : "";
-  const K = [];
+  const righe = [P?.v != null ? t("Percepita ", "Feels like ") + g(P.v) + (P.calc ? `<i> · ${t("calcolata", "estimated")}</i>` : "") : "", H != null ? "💧 " + Math.round(H) + "%" : "", R?.v != null ? t("rugiada ", "dew point ") + g(R.v) : ""].filter(Boolean).join(" · ");
+  const riep = tid ? `<div class="mt2x">${M == null ? `<span class="muted">${t("Carico la minima e la massima…", "Loading today's low and high…")}</span>` : M.min ? `<span class="mm"><b class="lo">↓ ${g(M.min.v)}</b> ${t("alle", "at")} ${quando(M.min)}</span><span class="mm"><b class="hi">↑ ${g(M.max.v)}</b> ${t("alle", "at")} ${quando(M.max)}</span>` : ""}
+        ${righe ? `<span>${righe}</span>` : ""}</div>` : "";
+  const K = [], copre = new Set();
+  if (P?.v != null) copre.add("pe");
+  if (H != null) copre.add("um");
   /* pioggia */
   const pid = s("pioggia"), it = v("intensita"), piove = s("piove") ? S[s("piove")].state === "on" : it != null ? it > 0 : null;
   if (pid) { const Pg = piogge(pid);
@@ -540,14 +545,14 @@ function stazioneCard(w) {
   else if (s("piove") || it != null) K.push(tessera("pg " + (piove ? "on" : ""), "🌂", t("Pioggia", "Rain"), piove ? "☔ " + t("Piove", "Raining") : t("Asciutto", "Dry"), it != null ? t("intensità ", "rate ") + fnum(it, 1) + " " + esc(unit(s("intensita"))) : ""));
   /* vento */
   const vid = s("vento"), V = v("vento"), rid = s("raffica"), Rf = v("raffica"), gD = gradi(s("dir") ? S[s("dir")].state : null);
-  if (vid || rid) {
+  if (vid || rid) { copre.add("ve");
     const maxS = rid && REG[rid]?.device ? idsDispositivo(REG[rid].device).find(x => x.startsWith("sensor.") && deviceClass(x) === "wind_speed" && /max/i.test(nomeV(x)) && numerico(x)) : null;
     const RM = maxS ? { v: num(S[maxS].state) } : rid ? minMaxOggi(rid)?.max : null, u = esc(unit(vid || rid));
     K.push(tessera("ve", "💨", t("Vento", "Wind"), V != null ? `${fnum(V, V < 10 && V % 1 ? 1 : 0)}<small>${u}</small>` : "—",
       [V != null ? BFN()[beaufort(kmh(V, unit(vid)))] : "", gD != null ? daDove(gD) : "", Rf != null ? t("raffiche ", "gusts ") + fnum(Rf, 0) : "", RM?.v != null ? t("massima di oggi ", "today's max ") + `<b>${fnum(RM.v, 0)} ${u}</b>` + (RM.t ? ` ${t("alle", "at")} ${hhmm(RM.t)}` : "") : ""].filter(Boolean).join(" · "), bussola(gD))); }
   /* pressione con la tendenza */
   const prid = s("pressione"), pr = v("pressione");
-  if (prid && pr != null) { const d0 = tendenza3h(prid), d = d0 ?? null, h = hPa(pr, unit(prid)), freccia = d == null ? "" : d > .8 ? "↑" : d < -.8 ? "↓" : "→";
+  if (prid && pr != null) { copre.add("pr"); const d0 = tendenza3h(prid), d = d0 ?? null, h = hPa(pr, unit(prid)), freccia = d == null ? "" : d > .8 ? "↑" : d < -.8 ? "↓" : "→";
     const frase = d == null ? "" : d <= -3 ? t("in calo veloce: probabile peggioramento", "falling fast: worse weather likely") : d < -.8 ? t("in calo: possibile peggioramento", "falling: weather may get worse")
       : d >= 3 ? t("in aumento veloce: tempo in miglioramento, con vento", "rising fast: improving, with wind") : d > .8 ? t("in aumento: tempo in miglioramento", "rising: weather improving") : t("stabile", "steady");
     K.push(tessera("pr", "⏱️", t("Pressione", "Pressure"), `${fnum(pr, /inhg/i.test(unit(prid)) ? 2 : 0)}<small>${esc(unit(prid))}</small>${freccia ? `<span class="mt2tr ${d < -.8 ? "giu" : d > .8 ? "su" : ""}">${freccia}</span>` : ""}`,
@@ -556,7 +561,7 @@ function stazioneCard(w) {
   /* fulmini (0.8.2) */
   { const f = tesseraFulmini(); if (f) K.push(f); }
   /* UV, luce, radiazione */
-  const uv = v("uv"); if (uv != null) { const [, n, col] = uvLiv(uv); K.push(tessera("uv", "🕶️", t("Indice UV", "UV index"), fnum(uv, uv < 10 && uv % 1 ? 1 : 0), `<b style="color:${col}">${n}</b>`, `<div class="mt1uv"><i style="left:${lim(uv / 11 * 100, 0, 100)}%"></i></div>`)); }
+  const uv = v("uv"); if (uv != null) { copre.add("uv"); const [, n, col] = uvLiv(uv); K.push(tessera("uv", "🕶️", t("Indice UV", "UV index"), fnum(uv, uv < 10 && uv % 1 ? 1 : 0), `<b style="color:${col}">${n}</b>`, `<div class="mt1uv"><i style="left:${lim(uv / 11 * 100, 0, 100)}%"></i></div>`)); }
   const lx = v("lux"), rad = v("rad");
   if (lx != null || rad != null) K.push(tessera("lx", "☀️", rad != null ? t("Radiazione solare", "Solar radiation") : t("Luminosità", "Brightness"),
     rad != null ? `${fnum(rad, 0)}<small>${esc(unit(s("rad")) || "W/m²")}</small>` : `${fnum(lx >= 10000 ? lx / 1000 : lx, lx >= 10000 ? 1 : 0)}<small>${lx >= 10000 ? "klx" : "lx"}</small>`,
@@ -565,15 +570,26 @@ function stazioneCard(w) {
   const GR = [["temp", "🌡️ " + t("Temperatura", "Temperature"), tid], ["pioggia", "🌧️ " + t("Pioggia", "Rain"), pid], ["vento", "💨 " + t("Vento", "Wind"), vid || rid], ["pressione", "⏱️ " + t("Pressione", "Pressure"), prid]].filter(x => x[2]);
   const gs = GR.find(x => x[0] === SG.g) || GR[0];
   const grafico1 = !gs ? "" : gs[0] === "pioggia" ? barrePioggia(gs[2]) : grafico(gs[2], SG.p, { colore: { temp: "#ff9f0a", vento: "#64d2ff", pressione: "#bf5af2" }[gs[0]] });
+  const gr = GR.length ? `<div class="mt2gr"><div class="row between" style="gap:8px;flex-wrap:wrap"><div class="seg">${GR.map(([k, n]) => `<button class="${gs[0] === k ? "act" : ""}" data-act="stG" data-v="${k}">${n}</button>`).join("")}</div>
+      <div class="seg">${[["24h", t("24 ore", "24 h")], ["7g", t("7 giorni", "7 days")]].map(([k, n]) => `<button class="${SG.p === k ? "act" : ""}" data-act="stP" data-v="${k}">${n}</button>`).join("")}</div></div>${grafico1}</div>` : "";
   const agg = [tid, pid, vid, prid].filter(Boolean).map(id => Date.parse(S[id].last_updated || S[id].last_changed) || 0), ultimo = agg.length ? Math.max(...agg) : 0;
-  return `<section class="card span3 mt2"><div class="ch"><h2>🏡 ${t("La mia stazione", "My station")}</h2><div class="row" style="gap:6px">
-      <span class="small muted">${esc(dev?.model || dev?.name || t("sensori di casa", "home sensors"))}${ultimo ? " · " + esc(ago(new Date(ultimo).toISOString())) : ""}</span>
-      ${isAdmin() ? `<button class="btn sm" data-act="mtCfg" title="${t("Impostazioni", "Settings")}" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}</div></div>
-    ${testa}${conf}
-    ${K.length ? `<div class="mt1g mt2g">${K.join("")}</div>` : ""}
-    ${GR.length ? `<div class="mt2gr"><div class="row between" style="gap:8px;flex-wrap:wrap"><div class="seg">${GR.map(([k, n]) => `<button class="${gs[0] === k ? "act" : ""}" data-act="stG" data-v="${k}">${n}</button>`).join("")}</div>
-      <div class="seg">${[["24h", t("24 ore", "24 h")], ["7g", t("7 giorni", "7 days")]].map(([k, n]) => `<button class="${SG.p === k ? "act" : ""}" data-act="stP" data-v="${k}">${n}</button>`).join("")}</div></div>${grafico1}</div>` : ""}</section>`;
+  const sotto = esc(dev?.model || dev?.name || t("sensori di casa", "home sensors")) + (ultimo ? " · " + esc(ago(new Date(ultimo).toISOString())) : "");
+  return { riep, conf, K, gr, copre, T, tid, P, sotto };
 }
+const btnCfg = () => isAdmin() ? `<button class="btn sm" data-act="mtCfg" title="${t("Impostazioni", "Settings")}" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : "";
+/** «La mia stazione» da sola: quando non c'è un meteo da mostrare (niente previsioni né casetta) */
+function stazioneCard(w) {
+  if (!haStazione()) return "";
+  const X = stazioneParti(w);
+  const testa = X.tid ? `<div class="mt2t"><div class="mt2v" style="--tc:${coloreT(X.T)}">${X.T != null ? fnum(X.T, 1) : "—"}<sup>°</sup></div>${X.riep}</div>` : "";
+  return `<section class="card span3 mt2"><div class="ch"><h2>🏡 ${t("La mia stazione", "My station")}</h2><div class="row" style="gap:6px">
+      <span class="small muted">${X.sotto}</span>${btnCfg()}</div></div>
+    ${testa}${X.conf}
+    ${X.K.length ? `<div class="mt1g mt2g">${X.K.join("")}</div>` : ""}${X.gr}</section>`;
+}
+/* le scritte di riepilogo della stazione (minima e massima di oggi, percepita, umidità, rugiada, confronto col meteo)
+   sotto la casetta, insieme a tutti i sensori (predefinito), oppure sopra: si sceglie in ✏️ Modifica, sulla barra di «Adesso» (LAYOUT.meteo.riepilogo) */
+const riepSopra = () => C().riepilogo === "sopra";
 
 /* ================= E) radar ================= */
 const radarAuto = () => idsDi("camera").filter(id => (/radar|rainviewer|precipit|regen|buienradar/i.test(nomeV(id)) || /^(rainviewer|buienradar)$/.test(REG[id]?.platform || ""))).sort()[0] || null;
@@ -597,26 +613,26 @@ const uvLiv = v => UVL().find(([m]) => v < m);
 function tessera(cls, ic, k, v, s, disegno = "") {
   return `<div class="mt1k ${cls}"><div class="kh"><span>${ic}</span>${k}</div><div class="kv">${v}</div>${disegno}${s ? `<div class="ks">${s}</div>` : ""}</div>`;
 }
-function tessere(w, H, oggi) {
+function tessere(w, H, oggi, copre = new Set()) {   // copre: tessere che la stazione dà già (0.8.6)
   const out = [], a = S[w].attributes;
   /* percepita */
   const P = percepita(w), T = A(w, "temperature");
-  if (P) { const d = T != null ? P.v - T : 0;
+  if (P && !copre.has("pe")) { const d = T != null ? P.v - T : 0;
     out.push(tessera("pe", "🌡️", t("Percepita", "Feels like"), gr(P.v), (Math.abs(d) < 1 ? t("come quella vera", "same as actual") : d < 0 ? t(`${fnum(-d, 0)}° più fresca`, `${fnum(-d, 0)}° cooler`) : t(`${fnum(d, 0)}° più calda`, `${fnum(d, 0)}° warmer`))
       + (P.calc ? ` · <i>${t("calcolata", "estimated")}</i>` : ""))); }
   /* umidità */
   const U = A(w, "humidity");
-  if (U != null) { const dp = A(w, "dew_point");
+  if (U != null && !copre.has("um")) { const dp = A(w, "dew_point");
     out.push(tessera("um", "💧", t("Umidità", "Humidity"), Math.round(U) + "<small>%</small>", dp != null ? t("punto di rugiada ", "dew point ") + gr(dp) : U >= 85 ? t("molto umido", "very humid") : U <= 30 ? t("aria secca", "dry air") : "",
       `<div class="mt1bar"><i style="width:${lim(U, 0, 100)}%"></i></div>`)); }
   /* vento */
   const V = A(w, "wind_speed"), g = gradi(a.wind_bearing), R = A(w, "wind_gust_speed");
-  if (V != null) { const b = beaufort(kmh(V, uVento(w)));
+  if (V != null && !copre.has("ve")) { const b = beaufort(kmh(V, uVento(w)));
     out.push(tessera("ve", "💨", t("Vento", "Wind"), `${fnum(V, V < 10 && V % 1 ? 1 : 0)}<small>${esc(uVento(w))}</small>`,
       [BFN()[b], g != null ? daDove(g) : "", R != null ? t("raffiche ", "gusts ") + fnum(R, 0) : ""].filter(Boolean).join(" · "), bussola(g))); }
   /* pressione: lancetta da 960 a 1050 hPa */
   const pr = A(w, "pressure");
-  if (pr != null) { const pu = attr(w, "pressure_unit") || "hPa", h = hPa(pr, pu), k = lim((h - 960) / 90, 0, 1), ang = -120 + k * 240;
+  if (pr != null && !copre.has("pr")) { const pu = attr(w, "pressure_unit") || "hPa", h = hPa(pr, pu), k = lim((h - 960) / 90, 0, 1), ang = -120 + k * 240;
     const arco = (a0, a1) => { const p = x => [(Math.sin(x * Math.PI / 180) * 24).toFixed(1), (-Math.cos(x * Math.PI / 180) * 24).toFixed(1)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0} ${y0}A24 24 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
     out.push(tessera("pr", "⏱️", t("Pressione", "Pressure"), `${fnum(pr, /inhg/i.test(pu) ? 2 : 0)}<small>${esc(pu)}</small>`,
       h < 1005 ? t("bassa", "low") : h > 1022 ? t("alta", "high") : t("nella media", "normal"),
@@ -627,7 +643,7 @@ function tessere(w, H, oggi) {
   if (uv == null && H[0]?.uv_index != null) uv = num(H[0].uv_index);
   if (uv == null && sensore("uv") && num(S[sensore("uv")].state) != null) { uv = num(S[sensore("uv")].state); uvDa = t(" · dal sensore", " · from sensor"); }
   if (uv == null && oggi?.uv_index != null) { uv = num(oggi.uv_index); uvDa = t(" · massimo di oggi", " · today's max"); }
-  if (uv != null) { const [, n, col] = uvLiv(uv);
+  if (uv != null && !copre.has("uv")) { const [, n, col] = uvLiv(uv);
     out.push(tessera("uv", "🕶️", t("Indice UV", "UV index"), fnum(uv, 0), `<b style="color:${col}">${n}</b>${uv >= 3 ? t(" · proteggiti dal sole", " · use sun protection") : ""}${uvDa}`,
       `<div class="mt1uv"><i style="left:${lim(uv / 11 * 100, 0, 100)}%"></i></div>`)); }
   /* visibilità */
@@ -645,11 +661,15 @@ function tessere(w, H, oggi) {
         ${f != null ? `<path class="fat" d="M8 52A52 44 0 0 1 ${x} ${y}"/><circle class="sl" cx="${x}" cy="${y}" r="6"/>` : `<circle class="nt" cx="60" cy="52" r="4"/>`}</svg>`)); }
   return out.join("");
 }
-function adesso(w, D, H) {
+/** Adesso: la casetta con il cielo e la pioggia delle prossime 24 ore, poi le tessere. Con la stazione di casa (0.8.6, #10) è una scheda sola:
+    la temperatura grande è quella della stazione, il riepilogo della stazione sta sotto la casetta (o sopra, ✏️), le tessere della stazione
+    prendono il posto di quelle del meteo con lo stesso dato e in fondo ci sono i grafici. Prima erano due schede quasi uguali. */
+function adesso(w, D, H, X) {
   const a = S[w].attributes, stretto = window.innerWidth < 700, oggi = D.find(d => d.g === inizioOggi());
   const sc = scena({ stretto, meteo: true, w, titolo: t("Meteo adesso", "Weather now") });
   const st = !sc.sole.su && S[w].state === "sunny" ? "clear-night" : S[w].state, [ic, tx] = WX()[st] || ["🌡️", S[w].state];
-  const P = percepita(w), fuori = w === weatherEnt() ? sensore("temp") : null, tf = fuori ? num(S[fuori].state) : null;
+  const conSt = !!X && X.T != null, P = conSt && X.P?.v != null ? X.P : percepita(w);
+  const fuori = !X && w === weatherEnt() ? sensore("temp") : null, tf = fuori ? num(S[fuori].state) : null;
   const hiLo = oggi && (oggi.temperature != null || oggi.templow != null) ? `${oggi.temperature != null ? "↑ " + gr(num(oggi.temperature)) : ""}${oggi.templow != null ? "  ↓ " + gr(num(oggi.templow)) : ""}` : "";
   const sp = soglPioggia(), pioggia = (() => { const L = H.slice(0, 24); const i = L.findIndex(f => (num(f.precipitation_probability) || 0) >= sp || /rain|pour|lightning-rainy|snow|hail/.test(f.condition || ""));
     if (!L.length) return ""; if (i < 0) return "☀️ " + t("niente pioggia nelle prossime 24 ore", "no rain in the next 24 hours");
@@ -657,14 +677,20 @@ function adesso(w, D, H) {
       return "☂️ " + (j > 0 ? t("dovrebbe smettere verso le ", "should stop around ") + hhmm(Date.parse(L[j].datetime)) : t("continua per tutto il giorno", "keeps going all day")); }
     const p = num(L[i].precipitation_probability); return "🌂 " + (/snow/.test(L[i].condition || "") ? t("neve", "snow") : t("pioggia", "rain")) + t(" probabile verso le ", " likely around ") + hhmm(Date.parse(L[i].datetime)) + (p != null ? ` (${Math.round(p)}%)` : ""); })();
   const chi = meteiTutti().length > 1 || sGet("meteoEnt");
-  return `<section class="card span3 mt1c"><div class="ch"><h2>${ic} ${t("Adesso", "Now")}</h2><div class="row" style="gap:6px">
+  const grande = conSt ? `<div class="mt1t">${fnum(X.T, 1)}<sup>°</sup></div>` : `<div class="mt1t">${a.temperature != null ? fnum(a.temperature, 0) : "—"}<sup>°</sup></div>`;
+  const riep = X && (X.riep || X.conf) ? `<div class="mt2rs ${riepSopra() ? "su" : ""}">${X.riep}${X.conf}</div>` : "";
+  const scenaHtml = `<div class="en7 mt1sc0 ${stretto ? "tel" : ""}">${sc.html}
+      <div class="mt1o">${grande}<div class="mt1x"><b>${esc(tx)}</b>${hiLo ? `<span>${hiLo}</span>` : ""}
+        ${P?.v != null ? `<span>${t("Percepita ", "Feels like ")}${gr(P.v)}</span>` : ""}${conSt ? `<span class="fu">🏡 ${t("dalla tua stazione", "from your station")}</span>` : tf != null ? `<span class="fu">🏡 ${gr(tf)} ${t("dal tuo sensore", "your sensor")}</span>` : ""}</div></div></div>`;
+  const K = X ? X.K.join("") : "", Km = tessere(w, H, oggi, X?.copre);
+  return `<section class="card span3 mt1c ${X ? "mt2" : ""}"><div class="ch"><h2>${ic} ${t("Adesso", "Now")}</h2><div class="row" style="gap:6px">
+      ${X ? `<span class="small muted mt2so">🏡 ${X.sotto}</span>` : ""}
       ${chi ? `<button class="btn sm" data-act="mtEnt" title="${t("Quale meteo", "Which weather")}">📍 ${esc(nm(w))}</button>` : `<span class="small muted">${esc(nm(w))}</span>`}
-      ${isAdmin() ? `<button class="btn sm" data-act="mtCfg" title="${t("Impostazioni", "Settings")}" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}</div></div>
-    <div class="en7 mt1sc0 ${stretto ? "tel" : ""}">${sc.html}
-      <div class="mt1o"><div class="mt1t">${a.temperature != null ? fnum(a.temperature, 0) : "—"}<sup>°</sup></div><div class="mt1x"><b>${esc(tx)}</b>${hiLo ? `<span>${hiLo}</span>` : ""}
-        ${P ? `<span>${t("Percepita ", "Feels like ")}${gr(P.v)}</span>` : ""}${tf != null ? `<span class="fu">🏡 ${gr(tf)} ${t("dal tuo sensore", "your sensor")}</span>` : ""}</div></div></div>
+      ${btnCfg()}</div></div>
+    ${riepSopra() ? riep : ""}${scenaHtml}
     ${pioggia ? `<div class="mt1pi">${pioggia}</div>` : ""}
-    <div class="mt1g">${tessere(w, H, oggi)}</div></section>`;
+    ${riepSopra() ? "" : riep}
+    ${K || Km ? `<div class="mt1g ${X ? "mt2g" : ""}">${K}${Km}</div>` : ""}${X ? X.gr : ""}</section>`;
 }
 
 /* ================= B) previsioni ================= */
@@ -729,18 +755,64 @@ function prossimiGiorni(w, D, largo) {
 }
 
 /* ================= pagina ================= */
+/* sezioni della pagina (0.8.6, #10): in ✏️ Modifica si spostano trascinandole dalla barra arancione (o con ▲▼) e si nascondono con 🙈,
+   come le schede della Home. Scelte della casa: LAYOUT.meteo.ordine = [chiave…], LAYOUT.meteo.nascoste = [chiave…]. */
+const SEZ = () => ({ allerte: "⚠️ " + t("Allerte meteo", "Weather warnings"), adesso: "🌤️ " + t("Adesso", "Now"), ore: "🕐 " + t("Ora per ora", "Hour by hour"),
+  giorni: "📅 " + t("Prossimi giorni", "Next days"), sensori: "🏡 " + t("Sensori di casa", "Home sensors"), radar: "🛰️ " + t("Radar pioggia", "Rain radar"), astro: "🔭 " + t("Cielo stellato", "Starry sky") });
+/* stanno in una colonna accanto ai prossimi giorni, se vengono subito dopo */
+const LATO = ["sensori", "radar"];
+const ordineSez = () => { const K = Object.keys(SEZ()), o = (Array.isArray(C().ordine) ? C().ordine : []).filter((k, i, X) => K.includes(k) && X.indexOf(k) === i);
+  K.forEach((k, i) => { if (o.includes(k)) return; const prima = K.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prima ? o.indexOf(prima) + 1 : 0, 0, k); });
+  return o; };
+const nascosteSez = () => Array.isArray(C().nascoste) ? C().nascoste : [];
+const modSez = () => UI.edit && isAdmin();
+/** barra arancione della sezione in ✏️ Modifica (come le schede della Home) */
+function attrezzi(k, html, i, n, conSt) {
+  const off = nascosteSez().includes(k);
+  const riep = k === "adesso" && conSt ? `<button data-act="mtRiep" title="${t("Dove mettere le scritte di riepilogo della stazione", "Where to put the station's summary")}">${riepSopra() ? "⬆️ " + t("Riepilogo sopra", "Summary above") : "⬇️ " + t("Riepilogo sotto", "Summary below")}</button>` : "";
+  const bar = `<div class="hct1"><b>${esc(SEZ()[k])}</b><span class="grow"></span>${riep}
+    <button data-act="mtSecMove" data-id="${k}" data-v="-1" ${i === 0 ? "disabled" : ""} aria-label="${t("Su", "Up")}">▲</button><button data-act="mtSecMove" data-id="${k}" data-v="1" ${i === n - 1 ? "disabled" : ""} aria-label="${t("Giù", "Down")}">▼</button>
+    <button data-act="mtSecHide" data-id="${k}">${off ? "👁 " + t("Mostra", "Show") : "🙈 " + t("Nascondi", "Hide")}</button></div>`;
+  if (!html) html = `<section class="card span3"><div class="small muted">${k === "allerte" ? t("Nessuna allerta adesso: quando c'è, compare qui.", "No warnings right now: when there is one, it shows up here.") : t("Niente da mostrare per ora.", "Nothing to show right now.")}</div></section>`;
+  return html.replace(/<section class="card([^"]*)"/, `<section class="card$1 hc1 ${off ? "off" : ""}" data-tri="${k}"`).replace(/(<section[^>]*>)/, `$1${bar}`);
+}
 function pagina() {
   const w = meteoPagina();
   /* senza meteo: la stazione da sola, se c'è (0.7.66) */
   if (!w || !S[w]) return `<div class="g g3 mt1p">${haStazione() ? stazioneCard(null) : ""}${astroCard()}<section class="card span3">${`<div class="empty">${haStazione() ? t("Per le previsioni aggiungi un'integrazione meteo (per esempio «Meteorologisk institutt (Met.no)»).", "For the forecast add a weather integration (for example «Meteorologisk institutt (Met.no)»).") : t("Nessun meteo in Home Assistant: aggiungi un'integrazione meteo (per esempio «Meteorologisk institutt (Met.no)»).", "No weather in Home Assistant: add a weather integration (for example «Meteorologisk institutt (Met.no)»).")}</div>`}</section></div>`;
-  const D = giornaliere(w), H = orarie(w), L = allerte(w), casa = w === weatherEnt();
-  /* i sensori di casa solo accanto al meteo di casa, non a quello di un altro posto; con la stazione stanno in «La mia stazione» */
-  const lato = [casa && !haStazione() ? sensoriCard(w, D) : "", radarCard()].filter(Boolean).join("");
+  const D = giornaliere(w), H = orarie(w), L = allerte(w), casa = w === weatherEnt(), conSt = casa && haStazione();
+  const ed = modSez(), off = new Set(ed ? [] : nascosteSez());
+  /* i sensori di casa solo accanto al meteo di casa, non a quello di un altro posto; con la stazione stanno in «Adesso» */
+  const fa = { allerte: () => allerteCard(L), adesso: () => adesso(w, D, H, conSt ? stazioneParti(w) : null), ore: () => oraPerOra(w, H),
+    sensori: () => casa && !conSt ? sensoriCard(w, D) : "", radar: () => radarCard(), astro: () => astroCard() };
+  /* le sezioni che ci sono (in ✏️ anche le allerte, per poterle spostare o nascondere quando non ce ne sono) */
+  const html = {}, K = ordineSez().filter(k => !off.has(k) && (k === "giorni" ? D.length : (html[k] = fa[k]()) || (ed && k === "allerte")));
+  const giorni = i => prossimiGiorni(w, D, LATO.includes(K[i + 1]) && !!html[K[i + 1]]);
+  let corpo = "";
+  if (ed) corpo = K.map((k, i) => attrezzi(k, k === "giorni" ? giorni(i) : html[k], i, K.length, conSt)).join("");
+  else for (let i = 0; i < K.length; i++) {
+    const k = K[i];
+    if (!LATO.includes(k)) { corpo += k === "giorni" ? giorni(i) : html[k]; continue; }
+    /* sensori e radar uno sotto l'altro in una colonna (accanto ai prossimi giorni, se vengono subito dopo) */
+    let lato = ""; while (i < K.length && LATO.includes(K[i])) lato += html[K[i++]]; i--;
+    corpo += `<div class="mt1sd">${lato}</div>`;
+  }
   const fonte = attr(w, "attribution");
-  return `<div class="g g3 mt1p">${allerteCard(L)}${casa ? stazioneCard(w) : ""}${adesso(w, D, H)}${oraPerOra(w, H)}${prossimiGiorni(w, D, !!lato)}${lato ? `<div class="mt1sd">${lato}</div>` : ""}${astroCard()}
+  return `<div class="g g3 mt1p" ${ed ? `data-tr="meteo"` : ""}>${corpo}${ed ? `<section class="card span3"><p class="small muted" style="margin:0;line-height:1.45">✋ ${t("Per cambiare l'ordine trascina le sezioni dalla loro barra arancione (col dito tieni premuto un attimo, poi sposta) o usa ▲▼. Con 🙈 nascondi una sezione per tutta la casa; dopo ogni spostamento puoi toccare «Annulla».", "To change the order drag the sections by their orange bar (with a finger, press and hold for a moment, then move) or use ▲▼. 🙈 hides a section for the whole home; after each move you can tap «Undo».")}</p></section>` : ""}
     ${!D.length && !H.length ? `<section class="card span3"><div class="small muted">${t("Questo meteo non dà previsioni.", "This weather source has no forecast.")}</div></section>` : ""}
     ${fonte ? `<div class="span3 small muted mt1fo">${esc(fonte)}</div>` : ""}</div>`;
 }
+const salvaSez = (fn, msg) => salvaMeteo(m => { const o = fn(m); if (o) m.ordine = o; if (!m.nascoste?.length) delete m.nascoste; }, msg);
+Object.assign(ACT, {
+  mtSecMove: el => { const k = el.dataset.id, d = +el.dataset.v; salvaSez(() => { const o = ordineSez(), i = o.indexOf(k), j = i + d; if (j < 0 || j >= o.length) return null; [o[i], o[j]] = [o[j], o[i]]; return o; }); },
+  mtSecHide: el => { const k = el.dataset.id, era = nascosteSez().includes(k);
+    salvaSez(m => { const h = new Set(m.nascoste || []); era ? h.delete(k) : h.add(k); m.nascoste = [...h]; return null; },
+      (era ? "👁 " : "🙈 ") + SEZ()[k].replace(/^\S+\s/, "") + (era ? t(" di nuovo nella pagina", " back on the page") : t(" nascosta", " hidden"))); },
+  mtRiep: () => salvaMeteo(m => { if (riepSopra()) delete m.riepilogo; else m.riepilogo = "sopra"; },
+    riepSopra() ? "⬇️ " + t("Riepilogo della stazione sotto la casetta", "Station summary below the house") : "⬆️ " + t("Riepilogo della stazione sopra la casetta", "Station summary above the house")),
+});
+/* trascina e sposta (trascina.js): le sezioni si prendono dalla loro barra */
+TRASCINA.meteo = { maniglia: ".hct1", nome: k => SEZ()[k] || k, salva: ({ ids }) => salvaSez(() => riordina(ordineSez(), ids)) };
 
 /* ---------- 📍 quale meteo (su questo dispositivo) ---------- */
 function sceltaMeteo() {
@@ -847,7 +919,7 @@ const RICHIEDE = {
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Meteorologisk institutt (Met.no)», con la posizione di casa.", "Settings → Devices & services → ＋ Add integration → «Meteorologisk institutt (Met.no)», with your home location.")],
   link: [[t("Aggiungi Met.no", "Add Met.no"), linkIntegrazione("met")]],
   anteprima: [["⛅", t("Poco nuvoloso", "Partly cloudy"), t("umidità 64% · vento 9 km/h", "humidity 64% · wind 9 km/h"), "18°"]] };
-page("meteo", { richiede: RICHIEDE, title: t("Meteo", "Weather"), short: t("Meteo", "Weather"), icon: "🌦️", order: 16.5,
+page("meteo", { richiede: RICHIEDE, title: t("Meteo", "Weather"), short: t("Meteo", "Weather"), icon: "🌦️", order: 16.5, editable: true,
   show: () => !!meteoPagina() || haStazione() || haAstro(),
   badge: () => { try { return allerte().some(a => a.lv >= 3) || (fuCfg().avviso && fulmineVicino()); } catch { return false; } },
   render: pagina });

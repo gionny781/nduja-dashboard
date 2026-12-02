@@ -4,7 +4,7 @@
    flusso della diretta e dell'anteprima (con il metodo di ognuno) e 🗂 Gruppi (schede separate, facoltative).
    Tutto si salva nel layout (LAYOUT.telecamere, LAYOUT.camOrder, names, rooms): vale su tutti i dispositivi. */
 import { S, REG, ACT, CHG, UI, AREAS, FLOORS, LAYOUT, t, LOC, esc, nm, nmHA, ok, attr, card, empty, page, render, sGet, sSet, DEFAULT_OFF,
-  openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, myHA, linkIntegrazione, idsDi } from "../core.js";
+  openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, tecnica, myHA, linkIntegrazione, idsDi } from "../core.js";
 import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
 import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA } from "../camextra.js";
@@ -55,6 +55,7 @@ function perche(id, L) {
   if (REG[id]?.hidden || REG[id]?.cat != null) return "🙈 " + t("nascosta in Home Assistant", "hidden in Home Assistant");
   if (excluded(id)) return "✕ " + t("tolta dalla plancia", "removed from the dashboard");
   if (S[id]?.state === "unavailable") return "⚠️ " + t("non raggiungibile", "unavailable");
+  if (tecnica(id)) return "🧩 " + t("del tablet o del browser", "from a tablet or browser");
   if (defaultOff(id)) return "🧩 " + t("doppione nascosto", "hidden duplicate");
   return "";
 }

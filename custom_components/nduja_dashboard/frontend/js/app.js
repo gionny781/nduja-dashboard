@@ -12,6 +12,7 @@ import "./salvaschermo.js";
 import "./sfondi.js";
 import "./fluido.js";
 import "./assistente.js";
+import "./codice.js";
 import "./grafici.js";
 import "./pages/benvenuto.js";
 import "./pages/home.js";

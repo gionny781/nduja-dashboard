@@ -4,7 +4,7 @@
    al loro posto), 🛋️ Arredo (mobili da aggiungere, trascinare e ruotare); «🏠 Tetto e piani» sceglie tetto, altezze e pavimenti.
    In 3D (casa3d.js) la stessa pianta diventa la casa intera. La pianta in comune sta in pianta.js. */
 import { S, AREAS, ACT, CHG, LAYOUT, UI, t, esc, fnum, ok, isOn, inArea, areaOf, roomTemp, roomHum, lightsOn, luciContate, luciComando,
-  deviceClass, svc, toast, card, empty, page, sGet, sSet, render, isAdmin, openSheet, closeSheet, nm, moreInfo, myHA, manca, linkBtn, comeFare, leggera, menoMoto } from "../core.js";
+  deviceClass, svc, toast, card, empty, page, sGet, sSet, render, isAdmin, openSheet, closeSheet, nm, moreInfo, myHA, manca, linkBtn, comeFare, leggera, menoMoto, roomPresence } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { COL, mp, custom, nomeStanza, piani, posizioni, pezzi, righeDi, muri, proprietari, bordi, chiaveMuro, aperture, unita, mappaAperture, statoAp, usateAperture, propostePer, posCover,
   dispositivi, posOggetti, mobili, casaCfg, FINITURE, finitura, finituraAuto, moltPiano, TETTI, tetto } from "../pianta.js";
@@ -47,7 +47,7 @@ function stanza(a, p, f, spostati, tool) {
   if (!AREAS[a]) return pezzi(p).map((r, i) => `<div class="mpr1 cust ${i ? "pz" : ""}" style="grid-column:${r.x + 1} / span ${r.w};grid-row:${r.y + 1} / span ${r.h}">${i === 0 ? `<button class="mpb1" ${isAdmin() ? `data-act="mpCustom" data-id="${a}" data-f="${f}"` : ""}><b>${esc(nomeStanza(a, f))}</b></button>${rigaDev(a, f, spostati, tool)}` : `<span class="mpb1"></span>`}${ctl(i)}</div>`).join("");
   const T = vedo("temp") ? roomTemp(a) : null, H = vedo("temp") ? roomHum(a) : null, L = lightsOn(a).length, nL = luciContate(a).length;
   const O = vedo("open") ? inArea(a, "binary_sensor", id => ["door", "window", "opening", "garage_door"].includes(deviceClass(id)) && isOn(id)).length : 0;
-  const mov = vedo("mov") ? inArea(a, "binary_sensor", id => ["motion", "occupancy", "presence"].includes(deviceClass(id)) && isOn(id)).length : 0;
+  const pr = vedo("mov") ? roomPresence(a) : null, mov = pr?.on.length || 0;   // presenza: anche mmWave senza tipo e radar con lo stato (0.8.6, #10)
   const C = vedo("clima") ? inArea(a, "climate").find(id => ok(id) && S[id].state !== "off") : null, freddo = C && ["cool", "dry"].includes(S[C].state);
   /* pericoli: per tipo, corretti dalle scelte della pagina Sicurezza (LAYOUT.sicurezza: noPericoli tolti, pericoli aggiunti) */
   const noP = new Set(LAYOUT.sicurezza?.noPericoli || []);
@@ -57,7 +57,7 @@ function stanza(a, p, f, spostati, tool) {
   return pezzi(p).map((r, i) => `<div class="${cls} ${i ? "pz" : ""}" style="grid-column:${r.x + 1} / span ${r.w};grid-row:${r.y + 1} / span ${r.h}">
     ${i === 0 ? `<button class="mpb1" data-act="room" data-id="${a}"><b>${esc(nomeStanza(a, f))}</b>
       <span class="mpt1">${T != null ? fnum(T) + "°" : ""}${H != null ? `<small>${Math.round(H)}%</small>` : ""}</span></button>${rigaDev(a, f, spostati, tool)}
-    ${tool && tool !== "stanze" ? "" : `<div class="mpi1">${nL ? `<button class="${L ? "on" : ""}" data-act="mpLights" data-id="${a}" title="${t("Luci", "Lights")}">💡${L ? " " + L : ""}</button>` : ""}${O ? `<i class="al">🪟 ${O}</i>` : ""}${C ? `<i>${freddo ? "❄️" : "🔥"}</i>` : ""}${mov ? `<i>🏃</i>` : ""}${pericolo ? `<i class="al">🚨</i>` : ""}</div>`}`
+    ${tool && tool !== "stanze" ? "" : `<div class="mpi1">${nL ? `<button class="${L ? "on" : ""}" data-act="mpLights" data-id="${a}" title="${t("Luci", "Lights")}">💡${L ? " " + L : ""}</button>` : ""}${O ? `<i class="al">🪟 ${O}</i>` : ""}${C ? `<i>${freddo ? "❄️" : "🔥"}</i>` : ""}${mov ? `<i title="${esc(pr.on.map(nm).join(", "))}">${pr.ic}</i>` : ""}${pericolo ? `<i class="al">🚨</i>` : ""}</div>`}`
       : `<button class="mpb1" data-act="room" data-id="${a}" aria-label="${esc(nomeStanza(a, f))}"></button>`}
     ${ctl(i)}</div>`).join("");
 }

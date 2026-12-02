@@ -107,6 +107,16 @@ export const MANUAL = ["light", "climate", "switch", "cover", "fan", "media_play
 /** entità nascoste finché l'utente non le aggiunge (doppioni delle telecamere, mappe dei robot…): funzioni registrate dalle pagine */
 export const DEFAULT_OFF = [];
 export const defaultOff = id => DEFAULT_OFF.some(f => { try { return f(id); } catch { return false; } }) && !(LAYOUT.show || []).includes(id);
+/* ---------- entità «tecniche» (0.8.6, #14) ----------
+   Integrazioni che creano entità per ogni browser o tablet e non per la casa: browser_mod (percorso, visibilità, utente, misure,
+   pila, schermo come luce, lettore… per ogni browser registrato) e Fully Kiosk (lettore, telecamera, schermo, salvaschermo del tablet a muro).
+   Restano fuori da tutta la plancia, in tutte e due le modalità, finché l'utente non le aggiunge a mano con ＋ (LAYOUT.show o LAYOUT.include).
+   I sensori dell'app di Home Assistant (mobile_app) non sono qui: li usano già Persone e Batterie, e le altre pagine non li mostrano. */
+export const PIATT_TECNICHE = ["browser_mod", "fully_kiosk"];
+export const tecnica = id => PIATT_TECNICHE.includes(REG[id]?.platform);
+DEFAULT_OFF.push(tecnica);
+/** nascosta di partenza? In automatica tutte quelle di DEFAULT_OFF; in manuale (dove si vede solo quello che hai scelto) le tecniche, salvo quelle aggiunte */
+export const nascostaPartenza = id => isManual() ? tecnica(id) && !(LAYOUT.show || []).includes(id) && !(LAYOUT.include || []).includes(id) : defaultOff(id);
 export const OPENING = ["door", "window", "opening", "garage_door"];
 export const manualKind = id => MANUAL.includes(id.split(".")[0]) || (id.startsWith("binary_sensor.") && OPENING.includes(S[id]?.attributes?.device_class));
 export const isManual = () => LAYOUT.mode === "manual";
@@ -123,7 +133,7 @@ function base(dom) {
 }
 function visibili(dom) {
   if (visV !== VERS.ver) { visV = VERS.ver; for (const k in VIS) delete VIS[k]; }
-  return VIS[dom] || (VIS[dom] = base(dom).filter(id => !excluded(id) && !(isManual() ? false : defaultOff(id))));
+  return VIS[dom] || (VIS[dom] = base(dom).filter(id => !excluded(id) && !nascostaPartenza(id)));
 }
 export const allEnts = (dom, pred) => pred ? base(dom).filter(id => pred(id, S[id])) : base(dom).slice();
 /** entità visibili: come sopra, meno quelle tolte nel wizard */
@@ -155,17 +165,24 @@ export function ordina(L, chiave, id = x => x) {
 export const climateSensors = (area, dc) => allEnts("sensor", id => areaOf(id) === area && deviceClass(id) === dc && ok(id));
 /* sensori che NON sono la temperatura della stanza: caldaie, interni dei dispositivi, CPU, batterie, esterni */
 const NON_STANZA = /device_temp|temperatura_?dispositivo|cpu|chip|processor|\bsoc\b|disk|nas\b|router|modem|fritz|flow|mandata|ritorno|return|setpoint|target|\bch_|_ch_|dhw|boiler|caldaia|acqua|water|module|modulo|inner|interna|internal|esterna|outdoor|outside|batter|switch_\d|channel_\d|relay|inverter|plug|presa|dew|rugiada|feels|percepita|min\b|max\b/i;
+/* umidità senza device_class (sensori modello, alcuni Zigbee e Tuya: solo l'unità «%», 0.8.6 #10): la riconosco dal nome */
+const NOME_UMID = /umid|humid|\bhum\b|_hum(_|$)|\brh\b|igro|hygro/i;
+const isUmidStanza = id => { const dc = deviceClass(id); return dc === "humidity" || (!dc && unit(id) === "%" && NOME_UMID.test(id + " " + nmHA(id))); };
 function climateSensor(area, dc) {
   const k = dc === "temperature" ? "temp" : "hum", sc = LAYOUT.sensors?.[area]?.[k];
   if (sc === "none") return null; if (sc && S[sc]) return sc;
-  let best = null, top = -1;
-  for (const id of inArea(area, "sensor", id => deviceClass(id) === dc && ok(id))) {
+  let best = null, top = -99;
+  const ok_ = dc === "temperature" ? id => deviceClass(id) === dc : isUmidStanza;
+  for (const id of inArea(area, "sensor", id => ok_(id) && ok(id))) {
     if (NON_STANZA.test(id + " " + nmHA(id))) continue;
     let p = 0, dev = REG[id]?.device;
     const altro = dc === "temperature" ? "humidity" : "temperature";
     if (dev && idsDispositivo(dev).some(x => x !== id && deviceClass(x) === altro)) p += 2;   // termoigrometro vero
     if (dc === "temperature" && /temp|temperatura/i.test(nmHA(id))) p += 1;
     if (dc === "temperature") { const v = val(id); if (v != null && (v < 5 || v > 40)) p -= 3; }
+    /* sonde delle piante (Mi Flora, plant): misurano il vaso, non la stanza (0.8.6) */
+    if (REG[id]?.platform === "plant" || (dev && idsDispositivo(dev).some(x => deviceClass(x) === "moisture" || /S\/cm$/.test(unit(x))))) p -= 4;
+    if (dc === "humidity" && deviceClass(id) !== "humidity") p -= 1;   // senza tipo: va bene, ma uno col tipo giusto vince
     if (p > top) { top = p; best = id; }
   }
   return best;
@@ -173,7 +190,39 @@ function climateSensor(area, dc) {
 export const roomTemp = area => { const c = inArea(area, "climate").find(id => attr(id, "current_temperature") != null); const s = climateSensor(area, "temperature"); return s ? val(s) : c ? attr(c, "current_temperature") : null; };
 /** da dove viene la temperatura di una stanza: [entity_id, attributo o null] (riassunto.js la legge anche nell'automazione) */
 export const roomTempSrc = area => { const s = climateSensor(area, "temperature"); if (s) return [s, null]; const c = inArea(area, "climate").find(id => attr(id, "current_temperature") != null); return c ? [c, "current_temperature"] : null; };
-export const roomHum = area => { const s = climateSensor(area, "humidity"); return s ? val(s) : null; };
+/** da dove viene l'umidità di una stanza: un sensore, altrimenti l'umidità letta dal termostato o dall'umidificatore della stanza (0.8.6, #10) */
+export const roomHumSrc = area => {
+  if (LAYOUT.sensors?.[area]?.hum === "none") return null;
+  const s = climateSensor(area, "humidity"); if (s) return [s, null];
+  const c = [...inArea(area, "climate"), ...inArea(area, "humidifier")].find(id => ok(id) && attr(id, "current_humidity") != null && !isNaN(+attr(id, "current_humidity")));
+  return c ? [c, "current_humidity"] : null;
+};
+export const roomHum = area => { const r = roomHumSrc(area); if (!r) return null; return r[1] ? +attr(r[0], r[1]) : val(r[0]); };
+/* ---------- presenza nella stanza (0.8.6, #10) ----------
+   Movimento (PIR), occupazione e presenza (mmWave, FP2…): binary_sensor con il tipo giusto, anche senza tipo se il nome lo dice,
+   e i sensori «stato della presenza» dei radar (Zigbee2MQTT, Tuya: «presence», «move», «none»…). Si sceglie a mano in ✏️ della stanza
+   (LAYOUT.sensors[stanza].pres = entity_id | "none"). */
+export const PRESENZA = ["motion", "occupancy", "presence"];
+const NOME_PRES = /presen|occupan|mmwave|radar|movimento|motion|\bpir\b/i;
+const PRES_SI = /^(on|presence|present|presente|occupied|occupato|detected|move|moving|movement|small_?move|large_?move|peaceful|someone|people|motion|home|true|yes|si|sì)$/i;
+export const isPresenza = id => {
+  if (id.startsWith("binary_sensor.")) { const dc = deviceClass(id); return PRESENZA.includes(dc) || (!dc && NOME_PRES.test(id + " " + nmHA(id))); }
+  return id.startsWith("sensor.") && /presen|occupan/i.test(id + " " + nmHA(id)) && !unit(id) && isNaN(+S[id]?.state) && deviceClass(id) !== "timestamp";
+};
+/** c'è qualcuno secondo questo sensore? */
+export const presente = id => ok(id) && (id.startsWith("binary_sensor.") ? S[id].state === "on" : PRES_SI.test(String(S[id].state).trim()));
+/** sensori di presenza di una stanza: quello scelto, oppure tutti quelli trovati nella stanza */
+export function sensoriPresenza(area) {
+  const sc = LAYOUT.sensors?.[area]?.pres;
+  if (sc === "none") return []; if (sc && S[sc]) return [sc];
+  return [...inArea(area, "binary_sensor", isPresenza), ...inArea(area, "sensor", isPresenza)];
+}
+/** presenza nella stanza adesso: null se non ci sono sensori, altrimenti { on: [sensori che vedono qualcuno], ic: 🏃 (movimento) o 👤 (presenza) } */
+export function roomPresence(area) {
+  const L = sensoriPresenza(area); if (!L.length) return null;
+  const on = L.filter(presente);
+  return { ids: L, on, ic: on.length && on.every(id => deviceClass(id) === "motion") ? "🏃" : "👤" };
+}
 export const openings = () => ents("binary_sensor", id => OPENING.includes(deviceClass(id)));
 /** distanza in km tra due punti (lat/lon) */
 export function km(a1, o1, a2, o2) {
@@ -245,7 +294,16 @@ export function toast(msg, err, azione) {
   clearTimeout(toast._t); toast._t = setTimeout(() => { el.className = "toast"; toast._az = null; }, Math.max(azione ? 6500 : 2800, Math.min(9000, String(msg).length * 55)));   // i messaggi lunghi restano il tempo di leggerli
 }
 export const ws = msg => conn.sendMessagePromise(msg);
+/* ---------- codice per aprire gli accessi (codice.js, 0.8.6, #13) ----------
+   I comandi che possono aprire qualcosa passano da GUARDIA.f(dom, service, data, target): null = vai, altrimenti una promessa che dice
+   se il codice è giusto (il tastierino). Così vale ovunque si apra un accesso: Sicurezza, Home, Colpo d'occhio, schede, finestre delle stanze.
+   Senza codice giusto il comando non parte e la promessa fallisce con e.codice (in silenzio, vedi sotto). */
+export const GUARDIA = { f: null };
+const DOM_ACCESSI = /^(lock|cover|switch|button|input_button|input_boolean|script)$/;
+window.addEventListener("unhandledrejection", e => { if (e.reason?.codice) e.preventDefault(); });
 export async function svc(dom, service, data = {}, target) {
+  const p = GUARDIA.f && DOM_ACCESSI.test(dom) ? GUARDIA.f(dom, service, data, target) : null;
+  if (p && !(await p)) { const e = new Error(t("Serve il codice", "Code needed")); e.codice = true; throw e; }
   try { return await ws({ type: "call_service", domain: dom, service, service_data: data, target }); }
   catch (e) { toast(t("Comando non riuscito: ", "Command failed: ") + (e.message || e.code || dom + "." + service), true); throw e; }
 }
@@ -408,7 +466,23 @@ export function ordineNav() {
   K.forEach((k, i) => { if (o.includes(k)) return; const prima = K.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prima ? o.indexOf(prima) + 1 : 0, 0, k); });
   return o;
 }
-export const visible = () => ordineNav().filter(k => PAGES[k].show() && LAYOUT.pages?.[k] !== false && utenteCfg().pages?.[k] !== false && (!PAGES[k].admin || isAdmin()));
+/* ---------- pagine nel menu (0.8.6, #13) ----------
+   Molte pagine si aprono all'amministratore anche vuote, per riempirle (show() vero con isAdmin()). Nel menu però compaiono solo
+   quando hanno qualcosa da mostrare, come per tutti gli altri: le pagine vuote si aprono da «✨ Cosa puoi aggiungere» (Impostazioni e Home in ✏️).
+   Home, Impostazioni e le pagine solo per amministratori restano come sono. */
+const SEMPRE = ["home", "impostazioni"];
+function comeUtente(f) {
+  const u = UI.user; if (!u?.is_admin) { try { return !!f(); } catch { return false; } }
+  UI.user = { ...u, is_admin: false };
+  try { return !!f(); } catch { return false; } finally { UI.user = u; }
+}
+/** la pagina ha qualcosa da mostrare (vale per il menu) */
+export const piena = k => !!PAGES[k] && (SEMPRE.includes(k) || PAGES[k].admin ? (() => { try { return !!PAGES[k].show(); } catch { return false; } })() : comeUtente(PAGES[k].show));
+/** si può togliere dal menu con 🙈 (✏️ Modifica): tutte tranne Home e Impostazioni */
+export const togliibile = k => !!PAGES[k] && !SEMPRE.includes(k) && !PAGES[k].bare;
+export const visible = () => ordineNav().filter(k => piena(k) && LAYOUT.pages?.[k] !== false && utenteCfg().pages?.[k] !== false && (!PAGES[k].admin || isAdmin()));
+/** pagine tolte dal menu con 🙈 (o in Impostazioni → Pagine) che oggi avrebbero qualcosa da mostrare: «Pagine nascoste · Mostra» in ✏️ Modifica */
+export const nascosteMenu = () => ordineNav().filter(k => LAYOUT.pages?.[k] === false && togliibile(k) && piena(k));
 /* le pagine «secondarie» arrivano dopo la Home: se si apre direttamente una di queste, la mostro appena c'è */
 let pronte = false, attesa = null;
 export function tuttePronte() { pronte = true; if (attesa) { const a = attesa; attesa = null; go(a); } else render(true); }
@@ -525,6 +599,21 @@ ACT.navAuto = async () => {
   toast("↺ " + t("Pagine nell'ordine automatico", "Pages in the default order"), false, [t("Annulla", "Undo"), () => { const m = JSON.parse(JSON.stringify(LAYOUT)); m.navOrder = prima; saveLayout(m).then(() => toast("↶ " + t("Come prima", "Back as it was"))).catch(() => {}); }]);
 };
 
+/* 🙈 toglie una pagina dal menu per tutta la casa (LAYOUT.pages[k] = false, come in Impostazioni → Pagine), con «Annulla»; 👁 la rimette */
+function pagineMenu(k, mostra) {
+  const prima = LAYOUT.pages?.[k], l = JSON.parse(JSON.stringify(LAYOUT));
+  l.pages = { ...(l.pages || {}) }; if (mostra) delete l.pages[k]; else l.pages[k] = false;
+  const torna = () => { const m = JSON.parse(JSON.stringify(LAYOUT)); m.pages = { ...(m.pages || {}) }; if (prima === undefined) delete m.pages[k]; else m.pages[k] = prima; saveLayout(m).then(() => toast("↶ " + t("Come prima", "Back as it was"))).catch(() => {}); };
+  saveLayout(l).then(() => {
+    if (!mostra && UI.page === k) go("home");
+    toast(mostra ? "👁 " + PAGES[k].title + t(" è di nuovo nel menu", " is back in the menu")
+      : "🙈 " + PAGES[k].title + t(" non è più nel menu: la ritrovi in fondo al menu in ✏️ Modifica", " is no longer in the menu: find it at the bottom of the menu in ✏️ Edit"), false, [t("Annulla", "Undo"), torna]);
+  }).catch(e => toast(t("Non salvato: ", "Not saved: ") + (e.message || e.code), true));
+}
+ACT.navHide = el => { if (isAdmin() && togliibile(el.dataset.id)) pagineMenu(el.dataset.id, false); };
+ACT.navShow = el => { if (isAdmin()) pagineMenu(el.dataset.id, true); };
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("nvh1")) { e.preventDefault(); e.stopPropagation(); ACT.navHide(e.target); } }, true);
+
 /* ---------- schermo intero e modalità chiosco (per ogni dispositivo) ----------
    ⛶ mette la plancia a tutto schermo (dove il browser lo permette, es. tablet, PC, Android);
    la modalità chiosco nasconde barra laterale e intestazione di Home Assistant e resta attiva ad ogni apertura
@@ -640,9 +729,13 @@ function renderNav() {
   /* in ✏️ Modifica (amministratori) le pagine si trascinano: barra laterale, barra in basso del telefono e menu «Altro» (trascina.js) */
   document.body.classList.toggle("navtr", mod);
   [["rail", "rail"], ["tabbar", "bar"], ["more", "altro"]].forEach(([id, c]) => { const n = $("#" + id); if (n) { n.dataset.tr = "nav"; n.dataset.trc = c; } });
-  const nav = k => `<button class="nav ${k === UI.page ? "act" : ""}" data-act="go" data-id="${k}" data-tri="${k}"><span class="i">${PAGES[k].icon}</span>${PAGES[k].short || PAGES[k].title}${PAGES[k].badge?.() ? '<span class="dot"></span>' : ""}</button>`;
+  /* in ✏️ Modifica ogni pagina ha 🙈 per toglierla dal menu (0.8.6, #13); in fondo le pagine nascoste, con 👁 per rimetterle */
+  const togli = k => mod && togliibile(k) ? `<span class="nvh1" role="button" tabindex="0" data-act="navHide" data-id="${k}" title="${esc(t("Togli dal menu", "Remove from the menu"))}" aria-label="${esc(t("Togli dal menu: ", "Remove from the menu: ") + PAGES[k].title)}">🙈</span>` : "";
+  const nav = k => `<button class="nav ${k === UI.page ? "act" : ""}" data-act="go" data-id="${k}" data-tri="${k}"><span class="i">${PAGES[k].icon}</span>${PAGES[k].short || PAGES[k].title}${PAGES[k].badge?.() ? '<span class="dot"></span>' : ""}${togli(k)}</button>`;
+  const NH = mod ? nascosteMenu() : [];
+  const nascoste = NH.length ? `<div class="nvx0" data-trfine>🙈 ${t("Nascoste", "Hidden")}</div>` + NH.map(k => `<button class="nav nvx1" data-act="navShow" data-id="${k}" data-trfine title="${esc(t("Rimetti nel menu", "Put back in the menu"))}"><span class="i">${PAGES[k].icon}</span>${PAGES[k].short || PAGES[k].title}<span class="nvs1">👁 ${t("Mostra", "Show")}</span></button>`).join("") : "";
   const nuova = mod ? `<button class="nav nw1" data-act="edNewPage" data-trfine><span class="i">＋</span>${t("Pagina", "Page")}</button>`
-    + (Array.isArray(LAYOUT.navOrder) ? `<button class="nav nw1" data-act="navAuto" title="${t("Torna all'ordine di partenza delle pagine", "Back to the default page order")}"><span class="i">↺</span>${t("Ordine automatico", "Default order")}</button>` : "") : "";
+    + (Array.isArray(LAYOUT.navOrder) ? `<button class="nav nw1" data-act="navAuto" title="${t("Torna all'ordine di partenza delle pagine", "Back to the default page order")}"><span class="i">↺</span>${t("Ordine automatico", "Default order")}</button>` : "") + nascoste : "";
   /* ✏️ Modifica nel menu (0.8.3): in fondo alla barra laterale e al pannello «Altro» del telefono */
   const ed = edPos() === "menu" && puoModificare() ? `<button class="nav edm1 ${UI.edit ? "act" : ""}" data-act="edToggle" data-trfine><span class="i">${UI.edit ? "✓" : "✏️"}</span>${UI.edit ? t("Fatto", "Done") : t("Modifica", "Edit")}</button>` : "";
   patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div>` + versione() + v.map(nav).join("") + nuova + ed);

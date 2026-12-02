@@ -6,7 +6,7 @@
    così la segue su tutti i suoi dispositivi e la cambia anche chi non è amministratore.
    Tessera: { id, k: "e" entità | "b" blocco | "g" gruppo | "a" stanza, x: cosa (entity_id, chiave, "luci|casa", area), d: "s"|"m"|"l", n?, i? } */
 import { S, ACT, CHG, UI, AREAS, FLOORS, PAGES, COLPO, VISTE, t, LOC, esc, fnum, nm, ok, attr, unit, W, watts, ago, hhmm, domain, deviceClass, isOn, areaOf,
-  areasSorted, roomTemp, roomHum, lightsOn, luci, luciContate, luciComando, isLightSwitch, ents, weatherEnt, card, empty, svc, toast, sicuro, moreInfo,
+  areasSorted, roomTemp, roomHum, roomPresence, lightsOn, luci, luciContate, luciComando, isLightSwitch, ents, weatherEnt, card, empty, svc, toast, sicuro, moreInfo,
   openSheet, closeSheet, render, go, page, isAdmin, utenteCfg, visible, ws, HVAC, REG, LAYOUT, idsDispositivo, idsArea } from "../core.js";
 import { casa, casaCambia, casaErrore } from "../casa.js";
 import { TRASCINA, riordina } from "../trascina.js";
@@ -278,7 +278,7 @@ function tesseraStanza(T) {
   const a = T.x; if (!AREAS[a]) return UI.edit ? cella(T, "x", `<div class="vq1t dis">${corpo({ ico: "❔", nome: nomeT(T), v: t("non c'è più", "gone"), txt: true })}</div>`) : "";
   const Tm = roomTemp(a), H = roomHum(a), L = lightsOn(a).length, nL = luci(a).length, nome = nomeT(T);
   const r = { cls: L ? "on" : "", ico: T.i || iconaStanza(a), v: Tm != null ? fnum(Tm) : "", u: Tm != null ? "°" : "", txt: false,
-    sub: [H != null ? "💧 " + Math.round(H) + "%" : "", nL ? "💡 " + (L ? L + " " + t(L === 1 ? "accesa" : "accese", "on") : t("spente", "off")) : ""].filter(Boolean).join(" · ") };
+    sub: [H != null ? "💧 " + Math.round(H) + "%" : "", nL ? "💡 " + (L ? L + " " + t(L === 1 ? "accesa" : "accese", "on") : t("spente", "off")) : "", roomPresence(a)?.on.length ? roomPresence(a).ic + " " + t("qualcuno", "someone") : ""].filter(Boolean).join(" · ") };
   if (Tm == null) { r.v = AREAS[a].name; r.txt = true; }
   return cella(T, "room", tessuto(T, r, nome));
 }

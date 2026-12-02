@@ -86,7 +86,7 @@ export const TESTI = {
       {
         id: "pagine", icona: "📱", titolo: "Le pagine, una per una",
         blocchi: [
-          { p: "Le pagine sono nell'ordine del menu. **Ricorda:** una pagina compare solo se in casa c'è qualcosa che la usa (la pagina Auto solo se Home Assistant ha un'auto, Natale solo nel periodo di festa). Se una pagina che ti interessa non c'è, guarda **✨ Cosa puoi aggiungere** nel capitolo «Su misura»." },
+          { p: "Le pagine sono nell'ordine del menu. **Ricorda:** una pagina compare solo se in casa c'è qualcosa che la usa (la pagina Auto solo se Home Assistant ha un'auto, Natale solo nel periodo di festa): le pagine vuote non sono nel menu, nemmeno per l'amministratore. Se una pagina che ti interessa non c'è, guarda **✨ Cosa puoi aggiungere** nel capitolo «Su misura»." },
           { p: "Per ogni pagina: **a cosa serve**, **cosa si tocca**, **cosa riconosce da sola** e qualche **consiglio**. Quello che dice «amministratori» lo può fare solo un amministratore di Home Assistant." },
         ],
       },
@@ -100,6 +100,7 @@ export const TESTI = {
             "**Trascina e sposta**: col mouse basta trascinare; col dito **tieni premuto un attimo** e poi sposta (lo scorrimento normale resta com'è). Si salva subito, con **«Annulla»** per qualche secondo.",
             "Si spostano le pagine del menu, le schede e le stanze della Home, luci, scene, persone, telecamere, accessi, tapparelle, Momenti, preferiti della musica e molto altro. **↺ Ordine automatico** rimette il menu com'era.",
             "**＋ Pagina** (nel menu, in Modifica) crea una pagina tua con i dispositivi che scegli.",
+            "**🙈** su una pagina del menu (in Modifica) la toglie dal menu per tutta la casa, con «Annulla»; in fondo al menu «Nascoste · 👁 Mostra» la rimette.",
           ] },
           { h: "✨ Cosa puoi aggiungere" },
           { img: "aggiungi", larga: true, cap: "⚙️ Impostazioni → ✨ Cosa puoi aggiungere." },
@@ -187,7 +188,7 @@ export const TESTI = {
           { h: "Non vedo una pagina" },
           { ul: [
             "**Non ci sono i dispositivi**: le pagine compaiono solo quando c'è qualcosa che le usa. ⚙️ Impostazioni → **✨ Cosa puoi aggiungere** dice cosa serve.",
-            "**È nascosta**: nella procedura guidata (passo Pagine), in «Plancia per persona» o con «🙈 Non mi interessa» in Cosa puoi aggiungere.",
+            "**È nascosta**: con 🙈 nel menu in ✏️ Modifica, nella procedura guidata (passo Pagine), in «Plancia per persona» o con «🙈 Non mi interessa» in Cosa puoi aggiungere.",
             "**È Natale?** La pagina Natale compare solo nel periodo di festa.",
           ] },
           { h: "Alcuni dispositivi non compaiono" },
@@ -315,7 +316,7 @@ export const TESTI = {
       {
         id: "pagine", icona: "📱", titolo: "The pages, one by one",
         blocchi: [
-          { p: "Pages are in menu order. **Remember:** a page shows up only when your home has something that uses it (the Car page only if Home Assistant has a car, Christmas only during the festive season). If a page you want is missing, see **✨ What you can add** in the «Your way» chapter." },
+          { p: "Pages are in menu order. **Remember:** a page shows up only when your home has something that uses it (the Car page only if Home Assistant has a car, Christmas only during the festive season): empty pages aren't in the menu, not even for admins. If a page you want is missing, see **✨ What you can add** in the «Your way» chapter." },
           { p: "For each page: **what it's for**, **what you can touch**, **what it finds by itself** and a few **tips**. Anything marked «admins» can only be done by a Home Assistant administrator." },
         ],
       },
@@ -329,6 +330,7 @@ export const TESTI = {
             "**Drag to move**: with a mouse just drag; with a finger **press and hold for a moment**, then move (normal scrolling stays as it is). It saves at once, with **«Undo»** for a few seconds.",
             "You can move menu pages, Home cards and rooms, lights, scenes, people, cameras, access points, covers, Moments, music favourites and much more. **↺ Default order** puts the menu back.",
             "**＋ Page** (in the menu, in Edit) creates your own page with the devices you choose.",
+            "**🙈** on a menu page (in Edit) removes it from the menu for the whole home, with «Undo»; at the bottom of the menu «Hidden · 👁 Show» puts it back.",
           ] },
           { h: "✨ What you can add" },
           { img: "aggiungi", larga: true, cap: "⚙️ Settings → ✨ What you can add." },
@@ -416,7 +418,7 @@ export const TESTI = {
           { h: "I can't see a page" },
           { ul: [
             "**The devices aren't there**: pages appear only when something uses them. ⚙️ Settings → **✨ What you can add** tells you what's needed.",
-            "**It's hidden**: in the setup wizard (Pages step), in «Per-person dashboard» or with «🙈 Not interested» in What you can add.",
+            "**It's hidden**: with 🙈 in the menu in ✏️ Edit, in the setup wizard (Pages step), in «Per-person dashboard» or with «🙈 Not interested» in What you can add.",
             "**Is it Christmas?** The Christmas page shows only during the festive season.",
           ] },
           { h: "Some devices don't show up" },

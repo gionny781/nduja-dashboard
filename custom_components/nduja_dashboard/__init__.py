@@ -19,6 +19,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .chat import async_remove_chat, async_setup_chat
+from .codice import async_cancella_codice, async_remove_codice, async_setup_codice
 from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TITLE,
                     DOMAIN, PANEL_URL, STATIC_URL, VERSION)
 from .copie import ESCLUSE, async_remove_copie, async_setup_copie, segna_chi
@@ -114,6 +115,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # copie di sicurezza delle scelte (copie.py): anche quella «prima dell'aggiornamento», con i dati appena caricati
     await async_setup_copie(hass, EVENT_LAYOUT, EVENT_CASA, SEZIONE, CASA_MAX_BYTES, CASA_MAX_SEZIONI)
     await async_setup_chat(hass)   # chat di famiglia (chat.py)
+    await async_setup_codice(hass)   # codice per aprire gli accessi (codice.py, 0.8.6)
     async_setup_piante(hass, _casa_leggi, _casa_scrivi, EVENT_CASA, SEZIONE)   # piante: promemoria e irrigazione (piante.py)
     async_setup_riassunto(hass, _casa_leggi, _casa_scrivi)   # riassunto della casa: il testo dell'automazione (riassunto.py)
     async_setup_distacco(hass, _casa_leggi, _casa_scrivi, EVENT_CASA)   # distacco dei carichi: prese staccate e registro (distacco.py)
@@ -172,6 +174,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_distacco(hass)
     async_remove_irrigazione(hass)
     await async_remove_chat(hass)
+    async_remove_codice(hass)
+    await async_cancella_codice(hass)
     await async_remove_copie(hass)
 
 

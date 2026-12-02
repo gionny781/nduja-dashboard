@@ -56,6 +56,7 @@
   }, true);
   window.addEventListener("unhandledrejection", function (e) {
     var r = e.reason;
+    if (r && r.codice) return;   // apertura annullata al tastierino del codice (codice.js): non è un errore
     prima();
     registra((r && (r.message || r.code)) || (typeof r === "object" ? (function () { try { return JSON.stringify(r); } catch (x) { return "Promise"; } })() : r) || "Promise", daStack(r && r.stack));
   });

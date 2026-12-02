@@ -164,3 +164,9 @@ irrigazione:
       example: "2026-12-02T23:59:00"
       selector:
         datetime:
+azzera_codice:
+  name: Azzera il codice per aprire gli accessi
+  description: >-
+    Toglie il codice che la plancia chiede per aprire cancello, garage, portone e serrature (pagina Sicurezza → ⚙️),
+    con i tentativi sbagliati e l'avviso. Serve se il codice è stato dimenticato: la possono usare solo gli amministratori.
+    Poi, se vuoi, scegli un codice nuovo dalla plancia.

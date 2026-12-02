@@ -8,6 +8,7 @@ import { TRASCINA, riordina, salvaOrdine } from "../trascina.js";
 import { anteprima, telecamere, gruppiCam, gruppoDi } from "../video.js";
 import { registra, tocca, schedeGrandi, quanto, em, frase } from "../oggetti.js";
 import { disegnoCancello, disegnoPorta } from "../disegni.js";
+import { codiceRiga, codiceAttivo, codiceChiudi, protetti } from "../codice.js";
 
 const sc = () => LAYOUT.sicurezza || {};
 const PERICOLO = ["smoke", "gas", "carbon_monoxide", "moisture", "safety", "tamper"], MOVIMENTO = ["motion", "occupancy", "presence"];
@@ -138,7 +139,10 @@ function pulsanti(a, st) {
   return [["impulso", ...(lock || !(k === "open") ? AP : CH), true, true]];
 }
 const chiedi = (a, cosa) => cmdDi(a) === "tre" ? t("Tocca ancora", "Tap again") : cosa === "impulso" && domain(a.id) !== "lock" && statoDi(a).k === "open" ? t("Tocca ancora per chiudere", "Tap again to close") : t("Tocca ancora per aprire", "Tap again to open");
-const bottone = (a, [cosa, txt, ic, conf, pri], cls = "") => `<button class="acx1 ${pri ? "pri" : ""} ${cls}" data-act="acCmd" data-id="${a.id}" data-v="${cosa}" ${conf ? `data-ask="${esc(chiedi(a, cosa))}"` : ""} ${raggiungibile(a.id) ? "" : "disabled"}><i>${ic}</i><span>${esc(txt)}</span></button>`;
+/* con il codice per aprire (codice.js, 0.8.6) il doppio tocco non serve: lo sostituisce il tastierino, e sul pulsante c'è 🔐 */
+const conCodice = (a, cosa) => cosa !== "stop" && (cosa !== "chiudi" || codiceChiudi()) && codiceAttivo() && protetti().some(x => x.id === a.id);
+const bottone = (a, [cosa, txt, ic, conf, pri], cls = "") => { const cc = conCodice(a, cosa);
+  return `<button class="acx1 ${pri ? "pri" : ""} ${cls}" data-act="acCmd" data-id="${a.id}" data-v="${cosa}" ${conf && !cc ? `data-ask="${esc(chiedi(a, cosa))}"` : ""} ${raggiungibile(a.id) ? "" : "disabled"}><i>${ic}</i><span>${esc(txt)}</span>${cc ? `<em class="cd1lk" title="${t("Chiede il codice", "Asks for the code")}">🔐</em>` : ""}</button>`; };
 function riassunto(a, st) {
   if (!raggiungibile(a.id)) return `<em class="na">${t("non raggiungibile", "unavailable")}</em>`;
   const w = parola(st.k, formaDi(a) === "porta");
@@ -157,7 +161,7 @@ function accessiCard() {
   const L = accessi(); if (!L.length && !UI.edit) return "";
   return card("🚪 " + t("Accessi", "Access"), `<div class="acg1" ${UI.edit ? `data-tr="accessi"` : ""}>${L.map((a, i) => accesso(a, i, L.length)).join("")}
     ${UI.edit ? `<button class="add1" data-act="acAdd"><span>＋</span>${t("Aggiungi accesso", "Add access")}</button>` : ""}</div>
-    ${UI.edit && !L.length ? `<p class="small muted" style="margin-top:10px">${t("Cancello, cancelletto, porta del garage, portone: qualsiasi serratura, cover, interruttore, pulsante o script.", "Gate, pedestrian gate, garage door, main door: any lock, cover, switch, button or script.")}</p>` : ""}`, { cls: "span3" });
+    ${UI.edit && !L.length ? `<p class="small muted" style="margin-top:10px">${t("Cancello, cancelletto, porta del garage, portone: qualsiasi serratura, cover, interruttore, pulsante o script.", "Gate, pedestrian gate, garage door, main door: any lock, cover, switch, button or script.")}</p>` : ""}`, { cls: "span3", right: L.length && isAdmin() ? `<button class="btn sm" data-act="kcCfg" title="${t("Codice per aprire", "Code to open")}" aria-label="${t("Impostazioni degli accessi", "Access settings")}">⚙️</button>` : "" });
 }
 
 /* comandi */
@@ -477,6 +481,7 @@ function foglioCfg() {
   const nMov = ents("binary_sensor", id => MOVIMENTO.includes(deviceClass(id))).length, q = quantiMov();
   const G = gruppiCam(), cv = sc().camere === "no" ? "no" : G.some(g => g.id === sc().camere) ? sc().camere : "";
   return `<div class="sh-head"><div><h3>⚙️ ${t("Sicurezza", "Security")}</h3><div class="small muted">${t("Valgono per tutta la casa.", "They apply to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    ${accessi().length ? codiceRiga() : ""}
     <div class="fl1">🚨 ${t("Sensori di pericolo", "Danger sensors")}</div>
     <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Quando uno di questi si accende compaiono la scheda rossa «Attenzione», il pallino sulla pagina e l'avviso nella Home. Togli la spunta a quelli che danno falsi allarmi (per esempio i sensori di manomissione); con ＋ aggiungi un sensore sì/no che non ho riconosciuto da solo.", "When one of these turns on you get the red «Warning» card, the dot on the page and the alert on Home. Untick the ones giving false alarms (tamper sensors, for example); with ＋ add a yes/no sensor I didn't recognise by myself.")}</p>
     <div class="stack">${T.map(id => `<label class="li"><input type="checkbox" data-chg="siPer" data-id="${id}" ${no.has(id) ? "" : "checked"}><div class="tx"><b>${esc(nm(id))}</b><span>${esc(statoP(id))}${agg.includes(id) && !trovati.includes(id) ? " · " + t("aggiunto da te", "added by you") : ""}</span></div></label>`).join("") || `<div class="small muted">${t("Nessun sensore di pericolo trovato.", "No danger sensor found.")}</div>`}
@@ -512,3 +517,5 @@ const RICHIEDE = {
 page("sicurezza", { richiede: RICHIEDE, title: t("Sicurezza", "Security"), short: t("Sicurezza", "Security"), icon: "🛡️", order: 45, editable: true,
   show: () => ents("alarm_control_panel").length + accessi().length + openings().length > 0 || isAdmin(),
   badge: () => pericoli().length > 0 || ents("alarm_control_panel").some(id => S[id].state === "triggered"), render: pagina });
+/* per il codice per aprire gli accessi (codice.js): stato, comando, «tieni aperto», nome e disegno di un accesso */
+export { statoDi, cmdDi, tieniDi, nomeDi, formaDi };

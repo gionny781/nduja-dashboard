@@ -35,7 +35,7 @@ export const PAGINE = [
       sola: "Stanze e piani arrivano dalle aree di Home Assistant; temperatura e umidità di ogni stanza dal sensore più adatto. Quando compaiono dispositivi nuovi, un amministratore vede «N dispositivi nuovi trovati».",
       consigli: [
         "Con **✏️ Modifica** scegli quali schede vedere, la loro larghezza e l'ordine (trascinandole dalla barra arancione).",
-        "Se una stanza mostra la temperatura sbagliata: ✏️ Modifica → ✏️ sulla stanza → scegli il sensore giusto.",
+        "Se una stanza mostra la temperatura, l'umidità o la presenza (👤) sbagliata: ✏️ Modifica → ✏️ sulla stanza: vedi da quale sensore viene ogni badge e scegli quello giusto.",
       ],
     },
     en: {
@@ -50,7 +50,7 @@ export const PAGINE = [
       sola: "Rooms and floors come from your Home Assistant areas; each room's temperature and humidity from the most suitable sensor. When new devices show up, an admin sees «N new devices found».",
       consigli: [
         "With **✏️ Edit** you choose which cards to see, how wide they are and their order (drag them by the orange bar).",
-        "If a room shows the wrong temperature: ✏️ Edit → ✏️ on the room → pick the right sensor.",
+        "If a room shows the wrong temperature, humidity or presence (👤): ✏️ Edit → ✏️ on the room: see which sensor each badge uses and pick the right one.",
       ],
     },
   },
@@ -246,7 +246,7 @@ export const PAGINE = [
     id: "meteo", scatto: { p: "meteo", scorri: ".mt1c" },
     it: {
       sotto: "Il meteo completo, con la tua stazione e le allerte.",
-      serve: "Il cielo di adesso con temperatura, massima e minima e quando arriva o smette la pioggia; poi percepita, umidità, vento con la bussola, pressione, UV, visibilità, alba e tramonto. Le previsioni **ora per ora** (24 o 48 ore) e dei **prossimi giorni**, le allerte meteo col colore del livello e, se c'è, il radar della pioggia.",
+      serve: "Il cielo di adesso con temperatura (della tua stazione, se c'è), massima e minima e quando arriva o smette la pioggia; poi percepita, umidità, vento con la bussola, pressione, UV, visibilità, alba e tramonto. Le previsioni **ora per ora** (24 o 48 ore) e dei **prossimi giorni**, le allerte meteo col colore del livello e, se c'è, il radar della pioggia.",
       tocchi: [
         "**⚡ Fulmini** nella tua stazione: quanti oggi, distanza e ora dell'ultimo, totale; se cadono vicino, avviso «⚡ Fulmini a X km» (distanza e minuti in ⚙️ → Fulmini).",
         "**📍**: guarda un altro meteo su questo dispositivo.",
@@ -256,12 +256,12 @@ export const PAGINE = [
       sola: "Sceglie il meteo di casa scartando quelli di altri posti; trova la tua stazione meteo o i sensori esterni. Compare solo quello che il tuo meteo fornisce.",
       consigli: [
         "Le allerte arancioni e rosse arrivano anche negli Avvisi della Home; il livello lo scegli in ⚙️.",
-        "Il meteo di casa si cambia in Home → ✏️ Modifica sulla scheda Meteo.",
+        "In **✏️ Modifica** sposti e nascondi le sezioni (dalla barra arancione) e scegli se il riepilogo della stazione va sopra o sotto la casetta.",
       ],
     },
     en: {
       sotto: "The full weather, with your station and the warnings.",
-      serve: "The sky right now with temperature, high and low and when rain starts or stops; then feels-like, humidity, wind with a compass, pressure, UV, visibility, sunrise and sunset. **Hour by hour** forecasts (24 or 48 hours) and the **next days**, weather warnings coloured by level and, if you have one, the rain radar.",
+      serve: "The sky right now with temperature (from your station, if you have one), high and low and when rain starts or stops; then feels-like, humidity, wind with a compass, pressure, UV, visibility, sunrise and sunset. **Hour by hour** forecasts (24 or 48 hours) and the **next days**, weather warnings coloured by level and, if you have one, the rain radar.",
       tocchi: [
         "**⚡ Lightning** in your station: strikes today, distance and time of the last one, total; if they're close, a «⚡ Lightning X km away» alert (distance and minutes in ⚙️ → Lightning).",
         "**📍**: look at another weather on this device.",
@@ -271,7 +271,7 @@ export const PAGINE = [
       sola: "It picks your home weather and ignores those of other places; it finds your weather station or outdoor sensors. Only what your weather provides shows up.",
       consigli: [
         "Orange and red warnings also go to the Home Alerts; you pick the level in ⚙️.",
-        "Change the home weather in Home → ✏️ Edit on the Weather card.",
+        "In **✏️ Edit** move and hide the sections (by the orange bar) and choose whether the station summary goes above or below the little house.",
       ],
     },
   },
@@ -1094,6 +1094,7 @@ export const PAGINE = [
       ],
       sola: "Mette negli Accessi da sola cancelli, garage, porte e serrature.",
       consigli: [
+        "**🔐 Codice per aprire** (⚙️ della scheda Accessi): un codice di 4-8 cifre, per tutti gli accessi o solo alcuni, col tastierino. Vale anche in Home, Colpo d'occhio e assistente vocale. Non sostituisce la sicurezza di Home Assistant.",
         "Con ✏️ → ＋ Aggiungi accesso usi anche un relè o uno script, con il sensore che dice se è aperto.",
       ],
     },
@@ -1107,6 +1108,7 @@ export const PAGINE = [
       ],
       sola: "It puts gates, garages, doors and locks in Access by itself.",
       consigli: [
+        "**🔐 Code to open** (⚙️ on the Access card): a 4-8 digit code, for all access points or only some, with a keypad. It also applies on Home, At a glance and the voice assistant. It doesn't replace Home Assistant's security.",
         "With ✏️ → ＋ Add access you can also use a relay or a script, with the sensor that says if it's open.",
       ],
     },

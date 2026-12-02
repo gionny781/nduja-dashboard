@@ -475,6 +475,7 @@ body.light .vb2s button{background:rgba(0,0,0,0.025)!important;border:1px solid 
 body.light .cd1gen{background:rgba(0,0,0,0.025)!important}
 body.light .cd1qt{background:rgba(0,0,0,0.035)!important}
 body.light .cd1per>div{background:rgba(0,0,0,0.025)!important}
+body.light .nvh1{border:1px solid rgba(0,0,0,0.126)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -516,6 +517,8 @@ body.light .cd1per>div{background:rgba(0,0,0,0.025)!important}
 :where(body.light) .cmk2 button.sir.on small{color:#ce0d00}
 :where(body.light) .cmk2 button.warn{color:#ce0d00}
 :where(body.light) .cv1t.err{color:#c71c00}
+:where(body.light) .cd1err{color:#ce0b00}
+:where(body.light) .cd1m.bad{color:#ce0b00}
 :where(body.light) .ap1.on .aps1 b{color:#1a7631}
 :where(body.light) .ap1.done .aps1 b{color:#0064c4}
 :where(body.light) .mpd2 .dx{color:#cc0a00}
@@ -707,6 +710,7 @@ body.light .cd1per>div{background:rgba(0,0,0,0.025)!important}
 :where(body.light) .av5w{color:#8f5700}
 :where(body.light) .cd1k.hp b{color:#006b97}
 body:where(.light).light .cd1k.hp b{color:#0063c7}
+:where(body.light) .nav.nvx1 .nvs1{color:#0063c7}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -1025,4 +1029,5 @@ body.light .chip1.bad{color:#c4241b}
 body.light .ip1g button.on{color:#fff}
 /* 0.8.5: sensore della base del robot con un problema (resta rosso anche nel tema chiaro) */
 body.light .vb2s button.ko{background:rgba(255,69,58,.10)!important;border-color:rgba(255,59,48,.55)!important}
+body.light .rm1 .ri i.pr1{background:rgba(175,82,222,.16)!important;color:#7a2fa8}
 
