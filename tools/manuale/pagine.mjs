@@ -86,6 +86,39 @@ export const PAGINE = [
     },
   },
   {
+    id: "raccolta", dopo: "calendario", icona: "♻️", scatto: { p: "home", ls: { mockRaccolta: "nessuna" }, clic: "[data-act=\"rfImposta\"]|[data-act=\"rcPasso\"][data-v=\"1\"]|[data-act=\"rcTipo\"][data-k=\"umido\"][data-g=\"0\"]|[data-act=\"rcTipo\"][data-k=\"umido\"][data-g=\"3\"]|[data-act=\"rcTipo\"][data-k=\"plastica\"][data-g=\"1\"]|[data-act=\"rcTipo\"][data-k=\"carta\"][data-g=\"2\"]|[data-act=\"rcTipo\"][data-k=\"vetro\"][data-g=\"4\"]|[data-act=\"rcTipo\"][data-k=\"secco\"][data-g=\"5\"]" },
+    it: {
+      titolo: "Imposta la raccolta",
+      sotto: "La raccolta differenziata creata dalla plancia: cosa passa ogni giorno, in pochi tocchi.",
+      serve: "Tocchi cosa passa **ogni giorno della settimana** (Umido, Plastica, Carta, Vetro, Indifferenziato, Verde, anche più cose insieme), **ogni quanto** (ogni settimana o **ogni 2 settimane**, scegliendo da quale settimana si parte) e se passa **solo in alcuni mesi** (il verde da aprile a ottobre). Vedi le **prossime 2 settimane** e salvi: la plancia crea in Home Assistant un **Calendario locale «Raccolta differenziata»** con un evento che si ripete per ogni rifiuto. Da lì arrivano la scheda in Home, «Stasera esponi» negli Avvisi (l'ora si sceglie in Avvisi → ⚙️) e il salvaschermo.",
+      tocchi: [
+        "**♻️ Imposta la raccolta**: nella scheda Raccolta della Home (vuota, per gli amministratori), in ✏️ della Raccolta e in «✨ Cosa puoi aggiungere».",
+        "**✏️ Nomi, icone e colori**: chiama i rifiuti come il tuo comune («Multimateriale», «Sacco giallo»), ＋ per un tipo in più. Il nome è il titolo dell'evento.",
+        "**Tocco su un giorno** nella scheda della Home: **sposti** o **togli** solo quella data (feste, ritiro spostato). Le altre settimane restano.",
+        "Per cambiare la settimana: ✏️ Modifica → ✏️ sulla Raccolta → **♻️ Settimana della raccolta**. Cambia solo i rifiuti toccati, da domani, con «Annulla».",
+      ],
+      sola: "Se hai già un calendario dei rifiuti (anche vuoto) lo riempie invece di crearne un altro; gli eventi che hai aggiunto a mano non li tocca. Se hai un pacchetto con un testo per giorno (input_text.rifiuto_lunedi … _domenica) lo usa già da solo: puoi tenerlo o **passare al calendario** (copia i giorni, non cancella niente). Se Home Assistant non lascia creare il calendario, compaiono i passi a mano.",
+      consigli: [
+        "Il tuo comune potrebbe avere il calendario automatico: Waste Collection Schedule (Marketplace o HACS) scarica le date per alcuni comuni e gestori italiani. Il link è nel primo passo.",
+      ],
+    },
+    en: {
+      titolo: "Set up collection",
+      sotto: "Waste collection created by the dashboard: what's collected each day, in a few taps.",
+      serve: "Tap what's collected **each day of the week** (Organic, Plastic, Paper, Glass, General waste, Garden, several together too), **how often** (every week or **every 2 weeks**, choosing the starting week) and whether it's **only in some months** (garden waste April to October). Check the **next 2 weeks** and save: the dashboard creates a **«Waste collection» Local Calendar** in Home Assistant with one repeating event per type. That feeds the Home card, «Put out tonight» in Alerts (time set in Alerts → ⚙️) and the screensaver.",
+      tocchi: [
+        "**♻️ Set up collection**: on the Home collection card (empty, for admins), in the collection's ✏️ and in «✨ What you can add».",
+        "**✏️ Names, icons and colours**: name types like your town does («Mixed recycling», «Yellow bag»), ＋ for another type. The name is the event title.",
+        "**Tap a day** on the Home card: **move** or **remove** just that date (holidays, moved pickup). The other weeks stay.",
+        "To change the week: ✏️ Edit → ✏️ on Collection → **♻️ Collection week**. Only the types you touched change, from tomorrow, with «Undo».",
+      ],
+      sola: "If you already have a waste calendar (even empty) it fills that instead of creating another; events you added yourself aren't touched. If you have a package with one text per day (input_text.rifiuto_monday … _sunday) it already uses it: keep it or **switch to a calendar** (copies the days, deletes nothing). If Home Assistant won't let it create the calendar, the manual steps show up.",
+      consigli: [
+        "Your town might have an automatic calendar: Waste Collection Schedule (Marketplace or HACS) fetches the dates for some towns and operators. The link is in the first step.",
+      ],
+    },
+  },
+  {
     id: "colpo", scatto: { p: "colpo" },
     it: {
       sotto: "La tua vista con le cose più importanti, grandi e leggibili da lontano.",
@@ -856,7 +889,7 @@ export const PAGINE = [
       sotto: "Gli impegni di casa, oggi, questa settimana, questo mese.",
       serve: "Gli eventi dei calendari di Home Assistant con il colore di ogni calendario; in Home l'**Agenda** di oggi e domani.",
       tocchi: [
-        "**✏️ Raccolta differenziata**: «✨ Automatico», «✋ Scelgo io» o «🚫 Nessuna»; valgono solo i ritiri veri, gli altri eventi restano nell'Agenda col loro titolo.",
+        "**✏️ Raccolta differenziata**: «✨ Automatico», «✋ Scelgo io» o «🚫 Nessuna»; valgono solo i ritiri veri, gli altri eventi restano nell'Agenda col loro titolo. Per crearla da zero: **♻️ Imposta la raccolta** (capitolo dopo).",
         "**Oggi · Settimana · Mese**: ogni dispositivo ricorda la vista.",
         "**＋ Evento**: aggiungi un impegno.",
         "**✏️ Calendari**: quali mostrare, colori, quanti giorni ed eventi nell'Agenda della Home.",
@@ -870,7 +903,7 @@ export const PAGINE = [
       sotto: "The household's events: today, this week, this month.",
       serve: "Events from your Home Assistant calendars, each with its colour; on Home, the **Agenda** for today and tomorrow.",
       tocchi: [
-        "**✏️ Waste collection**: «✨ Automatic», «✋ I choose» or «🚫 None»; only real pickups count, other events stay in the Agenda with their own title.",
+        "**✏️ Waste collection**: «✨ Automatic», «✋ I choose» or «🚫 None»; only real pickups count, other events stay in the Agenda with their own title. To create it from scratch: **♻️ Set up collection** (next chapter).",
         "**Today · Week · Month**: each device remembers the view.",
         "**＋ Event**: add an event.",
         "**✏️ Calendars**: which to show, colours, how many days and events in the Home Agenda.",

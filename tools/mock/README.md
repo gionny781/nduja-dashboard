@@ -483,3 +483,13 @@ LS='{"mockBadge":"1"}' node tools/mock/shot.mjs home 1280 1300 stanze.png '[data
 **0.8.6 · pagine nel menu (#13)**: in ✏️ Modifica ogni pagina del menu (barra laterale, barra in basso, «Altro») ha 🙈; quelle tolte stanno in `pages` dentro `mockLayout` (`{"caldaia": false}`) e compaiono in fondo al menu, con «👁 Mostra».
 Le pagine vuote non sono nel menu nemmeno per l'amministratore (si aprono da ✨ Cosa puoi aggiungere): provalo con una casa quasi vuota, per esempio
 `LS='{"mockVia":"^(?!zone\\.|sun\\.|person\\.mario$|light\\.soggiorno$)","mockNoCar":"1","mockNoCaldaia":"1","mockNoAria":"1"}'`.
+
+**Raccolta creata dalla plancia** (0.8.7): il finto Home Assistant ha un motore dei calendari con le ripetizioni (RRULE settimanale con `INTERVAL`, `BYDAY`, `BYMONTH`, `UNTIL`),
+i comandi `calendar/event/create|update|delete` (eccezioni con `recurrence_id`, «da qui in poi» con `THISANDFUTURE`), l'API REST `/api/calendars/<id>` (con `uid` e `recurrence_id`)
+e il flusso del Calendario locale (`local_calendar`, campo `calendar_name`). `mockRaccolta` = `nessuna` (niente calendario né sensori della raccolta), `vuoto` (il calendario
+«Raccolta Differenziata» c'è ma è vuoto), `pacchetto` (un testo per giorno, `input_text.rifiuto_lunedi` … `_domenica`); con `mockNoFlow` Home Assistant rifiuta il calendario (passi a mano).
+I comandi del calendario compaiono in console come `CAL {…}`. `prova_raccolta.mjs` prova tutto da solo (procedura, modifica con «Annulla», eccezioni, pacchetto, calendario vuoto, rifiuto):
+```bash
+node tools/mock/prova_raccolta.mjs tutti /tmp/raccolta            # desktop, tema scuro
+L=1 node tools/mock/prova_raccolta.mjs nuova /tmp/raccolta 390 844  # telefono, tema chiaro
+```

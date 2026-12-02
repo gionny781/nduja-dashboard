@@ -105,6 +105,17 @@ body.light .ad2{color:var(--tx3,rgba(28,28,30,.45))!important}
 body.light .ng2{color:var(--tx3,rgba(28,28,30,.45))!important}
 body.light .pb2{border:1px solid rgba(0,0,0,0.245)!important}
 body.light .rfr1{background:rgba(0,0,0,0.020)!important}
+body.light .rfx1:hover{background:rgba(0,0,0,0.035)!important}
+body.light .rfv1{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .rc1p span{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.042)!important}
+body.light .rc1b{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .rc1g{background:rgba(0,0,0,0.018)!important;border:1px solid rgba(0,0,0,0.042)!important}
+body.light .rc1x{background:rgba(0,0,0,0.020)!important;border:1px dashed rgba(0,0,0,0.112)!important}
+body.light .rc1x:hover{border-color:rgba(0,0,0,0.210)!important}
+body.light .rc1e input[type=text]{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.084)!important}
+body.light .rc1r{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .rc1m2 select,body.light .rc1sp input{background:rgba(0,0,0,0.040)!important;border:1px solid rgba(0,0,0,0.084)!important}
+body.light .rc1a>div{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.049)!important}
 body.light .ev1{background:rgba(0,0,0,0.025)!important}
 body.light .x3{background:rgba(0,0,0,0.035)!important}
 body.light .x3:hover{background:rgba(0,0,0,0.080)!important}
@@ -512,6 +523,8 @@ body.light .nvh1{border:1px solid rgba(0,0,0,0.126)!important}
 :where(body.light) .en9p{color:#006b97}
 :where(body.light) .en9b>b{color:#8321ff}
 :where(body.light) .ds2 .v2.in{color:#1a7631}
+:where(body.light) .rc1p span.on{color:#8f5700}
+:where(body.light) .rc1o .ic{color:#8f5700}
 :where(body.light) .hct1 b{color:#8f5700}
 :where(body.light) .cmk2 button.on small{color:#8f5700}
 :where(body.light) .cmk2 button.sir.on small{color:#ce0d00}
@@ -1030,4 +1043,5 @@ body.light .ip1g button.on{color:#fff}
 /* 0.8.5: sensore della base del robot con un problema (resta rosso anche nel tema chiaro) */
 body.light .vb2s button.ko{background:rgba(255,69,58,.10)!important;border-color:rgba(255,59,48,.55)!important}
 body.light .rm1 .ri i.pr1{background:rgba(175,82,222,.16)!important;color:#7a2fa8}
+body.light .rc1f{background:linear-gradient(180deg,transparent,rgba(255,255,255,.94) 35%)!important}
 

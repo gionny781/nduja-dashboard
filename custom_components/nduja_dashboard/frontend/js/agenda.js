@@ -21,8 +21,12 @@ export const TIPI_RIFIUTO = [
 ];
 /** parole che dicono «rifiuti» anche senza il tipo («Sacco giallo», «Bidone blu», «Esporre i mastelli»): l'evento resta col suo titolo */
 const RIF_GENERICO = /\bsacc(o|hi|hetto)\b|bidon|mastell|cassonett|esporre|conferiment|raccolta|rifiut|ecocentro|isola ecologica|\bbins?\b|\btonne\b|collection|abfuhr/i;
-/** è il titolo di un ritiro? (un tipo di rifiuto o una parola da rifiuti) */
-export const eRifiuto = testo => { const s = String(testo || ""); return TIPI_RIFIUTO.some(([re]) => re.test(s)) || RIF_GENERICO.test(s); };
+/** tipi di rifiuto scelti nella procedura «♻️ Imposta la raccolta» (0.8.7, LAYOUT.raccolta.tipi: { n, e, c }): un evento con quel titolo
+    è quel tipo, col suo nome, icona e colore («Sacco giallo», «Multimateriale»…), anche se non somiglia a nessun tipo conosciuto */
+const normTipo = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+export const tipoProprio = testo => { const s = normTipo(testo); return s ? (LAYOUT.raccolta?.tipi || []).find(x => normTipo(x.n) === s) || null : null; };
+/** è il titolo di un ritiro? (un tipo di rifiuto, uno dei tipi della procedura o una parola da rifiuti) */
+export const eRifiuto = testo => { const s = String(testo || ""); return !!tipoProprio(s) || TIPI_RIFIUTO.some(([re]) => re.test(s)) || RIF_GENERICO.test(s); };
 /** il calendario ha un nome da rifiuti o viene da un'integrazione dei rifiuti (solo il primo controllo, senza guardare gli eventi) */
 export const calNomeRifiuti = id => PIATT_RIFIUTI.includes(REG[id]?.platform) || RIFIUTI.test(id + " " + nm(id)) && !/promemoria|reminder|erinnerung|rappel|to.?do|attivit/i.test(id + " " + nm(id));
 /** gli eventi dei prossimi 14 giorni dicono che è la raccolta? true / false, undefined mentre carica.

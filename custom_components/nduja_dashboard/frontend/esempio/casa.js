@@ -954,6 +954,79 @@ export function casaFinta(O = {}) {
     "calendar.partite_calcio_demo": [{ start: day(-6, 15), end: day(-6, 17), summary: "Virtus Colle 1-2 Pro Valle" }, { start: day(-13, 15), end: day(-13, 17), summary: "Pro Valle 0-0 Aurora Campi" },
       { start: day(4, 18, 30), end: day(4, 20, 30), summary: "Lega Demo: Pro Valle - Union Mare", location: "Campo di Valle", description: "Diretta su DAZN" }],
   };
+  /* ♻️ raccolta creata dalla plancia (0.8.7). mockRaccolta = "nessuna" (niente calendario della raccolta: la procedura parte da zero),
+     "vuoto" (il calendario «Raccolta Differenziata» c'è ma è vuoto; niente sensori), "pacchetto" (niente calendario, ma un pacchetto con un testo per giorno,
+     input_text.rifiuto_lunedi … _domenica, come quello di Giovanni). Con mockNoFlow anche il Calendario locale non si crea da qui (passi a mano). */
+  const RACC = localStorage.getItem("mockRaccolta") || "";
+  if (RACC === "nessuna" || RACC === "pacchetto") for (const id of ["calendar.raccolta_differenziata", "sensor.raccolta_differenziata", "sensor.raccolta_differenziata_2"]) { delete ENT[id]; delete EV[id]; }
+  if (RACC === "vuoto") { EV["calendar.raccolta_differenziata"] = []; delete ENT["sensor.raccolta_differenziata"]; delete ENT["sensor.raccolta_differenziata_2"]; }
+  if (RACC === "pacchetto") [["lunedi", "Umido"], ["martedi", "Plastica e Metalli"], ["mercoledi", "Nessun ritiro"], ["giovedi", "Carta"], ["venerdi", "Umido"], ["sabato", "Indifferenziato"], ["domenica", "Nessun ritiro"]]
+    .forEach(([g, v]) => { ENT["input_text.rifiuto_" + g] = st(v, { friendly_name: "Rifiuto " + g, max: 100, min: 0, mode: "text" }, 40 * 86400); });
+  /* motore dei calendari finto: eventi semplici ed eventi che si ripetono (RRULE settimanale con INTERVAL, BYDAY, BYMONTH, UNTIL),
+     eccezioni con recurrence_id (AAAAMMGG), «da qui in poi» (THISANDFUTURE) come il Calendario locale di Home Assistant (libreria ical) */
+  let CAL_N = 0;
+  const giornoISO = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const dGiorno = x => { const v = String(x); return v.length <= 10 ? new Date(v + "T00:00:00") : new Date(v); };
+  for (const L of Object.values(EV)) for (const e of L) e.uid = e.uid || "ev" + (++CAL_N);
+  const regolaDi = r => Object.fromEntries(String(r).split(";").map(x => x.split("=")));
+  const BYD = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+  /** le occorrenze di un calendario tra da e a: [{ start, end, summary, description, location, uid, recurrence_id, rrule }] */
+  function occorrenze(id, da, a) {
+    const out = [];
+    for (const e of EV[id] || []) {
+      if (!e.rrule) { if (dGiorno(e.start) < a && dGiorno(e.end) > da) out.push({ ...e, recurrence_id: null }); continue; }
+      const R = regolaDi(e.rrule), s0 = dGiorno(e.start), giornata = String(e.start).length <= 10, dur = dGiorno(e.end) - s0;
+      const lun0 = new Date(s0); lun0.setDate(lun0.getDate() - (lun0.getDay() + 6) % 7);
+      const by = (R.BYDAY || BYD[(s0.getDay() + 6) % 7]).split(","), mesi = R.BYMONTH ? R.BYMONTH.split(",").map(Number) : null, iv = +(R.INTERVAL || 1);
+      const fino = R.UNTIL ? new Date(R.UNTIL.slice(0, 4) + "-" + R.UNTIL.slice(4, 6) + "-" + R.UNTIL.slice(6, 8) + "T23:59:59") : null;
+      for (let d = new Date(Math.max(s0, da - 864e5)); d < a; d.setDate(d.getDate() + 1)) {
+        const g = new Date(d); g.setHours(s0.getHours(), s0.getMinutes(), 0, 0);
+        if (g < s0 || (fino && g > fino)) continue;
+        const sett = Math.round((g - lun0) / (7 * 864e5) - ((g.getDay() + 6) % 7) / 7);
+        if (!by.includes(BYD[(g.getDay() + 6) % 7]) || sett % iv || (mesi && !mesi.includes(g.getMonth() + 1))) continue;
+        const rid = giornoISO(g).replace(/-/g, "");
+        if ((e.ex || []).includes(rid) || e.mod?.[rid]) continue;
+        if (g < a && new Date(+g + dur) > da) out.push({ ...e, ex: undefined, mod: undefined, start: giornata ? giornoISO(g) : g.toISOString(), end: giornata ? giornoISO(new Date(+g + dur)) : new Date(+g + dur).toISOString(), recurrence_id: rid });
+      }
+      for (const [rid, m] of Object.entries(e.mod || {})) if (dGiorno(m.start) < a && dGiorno(m.end) > da) out.push({ ...e, ex: undefined, mod: undefined, ...m, recurrence_id: rid });
+    }
+    return out.sort((x, y) => dGiorno(x.start) - dGiorno(y.start));
+  }
+  /** comandi WebSocket calendar/event/* (forma verificata su Home Assistant 2026.11: event = { dtstart, dtend, summary, description?, location?, rrule? }) */
+  function calendarioWS(m) {
+    console.log("CAL", JSON.stringify(m));
+    if (!ENT[m.entity_id]) throw { code: "not_found", message: "Entity not found" };
+    if (!((ENT[m.entity_id].a.supported_features || 0) & 1)) throw { code: "not_supported", message: "Calendar does not support event creation" };
+    const L = EV[m.entity_id] = EV[m.entity_id] || [], ev = m.event || {};
+    const conv = x => ({ start: x.dtstart, end: x.dtend, summary: x.summary, ...(x.description ? { description: x.description } : {}), ...(x.location ? { location: x.location } : {}) });
+    if (ev.rrule && !/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)\b/.test(ev.rrule) && !/;FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)\b/.test(ev.rrule)) throw { code: "invalid_format", message: "Invalid rrule" };
+    if (m.type === "calendar/event/create") { L.push({ ...conv(ev), uid: "nd" + (++CAL_N) + "-" + Date.now().toString(36), ...(ev.rrule ? { rrule: ev.rrule } : {}) }); return null; }
+    const i = L.findIndex(x => x.uid === m.uid); if (i < 0) throw { code: "failed", message: "Unable to find event" };
+    const e = L[i];
+    if (m.type === "calendar/event/delete") {
+      if (!m.recurrence_id || !e.rrule) { L.splice(i, 1); return null; }
+      if (m.recurrence_range === "THISANDFUTURE") {
+        const g = new Date(m.recurrence_id.slice(0, 4) + "-" + m.recurrence_id.slice(4, 6) + "-" + m.recurrence_id.slice(6, 8) + "T00:00:00");
+        if (g <= dGiorno(e.start)) L.splice(i, 1);   // dalla prima volta: sparisce tutto (come ical)
+        else { const p = new Date(g); p.setDate(p.getDate() - 1); e.rrule = e.rrule.replace(/;UNTIL=\d+/, "").replace(/^FREQ=(\w+)/, `FREQ=$1;UNTIL=${giornoISO(p).replace(/-/g, "")}`); }
+        return null;
+      }
+      e.ex = [...(e.ex || []), m.recurrence_id]; if (e.mod) delete e.mod[m.recurrence_id]; return null;
+    }
+    if (m.type === "calendar/event/update") {
+      if (m.recurrence_id && e.rrule) e.mod = { ...(e.mod || {}), [m.recurrence_id]: conv(ev) };
+      else L[i] = { ...e, ...conv(ev), ...(ev.rrule ? { rrule: ev.rrule } : {}) };
+      return null;
+    }
+  }
+  /** REST /api/calendars/<id>?start=…&end=… (con uid, recurrence_id e rrule, come Home Assistant) */
+  function calendarioREST(url) {
+    const u = new URL(url, "http://x"), id = decodeURIComponent(u.pathname.split("/").pop());
+    if (!ENT[id]) return new Response(JSON.stringify({ message: "Entity not found" }), { status: 400 });
+    const L = occorrenze(id, new Date(u.searchParams.get("start")), new Date(u.searchParams.get("end")));
+    const dt = x => String(x).length <= 10 ? { date: x } : { dateTime: x };
+    return new Response(JSON.stringify(L.map(e => ({ start: dt(e.start), end: dt(e.end), summary: e.summary, description: e.description || null, location: e.location || null, uid: e.uid, recurrence_id: e.recurrence_id, rrule: e.rrule || null }))), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
   let LAYOUT = JSON.parse(localStorage.getItem("mockLayout") || (CASA_CNT ? '{"configured":true,"mode":"auto"}' : '{"configured":true,"mode":"auto","energy":{"pv":["sensor.inverter_pv1_power","sensor.inverter_pv2_power","sensor.inverter_pv3_power"]}}'));
   /* aria (0.7.43): [valore di prima, da quanti minuti c'è quello di adesso] */
   const ARIA_STORIA = { "sensor.aria_corridoio_co2": [880, 45], "sensor.aria_cucina_pm25": [7, 20], "sensor.aria_cucina_pm10": [14, 20], "sensor.aria_cucina_no2": [12, 25],
@@ -1419,10 +1492,17 @@ export function casaFinta(O = {}) {
     setTimeout(() => { window.mockCasaEv?.({ sezione: "distacco", rev: x.rev + 1 }); window.mockStati?.({ a: { "sensor.nduja_distacco_carichi": ENT["sensor.nduja_distacco_carichi"] } }); }, 30); }
   const MOCK_CFG = {};
   function mockApi(url, o) {
+    if (/\/api\/calendars\/calendar\.[\w]+\?/.test(String(url))) return Promise.resolve(calendarioREST(String(url)));
     /* scadenze (0.7.40): flusso di configurazione di Local To-do («Crea la lista Scadenze») */
     const fl = String(url).match(/\/api\/config\/config_entries\/flow(?:\/([\w-]+))?$/);
     if (fl) { console.log("API", o?.method || "GET", url, o?.body || ""); const ris = x => Promise.resolve(new Response(JSON.stringify(x), { status: 200, headers: { "Content-Type": "application/json" } }));
       if (localStorage.getItem("mockNoFlow")) return Promise.resolve(new Response(JSON.stringify({ message: "Invalid handler specified" }), { status: 400 }));
+      /* ♻️ Calendario locale (0.8.7): handler local_calendar, campo calendar_name, come Home Assistant 2026.11 */
+      if (!fl[1] && JSON.parse(o.body).handler === "local_calendar") return ris({ type: "form", flow_id: "flussoCal", handler: "local_calendar", step_id: "user", data_schema: [{ name: "calendar_name", required: true, type: "string" }, { name: "import", type: "select" }] });
+      if (fl[1] === "flussoCal") { const nome = JSON.parse(o.body).calendar_name, id = "calendar." + nome.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        if (ENT[id]) return ris({ type: "abort", reason: "already_configured" });
+        EV[id] = []; ENT[id] = st("off", { friendly_name: nome, supported_features: 7 }); setTimeout(() => window.mockStati?.({ a: { [id]: ENT[id] } }), 700);
+        return ris({ type: "create_entry", title: nome, result: { entry_id: "finto_cal" } }); }
       if (!fl[1]) return ris({ type: "form", flow_id: "flusso1", handler: "local_todo", step_id: "user", data_schema: [{ name: "todo_list_name", required: true, type: "string" }] });
       const nome = JSON.parse(o.body).todo_list_name, id = "todo." + nome.toLowerCase().replace(/[^a-z0-9]+/g, "_");
       TODO[id] = []; TODO_F[id] = 127; ENT[id] = st("0", { friendly_name: nome, supported_features: 127 }); setTimeout(() => window.mockStati?.({ a: { [id]: ENT[id] } }), 700);
@@ -1679,6 +1759,7 @@ export function casaFinta(O = {}) {
         /* chat di famiglia (0.7.38): mockChat = { conv: { id: { n, msg, letti } }, muti: [] }; mockChatDemo = conversazioni d'esempio */
         case "nduja_dashboard/chat_get": case "nduja_dashboard/chat_msg": case "nduja_dashboard/chat_send": case "nduja_dashboard/chat_read":
         case "nduja_dashboard/chat_delete": case "nduja_dashboard/chat_notifiche": case "nduja_dashboard/chat_presenza": return mockChat(m);
+        case "calendar/event/create": case "calendar/event/delete": case "calendar/event/update": return calendarioWS(m);
         case "assist_pipeline/pipeline/list": if (localStorage.getItem("mockNoAssist")) throw { code: "unknown_command", message: "Unknown command." }; return PIPE();
         case "conversation/process": { console.log("ASSIST testo", JSON.stringify(m)); await new Promise(r => setTimeout(r, 450));
           return { response: await mockCervello(m.text, m.language), conversation_id: m.conversation_id || "conv" + (++CONV_N), continue_conversation: false }; }
@@ -1854,7 +1935,8 @@ export function casaFinta(O = {}) {
         case "call_service":
           /* ogni comando finisce in window.mockSvc («dominio.servizio {dati} → {destinazione}»): per controllare che i pulsanti chiamino i servizi giusti */
           (window.mockSvc = window.mockSvc || []).push(m.domain + "." + m.service + " " + JSON.stringify(m.service_data || {}) + " → " + JSON.stringify(m.target || {}));
-          if (m.domain === "calendar" && m.service === "get_events") { const ids = [].concat(m.target.entity_id); return { response: Object.fromEntries(ids.map(id => [id, { events: EV[id] || [] }])) }; }
+          if (m.domain === "calendar" && m.service === "get_events") { const ids = [].concat(m.target.entity_id), da = new Date(m.service_data?.start_date_time || Date.now()), a = new Date(m.service_data?.end_date_time || Date.now() + 7 * 864e5);
+            return { response: Object.fromEntries(ids.map(id => [id, { events: occorrenze(id, da, a).map(e => ({ start: e.start, end: e.end, summary: e.summary, ...(e.description ? { description: e.description } : {}), ...(e.location ? { location: e.location } : {}) })) }])) }; }
           if (m.type === "recorder/statistic_during_period") return { change: 1.23 };
           /* mockPioggiaDomani: domani piove (prova dell'avviso dell'irrigazione) */
           if (m.domain === "weather") { const pd = localStorage.getItem("mockPioggiaDomani");

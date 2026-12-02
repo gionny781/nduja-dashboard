@@ -7,7 +7,8 @@ import { calRaccolta, eCalRaccolta } from "../raccolta.js";
 const V = { giorni: [1, 7, 30].includes(+sGet("calGiorni")) ? +sGet("calGiorni") : 7 };
 /** agenda della Home: quanti giorni (2 = oggi e domani) e quanti eventi al massimo; scelte di tutta la casa (✏️ Calendari) */
 const agendaCfg = () => ({ giorni: [2, 3, 7].includes(+LAYOUT.agenda?.giorni) ? +LAYOUT.agenda.giorni : 2, max: [3, 5, 8, 12].includes(+LAYOUT.agenda?.max) ? +LAYOUT.agenda.max : 5 });
-const evRiga = ev => `<div class="ev1" style="--c:${colore(ev.cal)}"><span class="eh1">${esc(ora(ev))}</span><div class="tx"><b>${esc(ev.summary || t("(senza titolo)", "(untitled)"))}</b>
+/* i ritiri del calendario della raccolta creato dalla plancia (0.8.7) si toccano: si sposta o si toglie solo quella data */
+const evRiga = ev => `<div class="ev1 ${ev.cal === LAYOUT.raccolta?.cal && allDay(ev) ? "rfx1" : ""}" style="--c:${colore(ev.cal)}"${ev.cal === LAYOUT.raccolta?.cal && allDay(ev) ? ` data-act="rfGiorno" data-d="${esc(String(ev.start).slice(0, 10))}" role="button" tabindex="0"` : ""}><span class="eh1">${esc(ora(ev))}</span><div class="tx"><b>${esc(ev.summary || t("(senza titolo)", "(untitled)"))}</b>
   <span>${esc(nm(ev.cal))}${ev.location ? " · 📍 " + esc(ev.location) : ""}</span>${ev.description ? `<small>${esc(String(ev.description).slice(0, 140))}</small>` : ""}</div></div>`;
 
 function elenco(giorni) {
