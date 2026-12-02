@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6.2
+- 🇮🇹 **📦 Stessa versione della 0.8.6.1**, ripubblicata perché HACS non vedeva la 0.8.6 e la 0.8.6.1. Contiene tutte le novità della 0.8.6 e la Ghirlanda di Natale.
+- 🇬🇧 **📦 Same as 0.8.6.1**, published again because HACS couldn't see 0.8.6 and 0.8.6.1. It includes everything new in 0.8.6 and the Christmas garland.
+
 ## 0.8.6.1
 - 🇮🇹 **🎄 Ghirlanda di Natale**: sfondo nuovo per le feste, con una ghirlanda di abete, agrifoglio e lucine colorate in cima alla pagina (non copre i tasti), palline che dondolano dietro le schede (una è il peperoncino di 'Nduja), neve, colline innevate con gli abeti e il peperoncino grande sempre visibile. Ha anche la versione per il tema chiaro.
 - 🇮🇹 **📅 Sfondo di Natale automatico**: dal **1° dicembre alla Befana** si accende da solo su tutti i dispositivi e dal 7 gennaio torna lo sfondo di prima. Per spegnerlo o scegliere un altro sfondo natalizio: ⚙️ → Sfondo → «Automatico a Natale». Con la grafica leggera resta fermo.
