@@ -30,12 +30,13 @@ export const SFONDI = () => [
   ["stelle", "✨", t("Stelle", "Stars"), t("Stelle che brillano (di giorno, pulviscolo)", "Twinkling stars (by day, floating specks)"), true],
   ["bokeh", "🫧", t("Bokeh", "Bokeh"), t("Luci fuori fuoco che galleggiano", "Out-of-focus lights drifting"), true],
   ["cielo", "🌅", t("Cielo vivo", "Live sky"), t("Il cielo di adesso, con l'ora e il meteo di casa", "The sky right now, from your home's time and weather"), true],
+  ["ghirlanda", "🎄", t("Ghirlanda di Natale", "Christmas garland"), t("Ghirlanda con le lucine e le palline (c'è anche quella a peperoncino), neve e abeti", "Garland with fairy lights and baubles (one is a chili), snow and fir trees"), true, "natale"],
   ["neve", "❄️", t("Neve", "Snow"), t("Fiocchi che scendono piano, con luci calde sfocate", "Flakes falling slowly, with soft warm lights"), true, "natale"],
   ["lucifesta", "🎄", t("Luci di festa", "Festive lights"), t("Luci rosse, oro e verdi che respirano piano", "Red, gold and green lights gently breathing"), true, "natale"],
   ["nottenatale", "🌟", t("Notte di Natale", "Christmas night"), t("Neve, stelle e finestre accese, ferma", "Snow, stars and lit windows, still"), false, "natale"],
 ];
 /** gli sfondi di Natale (per «Automatico a Natale») */
-export const NATALIZI = ["neve", "lucifesta", "nottenatale"];
+export const NATALIZI = ["ghirlanda", "neve", "lucifesta", "nottenatale"];
 const INFO = id => SFONDI().find(s => s[0] === id) || SFONDI()[6];
 export const animato = id => !!INFO(id)[4];
 const ID = new Set(SFONDI().map(s => s[0]));
@@ -50,7 +51,7 @@ const DEF = {
   immagine: { osc: .35, fonte: "url", url: "", media: "", nome: "", sfoca: 0 },
   aurora: { osc: .05, vel: 2, int: 2 }, onde: { osc: 0, vel: 2, int: 2 }, stelle: { osc: 0, vel: 2, int: 2 },
   bokeh: { osc: .05, vel: 2, int: 2 }, cielo: { osc: .25, vel: 2 },
-  neve: { osc: .05, vel: 2, int: 2 }, lucifesta: { osc: .05, vel: 2, int: 2 }, nottenatale: { osc: 0 },
+  ghirlanda: { osc: .05, vel: 2, int: 2 }, neve: { osc: .05, vel: 2, int: 2 }, lucifesta: { osc: .05, vel: 2, int: 2 }, nottenatale: { osc: 0 },
 };
 export const opzioni = (c, id) => ({ ...DEF[id], ...(c?.o?.[id] || {}) });
 
@@ -62,8 +63,8 @@ export const diCasa = () => valido(LAYOUT.aspetto?.sfondo) || { id: "vivo" };
 /** la scelta di questo dispositivo: null = usa quello della casa */
 export const diDispositivo = () => valido(J("sfondo", null));
 /** «Automatico a Natale» su questo dispositivo: nel periodo di festa uno sfondo di Natale, poi torna da solo quello scelto */
-export const natAuto = () => sGet("sfNatale") === "1";
-export const natId = () => NATALIZI.includes(sGet("sfNatId")) ? sGet("sfNatId") : "neve";
+export const natAuto = () => sGet("sfNatale") !== "0";
+export const natId = () => NATALIZI.includes(sGet("sfNatId")) ? sGet("sfNatId") : "ghirlanda";
 /** lo sfondo di Natale sta sostituendo quello scelto? */
 export const natAttivo = () => natAuto() && inPeriodo();
 /** lo sfondo scelto (del dispositivo o della casa), senza Natale */
@@ -110,6 +111,7 @@ function strati(id, o, chiaro) {
   else if (id === "stelle") h = `<canvas class="sfcv"></canvas>`;
   else if (id === "bokeh") h = BOKEH.map(b => `<i class="sfb sfb${b.c}" style="left:${b.x}%;top:${b.y}%;width:${b.s}cqmax;height:${b.s}cqmax;--dx:${b.dx}cqw;--dy:${b.dy}cqh;animation-duration:calc(${b.d}s / var(--sv));animation-delay:${b.dl}s"></i>`).join("");
   else if (id === "cielo") h = `<div class="sfsk"></div>`;
+  else if (id === "ghirlanda") h = `<i class="sfgb"></i><i class="sfch"></i>${colline(chiaro)}<canvas class="sfcv"></canvas>${ghirlanda(chiaro)}`;
   else if (id === "neve") h = `<i class="sfnl"></i><canvas class="sfcv"></canvas>`;
   else if (id === "lucifesta") h = FESTA.map(b => `<i class="sfx sfx${b.c}" style="left:${b.x}%;top:${b.y}%;width:${b.s}cqmax;height:${b.s}cqmax;animation-duration:calc(${b.d}s / var(--sv));animation-delay:${b.dl}s"></i>`).join("") + `<i class="sfxv"></i>`;
   else if (id === "nottenatale") h = notteNatale(chiaro);
@@ -232,6 +234,64 @@ function notteNatale(chiaro) {
   </svg>`;
 }
 
+
+/* ---------- 🎄 ghirlanda di Natale (0.8.6.1): rami di abete in alto con le lucine che si accendono a turno, palline che dondolano
+   (una è il peperoncino di 'Nduja), neve che scende e colline con gli abeti in basso. Tutto disegnato qui, sempre uguale (semi fissi). ---------- */
+const GH_W = 1600, GH_H = 260;
+const ghY = x => 34 + 10 * Math.sin(x / 260) + 6 * Math.sin(x / 97 + 1.3);   // linea del ramo, leggermente mossa
+const GH_AGHI = (() => { const r = caso(2512), L = []; for (let x = -20; x <= GH_W + 20; x += 11) { const y = ghY(x);
+  for (let i = 0; i < 7; i++) { const a = (r() * 2 - 1) * 1.25 + (i % 2 ? .25 : -.25) + Math.PI / 2 * (r() < .5 ? 1 : -1), l = 18 + r() * 26;
+    L.push([r1(x + (r() - .5) * 8), r1(y + (r() - .5) * 8), r1(x + Math.cos(a) * l * .55), r1(y + Math.sin(a) * l), i % 3]); } } return L; })();
+/* lucine: un filo a festoni sotto il ramo, una lucina ogni ~44 */
+const GH_FESTONI = 8, ghFilo = x => { const p = GH_W / GH_FESTONI, u = ((x % p) + p) % p / p; return ghY(x) + 16 + 26 * Math.sin(Math.PI * u); };
+const GH_LUCI = (() => { const L = []; for (let x = 22, i = 0; x < GH_W; x += 44, i++) L.push([x, r1(ghFilo(x)), i % 5, r1((i * 0.37) % 2.4)]); return L; })();
+/* palline: [x, lunghezza del filo, raggio, colore (0 rosso, 1 oro, 2 verde, 3 bianca, 4 blu), peperoncino] */
+const GH_PALLE = [[96, 54, 19, 1], [236, 96, 23, 0], [372, 40, 15, 3], [500, 120, 0, 0, 1], [640, 70, 22, 2], [790, 112, 18, 1], [930, 48, 24, 0], [1066, 92, 16, 4], [1196, 56, 21, 3], [1330, 118, 23, 2], [1462, 70, 18, 0], [1560, 44, 15, 1]];
+const GH_COL = [["#ff6b6b", "#c8102e", "#7a0617"], ["#ffe08a", "#e0a419", "#8a5a05"], ["#7fe39a", "#1f9a4a", "#0b4f25"], ["#ffffff", "#e6e9f0", "#9aa3b5"], ["#9fd0ff", "#2f74d0", "#123a78"]];
+const GH_LUCE = ["#ffcf5c", "#ff5f5f", "#7ee08f", "#79b8ff", "#fff1c9"];
+function ghirlanda(chiaro) {
+  const G = chiaro ? ["#2f6b3f", "#3f8a52", "#57a468"] : ["#0d3a20", "#17532f", "#2a7444"];
+  const aghi = [0, 1, 2].map(c => `<path d="${GH_AGHI.filter(a => a[4] === c).map(([x, y, a, b]) => `M${x} ${y}L${a} ${b}`).join("")}" stroke="${G[c]}" stroke-width="${3.2 - c * .5}" stroke-linecap="round" fill="none"/>`).join("");
+  let filo = ""; for (let x = 0; x <= GH_W; x += 8) filo += (x ? "L" : "M") + x + " " + r1(ghFilo(x));
+  const luci = GH_LUCI.map(([x, y, c, d]) => `<g class="ghl" style="animation-delay:-${d}s"><circle class="ghla" cx="${x}" cy="${y + 7}" r="13" fill="${GH_LUCE[c]}"/><path d="M${x - 2.6} ${y}h5.2v3h-5.2z" fill="${chiaro ? "#6f7480" : "#3a3f4a"}"/><path class="ghlb" d="M${x} ${y + 2.6}c4.4 0 5.6 5 4.4 8.2-1 2.4-3 3.6-4.4 3.6s-3.4-1.2-4.4-3.6c-1.2-3.2 0-8.2 4.4-8.2z" fill="${GH_LUCE[c]}"/></g>`).join("");
+  const palle = GH_PALLE.map(([x, l, rr, c, pep], i) => { const y0 = r1(ghY(x) + 6), y = y0 + l;
+    if (pep) return `<g class="ghp" style="transform-origin:${x}px ${y0}px;animation-delay:-${i * .7}s"><path d="M${x} ${y0}V${y - 26}" stroke="${chiaro ? "#b9975b" : "#d8b46a"}" stroke-width="1.4"/>
+      <g transform="translate(${x - 30} ${y - 30}) scale(.16)"><path d="M118 112C168 88 246 106 276 172C306 236 300 300 348 366C262 350 198 296 158 232C128 186 102 150 118 112Z" fill="url(#ghpr)"/>
+      <path d="M150 128C196 122 236 146 252 188" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="12" stroke-linecap="round"/><path d="M92 100C104 80 140 82 154 102C144 124 112 130 98 118Z" fill="#2f9a3a"/>
+      <path d="M122 92C110 62 122 40 150 30" fill="none" stroke="#2f9a3a" stroke-width="14" stroke-linecap="round"/></g></g>`;
+    return `<g class="ghp" style="transform-origin:${x}px ${y0}px;animation-delay:-${i * .7}s"><path d="M${x} ${y0}V${y - rr - 4}" stroke="${chiaro ? "#b9975b" : "#d8b46a"}" stroke-width="1.4"/>
+      <rect x="${x - 5}" y="${y - rr - 6}" width="10" height="7" rx="2" fill="url(#ghcap)"/><circle cx="${x}" cy="${y}" r="${rr}" fill="url(#ghb${c})"/>
+      <ellipse cx="${r1(x - rr * .36)}" cy="${r1(y - rr * .4)}" rx="${r1(rr * .3)}" ry="${r1(rr * .2)}" fill="#fff" opacity=".55" transform="rotate(-30 ${r1(x - rr * .36)} ${r1(y - rr * .4)})"/>
+      ${c === 0 || c === 2 ? `<path d="M${x - rr * .92} ${r1(y + rr * .18)}q${rr * .92} ${r1(rr * .34)} ${r1(rr * 1.84)} 0" stroke="${c === 0 ? "#ffd36b" : "#fff"}" stroke-opacity=".7" stroke-width="2" fill="none"/>` : ""}</g>`; }).join("");
+  /* agrifoglio dove i festoni si attaccano */
+  const agri = Array.from({ length: GH_FESTONI + 1 }, (_, i) => { const x = i * GH_W / GH_FESTONI, y = r1(ghY(x) + 10);
+    return `<g transform="translate(${x} ${y})"><path d="M0 0c-8-8-22-6-28 2 6 0 7 6 12 4 1 5 8 5 16-6zM0 0c8-8 22-6 28 2-6 0-7 6-12 4-1 5-8 5-16-6z" fill="${G[2]}"/><circle cx="-4" cy="3" r="4.2" fill="#e01b2e"/><circle cx="4" cy="4" r="4.2" fill="#c8102e"/><circle cx="0" cy="-2" r="4.2" fill="#ff3b4e"/></g>`; }).join("");
+  const grad = GH_COL.map((c, i) => `<radialGradient id="ghb${i}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${c[0]}"/><stop offset=".6" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient>`).join("");
+  return `<svg class="sfgh" viewBox="0 0 ${GH_W} ${GH_H}" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs>${grad}
+    <linearGradient id="ghcap" x1="0" x2="1"><stop offset="0" stop-color="#f3e2a6"/><stop offset=".5" stop-color="#b8923e"/><stop offset="1" stop-color="#f0d98c"/></linearGradient>
+    <linearGradient id="ghpr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a3c"/><stop offset=".55" stop-color="#e0141e"/><stop offset="1" stop-color="#8e0a12"/></linearGradient></defs>
+    ${palle}${aghi}${agri}
+    <path class="ghfi" d="${filo}" fill="none" stroke="${chiaro ? "#5b5f66" : "#1d2420"}" stroke-width="1.6"/>${luci}</svg>`;
+}
+/* il bordo in cima alla pagina, sopra le schede (non si tocca: pointer-events none): il ramo con le lucine incastrate tra gli aghi */
+function ghBordo(chiaro) {
+  const G = chiaro ? ["#2f6b3f", "#3f8a52", "#57a468"] : ["#0d3a20", "#17532f", "#2a7444"], dy = -30;
+  const aghi = [0, 1, 2].map(c => `<path d="${GH_AGHI.filter(a => a[4] === c).map(([x, y, a, b]) => `M${x} ${r1(y + dy)}L${a} ${r1(b + dy)}`).join("")}" stroke="${G[c]}" stroke-width="${3.2 - c * .5}" stroke-linecap="round" fill="none"/>`).join("");
+  const luci = GH_LUCI.map(([x, , c, d], i) => { const y = r1(ghY(x) + dy + 9 + (i % 2) * 5); return `<g class="ghl" style="animation-delay:-${d}s"><circle class="ghla" cx="${x}" cy="${y}" r="11" fill="${GH_LUCE[c]}"/><circle class="ghlb" cx="${x}" cy="${y}" r="4.2" fill="${GH_LUCE[c]}"/></g>`; }).join("");
+  const agri = Array.from({ length: GH_FESTONI + 1 }, (_, i) => { const x = i * GH_W / GH_FESTONI, y = r1(ghY(x) + dy + 8);
+    return `<g transform="translate(${x} ${y}) scale(.8)"><path d="M0 0c-8-8-22-6-28 2 6 0 7 6 12 4 1 5 8 5 16-6zM0 0c8-8 22-6 28 2-6 0-7 6-12 4-1 5-8 5-16-6z" fill="${G[2]}"/><circle cx="-4" cy="3" r="4.2" fill="#e01b2e"/><circle cx="4" cy="4" r="4.2" fill="#c8102e"/><circle cx="0" cy="-2" r="4.2" fill="#ff3b4e"/></g>`; }).join("");
+  return `<svg viewBox="0 0 ${GH_W} 46" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${aghi}${agri}${luci}</svg>`;
+}
+/* colline innevate con gli abeti, in basso */
+function colline(chiaro) {
+  const C = chiaro ? { h1: "#ffffff", h2: "#f2eef0", h3: "#e7dfe3", ab: "#5f8a6e", ab2: "#86a892" } : { h1: "#e8edf6", h2: "#b9c3d6", h3: "#8391ad", ab: "#0f2a1c", ab2: "#1d3b2b" };
+  return `<svg class="sfgc" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path d="M0 150C240 110 460 140 700 124S1160 96 1600 128V300H0Z" fill="${C.h3}" opacity="${chiaro ? .7 : .55}"/>
+    ${[[130, 70, 80], [214, 92, 60], [1250, 62, 96], [1356, 84, 70], [880, 84, 56]].map(([x, y, h]) => abete(x, y, h, C.ab2, false)).join("")}
+    <path d="M0 210C280 170 560 200 860 186S1360 164 1600 192V300H0Z" fill="${C.h2}" opacity="${chiaro ? .85 : .75}"/>
+    ${abete(420, 110, 120, C.ab, true)}${abete(1080, 120, 104, C.ab, true)}${abete(1480, 140, 90, C.ab, true)}
+    <path d="M0 256C300 230 640 248 960 240S1400 228 1600 244V300H0Z" fill="${C.h1}" opacity="${chiaro ? 1 : .9}"/></svg>`;
+}
 /* ---------- la tua immagine ---------- */
 const URLM = {};
 /** indirizzo dell'immagine: /local/… così com'è, quella dei Media chiesta a Home Assistant (firmata, la tengo 20 minuti) */
@@ -254,7 +314,7 @@ export function montaSfondo(root, id, o, { mini = false, scuro: soloScuro = fals
   if (mini) { const W = root.getBoundingClientRect().width || 160; el.style.setProperty("--k", String(r1(Math.min(1, W / Math.max(320, innerWidth)) * 100) / 100)); }
   const ctl = { el, stop: () => {} };
   if (id === "stelle") { const s = stelle(el.querySelector("canvas"), o, mini, isFermo, chiaro); ctl.stop = s; }
-  else if (id === "neve") { const s = neve(el.querySelector("canvas"), o, mini, isFermo, chiaro); ctl.stop = s; }
+  else if (id === "neve" || id === "ghirlanda") { const s = neve(el.querySelector("canvas"), o, mini, isFermo, chiaro); ctl.stop = s; }
   else if (id === "cielo") {
     const sk = montaStile(el.querySelector(".sfsk"), "cielo", { cfg: { info: [], vel: o.vel || 2 }, sfondo: true });
     ctl.stop = () => sk.stop();
@@ -278,6 +338,9 @@ function applica() {
   BG?.stop();
   bg.classList.add("sf");
   BG = montaSfondo(bg, c.id, o); BG.chiave = chiave;
+  /* ghirlanda: anche il bordo con il ramo e le lucine in cima alla pagina */
+  document.querySelector(".ghtop")?.remove();
+  if (c.id === "ghirlanda") { const d = document.createElement("div"); d.className = `ghtop sf-ghirlanda anim${fermo() ? " fermo" : ""}`; d.style.setProperty("--sv", String(SV[o.vel] || 1)); d.style.setProperty("--si", String(SI[o.int] || 1)); d.innerHTML = ghBordo(!scuro()); document.body.appendChild(d); }
 }
 FISSI.push(applica);
 FISSI.push(miniature);
