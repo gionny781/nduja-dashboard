@@ -476,6 +476,7 @@ export const PAGINE = [
       sola: "Compare solo se trova la caldaia: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo e altre, o dai suoi sensori.",
       consigli: [
         "Non la trova? Pagina Clima → ✏️ → «aggiungila a mano».",
+        "**♻️ Pompa di calore collegata** (impianti ibridi): chi scalda adesso, «Chi scalda» (auto, solo caldaia, solo pompa), elettricità e gas usati e quale conviene adesso.",
       ],
     },
     en: {
@@ -489,6 +490,7 @@ export const PAGINE = [
       sola: "It appears only if it finds the boiler: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo and more, or from its sensors.",
       consigli: [
         "Not found? Climate page → ✏️ → «add it by hand».",
+        "**♻️ Connected heat pump** (hybrid systems): who is heating now, «Who heats» (auto, boiler only, heat pump only), electricity and gas used and which is cheaper right now.",
       ],
     },
   },

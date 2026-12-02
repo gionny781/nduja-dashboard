@@ -102,7 +102,7 @@ export function casaFinta(O = {}) {
        mockCaldaia: "off" (ferma), "acs" (acqua calda in uso), "otgw" (al posto della Ariston un OpenTherm Gateway, con i sensori «diagnostici»);
        mockCaldaiaErr: errore e pressione bassa; mockNoCaldaia: nessuna caldaia; mockNoGas: niente contatore del gas */
     ...(() => { if (localStorage.getItem("mockNoCaldaia")) return {};
-      const M = localStorage.getItem("mockCaldaia") || "", err = localStorage.getItem("mockCaldaiaErr"), ferma = M === "off", acs = M === "acs", on = !ferma;
+      const M = localStorage.getItem("mockCaldaia") || "", err = localStorage.getItem("mockCaldaiaErr"), ferma = M === "off" || localStorage.getItem("mockIbrida") === "hp", acs = M === "acs", on = !ferma;
       const T = (v, n, x = {}) => st(String(v), { device_class: "temperature", unit_of_measurement: "°C", state_class: "measurement", friendly_name: n, ...x }, 300);
       if (M === "otgw") return {
         "climate.otgw_thermostat": st("heat", { friendly_name: "OpenTherm Gateway Thermostat", current_temperature: 20.1, temperature: 20.5, hvac_modes: ["heat"], hvac_action: on ? "heating" : "idle", min_temp: 1, max_temp: 30, target_temp_step: 0.5 }),
@@ -140,6 +140,21 @@ export function casaFinta(O = {}) {
         "climate.ariston_zona_1": st("heat", { friendly_name: "Ariston Zona giorno", current_temperature: 20.4, temperature: 21, min_temp: 5, max_temp: 30, target_temp_step: 0.5, hvac_modes: ["off", "heat", "auto"], hvac_action: on && !acs ? "heating" : "idle" }),
         "water_heater.ariston": st("comfort", { friendly_name: "Ariston Acqua calda", current_temperature: acs ? 44 : 48, temperature: 50, min_temp: 40, max_temp: 65, target_temp_step: 1, operation_list: ["off", "comfort", "eco", "boost"], operation_mode: "comfort", supported_features: 3 }),
         "sensor.ariston_errore": st(err ? "E99" : "0", { friendly_name: "Ariston Errore", ...(err ? { description: "Errore inventato di prova: bruciatore in blocco" } : {}) }, 900),
+        /* pompa di calore collegata (0.8.5.1), dati inventati. mockIbrida: "hp" (scalda la pompa), "gas" (scalda la caldaia), "insieme" */
+        ...(() => { const I = localStorage.getItem("mockIbrida"); if (!I) return {};
+          const hp = I !== "gas", E = (v, n, x = {}) => st(String(v), { device_class: "energy", unit_of_measurement: "kWh", state_class: "total", last_reset: "@-6h", friendly_name: n, ...x }, 600);
+          return {
+            "binary_sensor.ariston_heat_pump": st(hp ? "on" : "off", { friendly_name: "Ariston Heat pump on" }, 1800),
+            "sensor.ariston_heat_pump_power": st(hp ? "1240" : "0", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "Ariston Heat pump power" }),
+            "sensor.ariston_heat_pump_cop": st(hp ? "3.4" : "0", { state_class: "measurement", friendly_name: "Ariston Heat pump COP" }),
+            "select.ariston_hybrid_mode": st(I === "gas" ? "Only boiler" : I === "insieme" ? "Auto" : "Only HP", { friendly_name: "Ariston Hybrid mode", options: ["Auto", "Only boiler", "Only HP", "Emergency only boiler"] }),
+            "sensor.ariston_ch_electricity_consumption": E(hp ? 6.2 : 0, "Ariston central heating electricity consumption"),
+            "sensor.ariston_dhw_electricity_consumption": E(1.1, "Ariston domestic hot water electricity consumption"),
+            "sensor.ariston_ch_gas_consumption": E(I === "hp" ? 0 : 9.4, "Ariston central heating gas consumption"),
+            "sensor.ariston_dhw_gas_consumption": E(0.8, "Ariston domestic hot water gas consumption"),
+            "sensor.ariston_electricity_consumption_for_heating_last_month": st("142", { device_class: "energy", unit_of_measurement: "kWh", friendly_name: "Ariston electricity consumption for heating last month" }),
+            "sensor.ariston_gas_consumption_for_heating_last_month": st("38", { device_class: "energy", unit_of_measurement: "kWh", friendly_name: "Ariston gas consumption for heating last month" }),
+          }; })(),
       };
     })(),
     ...(localStorage.getItem("mockNoGas") ? {} : { "sensor.contatore_gas": st("1834.512", { device_class: "gas", unit_of_measurement: "m³", state_class: "total_increasing", friendly_name: "Contatore gas" }, 180) }),
@@ -1566,6 +1581,8 @@ export function casaFinta(O = {}) {
         case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }] : [];
         case "recorder/statistic_during_period": if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
           if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
+          if (/^sensor\.ariston_(ch|dhw)_(electricity|gas)_consumption$/.test(m.statistic_id)) { const mese = m.calendar?.period === "month", hp = localStorage.getItem("mockIbrida") !== "gas", g = /gas/.test(m.statistic_id), acs = /dhw/.test(m.statistic_id);
+            return { change: acs ? (mese ? (g ? 4.1 : 9.8) : (g ? 0.8 : 1.1)) : g ? (mese ? 21.5 : (localStorage.getItem("mockIbrida") === "hp" ? 0 : 9.4)) : (mese ? 96.4 : hp ? 6.2 : 0) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
         case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }) } }),
