@@ -419,7 +419,7 @@ export const PAGINE = [
         "Le **colonne verdi** del grafico sono le ore da «buono» in su.",
         "**⚙️** della pagina Meteo (amministratori): da che condizione un'ora è «buona» (60%) e se mostrare 🔭 nel Colpo d'occhio.",
       ],
-      sola: "Riconosce le entità di AstroWeather dall'integrazione, non dal nome, e non scambia più il suo meteo per quello di casa. Nel **Colpo d'occhio** compare 🔭 in alto quando stanotte il cielo è buono.",
+      sola: "Riconosce le entità di AstroWeather dall'integrazione, non dal nome, e non scambia più il suo meteo per quello di casa. Se un dato manca lo scrive e dice perché. Nel **Colpo d'occhio** compare 🔭 in alto quando stanotte il cielo è buono.",
       consigli: [
         "Per le foto del cielo profondo alza la soglia delle ore buone a 75% o più.",
       ],
@@ -432,7 +432,7 @@ export const PAGINE = [
         "The **green bars** in the chart are the hours rated «good» or better.",
         "The Weather page's **⚙️** (admins): from which condition an hour is «good» (60%) and whether to show 🔭 in At a glance.",
       ],
-      sola: "It recognises AstroWeather's entities by the integration, not by name, and no longer mistakes its weather for the home weather. **At a glance** shows 🔭 at the top when tonight's sky is good.",
+      sola: "It recognises AstroWeather's entities by the integration, not by name, and no longer mistakes its weather for the home weather. If a value is missing it says so and why. **At a glance** shows 🔭 at the top when tonight's sky is good.",
       consigli: [
         "For deep-sky photography raise the good-hours threshold to 75% or more.",
       ],
@@ -894,7 +894,7 @@ export const PAGINE = [
         "**✏️ Raccolta differenziata**: «✨ Automatico», «✋ Scelgo io» o «🚫 Nessuna»; valgono solo i ritiri veri, gli altri eventi restano nell'Agenda col loro titolo. Per crearla da zero: **♻️ Imposta la raccolta** (capitolo dopo).",
         "**Oggi · Settimana · Mese**: ogni dispositivo ricorda la vista.",
         "**＋ Evento**: aggiungi un impegno.",
-        "**✏️ Calendari**: quali mostrare, colori, quanti giorni ed eventi nell'Agenda della Home.",
+        "**✏️ Calendari** (anche dalla ✏️ dell'Agenda in Home): quali mostrare, colori, quanti giorni ed eventi nell'Agenda della Home. I ritiri della raccolta stanno nella loro scheda e non occupano l'Agenda.",
       ],
       sola: "Usa tutti i calendari che hai in Home Assistant (Google, Local Calendar, CalDAV…).",
       consigli: [
@@ -908,7 +908,7 @@ export const PAGINE = [
         "**✏️ Waste collection**: «✨ Automatic», «✋ I choose» or «🚫 None»; only real pickups count, other events stay in the Agenda with their own title. To create it from scratch: **♻️ Set up collection** (next chapter).",
         "**Today · Week · Month**: each device remembers the view.",
         "**＋ Event**: add an event.",
-        "**✏️ Calendars**: which to show, colours, how many days and events in the Home Agenda.",
+        "**✏️ Calendars** (also from the Agenda's ✏️ on Home): which to show, colours, how many days and events in the Home Agenda. Waste pickups live in their own card and don't take up the Agenda.",
       ],
       sola: "It uses every calendar you have in Home Assistant (Google, Local Calendar, CalDAV…).",
       consigli: [

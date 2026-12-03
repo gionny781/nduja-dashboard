@@ -18,7 +18,7 @@ import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, AREAS, VISTE, IT, t, LOC, esc
   isAdmin, myHA, linkBtn, etichettaNduja, hhmm, ESEMPIO } from "./core.js";
 import { casa, casaCambia, casaErrore } from "./casa.js";
 import { cambia, scegli } from "./edit.js";
-import { calendari, eventi, inizio, allDay, nelGiorno } from "./agenda.js";
+import { calendari, eventi, inizio, allDay, nelGiorno, perAgenda } from "./agenda.js";
 import { avvisi } from "./avvisi.js";
 import { batterie, nomeBreve } from "./batterie.js";
 
@@ -263,7 +263,7 @@ export async function datiPlancia() {
     R.push(t("Avvisi della plancia: ", "Dashboard alerts: ") + (al.length ? al.join("; ") : t("nessuno", "none")));
   }
   if (P.agenda) {
-    const E = await aspetta(() => eventi(P.agenda, 2)), oggi = new Date(), dom = new Date(Date.now() + 864e5);
+    const E = perAgenda(await aspetta(() => eventi(P.agenda, 2))), oggi = new Date(), dom = new Date(Date.now() + 864e5);
     const L = (Array.isArray(E) ? E : []).filter(ev => (nelGiorno(ev, oggi) && (allDay(ev) || inizio(ev) > Date.now() - 36e5)) || nelGiorno(ev, dom)).slice(0, 4);
     R.push(t("Impegni: ", "Events: ") + (L.length ? L.map(ev => etichettaGiorno(inizio(ev).getTime()).toLowerCase() + " " + (allDay(ev) ? t("tutto il giorno", "all day") : hhmm(inizio(ev))) + " " + testoJS(ev.summary).slice(0, 60)).join("; ") : t("nessuno oggi e domani", "none today and tomorrow")));
   }

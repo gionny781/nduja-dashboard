@@ -1,6 +1,6 @@
 /* Calendario: gli eventi di oggi e dei prossimi giorni dai calendari di Home Assistant, con «＋ Evento». */
 import { S, ACT, CHG, LAYOUT, UI, t, LOC, esc, nm, ents, card, empty, page, svc, toast, openSheet, closeSheet, saveLayout, uncache, isAdmin, render, sGet, sSet, linkIntegrazione, manca, linkBtn } from "../core.js";
-import { calendari, colore, COLORI, puoScrivere, eventi, nelGiorno, ora, nomeGiorno, allDay, inizio, calNomeRifiuti } from "../agenda.js";
+import { calendari, colore, COLORI, puoScrivere, eventi, nelGiorno, ora, nomeGiorno, allDay, inizio, calNomeRifiuti, perAgenda } from "../agenda.js";
 import { calRaccolta, eCalRaccolta } from "../raccolta.js";
 
 /* giorni mostrati: scelta di questo dispositivo (oggi, settimana, mese) */
@@ -27,13 +27,15 @@ function elenco(giorni) {
 /** agenda breve per la Home: oggi e domani */
 export function agendaCard() {
   const C = calendari(); if (!C.length) return "";
-  const A = agendaCfg(), E = eventi(C, A.giorni) || [], ora0 = new Date();
+  const A = agendaCfg(), E = perAgenda(eventi(C, A.giorni)) || [], ora0 = new Date();
   const giorni = Array.from({ length: A.giorni }, (_, i) => new Date(Date.now() + i * 864e5));
   const L = E.filter(e => giorni.some(d => nelGiorno(e, d)) && (allDay(e) || new Date(e.end) > ora0)).slice(0, A.max);
   /* davanti all'ora: niente per oggi, «dom» (o «domani» se guardo più giorni, per non confonderlo con domenica) per domani, giorno e data per i giorni dopo */
   const quando = e => nelGiorno(e, ora0) ? "" : nelGiorno(e, giorni[1]) ? (A.giorni === 2 ? t("dom ", "tmrw ") : t("domani ", "tomorrow ")) : inizio(e).toLocaleDateString(LOC, { weekday: "short", day: "numeric" }) + " ";
   return card("📅 " + t("Agenda", "Agenda"), L.length ? `<div class="stack">${L.map(e => evRiga(e).replace('class="eh1">', `class="eh1">${esc(quando(e))}`)).join("")}</div>`
-    : `<div class="small muted">${A.giorni === 2 ? t("Niente in programma oggi e domani.", "Nothing planned today or tomorrow.") : t(`Niente in programma nei prossimi ${A.giorni} giorni.`, `Nothing planned in the next ${A.giorni} days.`)}</div>`, { link: [t("Calendario", "Calendar"), "calendario"] });
+    : `<div class="small muted">${A.giorni === 2 ? t("Niente in programma oggi e domani.", "Nothing planned today or tomorrow.") : t(`Niente in programma nei prossimi ${A.giorni} giorni.`, `Nothing planned in the next ${A.giorni} days.`)}</div>`,
+    /* ✏️ per scegliere i calendari anche da qui (0.8.8.2, #24): prima si arrivava solo dalla pagina Calendario o dalle Impostazioni */
+    { right: `<span class="row" style="gap:10px">${isAdmin() ? `<button class="btn sm" data-act="calEdit" aria-label="${t("Scegli i calendari", "Choose calendars")}" title="${t("Scegli i calendari", "Choose calendars")}">✏️</button>` : ""}<a data-act="go" data-id="calendario">${t("Calendario", "Calendar")} ›</a></span>` });
 }
 
 /* ---------- ＋ Evento ---------- */
@@ -69,7 +71,7 @@ function scelta() {
     <div class="seg" style="flex-wrap:wrap">${[[2, t("Oggi e domani", "Today and tomorrow")], [3, t("3 giorni", "3 days")], [7, t("Settimana", "Week")]].map(([v, n]) => `<button class="${ag.giorni === v ? "act" : ""}" data-act="calAg" data-k="giorni" data-v="${v}">${n}</button>`).join("")}</div>
     <div class="seg" style="flex-wrap:wrap;margin-top:8px">${[3, 5, 8, 12].map(v => `<button class="${ag.max === v ? "act" : ""}" data-act="calAg" data-k="max" data-v="${v}">${v} ${t("eventi", "events")}</button>`).join("")}</div>
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn pri" data-act="calSave">💾 ${t("Salva", "Save")}</button><button class="btn" data-act="calAuto">${t("Automatico", "Automatic")}</button></div>
-    <p class="small muted" style="margin-top:10px">${t("«Automatico» mostra tutti i calendari tranne quelli che hanno solo i ritiri della raccolta differenziata.", "«Automatic» shows all calendars except those with only waste pickups.")}</p>
+    <p class="small muted" style="margin-top:10px">${t("«Automatico» mostra tutti i calendari tranne quelli che hanno solo i ritiri della raccolta differenziata. I ritiri stanno nella scheda ♻️ Raccolta: l'Agenda della Home non li ripete, così restano i posti per gli altri impegni (qui nella pagina Calendario si vedono tutti).", "«Automatic» shows all calendars except those with only waste pickups. Pickups live in the ♻️ Collection card: the Home Agenda doesn't repeat them, so there's room for your other events (here on the Calendar page you see everything).")}</p>
     <button class="btn sm" data-act="rfEdit" style="margin-top:4px">♻️ ${t("Raccolta differenziata…", "Waste collection…")}</button>`;
 }
 /** sotto un calendario: è la fonte della raccolta? (0.8.2, #5) Solo per quelli usati come raccolta o che ne hanno il nome */

@@ -27,7 +27,7 @@ import { S, ACT, CHG, FISSI, UI, AGGIUNGI, VISTE, t, LOC, esc, fnum, attr, W, nm
   weatherEnt, WX, ents, roomTemp, roomHum, areasSorted, AREAS, forecast, myHA, tempFuori, daStazione } from "./core.js";
 import { inDiretta } from "./video.js";
 import { indirizzoLocale, fileEsiste } from "./edit.js";
-import { calendari, eventi, inizio, fine, allDay, nomeGiorno, colore, nelGiorno } from "./agenda.js";
+import { calendari, eventi, inizio, fine, allDay, nomeGiorno, colore, nelGiorno, perAgenda } from "./agenda.js";
 import { info as persona } from "./people.js";
 import { sole, mix, etichette } from "./scenaenergia.js";
 import { ritiri, haRaccolta } from "./raccolta.js";
@@ -143,7 +143,7 @@ const tempCasa = () => media(areasSorted().map(roomTemp).filter(v => v != null))
 const inCasa = () => ents("person").filter(p => S[p].state === "home").length;
 /** il prossimo impegno dei calendari della plancia (anche quello in corso) */
 function prossimo() {
-  const L = eventi(calendari(), 7), ora = Date.now();
+  const L = perAgenda(eventi(calendari(), 7)), ora = Date.now();
   if (!Array.isArray(L)) return null;
   return L.find(ev => fine(ev) > ora && (!allDay(ev) || inizio(ev) >= new Date(new Date().setHours(0, 0, 0, 0)))) || null;
 }
@@ -295,7 +295,7 @@ function pannelli(d) {
   /* gli Echo (pagina Alexa): si accendono quando qualcuno parla ad Alexa */
   const ax = VISTE.alexaSS?.();
   if (ax) P.push(pan("🗣️", "Alexa", ax, "#1d5f7c"));
-  const E = calendari().length ? eventi(calendari(), 7) : [];
+  const E = calendari().length ? perAgenda(eventi(calendari(), 7)) : [];
   const EV = Array.isArray(E) ? E.filter(ev => fine(ev) > Date.now()).slice(0, 4) : [];
   if (EV.length) P.push(pan("📅", t("Prossimi impegni", "Coming up"), `<div class="ssq5">${EV.map(ev => `<div style="--cc:${colore(ev.cal)}"><span>${esc(quando(ev))}</span><b>${esc(corto(ev.summary, 48))}</b>${ev.location ? `<small>📍 ${esc(corto(ev.location, 40))}</small>` : ""}</div>`).join("")}</div>`, "#5a3a7a"));
   const en = energia();
@@ -494,7 +494,7 @@ const iconaMeteo = (cond, ms) => { const [ic] = WX()[cond] || ["·"]; return not
 
 /* ---------- 📅 la giornata ---------- */
 function giornata(d, c, x) {
-  const oggi = new Date(), dom = new Date(Date.now() + 864e5), E = calendari().length ? eventi(calendari(), 2) : [];
+  const oggi = new Date(), dom = new Date(Date.now() + 864e5), E = calendari().length ? perAgenda(eventi(calendari(), 2)) : [];
   const L = Array.isArray(E) ? E : [], ancora = L.filter(ev => nelGiorno(ev, oggi) && fine(ev) > Date.now()), domani = L.filter(ev => nelGiorno(ev, dom));
   const evs = (ancora.length ? ancora : domani).slice(0, 5);
   const evRiga = ev => `<div style="--cc:${colore(ev.cal)}"><span>${allDay(ev) ? t("tutto il giorno", "all day") : inizio(ev) <= new Date() ? t("adesso", "now") : oraTxt(inizio(ev))}</span><b>${esc(corto(ev.summary, 46))}</b>${ev.location ? `<small>📍 ${esc(corto(ev.location, 40))}</small>` : ""}</div>`;

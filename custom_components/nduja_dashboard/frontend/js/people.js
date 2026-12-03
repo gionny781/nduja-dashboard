@@ -22,10 +22,12 @@ function puntiBatteria(id) {
   if (ok(id)) { const v = val(id); if (v == null || v < 0 || v > 100) return -1; }
   return (liv ? 4 : 0) + (dc ? 2 : 0) + (u === "%" ? 1 : 0) + (ok(id) ? 1 : 0);
 }
-/** il sensore del livello della batteria di un dispositivo (o null) */
+/** quando è arrivato l'ultimo dato di un'entità (ms, 0 se non si sa) */
+const agg = id => { const v = Date.parse(S[id]?.last_updated || S[id]?.last_changed || ""); return isNaN(v) ? 0 : v; };
+/** il sensore del livello della batteria di un dispositivo (o null); a pari punti il più aggiornato */
 function livelloDi(dev) {
   let best = null, top = 0;
-  for (const id of dev ? idsDispositivo(dev) : []) { const p = puntiBatteria(id); if (p > top) { top = p; best = id; } }
+  for (const id of dev ? idsDispositivo(dev) : []) { const p = puntiBatteria(id); if (p > top || (p === top && p > 0 && agg(id) > agg(best))) { top = p; best = id; } }
   return best;
 }
 /** il tracker scelto in ✏️ («Posizione da») vale come telefono solo se è suo o è dell'app di Home Assistant (non l'auto, non il tablet di casa) */
@@ -33,13 +35,18 @@ function trackerScelto(pid) {
   const x = conf(pid).tracker;
   return x && S[x] && ((attr(pid, "device_trackers") || []).includes(x) || REG[x]?.platform === "mobile_app") ? x : null;
 }
-/** telefono della persona: il tracker scelto in ✏️ se è un telefono, altrimenti quello che sembra di più un telefono (con la batteria, col GPS) */
+/** telefono della persona: il tracker scelto in ✏️ se è un telefono, altrimenti quello che sembra di più un telefono (con la batteria, col GPS).
+    0.8.8.2 (#24): prima il telefono dell'app di Home Assistant (mobile_app); a pari punti quello che ha mandato dati più di recente.
+    Così un vecchio telefono rimasto collegato alla persona (o il telefono registrato due volte dopo aver reinstallato l'app),
+    con la batteria ferma all'ultimo valore, non passa davanti a quello che si usa adesso. */
 function telefono(pid) {
   const sc = trackerScelto(pid); if (sc && livelloDi(REG[sc]?.device)) return sc;
   const tr = (attr(pid, "device_trackers") || []).filter(id => S[id]);
-  const conBatt = id => !!livelloDi(REG[id]?.device);
-  const punti = id => (TELEFONO.test(id + nm(id)) ? 4 : 0) + (conBatt(id) ? 3 : 0) + (attr(id, "source_type") === "gps" ? 1 : 0) + (ok(id) ? 1 : 0) - (/watch|ipad|[._]tab[._]|tablet|lenovo/i.test(id) ? 5 : 0);
-  return tr.sort((a, b) => punti(b) - punti(a))[0] || null;
+  const batt = id => livelloDi(REG[id]?.device);
+  const punti = id => (TELEFONO.test(id + nm(id)) ? 4 : 0) + (batt(id) ? 3 : 0) + (REG[id]?.platform === "mobile_app" ? 2 : 0) + (attr(id, "source_type") === "gps" ? 1 : 0) + (ok(id) ? 1 : 0)
+    - (/watch|ipad|[._]tab[._]|tablet|lenovo/i.test(id) ? 5 : 0);
+  const fresco = id => Math.max(agg(id), batt(id) ? agg(batt(id)) : 0);
+  return tr.sort((a, b) => punti(b) - punti(a) || fresco(b) - fresco(a))[0] || null;
 }
 /** sensori dello stesso dispositivo del telefono */
 function sulTelefono(pid, pred) {
@@ -114,13 +121,18 @@ export function info(pid) {
   const tr = (a.device_trackers || []).filter(id => S[id]);
   const b = batteriaDi(pid);
   return { pid, nome: nm(pid), foto: a.entity_picture, casa, zona: z === "home" ? t("A casa", "Home") : z === "not_home" ? t("Fuori", "Away") : (S["zone." + z]?.attributes.friendly_name || z),
-    da: p.last_changed, dist, verso: casa ? 0 : verso(pid, dist), dove: casa ? "" : indirizzo(pid), bat: b ? val(b) : null, carica: inCarica(pid),
+    da: p.last_changed, dist, verso: casa ? 0 : verso(pid, dist), dove: casa ? "" : indirizzo(pid), bat: b ? val(b) : null, batAgg: b && val(b) != null ? agg(b) : 0, carica: inCarica(pid),
     noGps: !casa && !pos && ok(pid) && tr.length ? tr.length : 0, gpsLontano: casa ? gpsLontano(pid) : null };
 }
 const kmTesto = d => d < 1 ? Math.round(d * 1000) + " m" : fnum(d, d < 10 ? 1 : 0) + " km";
 
+/* da quanto non arriva la batteria (0.8.8.2, #24): oltre un'ora lo scrivo («80% · 3 h fa»), così un dato vecchio non sembra fresco.
+   Su iPhone l'app di Home Assistant manda la batteria solo quando si aggiorna in background: spesso ogni tanto, non di continuo. */
+const daQuando = ms => !ms || Date.now() - ms <= 3600e3 ? "" : (Date.now() - ms >= 864e5 ? t("dal ", "since ") : "") + ago(new Date(ms).toISOString());
+const vecchia = i => daQuando(i.batAgg);
 function scheda(i) {
-  const bat = i.bat == null ? "" : `<span class="pb2 ${i.bat < 20 && !i.carica ? "low" : ""}"><i style="width:${Math.max(4, Math.min(100, i.bat))}%"></i></span><em>${Math.round(i.bat)}%${i.carica ? " ⚡" : ""}</em>`;
+  const v = vecchia(i);
+  const bat = i.bat == null ? "" : `<span class="pb2 ${i.bat < 20 && !i.carica ? "low" : ""}"><i style="width:${Math.max(4, Math.min(100, i.bat))}%"></i></span><em>${Math.round(i.bat)}%${i.carica ? " ⚡" : ""}</em>${v ? `<small class="bv2" title="${t("Valore della batteria fermo da: ", "Battery value unchanged since: ")}${esc(v)}">· ${esc(v)}</small>` : ""}`;
   return `<button class="ps2 ${i.casa ? "home" : ""}" data-act="more" data-id="${i.pid}">
     <span class="av2" style="${i.foto ? `background-image:url('${esc(i.foto)}')` : ""}">${i.foto ? "" : esc(i.nome[0] || "?")}<b></b></span>
     <strong>${esc(i.nome)}</strong>
@@ -154,12 +166,16 @@ export function personeCard() {
 let bozza = null, chi = null;
 function config() {
   const pid = chi, c = { ...conf(pid), ...(bozza || {}) }, i = info(pid);
-  const BAT = allEnts("sensor", id => deviceClass(id) === "battery" || LIVELLO.test(id + " " + nmHA(id))).sort((a, b) => nm(a).localeCompare(nm(b)));
+  /* i sensori dei telefoni della persona per primi; per ognuno il valore e da quanto non si aggiorna (0.8.8.2, #24) */
+  const suoi = new Set((attr(pid, "device_trackers") || []).flatMap(tr => REG[tr]?.device ? idsDispositivo(REG[tr].device) : []));
+  const BAT = allEnts("sensor", id => deviceClass(id) === "battery" || LIVELLO.test(id + " " + nmHA(id))).sort((a, b) => suoi.has(b) - suoi.has(a) || nm(a).localeCompare(nm(b)));
+  const quandoB = id => daQuando(agg(id)) ? " · " + daQuando(agg(id)) : "";
   const CH = [...allEnts("binary_sensor", id => deviceClass(id) === "battery_charging"), ...allEnts("sensor", id => /battery_state|stato_batteria|charger/i.test(id))];
-  const sel = (k, L, label, auto) => `<label class="fld1"><span>${label}</span><select data-chg="pplSel" data-k="${k}"><option value="">${t("Automatico", "Automatic")}${auto ? ` (${esc(nm(auto))})` : ""}</option>${L.map(id => `<option value="${id}" ${c[k] === id ? "selected" : ""}>${esc(nm(id))} · ${ok(id) ? esc(S[id].state) : "—"}</option>`).join("")}</select></label>`;
+  const sel = (k, L, label, auto) => `<label class="fld1"><span>${label}</span><select data-chg="pplSel" data-k="${k}"><option value="">${t("Automatico", "Automatic")}${auto ? ` (${esc(nm(auto))}${k === "battery" && ok(auto) ? " · " + esc(S[auto].state) + (unit(auto) === "%" ? "%" : "") + quandoB(auto) : ""})` : ""}</option>${L.map(id => `<option value="${id}" ${c[k] === id ? "selected" : ""}>${esc(nm(id))} · ${ok(id) ? esc(S[id].state) + (k === "battery" && unit(id) === "%" ? "%" : "") + (k === "battery" ? quandoB(id) : "") : "—"}</option>`).join("")}</select></label>`;
   return `<div class="sh-head"><div><h3>👤 ${esc(i.nome)}</h3><div class="small muted">${t("Telefono trovato:", "Phone found:")} ${esc(telefono(pid) ? nm(telefono(pid)) : "—")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <label class="fld1"><span>${t("Nome nella plancia", "Name in the dashboard")}</span><input id="ppl1n" type="text" value="${esc(LAYOUT.names?.[pid] || "")}" placeholder="${esc(nmHA(pid))}"></label>
     ${sel("battery", BAT, "🔋 " + t("Batteria del telefono", "Phone battery"), !conf(pid).battery && batteriaDi(pid))}
+    <div class="small muted" style="margin-top:4px">${t("Se la batteria resta ferma, scegli qui il sensore «Livello batteria» del telefono che usi adesso: accanto a ognuno vedi il valore e da quanto non si aggiorna.", "If the battery seems stuck, pick here the «Battery level» sensor of the phone you use now: next to each one you see its value and how long since it last updated.")}</div>
     ${sel("charging", CH, "⚡ " + t("Sensore di ricarica", "Charging sensor"))}
     ${sel("tracker", allEnts("device_tracker", conGps), "📍 " + t("Posizione da (tracker GPS)", "Location from (GPS tracker)"), !conf(pid).tracker && posizione(pid)?.da !== pid && posizione(pid)?.da)}
     ${!trackerGps(pid).length && !conGps(pid) ? `<div class="small muted" style="margin-top:6px">${t("Nessun tracker di questa persona ha il GPS (quelli del router o del Wi-Fi dicono solo «a casa» o «fuori»): per la distanza collega a questa persona il telefono con l'app di Home Assistant, in Home Assistant → Impostazioni → Persone.", "None of this person's trackers has GPS (router or Wi-Fi ones only say «home» or «away»): for the distance, link the phone with the Home Assistant app to this person, in Home Assistant → Settings → People.")}</div>` : ""}

@@ -44,6 +44,15 @@ function soloRaccolta(id) {
   const E = eventi([id], 14); if (E === undefined) return true;
   return E.every(e => eRifiuto(e.summary));
 }
+/* ---------- i ritiri restano nella scheda Raccolta (0.8.8.2, #24) ----------
+   Un calendario della raccolta con anche altri eventi (un tipo che non conosco, «Riunione di condominio»…) resta nell'Agenda, ma i suoi ritiri
+   no: li mostra già la scheda ♻️ Raccolta. Prima ci finivano anche loro e, passando quasi ogni giorno, prendevano i posti degli impegni veri
+   («l'Agenda mostra sempre immondizia»). Gli stessi calendari della scheda Raccolta (fonti() di raccolta.js): scelti in ✏️ o trovati da soli. */
+const calDellaRaccolta = () => { const w = LAYOUT.waste || {}; if (w.off) return []; return Array.isArray(w.calendars) ? w.calendars : ents("calendar").filter(calRaccoltaAuto); };
+/** è un ritiro che la scheda Raccolta mostra già? */
+export const ritiroInRaccolta = ev => !!ev?.cal && eRifiuto(ev.summary) && calDellaRaccolta().includes(ev.cal);
+/** gli eventi per l'Agenda della Home, il salvaschermo e il riassunto: senza i ritiri della raccolta (undefined resta undefined mentre carica) */
+export const perAgenda = E => Array.isArray(E) ? E.filter(e => !ritiroInRaccolta(e)) : E;
 export const COLORI = ["#ff8a3d", "#4fb3ff", "#7bd88f", "#c792ea", "#ffd166", "#ff6b9a", "#5ee0d0", "#b0b8c8"];
 
 /** calendari da mostrare: quelli scelti, altrimenti tutti tranne quelli che sono solo raccolta differenziata

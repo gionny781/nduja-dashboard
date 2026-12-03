@@ -368,6 +368,8 @@ LS='{"mockIAErr":"chiave"}' node tools/mock/shot.mjs home 1280 900 errore.png '[
 ```
 
 **Persone (0.8.2, #4)**: con `mockPersone` in `LS` ci sono tre persone in più, senza utente (`user_id`): **Giulia** fuori, col telefono che ha il GPS solo nell'attributo `gps` e due sensori «battery» sullo stesso dispositivo (la salute al 96% prima del livello vero, 41%; lo stato è «discharging»: niente ⚡); **Luca** fuori con un solo tracker del router (la scheda dice «distanza non disponibile»); **Sara** a casa per il router mentre il GPS, aggiornato dopo, la dà a circa 12 km (sotto «A casa» compare «📡 il GPS dice 12 km da casa»).
+
+**Batteria ferma (0.8.8.2, #24)**: con `mockPersone` c'è anche **Paolo**, con due telefoni dell'app collegati: il vecchio (`iphone_di_paolo`, primo nell'elenco, batteria all'80% ferma da 4 giorni) e quello vero (`iphone_di_paolo_2`, 57% di un quarto d'ora fa). La scheda deve dire 57%. La batteria di Giulia è ferma da 3 ore: «41% · 3 h fa».
 In modalità manuale le persone compaiono sempre, salvo quelle in `exclude`: in ✏️ Modifica la scheda Persone ha «Persone nascoste · Mostra».
 ```bash
 LS='{"mockPersone":"1"}' node tools/mock/shot.mjs home 1280 1500 persone.png
@@ -381,6 +383,8 @@ ORA="2026-11-28T19:40" LS='{"mockCasa":"shelly-pro"}' node tools/mock/shot.mjs e
 LS='{"mockCasa":"shelly-pro","mockShellyPrefs":"no","mockLayout":"{\"configured\":true,\"mode\":\"auto\",\"energy\":{\"kwhOggi\":\"none\"}}"}' node tools/mock/shot.mjs energia 390 1400 tel.png '[data-act="enSensors"] >> nth=0'
 **Raccolta e promemoria** (0.8.2, #5): `mockPromemoria` = nome di un Calendario locale di promemoria (`calendar.promemoria`, `local_calendar`; `"1"` = «Promemoria») con «Ritirare il pacco in posta», «Restituire il trapano a Paolo», «Chiamare il dentista» e «Compleanno di Fabio»: anche con un nome come «Raccolta» NON deve diventare la raccolta (niente «♻️ Stasera esponi 🗑️ Indifferenziato»), i suoi eventi restano nell'Agenda.
 `mockRaccoltaMista` aggiunge al calendario della raccolta «Carta» domani e «Riunione di condominio»: la riunione resta nell'Agenda, la Carta va nella raccolta. La fonte della raccolta sta in `waste` dentro `mockLayout`: senza = ✨ automatico, `{"off":true}` = nessuna raccolta, `{"sensors":[…],"calendars":[…],"when":{…}}` = scelta a mano.
+
+`mockImmondizia` (0.8.8.2, #24): un Calendario locale «immondizia» con un ritiro ogni giorno e «Olio esausto» (tipo sconosciuto: il calendario è misto e resta nell'Agenda), più «Compleanni». Nell'Agenda della Home non devono comparire i ritiri, ma «Olio esausto» e «Compleanno di Lucia» sì; nella pagina Calendario si vede tutto.
 ```bash
 LS='{"mockPromemoria":"Raccolta","mockVia":"raccolta_differenziata"}' node tools/mock/shot.mjs impostazioni 390 844 tel.png '[data-act="rfEdit"]|[data-act="rfModo"][data-v="mano"]'
 LS='{"mockRaccoltaMista":"1","mockVia":"^sensor\\.raccolta"}' node tools/mock/shot.mjs calendario 1280 1000 agenda.png '[data-act="calEdit"]'
@@ -419,6 +423,11 @@ LS='{"mockTipoCasa":"contatore-w","mockLayout":"{\"configured\":true,\"distacco\
 ```
 
 **AstroWeather (0.8.3, #5)**: `weather.astroweather_backyard` e tre sensori (piattaforma `astroweather`, un solo dispositivo) con gli attributi veri dell'integrazione; le previsioni orarie hanno `condition` 0-100 (notte con le ore migliori tra le 21 e le 4).
+
+`mockAstro` (0.8.8.2, #24) prova i casi difficili: `frazione` (nuvole per quota 0–1), `senzaquote`, `openmeteo` (nomi `cloud_cover_high`…), `sereno` (tutte a 0), `nonprev` (niente previsioni orarie), `nondisp` (meteo non disponibile), `soloSensori` (il meteo senza attributi: i valori arrivano dai sensori, alcuni con l'entity_id cambiato), `vuoto` (nessun valore).
+```bash
+LS='{"mockAstro":"soloSensori"}' ORA="2026-12-03T21:15" node tools/mock/shot.mjs meteo 1280 3000 astro.png
+```
 `mockNoAstro` li toglie. In Colpo d'occhio compare 🔭 in alto quando stanotte ci sono ore buone.
 
 **Energia senza contatore della casa (0.8.4, #16)**: `mockCasa` = `prese` è una casa senza fotovoltaico e senza contatore della casa, con solo prese con misuratore: alcune danno i kWh «di sempre» (total_increasing, valori alti come 1834 kWh: `sensor.presa_soggiorno_energia`, lo Shelly Plus 1PM `sensor.shellyplus1pm_cantina_energy`, `sensor.presa_frigorifero_energia_totale`, `sensor.presa_studio_consumo_totale`), altre quelli «di oggi» e «del mese»; ogni presa ha il suo switch sullo stesso dispositivo. Prima della 0.8.4 lo Shelly 1PM diventava il contatore della casa e «soggiorno» (che contiene «oggi») faceva leggere 1834 kWh come consumo di oggi. Per provare un «di sempre» messo a mano in «kWh del mese»: `energy.kwhMese` dentro `mockLayout`.

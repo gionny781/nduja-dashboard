@@ -891,7 +891,7 @@ export function casaFinta(O = {}) {
     "sensor.galaxy_di_giulia_batteria_salute": st("96", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Galaxy di Giulia Salute batteria" }),
     "sensor.galaxy_di_giulia_battery_health": st("Good", { friendly_name: "Galaxy di Giulia Battery Health" }),
     "sensor.galaxy_di_giulia_battery_temperature": st("31", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Galaxy di Giulia Battery Temperature" }),
-    "sensor.galaxy_di_giulia_livello_batteria": st("41", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Galaxy di Giulia Livello batteria" }),
+    "sensor.galaxy_di_giulia_livello_batteria": st("41", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Galaxy di Giulia Livello batteria" }, 3*H),
     "sensor.galaxy_di_giulia_battery_state": st("discharging", { friendly_name: "Galaxy di Giulia Battery State" }),
     "person.luca": st("not_home", { friendly_name: "Luca", device_trackers: ["device_tracker.telefono_luca_wifi"] }, 4*H),
     "device_tracker.telefono_luca_wifi": st("not_home", { source_type: "router", ip: "192.168.178.66", friendly_name: "Telefono di Luca (Wi-Fi)" }, 4*H),
@@ -899,6 +899,15 @@ export function casaFinta(O = {}) {
     "device_tracker.router_sara": st("home", { source_type: "router", friendly_name: "Router Sara" }, 3*H),
     "device_tracker.pixel_di_sara": st("not_home", { source_type: "gps", latitude: 41.99, longitude: 12.43, gps_accuracy: 15, friendly_name: "Pixel di Sara" }, 240),
     "sensor.pixel_di_sara_battery_level": st("77", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Pixel di Sara Battery Level" }),
+    /* 0.8.8.2 (#24): Paolo ha reinstallato l'app sull'iPhone. Il vecchio telefono dell'app è ancora collegato a lui, viene PRIMA nell'elenco
+       e la sua batteria è ferma all'80% da 4 giorni; quello vero (iphone_di_paolo_2) è al 57% di un quarto d'ora fa */
+    "person.paolo": st("home", { friendly_name: "Paolo", device_trackers: ["device_tracker.iphone_di_paolo", "device_tracker.iphone_di_paolo_2"] }, 5*H),
+    "device_tracker.iphone_di_paolo": st("home", { source_type: "gps", latitude: 41.89, longitude: 12.49, gps_accuracy: 30, friendly_name: "iPhone di Paolo" }, 4*24*H),
+    "sensor.iphone_di_paolo_battery_level": st("80", { device_class: "battery", unit_of_measurement: "%", friendly_name: "iPhone di Paolo Battery Level" }, 4*24*H),
+    "sensor.iphone_di_paolo_battery_state": st("Full", { friendly_name: "iPhone di Paolo Battery State" }, 4*24*H),
+    "device_tracker.iphone_di_paolo_2": st("home", { source_type: "gps", latitude: 41.89, longitude: 12.49, gps_accuracy: 12, friendly_name: "iPhone di Paolo" }, 900),
+    "sensor.iphone_di_paolo_2_battery_level": st("57", { device_class: "battery", unit_of_measurement: "%", friendly_name: "iPhone di Paolo Battery Level" }, 900),
+    "sensor.iphone_di_paolo_2_battery_state": st("Not Charging", { friendly_name: "iPhone di Paolo Battery State" }, 900),
   });
   /* promemoria scambiati per la raccolta (0.8.2, #5): mockPromemoria = nome del calendario locale dei promemoria (es. "Raccolta promemoria"; "1" = «Promemoria»);
      mockRaccoltaMista: nel calendario della raccolta c'è anche un evento qualunque */
@@ -966,6 +975,14 @@ export function casaFinta(O = {}) {
     "calendar.partite_calcio_demo": [{ start: day(-6, 15), end: day(-6, 17), summary: "Virtus Colle 1-2 Pro Valle" }, { start: day(-13, 15), end: day(-13, 17), summary: "Pro Valle 0-0 Aurora Campi" },
       { start: day(4, 18, 30), end: day(4, 20, 30), summary: "Lega Demo: Pro Valle - Union Mare", location: "Campo di Valle", description: "Diretta su DAZN" }],
   };
+  /* 0.8.8.2 (#24) LS mockImmondizia: un Calendario locale «immondizia» con un ritiro quasi ogni giorno e un evento che non è un tipo conosciuto
+     («Olio esausto»: così il calendario è «misto» e resta nell'Agenda), più «Compleanni» */
+  if (localStorage.getItem("mockImmondizia")) {
+    ENT["calendar.immondizia"] = st("off", { friendly_name: "immondizia", supported_features: 7 });
+    ENT["calendar.compleanni"] = st("off", { friendly_name: "Compleanni" });
+    EV["calendar.immondizia"] = [0, 1, 2, 3, 4, 5, 6].map(o => ({ start: dstr(o), end: dstr(o + 1), summary: ["Umido", "Immondizia", "Plastica", "Umido", "Carta", "Immondizia", "Vetro"][o] })).concat([{ start: dstr(1), end: dstr(2), summary: "Olio esausto" }]);
+    EV["calendar.compleanni"] = [{ start: dstr(1), end: dstr(2), summary: "Compleanno di Lucia" }];
+  }
   /* ♻️ raccolta creata dalla plancia (0.8.7). mockRaccolta = "nessuna" (niente calendario della raccolta: la procedura parte da zero),
      "vuoto" (il calendario «Raccolta Differenziata» c'è ma è vuoto; niente sensori), "pacchetto" (niente calendario, ma un pacchetto con un testo per giorno,
      input_text.rifiuto_lunedi … _domenica, come quello di Giovanni). Con mockNoFlow anche il Calendario locale non si crea da qui (passi a mano). */
@@ -1107,7 +1124,7 @@ export function casaFinta(O = {}) {
   for (const e of REG.entities) {
     if (/^(switch|sensor)\.stufetta_bagno/.test(e.ei)) e.di = "dev_stufetta"; if (/^(switch|sensor)\.scaldabagno/.test(e.ei)) e.di = "dev_scaldab"; if (/^(switch|sensor)\.forno(_power)?$/.test(e.ei)) e.di = "dev_forno";
     if (e.ei === "sensor.nduja_distacco_carichi") e.pl = "nduja_dashboard";
-    if (/^(weather|sensor|binary_sensor)\.astroweather_/.test(e.ei)) { e.pl = "astroweather"; e.di = "dev_astro"; }
+    if (/^(weather|sensor|binary_sensor)\.(astroweather_|osservatorio_)/.test(e.ei)) { e.pl = "astroweather"; e.di = "dev_astro"; }
     if (e.ei === "conversation.home_assistant") e.pl = "conversation"; else if (/^(ai_task|conversation)\.gemini_finto$/.test(e.ei)) e.pl = "google_generative_ai_conversation";   // riassunto (0.7.67)
     if (MIX_CAT[e.ei]) e.ec = MIX_CAT[e.ei]; if (e.ei.includes(".finto_") && localStorage.getItem("mockTanteMix")) { const m = e.ei.match(/_(\d+)$/); if (m) e.di = "dev_finto_" + (+m[1] / 6 | 0); }
     const m = e.ei.match(/^(?:sensor|binary_sensor|lock)\.(trv_soggiorno|movimento_corridoio|fumo_cucina|telecomando_ikea|serratura_ingresso|allagamento_lavanderia|valvola_bagno)/);
@@ -1180,6 +1197,7 @@ export function casaFinta(O = {}) {
   for (const e of REG.entities) {
     if (/^(device_tracker|sensor)\.galaxy_di_giulia/.test(e.ei)) { e.di = "dev_tel_giulia"; e.ai = null; if (e.ei.startsWith("device_tracker.")) e.pl = "mobile_app"; }
     if (/^(device_tracker|sensor)\.pixel_di_sara/.test(e.ei)) { e.di = "dev_tel_sara"; e.ai = null; if (e.ei.startsWith("device_tracker.")) e.pl = "mobile_app"; }
+    if (/^(device_tracker|sensor)\.iphone_di_paolo/.test(e.ei)) { e.di = /_2(_|$)/.test(e.ei) ? "dev_tel_paolo" : "dev_tel_paolo_vecchio"; e.ai = null; e.pl = "mobile_app"; }
     if (/^device_tracker\.(wifi_giulia|telefono_luca_wifi|router_sara)$/.test(e.ei)) { e.pl = "fritz"; e.di = null; e.ai = null; }
   }
   /* stufa a pellet (0.8.2): la presa e la sua potenza sono un dispositivo in soggiorno, il sensore del pellet è un Tasmota a parte; la stufa WiFi ha il suo dispositivo */
@@ -1462,16 +1480,32 @@ export function casaFinta(O = {}) {
   function astroPrev() { const h0 = new Date(); h0.setMinutes(0, 0, 0);
     return Array.from({ length: 48 }, (_, i) => { const d = new Date(h0.getTime() + i * 3600e3), h = d.getHours(), c = ASTRO_C[h] ?? 25;
       const hi = [17, 18, 19, 20].includes(h) ? 70 - (h - 17) * 12 : h >= 4 && h <= 6 ? 35 + (h - 4) * 15 : 12, me = h >= 17 && h <= 20 ? 55 - (h - 17) * 15 : h >= 3 && h <= 6 ? 15 + (h - 3) * 10 : 4, lo = h >= 17 && h <= 19 ? 40 - (h - 17) * 15 : 0;
-      return { datetime: d.toISOString(), condition: c, cloudcover_percentage: Math.max(0, 100 - c - 6), cloud_area_fraction_high: hi, cloud_area_fraction_medium: me, cloud_area_fraction_low: lo, cloud_area_fraction: Math.max(hi, me, lo), seeing_percentage: Math.min(100, c + 5), transparency_percentage: Math.min(100, c + 10), humidity: 70, temperature: 9, wind_speed: 2.1, wind_bearing: "NW" }; }); }
+      const f = { datetime: d.toISOString(), condition: c, cloudcover_percentage: Math.max(0, 100 - c - 6), cloud_area_fraction_high: hi, cloud_area_fraction_medium: me, cloud_area_fraction_low: lo, cloud_area_fraction: Math.max(hi, me, lo), seeing_percentage: Math.min(100, c + 5), transparency_percentage: Math.min(100, c + 10), humidity: 70, temperature: 9, wind_speed: 2.1, wind_bearing: "NW" };
+      /* LS mockAstro (0.8.8.2, #24): «frazione» nuvole per quota 0–1, «senzaquote» niente nuvole per quota, «sereno» tutte a 0, «openmeteo» coi nomi di Open-Meteo, «nonprev» niente previsioni */
+      const M = localStorage.getItem("mockAstro") || "";
+      if (M === "frazione") for (const k of ["cloud_area_fraction_high", "cloud_area_fraction_medium", "cloud_area_fraction_low"]) f[k] = f[k] / 100;
+      if (M === "senzaquote" || M === "openmeteo") { const q = [f.cloud_area_fraction_high, f.cloud_area_fraction_medium, f.cloud_area_fraction_low]; delete f.cloud_area_fraction_high; delete f.cloud_area_fraction_medium; delete f.cloud_area_fraction_low;
+        if (M === "openmeteo") { f.cloud_cover_high = q[0]; f.cloud_cover_mid = q[1]; f.cloud_cover_low = q[2]; } }
+      if (M === "sereno") { f.cloud_area_fraction_high = f.cloud_area_fraction_medium = f.cloud_area_fraction_low = 0; }
+      return f; }).filter(() => localStorage.getItem("mockAstro") !== "nonprev"); }
   function ASTRO() { const { tr, al } = astroOre(), iso = d => d.toISOString(), ora = new Date(), dom = h => { const d = new Date(); d.setDate(d.getDate() + (d.getHours() >= h ? 1 : 0)); d.setHours(h, 12, 0, 0); return d; };
     const A = { condition_percentage: 71, condition_plain: "Good", cloudcover_percentage: 18, cloud_area_fraction: 18, cloud_area_fraction_high: 15, cloud_area_fraction_medium: 4, cloud_area_fraction_low: 0, cloudless_percentage: 82, seeing: 1.3, seeing_percentage: 68, transparency_percentage: 74, transparency: 0.26,
       humidity: 64, dewpoint: 3.1, temperature: 9.4, wind_speed: 2.4, wind_speed_unit: "m/s", wind_bearing: "NW", calm_percentage: 85, lifted_index: 2, moon_phase: 31.4, moon_icon: "moon-waxing-crescent",
       moon_next_rising: iso(dom(11)), moon_next_setting: iso(dom(21)), sun_next_rising: iso(dom(7)), sun_next_setting: iso(dom(17)), sun_next_setting_astro: iso(tr), sun_next_rising_astro: iso(al),
       deep_sky_darkness: 25200, location_name: "Backyard", attribution: "Powered by 7Timer and Met.no", friendly_name: "Astroweather Backyard", supported_features: 2 };
     const sn = (k, v, a = {}) => [k, st(String(v), { friendly_name: "Astroweather Backyard " + a.n, ...a.x })];
-    return Object.fromEntries([["weather.astroweather_backyard", st("Good", A)],
-      sn("sensor.astroweather_backyard_condition", 71, { n: "Condition", x: { unit_of_measurement: "%" } }), sn("sensor.astroweather_backyard_cloud_cover", 18, { n: "Cloud Cover", x: { unit_of_measurement: "%" } }),
-      sn("sensor.astroweather_backyard_seeing", 1.3, { n: "Seeing" }), sn("binary_sensor.astroweather_backyard_deep_sky_view", "off", { n: "Deep Sky View" })].map(x => x[0] === "weather.astroweather_backyard" ? x : [x[0], { ...x[1], s: x[1].s }])); }
+    /* LS mockAstro: «nondisp» il meteo è non disponibile (solo nome e funzioni negli attributi), «soloSensori» il meteo non ha gli attributi astronomici
+       e i valori arrivano dai sensori (entity_id cambiati a mano: vale il nome originale), «vuoto» nessun valore da nessuna parte */
+    const M = localStorage.getItem("mockAstro") || "";
+    const W = M === "nondisp" ? st("unavailable", { friendly_name: A.friendly_name, supported_features: 2 })
+      : M === "soloSensori" || M === "vuoto" ? st("Good", { friendly_name: A.friendly_name, supported_features: 2, attribution: A.attribution, location_name: A.location_name, sun_next_setting_astro: A.sun_next_setting_astro, sun_next_rising_astro: A.sun_next_rising_astro }) : st("Good", A);
+    const extra = M === "soloSensori" ? [sn("sensor.osservatorio_nuvole", 18, { n: "Cloud Cover", x: { unit_of_measurement: "%" } }), sn("sensor.osservatorio_nuvole_alte", 15, { n: "Clouds Area High", x: { unit_of_measurement: "%" } }),
+      sn("sensor.osservatorio_nuvole_medie", 4, { n: "Clouds Area Medium", x: { unit_of_measurement: "%" } }), sn("sensor.osservatorio_nuvole_basse", 0, { n: "Clouds Area Low", x: { unit_of_measurement: "%" } }),
+      sn("sensor.astroweather_backyard_transparency", 74, { n: "Transparency", x: { unit_of_measurement: "%" } }), sn("sensor.astroweather_backyard_2m_relative_humidity", 64, { n: "2m Relative Humidity", x: { unit_of_measurement: "%" } }),
+      sn("sensor.astroweather_backyard_moon_phase", 31.4, { n: "Moon Phase", x: { unit_of_measurement: "%" } })] : [];
+    const base = M === "vuoto" ? [] : [sn("sensor.astroweather_backyard_condition", 71, { n: "Condition", x: { unit_of_measurement: "%" } }), ...(M === "soloSensori" ? [] : [sn("sensor.astroweather_backyard_cloud_cover", 18, { n: "Cloud Cover", x: { unit_of_measurement: "%" } })]),
+      sn("sensor.astroweather_backyard_seeing", 1.3, { n: "Seeing" })];
+    return Object.fromEntries([["weather.astroweather_backyard", W], ...base, ...extra, sn("binary_sensor.astroweather_backyard_deep_sky_view", "off", { n: "Deep Sky View" })]); }
   /* ---------- distacco dei carichi (0.8.3): come distacco.py e il sensore sensor.nduja_distacco_carichi ---------- */
   function irrSensore(d) { const p = d?.pausa && new Date(d.pausa.fino) > Date.now() ? d.pausa : null, c = d?.corso || null;
     return [c ? "irriga" : p ? "sospesa" : "pronta", { friendly_name: "'Nduja · irrigazione", device_class: "enum", options: ["irriga", "sospesa", "pronta"], sospesa_fino: p?.fino || null, motivo: p?.motivo || null, programma: c?.p || null, zona: c?.z || null, zona_da: c?.zda || null, minuti: c?.min ?? null }]; }

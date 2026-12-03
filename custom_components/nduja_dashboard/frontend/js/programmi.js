@@ -30,6 +30,28 @@ import { sensore as sensoreMeteo } from "./pages/meteo.js";
 export const IRR = { zone: () => [], ctx: id => ({ id, d: domain(id), p: "", run: null }), attiva: () => false, servizi: () => null, secco: () => 25, zuppo: () => 60,
   terreni: () => [], durTxt: ms => Math.round(ms / 6e4) + " min", quando: d => new Date(d).toLocaleString(LOC) };
 
+/** fino a quando dura una sospensione o una pausa, con il mese (0.8.8.2, #24: prima usciva «lun 1 23:59», senza mese):
+    «fino a stasera», «fino a domani sera», «fino a sabato 5 dicembre», «fino al 1° marzo», «fino all'8 marzo 2028» (l'anno solo se non è quest'anno),
+    con «alle 7:00» solo se non finisce a fine giornata. In inglese «until tonight», «until Saturday 5 December», «until 1 March». */
+export function finoA(x) {
+  const d = new Date(x); if (isNaN(d)) return "";
+  const g0 = y => { const z = new Date(y); z.setHours(0, 0, 0, 0); return z.getTime(); };
+  const g = Math.round((g0(d) - g0(Date.now())) / 864e5), sera = d.getHours() === 23 && d.getMinutes() === 59, ora = sera ? "" : t(" alle ", " at ") + hhmm(d);
+  if (g <= 0) return sera ? t("fino a stasera", "until tonight") : t("fino alle ", "until ") + hhmm(d);
+  if (g === 1) return sera ? t("fino a domani sera", "until tomorrow night") : t("fino a domani", "until tomorrow") + ora;
+  const anno = d.getFullYear() !== new Date().getFullYear(), sett = g < 7;
+  if (IT) {
+    const n = d.getDate(), num = n === 1 ? "1°" : String(n), mese = d.toLocaleDateString("it-IT", { month: "long" }) + (anno ? " " + d.getFullYear() : "");
+    return (sett ? "fino a " + d.toLocaleDateString("it-IT", { weekday: "long" }) + " " : n === 8 || n === 11 ? "fino all'" : "fino al ") + num + " " + mese + ora;
+  }
+  return "until " + d.toLocaleDateString(LOC, { ...(sett ? { weekday: "long" } : {}), day: "numeric", month: "long", ...(anno ? { year: "numeric" } : {}) }) + ora;
+}
+/** lo stesso nel modello delle automazioni (Jinja), per il motivo «sospesa fino al 1° marzo» nel registro e negli avvisi sul telefono */
+const finoJ = f => `{% set d = as_local(as_datetime(${f})) %}{% set sera = d.hour == 23 and d.minute == 59 %}`
+  + (IT ? `fino {{ "all'" if d.day in [8, 11] else "al " }}{{ d.day }}{{ "°" if d.day == 1 else "" }} {{ ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"][d.month - 1] }}`
+    : `until {{ d.day }} {{ ["January","February","March","April","May","June","July","August","September","October","November","December"][d.month - 1] }}`)
+  + `{{ (" " ~ d.year) if d.year != now().year else "" }}{{ "" if sera else ("${t(" alle ", " at ")}" ~ d.strftime("%H:%M")) }}`;
+
 export const SCRIPT_P = "script.nduja_irrigazione_programmi", SCR_ID = "nduja_irrigazione_programmi";
 const AUT = "nduja_irr_", AUT_PIOGGIA = "nduja_irr_pioggia", SENS = "sensor.nduja_irrigazione";
 const I = () => LAYOUT.irrig || {};
@@ -177,7 +199,7 @@ export function scriptCfg(P = progetto()) {
   const UMIDA = `(info.usa and info.u != '' and is_number(states(info.u)) and states(info.u) | float >= info.s)`;
   const controlli = [
     { if: [cond(SOSPESA)], then: [
-      { variables: { motivo: t("sospesa fino a ", "suspended until ") + `{{ as_timestamp(state_attr(${J(SENS)}, 'sospesa_fino')) | timestamp_custom('%d/%m %H:%M') }}{% set m = state_attr(${J(SENS)}, 'motivo') %}{% if m %} (${"{{ m }}"}){% endif %}` } },
+      { variables: { motivo: t("sospesa ", "suspended ") + finoJ(`state_attr(${J(SENS)}, 'sospesa_fino')`) + `{% set m = state_attr(${J(SENS)}, 'motivo') %}{% if m %} (${"{{ m }}"}){% endif %}` } },
       ev("saltato", { motivo: "{{ motivo }}" }), ...avvisa("salta", P), { stop: "sospesa" }] },
   ];
   if (P.pl) controlli.push({ if: [cond(`{{ is_number(states(${J(P.pl)})) and (states(${J(P.pl)}) | float) * ${P.plK} >= ${P.mm} }}`)], then: [
@@ -379,7 +401,7 @@ function mmPrevisti(da) {
 }
 /** cosa succederà alla prossima partenza: { k: "ok" | "salta" | "sospesa", s } */
 export function verdetto(p, quando) {
-  const so = sospesa(); if (so && new Date(so.fino) > quando) return { k: "sospesa", s: t("sospesa fino a ", "suspended until ") + IRR.quando(new Date(so.fino)) + (so.motivo ? " · " + so.motivo : "") };
+  const so = sospesa(); if (so && new Date(so.fino) > quando) return { k: "sospesa", s: t("sospesa ", "suspended ") + finoA(so.fino) + (so.motivo ? " · " + so.motivo : "") };
   if (reg.prev() && quando - Date.now() < 48 * 3600e3) { const mm = mmPrevisti(quando); if (mm != null && mm >= reg.prevMm()) return { k: "salta", s: t(`probabilmente salta: ${virg(mm)} mm previsti nelle 24 ore`, `will likely skip: ${mm} mm forecast in 24 hours`) }; }
   const pl = pluvio(); if (pl && g0(quando).getTime() === g0(new Date()).getTime() && (mmDi(pl) || 0) >= reg.mm()) return { k: "salta", s: t(`salta: ${virg(mmDi(pl))} mm di pioggia oggi`, `skips: ${mmDi(pl)} mm of rain today`) };
   return { k: "ok", s: "" };
@@ -505,7 +527,7 @@ export function programmiCard() {
   const qualcosa = c || IRR.zone().some(id => IRR.attiva(IRR.ctx(id)));
   const testa = `<div class="ip1t">${meteoBox()}<div class="ip1s">
       <button class="chip1 ${pct !== 100 ? "on" : ""}" data-act="ipStag">🌤 ${t("Stagione", "Season")} ${pct}%</button>
-      ${so ? `<button class="chip1 warn" data-act="ipStag">⏸ ${t("Sospesi fino a ", "Suspended until ")}${esc(IRR.quando(new Date(so.fino)))}</button>` : `<button class="chip1" data-act="ipStag">⏸ ${t("Sospendi…", "Suspend…")}</button>`}
+      ${so ? `<button class="chip1 warn" data-act="ipStag">⏸ ${t("Sospesi ", "Suspended ")}${esc(finoA(so.fino))}</button>` : `<button class="chip1" data-act="ipStag">⏸ ${t("Sospendi…", "Suspend…")}</button>`}
       ${qualcosa && !c ? `<button class="chip1 bad" data-act="ipFerma">■ ${t("Ferma tutto", "Stop all")}</button>` : ""}</div></div>`;
   const avv = m === "riavvia" && L.length ? `<div class="ip1w">⚠️ ${t("Riavvia Home Assistant per finire l'aggiornamento di 'Nduja: poi i programmi partono da soli, anche a plancia chiusa.", "Restart Home Assistant to finish the 'Nduja update: then the schedules run by themselves, even with the dashboard closed.")}</div>`
     : so?.motivo ? `<div class="ip1w s">⏸ ${esc(so.motivo)}</div>` : "";
@@ -634,7 +656,7 @@ function foglioStag() {
     ${aiuto(t("Allunga o accorcia tutte le durate: per esempio 50% in primavera, 120% in piena estate. Vale anche per «Avvia ora».", "Lengthens or shortens every duration: for example 50% in spring, 120% in high summer. «Start now» uses it too."))}`
       : aiuto(t("La sceglie un amministratore.", "An administrator picks it."))}
     <div class="fl1">⏸ ${t("Sospendi i programmi", "Suspend the schedules")}</div>
-    ${so ? `<div class="ip1w s">⏸ ${t("Sospesi fino a ", "Suspended until ")}<b>${esc(IRR.quando(new Date(so.fino)))}</b>${so.motivo ? " · " + esc(so.motivo) : ""}</div>
+    ${so ? `<div class="ip1w s">⏸ ${t("Sospesi ", "Suspended ")}<b>${esc(finoA(so.fino))}</b>${so.motivo ? " · " + esc(so.motivo) : ""}</div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn pri" data-act="ipRiprendi">▶ ${t("Riprendi adesso", "Resume now")}</button></div>`
       : `<div class="apn1"><label class="fld1"><span>${t("Fino al (compreso)", "Until (included)")}</span><input id="ip1sf" type="date" min="${oggiStr()}" value="${oggiStr(dom)}"></label></div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn pri" data-act="ipSosp">⏸ ${t("Sospendi", "Suspend")}</button></div>
@@ -798,7 +820,7 @@ const REG_TX = () => ({ parte: ["▶️", t("irrigazione partita", "watering sta
 const MOTIVI_FISSI = () => ({ riavvio: t("Home Assistant si è riavviato", "Home Assistant restarted") });
 function rigaReg(r) {
   const [ic, tx] = REG_TX()[r.a] || ["•", r.a], z = r.z && S[r.z] ? nm(r.z) : r.z;
-  const sotto = [r.min != null && (r.a === "zona" || r.a === "zona_fine") ? minTxt(r.min) : "", r.m ? (MOTIVI_FISSI()[r.m] || r.m) : ""].filter(Boolean).join(" · ");
+  const sotto = [r.min != null && (r.a === "zona" || r.a === "zona_fine") ? minTxt(r.min) : "", r.a === "sospeso" && r.f ? finoA(r.f) : "", r.m ? (MOTIVI_FISSI()[r.m] || r.m) : ""].filter(Boolean).join(" · ");
   return `<div class="ds1r"><span class="ic">${ic}</span><span class="tx"><b>${esc([r.p, z].filter(Boolean).join(" · ") || tx)}</b> ${r.p || z ? tx : ""}${sotto ? ` · ${esc(sotto)}` : ""}</span><time>${r.q ? esc(ago(r.q)) : ""}</time></div>`;
 }
 export function registroCard() {
@@ -816,7 +838,7 @@ VISTE.irrigAvvisi = () => {
     A.push({ k: "ip:s:" + r.q, ic: "⏭️", go: "irrigazione", b: esc(t(`Irrigazione «${r.p}» saltata`, `«${r.p}» watering skipped`)), s: esc((r.m || "") + " · " + ago(r.q)) });
   const f = registro().find(r => r.a === "fermato" && Date.now() - Date.parse(r.q) < 6 * 3600e3 && r.m && /piov|rain/i.test(r.m));
   if (f) A.push({ k: "ip:f:" + f.q, ic: "🌧️", go: "irrigazione", b: esc(t("Ho chiuso l'irrigazione", "I closed the irrigation")), s: esc(f.m + " · " + ago(f.q)) });
-  if (so && programmi().some(p => p.on !== false)) A.push({ k: "ip:p:" + so.fino, ic: "⏸", go: "irrigazione", b: esc(t("Programmi sospesi fino a ", "Schedules suspended until ") + IRR.quando(new Date(so.fino))), s: esc(so.motivo || "") });
+  if (so && programmi().some(p => p.on !== false)) A.push({ k: "ip:p:" + so.fino, ic: "⏸", go: "irrigazione", b: esc(t("Programmi sospesi ", "Schedules suspended ") + finoA(so.fino)), s: esc(so.motivo || "") });
   return A;
 };
 

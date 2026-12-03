@@ -16,7 +16,7 @@ import { VERS, tutteLeEntita, idsDispositivo, S, REG, ACT, CHG, UI, LAYOUT, HOME
 import { scegli, cambia } from "../edit.js";
 import { casa, casaCambia } from "../casa.js";
 import { IRR, programmiCard, litriCard, registroCard, esternaCard, cfgProgrammi, cfgZona, zonaInModifica, umidZona, prossimeProg, zoneDeiProgrammi, programmi, corso, sospesa,
-  SCRIPT_P } from "../programmi.js";
+  SCRIPT_P, finoA } from "../programmi.js";
 
 /* ================= scelte della casa (⚙️): senza scelte, i valori di sempre ================= */
 const IR_DEF = { pioggiaPr: 60, pioggiaMm: 2, pioggiaOre: 0, pausaGiorni: 1, durata: 10, secco: 25, zuppo: 60 };
@@ -383,7 +383,6 @@ function nomeP(x) {
 /** fin quando dura la pausa per pioggia: fra i giorni scelti in ⚙️ (domani se non scegli), all'ora scelta (23:59) */
 const finePausa = () => { const d = new Date(), [h, m] = oraPausa().split(":").map(Number); d.setDate(d.getDate() + reg("pausaGiorni")); d.setHours(h, m, 0, 0); return d; };
 /** «domani sera» come sempre, oppure il giorno e l'ora scelti */
-const fineTxt = () => reg("pausaGiorni") === 1 && oraPausa() === "23:59" ? t("domani sera", "tomorrow night") : quando(finePausa());
 const dataHA = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:00`;
 async function sospendi(x, fino) {
   const ms = fino - Date.now(), ore = Math.ceil(ms / 36e5);
@@ -417,7 +416,7 @@ async function mettiInPausa() {
     /* con i programmi della plancia (0.8.4) la pausa vale anche se non c'è altro da sospendere: i programmi la leggono da soli */
     if (!fatti.length && !programmi().length) return;
     await casaCambia("irrigazione", d => { d.pausa = { fino: fino.toISOString(), fatti, da: new Date().toISOString(), motivo: titoloPioggia(pioggiaDomani()) || t("pausa per pioggia", "rain pause") }; });
-    toast("⏸ " + t("Irrigazione in pausa fino a ", "Irrigation paused until ") + quando(fino));
+    toast("⏸ " + t("Irrigazione in pausa ", "Irrigation paused ") + finoA(fino));
   } finally { lavoro = false; render(); }
 }
 async function togliPausa() {
@@ -485,7 +484,7 @@ function umidTag(id) {
 /** avviso in alto: pioggia domani, pausa in corso, switch ancora spenti */
 function avviso() {
   const p = pausa(), sp = ancoraSpenti(), pd = pioggiaDomani(), L = [...pausabili(), ...programmi().filter(x => x.on !== false).map(x => ({ id: "prog:" + x.id, via: "prog", nome: "💧 " + x.nome }))];
-  if (p) return card("", `<div class="ir1a"><span class="ir1ai">⏸</span><div class="tx"><b>${t("Irrigazione in pausa fino a ", "Irrigation paused until ")}${esc(quando(new Date(p.fino)))}</b>
+  if (p) return card("", `<div class="ir1a"><span class="ir1ai">⏸</span><div class="tx"><b>${t("Irrigazione in pausa ", "Irrigation paused ")}${esc(finoA(p.fino))}</b>
       <span>${[p.motivo ? esc(p.motivo) : "", ...(p.fatti || []).map(x => esc(nomeP(x)) + " · " + esc(VIA()[x.via] || "")), programmi().some(x => x.on !== false) ? "💧 " + t("programmi della plancia: ripartono da soli alla fine", "dashboard schedules: they restart by themselves at the end") : ""].filter(Boolean).join("<br>")}</span></div>
       <button class="btn" data-act="irRiprendi" ${lavoro ? "disabled" : ""}>▶ ${t("Riprendi", "Resume")}</button></div>`, { cls: "span3 ir1av pz" });
   if (sp.length) return card("", `<div class="ir1a"><span class="ir1ai">⚠️</span><div class="tx"><b>${t("La pausa è finita, ma questi programmi sono ancora spenti", "The pause is over, but these schedules are still off")}</b>
@@ -493,7 +492,7 @@ function avviso() {
   if (!pd || sGet("ir_nopioggia") === chiaveNoPioggia()) return "";
   const ic = (WX()[pd.f.condition] || ["🌧️"])[0], det = [pd.pr != null ? pd.pr + "%" : "", pd.mm ? String(pd.mm).replace(".", t(",", ".")) + " mm" : ""].filter(Boolean).join(" · ");
   return card("", `<div class="ir1a"><span class="ir1ai">${ic}</span><div class="tx"><b>${titoloPioggia(pd)}${t(": vuoi saltare l'irrigazione?", ": skip watering?")}</b>
-      <span>${det ? esc(det) + " · " : ""}${L.length ? t("Metto in pausa i programmi fino a ", "I'll pause the schedules until ") + esc(fineTxt()) + ": " + L.map(x => esc(x.nome || nomeP(x))).join(", ")
+      <span>${det ? esc(det) + " · " : ""}${L.length ? t("Metto in pausa i programmi ", "I'll pause the schedules ") + esc(finoA(finePausa())) + ": " + L.map(x => esc(x.nome || nomeP(x))).join(", ")
         : isAdmin() ? t("Non trovo programmi da mettere in pausa: se irrighi con un'automazione, aggiungila con ✏️ Modifica.", "No schedules to pause found: if you water with an automation, add it with ✏️ Edit.")
         : t("Non trovo programmi da mettere in pausa.", "No schedules to pause found.")}</span></div>
       <div class="ir1ab">${L.length ? `<button class="btn pri" data-act="irPausa" ${lavoro ? "disabled" : ""}>⏸ ${t("Sì, salta", "Yes, skip")}</button>` : ""}<button class="btn" data-act="irNoPioggia">${L.length ? t("No, irriga", "No, water") : t("Ok", "OK")}</button></div></div>`, { cls: "span3 ir1av" });
@@ -521,7 +520,7 @@ function partenzeMeteo() {
   const umid = U.length ? `<div class="stack">${U.map(id => { const v = +S[id].state, k = umidK(v);
       return `<button class="ir1u ${k}" data-act="more" data-id="${id}"><span class="tx"><b>${esc(nm(id))}</b><small>${k === "secco" ? t("secco", "dry") : k === "zuppo" ? t("bagnato", "wet") : t("giusto", "fine")}</small></span><span class="ir1ub"><i style="width:${lim(v, 0, 100)}%"></i></span><em>${Math.round(v)}%</em></button>`; }).join("")}</div>`
     : `<div class="small muted">${t("Nessun sensore di umidità del terreno.", "No soil moisture sensor.")}${isAdmin() ? " " + t("Se ce l'hai, aggiungilo con ⚙️.", "If you have one, add it with ⚙️.") : ""}</div>`;
-  const pulsante = !pz && (L.length || programmi().some(x => x.on !== false)) ? `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="irPausa" ${lavoro ? "disabled" : ""}>⏸ ${t("Salta l'irrigazione fino a ", "Skip watering until ") + esc(fineTxt())}</button></div>` : "";
+  const pulsante = !pz && (L.length || programmi().some(x => x.on !== false)) ? `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="irPausa" ${lavoro ? "disabled" : ""}>⏸ ${t("Salta l'irrigazione ", "Skip watering ") + esc(finoA(finePausa()))}</button></div>` : "";
   return card("📅 " + t("Partenze, meteo e terreno", "Starts, weather and soil"), `<div class="ir1pm">${col(t("Prossime irrigazioni", "Next waterings"), prog + orari + pulsante)}${col(t("Pioggia prevista", "Expected rain"), meteo)}${col(t("Umidità del terreno", "Soil moisture"), umid)}</div>`,
     { cls: "span3", right: isAdmin() ? `<button class="btn sm" data-act="irCfg" title="${t("Pioggia, pausa, durate e terreno", "Rain, pause, durations and soil")}" aria-label="${t("Pioggia, pausa, durate e terreno", "Rain, pause, durations and soil")}">⚙️</button>` : "" });
 }
@@ -562,7 +561,7 @@ function homeCard() {
   const righe = A.slice(0, 4).map(c => { const st = statoZ(c);
     return `<div class="ir1hr"><button class="ir1hb" data-act="irVai">${scena(c, "h" + c.id.replace(/\W/g, ""), "xs")}<span class="tx"><b>${esc(nm(c.id))}</b><small>${esc(st.n)}</small></span></button>
       <button class="mpc1" data-act="irStop" data-id="${c.id}" aria-label="${t("Ferma", "Stop")} ${esc(nm(c.id))}">■</button></div>`; }).join("");
-  const sotto = [cp ? "💧 " + (cp.p || "") + t(" in corso", " running") : "", pz ? "⏸ " + t("in pausa fino a ", "paused until ") + quando(new Date(pz.fino)) : "", P ? "🗓 " + t("Prossima: ", "Next: ") + P.titolo + " · " + quando(P.da) : "",
+  const sotto = [cp ? "💧 " + (cp.p || "") + t(" in corso", " running") : "", pz ? "⏸ " + t("in pausa ", "paused ") + finoA(pz.fino) : "", P ? "🗓 " + t("Prossima: ", "Next: ") + P.titolo + " · " + quando(P.da) : "",
     !pz && pd && sGet("ir_nopioggia") !== chiaveNoPioggia() ? "🌧️ " + titoloPioggia(pd) : ""].filter(Boolean);
   return card("💧 " + t("Irrigazione", "Irrigation"), `${righe ? `<div class="stack">${righe}</div>` : `<button class="ir1h0" data-act="irVai">${t("Nessuna zona in irrigazione", "No zone watering")}</button>`}
     ${sotto.length ? `<button class="ir1hs" data-act="irVai">${sotto.map(s => `<span>${esc(s)}</span>`).join("")}</button>` : ""}`, { link: [t("Zone", "Zones"), "irrigazione"] });
