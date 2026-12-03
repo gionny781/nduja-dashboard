@@ -71,7 +71,10 @@ class NdujaApriView(HomeAssistantView):
         self._build = build
 
     async def get(self, request):
-        raise web.HTTPFound(f"{STATIC_URL}/{self._build}/index.html")
+        # mai in cache: dopo un aggiornamento la plancia sta in un percorso nuovo, e un tablet (Fully Kiosk) che si
+        # ricordasse il vecchio rinvio resterebbe su una pagina che non esiste più (0.8.8.3)
+        raise web.HTTPFound(f"{STATIC_URL}/{self._build}/index.html",
+                            headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"})
 
 
 STORE_VERSION = 1

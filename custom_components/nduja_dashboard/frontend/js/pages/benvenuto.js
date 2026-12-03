@@ -67,4 +67,6 @@ Object.assign(ACT, {
   wRiprendi: () => riprendi(),
   wScarta: () => { cancellaBozza(); render(true); },
 });
-page("benvenuto", { title: "'Nduja", icon: "🌶️", order: -1, hiddenNav: true, admin: true, bare: true, noNav: true, render: () => V.riepilogo ? riepilogo() : scelta() });
+/* solo quando la plancia non è ancora preparata: un dispositivo che si ricorda «benvenuto» come ultima pagina
+   (per esempio un tablet finito qui mentre Home Assistant ripartiva) deve tornare alla Home (0.8.8.3) */
+page("benvenuto", { title: "'Nduja", icon: "🌶️", order: -1, hiddenNav: true, admin: true, bare: true, noNav: true, show: () => !LAYOUT.configured, render: () => V.riepilogo ? riepilogo() : scelta() });
