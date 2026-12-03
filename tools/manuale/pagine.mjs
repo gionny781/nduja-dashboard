@@ -59,7 +59,7 @@ export const PAGINE = [
     it: {
       titolo: "Riassunto della casa",
       sotto: "Poche righe su com'è la casa adesso, scritte dalla tua IA.",
-      serve: "In cima alla **Home** (e, se vuoi, nel **Colpo d'occhio** e nel salvaschermo **«La giornata»**) poche frasi su **meteo** e allerte, **terreno** e irrigazione, **aria** delle stanze fuori posto, **energia** di oggi, **porte e finestre** aperte e **avvisi**: ogni argomento con il suo emoji e un consiglio pratico. Lo scrive l'IA che hai in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), oppure mostra un **testo che hai già**, scritto da una tua automazione.",
+      serve: "In cima alla **Home** (e, se vuoi, nel **Colpo d'occhio** e nel salvaschermo **«La giornata»**) poche frasi su **meteo** di oggi e di domani (minima e massima), **pioggia in arrivo** e allerte, **terreno** e irrigazione, **aria** delle stanze fuori posto, **energia** di oggi, **porte e finestre** aperte e **avvisi**: ogni argomento con il suo emoji e un consiglio pratico. Lo scrive l'IA che hai in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), oppure mostra un **testo che hai già**, scritto da una tua automazione.",
       tocchi: [
         "**↻ Aggiorna**: un riassunto nuovo (poi si aspetta un minuto). **🔊 Leggi**: ad alta voce qui o su un Echo.",
         "**⚙️** (amministratori): da dove arriva il testo, quale IA, tono, lunghezza, argomenti e orari (**ogni mattina** e/o **ogni sera**); **👁️ Vedi cosa mando all'IA** mostra la richiesta esatta.",
@@ -73,7 +73,7 @@ export const PAGINE = [
     en: {
       titolo: "Home summary",
       sotto: "A few lines on how your home is doing, written by your AI.",
-      serve: "At the top of **Home** (and, if you like, in **Glance** and in the **«Your day»** screensaver) a few sentences on **weather** and alerts, **soil** and irrigation, room **air** that's off, today's **energy**, open **doors and windows** and **alerts**: each topic with its emoji and practical advice. It's written by the AI you have in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), or it shows **a text you already have**, written by one of your automations.",
+      serve: "At the top of **Home** (and, if you like, in **Glance** and in the **«Your day»** screensaver) a few sentences on today's and tomorrow's **weather** (low and high), **incoming rain** and alerts, **soil** and irrigation, room **air** that's off, today's **energy**, open **doors and windows** and **alerts**: each topic with its emoji and practical advice. It's written by the AI you have in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), or it shows **a text you already have**, written by one of your automations.",
       tocchi: [
         "**↻ Update**: a new summary (then a one-minute wait). **🔊 Read**: aloud here or on an Echo.",
         "**⚙️** (admins): where the text comes from, which AI, tone, length, topics and times (**every morning** and/or **every evening**); **👁️ See what I send to the AI** shows the exact request.",
@@ -313,7 +313,7 @@ export const PAGINE = [
     it: {
       titolo: "Energia: solo contatore",
       sotto: "Per chi non ha il fotovoltaico: consumi, fasce e bolletta.",
-      serve: "Basta il **contatore di energia** della casa (Shelly EM, lettore ottico, misuratore in quadro), anche senza sensore di potenza: la potenza di adesso si **stima** da quanto cresce. La scena mostra casa, contatore e rete, con una **lancetta** verso la potenza impegnata: arancione dall'80%, rossa oltre il 100% («rischio che salti il contatore»). Sotto: **oggi, ieri, settimana, mese, mese scorso, anno** in kWh ed euro con il confronto con prima, i grafici ora per ora, giorno per giorno e mese per mese, le **fasce F1, F2, F3**, la **stima della bolletta** a fine periodo e il **consumo di base** della notte.",
+      serve: "Basta il **contatore di energia** della casa (Shelly EM, lettore ottico, misuratore in quadro), anche senza sensore di potenza: la potenza di adesso si **stima** da quanto cresce. La scena mostra casa, contatore e rete, con una **lancetta** verso la potenza impegnata: arancione dall'80%, rossa oltre il 100% («rischio che salti il contatore»), percentuali che puoi cambiare. Sotto: **oggi, ieri, settimana, mese, mese scorso, anno** in kWh ed euro con il confronto con prima, i grafici ora per ora, giorno per giorno e mese per mese, le **fasce F1, F2, F3**, la **stima della bolletta** a fine periodo e il **consumo di base** della notte.",
       tocchi: [
         "**Misuratori «di oggi» e «del mese»** (Shelly Pro…): usati così come sono; la scheda **🧺 Elettrodomestici** mostra kWh e quota di ogni presa. Scelta a mano in **🔌 Sensori**.",
         "**Tocco su una barra** dei grafici: il suo valore.",
@@ -329,7 +329,7 @@ export const PAGINE = [
     en: {
       titolo: "Energy: meter only",
       sotto: "For homes without solar: usage, time bands and the bill.",
-      serve: "All it needs is the home's **energy meter** (Shelly EM, optical reader, panel meter), even without a power sensor: the current power is **estimated** from how fast it grows. The scene shows the house, meter and grid, with a **needle** towards your contracted power: orange from 80%, red above 100% («the meter may trip»). Below: **today, yesterday, week, month, last month, year** in kWh and money compared with before, hour-by-hour, day-by-day and month-by-month charts, the **F1, F2, F3 bands**, the **bill estimate** for the period and the night **base load**.",
+      serve: "All it needs is the home's **energy meter** (Shelly EM, optical reader, panel meter), even without a power sensor: the current power is **estimated** from how fast it grows. The scene shows the house, meter and grid, with a **needle** towards your contracted power: orange from 80%, red above 100% («the meter may trip»), percentages you can change. Below: **today, yesterday, week, month, last month, year** in kWh and money compared with before, hour-by-hour, day-by-day and month-by-month charts, the **F1, F2, F3 bands**, the **bill estimate** for the period and the night **base load**.",
       tocchi: [
         "**«Today» and «this month» meters** (Shelly Pro…): used as they are; the **🧺 Appliances** card shows each plug's kWh and share. Manual pick in **🔌 Sensors**.",
         "**Tap a bar** in the charts: its value.",
@@ -361,6 +361,7 @@ export const PAGINE = [
       sola: "Senza una soglia usa il 110% della potenza impegnata (3 kW → 3,3 kW). Il consumo di una presa senza misuratore lo misura da quanto scende la casa.",
       consigli: [
         "Frigo, congelatore e caldaia vanno tra i «mai da staccare». Dopo l'aggiornamento riavvia Home Assistant.",
+        "La pillola ⚡ in alto diventa arancione, poi rossa con ⚠️ prima che stacchi; «⚡ 2 staccate» porta qui.",
       ],
     },
     en: {
@@ -375,6 +376,7 @@ export const PAGINE = [
       sola: "Without a threshold it uses 110% of your contracted power (3 kW → 3.3 kW). A plug without a meter is measured by how much the house drops.",
       consigli: [
         "Fridge, freezer and boiler go in «never switch off». After the update, restart Home Assistant.",
+        "The ⚡ pill at the top turns orange, then red with ⚠️ before it switches anything off; «⚡ 2 off» brings you here.",
       ],
     },
   },

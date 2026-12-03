@@ -32,6 +32,23 @@ const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const PR = [20, 30, 40, 50, 60, 70, 80];
 const soglPioggia = () => { const v = +C().pioggiaPr; return PR.includes(v) ? v : 50; };
 
+export const sogliaPioggia = () => soglPioggia();
+/** il meteo dà le previsioni ora per ora? */
+export const haOrarie = w => !!w && puo(w, F_ORA);
+/** pioggia nelle prossime 24 ore dalle previsioni orarie H (da adesso), uguale per la pagina e per il riassunto (0.8.8, #9).
+    statoAdesso: lo stato del meteo. null = niente previsioni; { k: "no" } = niente pioggia; { k: "ora", fine: ms | null } = piove adesso
+    (fine: quando dovrebbe smettere); { k: "arriva", ms, p, neve } = la prima ora con la probabilità oltre la soglia (o con pioggia o neve) */
+export function pioggiaInArrivo(statoAdesso, H, sp = soglPioggia()) {
+  const L = (H || []).slice(0, 24); if (!L.length) return null;
+  const i = L.findIndex(f => (num(f.precipitation_probability) || 0) >= sp || /rain|pour|lightning-rainy|snow|hail/.test(f.condition || ""));
+  if (i < 0) return { k: "no" };
+  if (i === 0 && /rain|pour|snow|hail|lightning/.test(statoAdesso || "")) {
+    const j = L.findIndex(f => (num(f.precipitation_probability) || 0) < sp - 10 && !/rain|pour|snow|hail|lightning/.test(f.condition || ""));
+    return { k: "ora", fine: j > 0 ? Date.parse(L[j].datetime) : null };
+  }
+  return { k: "arriva", ms: Date.parse(L[i].datetime), p: num(L[i].precipitation_probability), neve: /snow/.test(L[i].condition || "") };
+}
+
 /* ---------- quale meteo ---------- */
 /** il meteo di questa pagina: quello scelto su questo dispositivo, altrimenti quello di casa */
 export const meteoPagina = () => { const s = sGet("meteoEnt"); return s && S[s] ? s : weatherEnt(); };
@@ -199,7 +216,8 @@ function fontiTrovate() {
   return Object.keys(S).filter(id => /^(sensor|binary_sensor)\./.test(id) && (PIATT_ALL.test(REG[id]?.platform || "")
     || (!REG[id]?.hidden && REG[id]?.cat == null && NOME_ALL.test(id + " " + nmHA(id)) && !NON_ALL.test(id + " " + nmHA(id)) && !(id.startsWith("binary_sensor.") && deviceClass(id)))));
 }
-const fonti = () => { const al = C().allerte || {}, meno = al.meno || []; return [...new Set([...fontiAuto(), ...(al.piu || [])])].filter(id => S[id] && !meno.includes(id)); };
+/** le fonti delle allerte usate dalla pagina: quelle trovate da sole più quelle aggiunte in ⚙️, meno quelle tolte (le usa anche il riassunto, 0.8.8) */
+export const fonti = () => { const al = C().allerte || {}, meno = al.meno || []; return [...new Set([...fontiAuto(), ...(al.piu || [])])].filter(id => S[id] && !meno.includes(id)); };
 /** allerte attive (gialle, arancioni, rosse) dalle fonti e dal meteo, la più grave prima */
 export function allerte(w = weatherEnt()) {
   const L = [...fonti(), ...(w ? [w] : [])].flatMap(id => { try { return allerteDi(id); } catch { return []; } });
@@ -671,11 +689,10 @@ function adesso(w, D, H, X) {
   const conSt = !!X && X.T != null, P = conSt && X.P?.v != null ? X.P : percepita(w);
   const fuori = !X && w === weatherEnt() ? sensore("temp") : null, tf = fuori ? num(S[fuori].state) : null;
   const hiLo = oggi && (oggi.temperature != null || oggi.templow != null) ? `${oggi.temperature != null ? "↑ " + gr(num(oggi.temperature)) : ""}${oggi.templow != null ? "  ↓ " + gr(num(oggi.templow)) : ""}` : "";
-  const sp = soglPioggia(), pioggia = (() => { const L = H.slice(0, 24); const i = L.findIndex(f => (num(f.precipitation_probability) || 0) >= sp || /rain|pour|lightning-rainy|snow|hail/.test(f.condition || ""));
-    if (!L.length) return ""; if (i < 0) return "☀️ " + t("niente pioggia nelle prossime 24 ore", "no rain in the next 24 hours");
-    if (i === 0 && /rain|pour|snow|hail|lightning/.test(S[w].state)) { const j = L.findIndex(f => (num(f.precipitation_probability) || 0) < sp - 10 && !/rain|pour|snow|hail|lightning/.test(f.condition || ""));
-      return "☂️ " + (j > 0 ? t("dovrebbe smettere verso le ", "should stop around ") + hhmm(Date.parse(L[j].datetime)) : t("continua per tutto il giorno", "keeps going all day")); }
-    const p = num(L[i].precipitation_probability); return "🌂 " + (/snow/.test(L[i].condition || "") ? t("neve", "snow") : t("pioggia", "rain")) + t(" probabile verso le ", " likely around ") + hhmm(Date.parse(L[i].datetime)) + (p != null ? ` (${Math.round(p)}%)` : ""); })();
+  const pioggia = (() => { const r = pioggiaInArrivo(S[w].state, H); if (!r) return "";
+    if (r.k === "no") return "☀️ " + t("niente pioggia nelle prossime 24 ore", "no rain in the next 24 hours");
+    if (r.k === "ora") return "☂️ " + (r.fine ? t("dovrebbe smettere verso le ", "should stop around ") + hhmm(r.fine) : t("continua per tutto il giorno", "keeps going all day"));
+    return "🌂 " + (r.neve ? t("neve", "snow") : t("pioggia", "rain")) + t(" probabile verso le ", " likely around ") + hhmm(r.ms) + (r.p != null ? ` (${Math.round(r.p)}%)` : ""); })();
   const chi = meteiTutti().length > 1 || sGet("meteoEnt");
   const grande = conSt ? `<div class="mt1t">${fnum(X.T, 1)}<sup>°</sup></div>` : `<div class="mt1t">${a.temperature != null ? fnum(a.temperature, 0) : "—"}<sup>°</sup></div>`;
   const riep = X && (X.riep || X.conf) ? `<div class="mt2rs ${riepSopra() ? "su" : ""}">${X.riep}${X.conf}</div>` : "";
@@ -853,7 +870,7 @@ function impostazioni() {
       <div class="seg">${[[2, "🟡 " + t("Gialla", "Yellow")], [3, "🟠 " + t("Arancione", "Orange")], [4, "🔴 " + t("Rossa", "Red")], [0, t("Mai", "Never")]].map(([v, n]) => `<button class="${soglia === v ? "act" : ""}" data-act="mtAlHome" data-v="${v}">${n}</button>`).join("")}</div></div>
     <div class="fl1">🌂 ${t("Previsione della pioggia", "Rain forecast")}</div>
     <label class="fld1"><span>${t("Pioggia «probabile» da (probabilità nelle previsioni ora per ora)", "Rain is «likely» from (chance in the hourly forecast)")}</span><select data-chg="mtPioggiaPr">${PR.map(v => `<option value="${v}" ${soglPioggia() === v ? "selected" : ""}>${v}%</option>`).join("")}</select></label>
-    <p class="small muted" style="margin:6px 2px 0">${t("Decide la riga «pioggia probabile verso le…» sotto la scena e quali giorni hanno la goccia in evidenza. Più basso: ti avviso prima, anche per pioggia incerta. L'avviso delle finestre aperte ha una sua regola, in Home → Avvisi → ⚙️.", "Sets the «rain likely around…» line under the scene and which days get the highlighted drop. Lower: you're warned sooner, even for uncertain rain. The open-windows alert has its own rule, in Home → Alerts → ⚙️.")}${(() => { const w = weatherEnt(), P = w ? orarie(w).slice(0, 24).map(f => num(f.precipitation_probability)).filter(v => v != null) : []; return P.length ? " " + t("Nelle prossime 24 ore: al massimo ", "Next 24 hours: at most ") + Math.round(Math.max(...P)) + "%." : ""; })()}</p>
+    <p class="small muted" style="margin:6px 2px 0">${t("Decide la riga «pioggia probabile verso le…» sotto la scena, la pioggia in arrivo del ✨ riassunto della casa e quali giorni hanno la goccia in evidenza. Più basso: ti avviso prima, anche per pioggia incerta. L'avviso delle finestre aperte ha una sua regola, in Home → Avvisi → ⚙️.", "Sets the «rain likely around…» line under the scene, the incoming rain in the ✨ home summary and which days get the highlighted drop. Lower: you're warned sooner, even for uncertain rain. The open-windows alert has its own rule, in Home → Alerts → ⚙️.")}${(() => { const w = weatherEnt(), P = w ? orarie(w).slice(0, 24).map(f => num(f.precipitation_probability)).filter(v => v != null) : []; return P.length ? " " + t("Nelle prossime 24 ore: al massimo ", "Next 24 hours: at most ") + Math.round(Math.max(...P)) + "%." : ""; })()}</p>
     <div class="fl1">🛰️ ${t("Radar pioggia", "Rain radar")}</div>
     <p class="small muted" style="margin:0 2px 8px">${t("Compare solo se c'è una telecamera radar in Home Assistant (per esempio RainViewer) o se scrivi qui l'indirizzo di un'immagine. Non carico nient'altro.", "Shown only if there's a radar camera in Home Assistant (for example RainViewer) or if you enter an image address here. I don't load anything else.")}</p>
     <div class="stack"><button class="li" data-act="mtRadCam"><span class="ic">📷</span><div class="tx"><b>${t("Telecamera radar", "Radar camera")}</b><span>${r.cam === "none" ? "🚫 " + t("nessuna", "none") : r.cam && S[r.cam] ? esc(nm(r.cam)) : cam ? "✨ " + esc(nm(cam)) : "✨ " + t("automatica: non trovata", "automatic: not found")}</span></div><span class="st">›</span></button></div>

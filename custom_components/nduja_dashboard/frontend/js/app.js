@@ -13,6 +13,7 @@ import "./sfondi.js";
 import "./fluido.js";
 import "./assistente.js";
 import "./codice.js";
+import "./badge.js";
 import "./raccoltacrea.js";
 import "./grafici.js";
 import "./pages/benvenuto.js";

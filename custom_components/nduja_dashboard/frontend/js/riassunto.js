@@ -141,7 +141,10 @@ const nomeJS = s => testoJS(s).slice(0, 60);
 /** cosa c'è in casa per ogni argomento (uguale per la plancia e per l'automazione) */
 function piano() {
   const P = {}, w = weatherEnt(), Me = modulo("meteo"), Pi = modulo("piante"), Ir = modulo("irrigazione"), Ar = modulo("aria"), En = modulo("energia");
-  if (argOn("meteo") && w) P.meteo = { w, allerte: prova(() => Me.fontiAuto().filter(id => id.startsWith("binary_sensor.") && S[id]).slice(0, 6), []) };
+  /* allerte: le stesse fonti della pagina Meteo (trovate da sole, più quelle aggiunte in ⚙️, meno quelle tolte), sì/no e sensori (0.8.8, #9);
+     orarie: il meteo dà le previsioni ora per ora (per la pioggia in arrivo, con la soglia della pagina Meteo) */
+  if (argOn("meteo") && w) P.meteo = { w, allerte: prova(() => Me.fonti().filter(id => /^(binary_sensor|sensor)\./.test(id) && S[id]).slice(0, 16), []),
+    orarie: prova(() => Me.haOrarie(w), false), sp: prova(() => Me.sogliaPioggia(), 50) };
   if (argOn("giardino")) {
     /* le piante con il sensore del terreno, poi i sensori del terreno dell'irrigazione (senza doppioni) */
     const T0 = [...prova(() => Pi.terreni(), []), ...prova(() => Ir.terreniIrr(), [])], visti = new Set(), T = T0.filter(x => !visti.has(x.id) && visti.add(x.id)).slice(0, 8);
@@ -182,6 +185,13 @@ const strip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&
 const giornoDi = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const etichettaGiorno = ms => { const g = giornoDi(ms), o = giornoDi(Date.now()); return g === o ? t("Oggi", "Today") : g === o + 864e5 ? t("Domani", "Tomorrow") : new Date(ms).toLocaleDateString(LOC, { weekday: "long" }); };
 
+/** la riga della pioggia in arrivo per l'IA: «Pioggia in arrivo: probabile verso le 15:00 (70%)» */
+function pioggiaTx(r) {
+  if (r.k === "no") return t("Pioggia nelle prossime 24 ore: nessuna", "Rain in the next 24 hours: none");
+  if (r.k === "ora") return t("Pioggia: sta piovendo adesso, ", "Rain: it's raining now, ") + (r.fine ? (giornoDi(r.fine) !== giornoDi(Date.now()) ? t("domani ", "tomorrow ") : "") + t("dovrebbe smettere verso le ", "it should stop around ") + hhmm(r.fine) : t("continua per tutto il giorno", "it keeps going all day"));
+  return (r.neve ? t("Neve in arrivo: probabile ", "Snow on the way: likely ") : t("Pioggia in arrivo: probabile ", "Rain on the way: likely ")) + (giornoDi(r.ms) !== giornoDi(Date.now()) ? t("domani ", "tomorrow ") : "")
+    + t("verso le ", "around ") + hhmm(r.ms) + (r.p != null ? ` (${Math.round(r.p)}%)` : "");
+}
 /** aspetto un valore che la plancia carica da sola (cached): fino a ~2,5 s */
 async function aspetta(f) { for (let i = 0; i < 9; i++) { const v = prova(f, undefined); if (v !== undefined && v !== null) return v; await new Promise(r => setTimeout(r, 300)); } return prova(f, null); }
 
@@ -200,6 +210,12 @@ export async function datiPlancia() {
       if (f.temperature != null) p.push(t("massima ", "high ") + num(f.temperature, 0) + " " + u);
       if (f.precipitation_probability != null) p.push(t("pioggia ", "rain ") + Math.round(f.precipitation_probability) + "%");
       R.push(etichettaGiorno(Date.parse(f.datetime)) + ": " + p.join(", "));
+    }
+    /* pioggia in arrivo nelle prossime ore (0.8.8, #9): come la riga sotto la scena della pagina Meteo */
+    if (P.meteo.orarie) {
+      let H = []; try { H = (await svcResp("weather", "get_forecasts", { type: "hourly" }, w))?.[w]?.forecast || []; } catch { H = forecast(w, "hourly") || []; }
+      const r = prova(() => modulo("meteo").pioggiaInArrivo(S[w].state, H.filter(f => Date.parse(f.datetime) > Date.now() - 3600e3), P.meteo.sp), null);
+      if (r) R.push(pioggiaTx(r));
     }
     const st = prova(() => modulo("meteo").datiStazione(), null);
     if (st && st.t != null) R.push(t("Stazione meteo di casa: ", "Home weather station: ") + num(st.t) + " " + u + (st.min != null ? t(", minima di oggi ", ", today's low ") + num(st.min) + "°" : "") + (st.max != null ? t(", massima ", ", high ") + num(st.max) + "°" : "") + (st.piove ? t(", sta piovendo", ", it's raining") : ""));
@@ -279,9 +295,32 @@ function datiModello() {
       + `{% for d in f[:2] %}{% set g = as_timestamp(d.datetime, 0) | timestamp_custom('%Y-%m-%d') %}- {{ ${J(t("Oggi", "Today"))} if g == now().strftime('%Y-%m-%d') else ${J(t("Domani", "Tomorrow"))} if g == (now() + timedelta(days=1)).strftime('%Y-%m-%d') else g }}: {{ wx.get(d.condition, d.condition) }}`
       + `{% if d.templow is defined and d.templow is not none %}, ${t("minima", "low")} {{ d.templow | round(0) | int }} {{ u }}{% endif %}{% if d.temperature is defined and d.temperature is not none %}, ${t("massima", "high")} {{ d.temperature | round(0) | int }} {{ u }}{% endif %}`
       + `{% if d.precipitation_probability is defined and d.precipitation_probability is not none %}, ${t("pioggia", "rain")} {{ d.precipitation_probability | round(0) | int }}%{% endif %}\n{% endfor %}`);
+    if (P.meteo.orarie) {
+      /* pioggia in arrivo (0.8.8, #9): la stessa regola della pagina Meteo (pioggiaInArrivo), con la sua soglia */
+      pre.push({ action: "weather.get_forecasts", target: { entity_id: w }, data: { type: "hourly" }, response_variable: "previsioni_ora", continue_on_error: true });
+      const sp = +P.meteo.sp || 50, RE = "rain|pour|lightning-rainy|snow|hail", ORA = "rain|pour|snow|hail|lightning";
+      const quando = x => `{{ ${J(t("domani ", "tomorrow "))} if (as_timestamp(${x}, 0) | timestamp_custom('%Y-%m-%d')) != now().strftime('%Y-%m-%d') else '' }}${t("verso le ", "around ")}{{ as_timestamp(${x}, 0) | timestamp_custom('%H:%M') }}`;
+      R.push(`{% set fo = namespace(l=[], i=-1, j=-1) %}{% for f in (previsioni_ora[${ws_}].forecast if previsioni_ora is defined and previsioni_ora[${ws_}] is defined else []) %}`
+        + `{% if f.datetime is defined and as_timestamp(f.datetime, 0) > as_timestamp(now()) - 3600 and fo.l | count < 24 %}{% set fo.l = fo.l + [f] %}{% endif %}{% endfor %}`
+        + `{% for f in fo.l %}{% if fo.i < 0 and ((f.precipitation_probability | float(0)) >= ${sp} or (f.condition or '') is search('${RE}')) %}{% set fo.i = loop.index0 %}{% endif %}`
+        + `{% if fo.j < 0 and (f.precipitation_probability | float(0)) < ${sp - 10} and not ((f.condition or '') is search('${ORA}')) %}{% set fo.j = loop.index0 %}{% endif %}{% endfor %}`
+        + `{% if fo.l %}- {% if fo.i < 0 %}${t("Pioggia nelle prossime 24 ore: nessuna", "Rain in the next 24 hours: none")}`
+        + `{% elif fo.i == 0 and states(${ws_}) is search('${ORA}') %}${t("Pioggia: sta piovendo adesso, ", "Rain: it's raining now, ")}{% if fo.j > 0 %}${t("dovrebbe smettere ", "it should stop ")}${quando("fo.l[fo.j].datetime")}{% else %}${t("continua per tutto il giorno", "it keeps going all day")}{% endif %}`
+        + `{% else %}{% set f = fo.l[fo.i] %}{{ ${J(t("Neve in arrivo: probabile ", "Snow on the way: likely "))} if (f.condition or '') is search('snow') else ${J(t("Pioggia in arrivo: probabile ", "Rain on the way: likely "))} }}${quando("f.datetime")}`
+        + `{% if f.precipitation_probability is defined and f.precipitation_probability is not none %} ({{ f.precipitation_probability | float(0) | round(0) | int }}%){% endif %}{% endif %}\n{% endif %}`);
+    }
     if (P.meteo.allerte.length) {
-      R.push(`{% set al0 = expand(${JSON.stringify(P.meteo.allerte)}) | selectattr('state', 'in', ['on', 'off']) | list %}{% set al = al0 | selectattr('state', 'eq', 'on') | list %}`);
-      riga("al0", t("Allerte meteo: ", "Weather alerts: ") + `{% if al %}{{ al | map(attribute='attributes') | map(attribute='headline', default='') | reject('eq', '') | list | join('; ') or (al | map(attribute='name') | join('; ')) }}{% else %}${t("nessuna", "none")}{% endif %}`);
+      /* allerte (0.8.8, #9): le stesse fonti della pagina Meteo. Sì/no acceso = allerta (gialla se non dice il livello); sensore = livello
+         dallo stato (numero 2-4 o colore: giallo, arancione, rosso). Finite (scadenza passata): via. Livello anche dagli attributi. */
+      const LV = x => `(([${x} | int(0), 4] | min) if ${x} is match('^ *[0-9]+ *$') else 4 if ${x} is search('(^|[^a-z])(red|rot)([^a-z]|$)|ross|rouge|extrem|estrem|viola|purple') else 3 if ${x} is search('arancio|orange|severe|markant') else 2 if ${x} is search('giall|yellow|jaune|gelb|moderat') else 0)`;
+      R.push(`{% set al = namespace(l=[], n=0) %}{% for s in expand(${JSON.stringify(P.meteo.allerte)}) %}{% if s.state not in ['unavailable', 'unknown', ''] %}{% set al.n = al.n + 1 %}`
+        + `{% set a = s.attributes %}{% set tx = ((a.awareness_level or a.level or a.livello or a.alert_level or a.color or a.colore or a.severity or '') | string | lower) %}{% set st = s.state | string | lower %}`
+        + `{% set fine = a.expires or a.ends or a.end or a.fine or a.until or a.valid_to %}`
+        + `{% if s.domain == 'binary_sensor' %}{% set lv = ([${LV("tx")}, 2] | max) if st == 'on' else 0 %}{% else %}{% set lv = ${LV("tx")} or ${LV("st")} %}{% endif %}`
+        + `{% if lv >= 2 and not (fine and as_timestamp(fine, 0) > 0 and as_timestamp(fine, 0) < as_timestamp(now())) %}`
+        + `{% set al.l = al.l + [((a.headline or a.event or a.title or a.titolo or s.name) | string) ~ ${J(t(" (livello ", " (level "))} ~ lv ~ ')'] %}{% endif %}{% endif %}{% endfor %}`
+        + `{% if is_state(${ws_}, 'exceptional') %}{% set al.l = al.l + [${J(t("Condizioni eccezionali (livello 3)", "Exceptional conditions (level 3)"))}] %}{% endif %}`);
+      riga("al.n > 0", t("Allerte meteo: ", "Weather alerts: ") + `{{ (al.l | unique | list)[:3] | join('; ') if al.l else ${J(t("nessuna", "none"))} }}`);
     }
   }
   if (P.giardino) {
@@ -363,9 +402,9 @@ function istruzioni() {
     simpatico: t("simpatico e caldo, con un pizzico di ironia ma senza esagerare", "friendly and warm, with a touch of humour but not too much"),
     essenziale: t("essenziale: solo i fatti e i consigli, frasi corte", "essential: just facts and advice, short sentences") }[tono()];
   return t(`Sei l'assistente di una casa. Scrivi in italiano un riassunto per chi ci vive, usando solo i dati qui sotto.
-Regole: al massimo ${n} frasi${n === 3 ? " brevi" : ""}; un argomento per frase, che comincia con il suo emoji (☀️ meteo, 💧 terreno e irrigazione, 🏠 aria e casa, ⚡ energia, 🔔 avvisi, 📅 impegni, 👥 persone); consigli pratici (per esempio arieggiare, chiudere una finestra, rimandare l'irrigazione); niente dati inventati: se un dato manca non parlarne; niente saluti, titoli, elenchi o markdown. Tono ${T}.
+Regole: al massimo ${n} frasi${n === 3 ? " brevi" : ""}; un argomento per frase, che comincia con il suo emoji (☀️ meteo, 💧 terreno e irrigazione, 🏠 aria e casa, ⚡ energia, 🔔 avvisi, 📅 impegni, 👥 persone); nella frase del meteo di' sempre com'è domani con la minima e la massima, se sono nei dati, e la pioggia in arrivo con l'orario, se c'è; consigli pratici (per esempio arieggiare, chiudere una finestra, rimandare l'irrigazione); niente dati inventati: se un dato manca non parlarne; niente saluti, titoli, elenchi o markdown. Tono ${T}.
 Dati della casa:`, `You are a home's assistant. Write in English a summary for the people who live there, using only the data below.
-Rules: at most ${n}${n === 3 ? " short" : ""} sentences; one topic per sentence, starting with its emoji (☀️ weather, 💧 soil and irrigation, 🏠 air and home, ⚡ energy, 🔔 alerts, 📅 events, 👥 people); practical advice (e.g. air a room, close a window, postpone watering); no made-up data: if something is missing don't mention it; no greetings, titles, lists or markdown. Tone: ${T}.
+Rules: at most ${n}${n === 3 ? " short" : ""} sentences; one topic per sentence, starting with its emoji (☀️ weather, 💧 soil and irrigation, 🏠 air and home, ⚡ energy, 🔔 alerts, 📅 events, 👥 people); in the weather sentence always say what tomorrow looks like with the low and the high, if they are in the data, and the incoming rain with its time, if there is any; practical advice (e.g. air a room, close a window, postpone watering); no made-up data: if something is missing don't mention it; no greetings, titles, lists or markdown. Tone: ${T}.
 Home data:`);
 }
 /** il messaggio completo per l'IA (anteprima in ⚙️ e Aggiorna) */

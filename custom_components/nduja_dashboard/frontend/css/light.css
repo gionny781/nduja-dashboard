@@ -487,6 +487,9 @@ body.light .cd1gen{background:rgba(0,0,0,0.025)!important}
 body.light .cd1qt{background:rgba(0,0,0,0.035)!important}
 body.light .cd1per>div{background:rgba(0,0,0,0.025)!important}
 body.light .nvh1{border:1px solid rgba(0,0,0,0.126)!important}
+body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#1c1c1e!important}
+body.light .bd1n,body.light .bd1x{background:rgba(0,0,0,0.070)!important}
+body.light .pillv.bd1.ko .bd1n{background:rgba(0,0,0,0.120)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -724,6 +727,10 @@ body.light .nvh1{border:1px solid rgba(0,0,0,0.126)!important}
 :where(body.light) .cd1k.hp b{color:#006b97}
 body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .nav.nvx1 .nvs1{color:#0063c7}
+:where(body.light) .pillv.bd1.on{color:#006b93}
+:where(body.light) .pillv.bd1.at,:where(body.light) .pillv.pw1.at{color:#925800}
+:where(body.light) .pillv.pw1ds{color:#cc1000}
+:where(body.light) .pillv.bd1cfg{color:#8f5700}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -1044,4 +1051,11 @@ body.light .ip1g button.on{color:#fff}
 body.light .vb2s button.ko{background:rgba(255,69,58,.10)!important;border-color:rgba(255,59,48,.55)!important}
 body.light .rm1 .ri i.pr1{background:rgba(175,82,222,.16)!important;color:#7a2fa8}
 body.light .rc1f{background:linear-gradient(180deg,transparent,rgba(255,255,255,.94) 35%)!important}
+/* badge in alto (0.8.8): allarme, telecamere, potenza con le soglie */
+body.light .pillv.bd1.on{color:#00639e!important;background:rgba(100,210,255,.2)!important;border-color:rgba(0,120,190,.3)!important}
+body.light .pillv.bd1.at,body.light .pillv.pw1.at{color:#a35400!important;background:rgba(255,159,10,.2)!important;border-color:rgba(200,110,0,.45)!important}
+body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#fff!important;background:linear-gradient(160deg,#ff453a,#d70015)!important;border-color:transparent!important}
+body.light .pillv.pw1ds{color:#c4001a!important;background:rgba(255,69,58,.14)!important;border-color:rgba(215,0,21,.4)!important}
+body.light .bd1n,body.light .bd1x{background:rgba(0,0,0,.08)}body.light .pillv.bd1.ko .bd1n{background:rgba(255,255,255,.3)!important}
+body.light .pillv.bd1cfg{color:#a35400}
 

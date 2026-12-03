@@ -112,7 +112,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.5.3 ✅ | mer 2 dic | Correttiva: Musica, i brani di Jellyfin partono su questo dispositivo; «Suona su» vale anche per «Sfoglia» |
 | 0.8.6 ✅ | mer 2 dic | Meteo senza doppioni, badge delle stanze, pagine da togliere dal menu, codice per aprire gli accessi, niente entità di browser_mod (#10, #13, #14) |
 | 0.8.7 ✅ | mer 2 dic | ♻️ Imposta la raccolta differenziata dalla plancia: giorni della settimana, ogni 2 settimane, calendario creato da sola |
-| 0.8.8 | sab 5 dic | Badge in alto: allarme, telecamere e potenza con le soglie; meteo di domani e pioggia in arrivo nel riassunto (#1, #9) |
+| 0.8.8 ✅ | gio 3 dic | Badge in alto: allarme, telecamere e potenza con le soglie; meteo di domani e pioggia in arrivo nel riassunto (#1, #9) |
 | 0.8.9 | dom 6 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie (#15) |
 | 0.8.10 | lun 7 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
 | 0.8.11 | mar 8 dic | 🔌 Wallbox, foto nuova per «Cosa vede?», ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |

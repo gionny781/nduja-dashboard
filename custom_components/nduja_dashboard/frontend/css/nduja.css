@@ -4278,3 +4278,19 @@ body.lite .cd1s.hp .ari path{opacity:.5}
 .nav.nvx1{opacity:.55;border:1px dashed var(--line2)}.nav.nvx1:hover{opacity:.9}
 .nav.nvx1 .nvs1{font-size:9.5px;font-weight:700;color:var(--blue);margin-top:1px}
 .more .nvx0{grid-column:1/-1}
+/* ===== badge in alto: allarme, telecamere e potenza con le soglie (0.8.8, #1) ===== */
+.pillv.bd1{cursor:pointer;color:var(--tx);gap:5px}
+.pillv.bd1.on{color:#7fdcff;border-color:rgba(100,210,255,.4);background:linear-gradient(180deg,rgba(100,210,255,.16),rgba(100,210,255,.06))}
+.pillv.bd1.off{color:var(--tx2)}.pillv.bd1.na{opacity:.6}
+.pillv.bd1.at,.pillv.pw1.at{color:#ffb340;border-color:rgba(255,159,10,.55);background:linear-gradient(180deg,rgba(255,159,10,.2),rgba(255,159,10,.08))}
+.pillv.bd1.ko,.pillv.pw1.ko{color:#fff;border-color:transparent;background:linear-gradient(160deg,#ff453a,#d70015);box-shadow:0 0 0 3px rgba(255,69,58,.25)}
+.pillv.pw1ds{cursor:pointer;color:#ff8a80;border-color:rgba(255,69,58,.5);background:linear-gradient(180deg,rgba(255,69,58,.2),rgba(255,69,58,.08))}
+.bd1n,.bd1x{display:inline-flex;align-items:center;gap:3px;margin-left:2px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;line-height:1.5;background:rgba(255,255,255,.14)}
+.pillv.bd1.ko .bd1n{background:rgba(255,255,255,.28)}
+.bd1i{margin-right:1px}
+.pw1w{display:inline-block}
+.pillv.bd1cfg{cursor:pointer;color:var(--orange);border-style:dashed;border-color:rgba(255,159,10,.55)}
+.bd1l{margin-top:6px}
+@keyframes bd1Pulse{0%,100%{box-shadow:0 0 0 3px rgba(255,69,58,.25)}50%{box-shadow:0 0 0 7px rgba(255,69,58,0)}}
+@media (prefers-reduced-motion:no-preference){body:not(.rm):not(.lite) .pillv.bd1.ko,body:not(.rm):not(.lite) .pillv.pw1.ko{animation:bd1Pulse 1.6s ease-in-out infinite}}
+@media (max-width:860px){.strip .pillv.pr1{display:inline-flex!important}}

@@ -276,6 +276,11 @@ export function casaFinta(O = {}) {
     "button.arlo_cancello_riavvia": st("unknown", { friendly_name: "Arlo Cancello Riavvia" }),
     "sensor.arlo_cancello_battery": st("78", { friendly_name: "Arlo Cancello Batteria", device_class: "battery", unit_of_measurement: "%" }),
     "alarm_control_panel.alarmo": st("disarmed", { friendly_name: "Alarmo", supported_features: 11, code_format: "number", code_arm_required: true }),
+    /* modalità delle telecamere Arlo (0.8.8, #1): come la dà twrecked/hass-aarlo, un alarm_control_panel della base (armed_home = in casa,
+       armed_away = fuori casa, disarmed = disattivate; una modalità personalizzata resta col suo nome) */
+    "alarm_control_panel.aarlo_base_arlo": st("armed_away", { friendly_name: "Base Arlo", supported_features: 3, code_arm_required: false, attribution: "Dati inventati", device_brand: "Arlo", on_schedule: false, siren: true }),
+    /* LS mockAllarme2: una seconda centrale (garage) per la pillola con più centrali */
+    ...(localStorage.getItem("mockAllarme2") ? { "alarm_control_panel.allarme_garage": st(localStorage.getItem("mockAllarme2") === "1" ? "armed_away" : localStorage.getItem("mockAllarme2"), { friendly_name: "Allarme garage", supported_features: 3, code_arm_required: false }) } : {}),
     "lock.porta_ingresso": st("locked", { friendly_name: "Serratura ingresso", supported_features: 1 }),
     "cover.cancello": st("closed", { friendly_name: "Cancello", device_class: "gate", supported_features: 11 }, 2*H),
     "cover.garage": st("open", { friendly_name: "Porta garage", device_class: "garage", supported_features: 11 }, 420),
@@ -934,6 +939,13 @@ export function casaFinta(O = {}) {
   });
   /* LS mockVia = espressione regolare: toglie tutte le entità finte il cui id le somiglia (es. "^sensor\\.f1_|rain_bird"), per provare «Cosa puoi aggiungere» (0.7.49) */
   { const v = localStorage.getItem("mockVia"); if (v) { const re = new RegExp(v); for (const id of Object.keys(ENT)) if (re.test(id)) delete ENT[id]; } }
+  if (localStorage.getItem("mockPioggiaOre") != null && ENT["weather.forecast_casa"]) ENT["weather.forecast_casa"].s = "partlycloudy";   // sereno adesso: la pioggia arriva (0.8.8)
+  /* LS mockDPC (0.8.8, #9): allerte della Protezione Civile come le dà l'integrazione DPC (sì/no senza attributi, livelli come colore) */
+  if (localStorage.getItem("mockDPC")) Object.assign(ENT, {
+    "binary_sensor.dpc_savigno_today_thunderstorm_risk": st("off", { friendly_name: "Savigno · Oggi Rischio temporali" }),
+    "binary_sensor.dpc_savigno_tomorrow_thunderstorm_risk": st("on", { friendly_name: "Savigno · Domani Rischio temporali" }),
+    "binary_sensor.dpc_savigno_tomorrow_hydraulic_risk": st("off", { friendly_name: "Savigno · Domani Rischio idraulico" }),
+    "sensor.dpc_savigno_tomorrow_hydraulic_risk_level": st("orange", { friendly_name: "Savigno · Domani Livello rischio idraulico", device_class: "enum", options: ["green", "yellow", "orange", "red"] }) });
   /* LS mockEnt = { entity_id: [stato, {attributi}] | null (la toglie) } cambia gli stati finti; "@+5h" / "@-30m" negli attributi = adesso + 5 ore / − 30 minuti */
   for (const [id, v] of Object.entries(JSON.parse(localStorage.getItem("mockEnt") || "{}"))) {
     if (!v) { delete ENT[id]; continue; }
@@ -1129,7 +1141,7 @@ export function casaFinta(O = {}) {
     [/^(binary_sensor|sensor|button)\.vm_media_/, "proxmoxve", "dev_vm"], [/^switch\.pc_studio$/, "wake_on_lan", null], [/^sensor\.system_monitor_/, "systemmonitor", "dev_sysmon"],
     [/^sensor\.stampante_ufficio/, "ipp", "dev_prn"], [/^sensor\.ups_studio_/, "nut", "dev_ups"]];
   /* meteo (0.7.41): stazione in Esterno, Meteoalarm, radar RainViewer */
-  for (const e of REG.entities) { if (e.ei.includes("stazione_meteo_")) { e.ai = "esterno"; e.pl = "ecowitt"; e.di = "dev_ecowitt"; } if (e.ei === "binary_sensor.meteoalarm") e.pl = "meteoalarm"; if (e.ei === "camera.radar_pioggia") e.pl = "rainviewer"; }
+  for (const e of REG.entities) { if (e.ei.includes("stazione_meteo_")) { e.ai = "esterno"; e.pl = "ecowitt"; e.di = "dev_ecowitt"; } if (e.ei === "binary_sensor.meteoalarm") e.pl = "meteoalarm"; if (/^(binary_)?sensor\.dpc_/.test(e.ei)) e.pl = "dpc"; if (e.ei === "camera.radar_pioggia") e.pl = "rainviewer"; }
   /* stazioni meteo e contatore (0.7.66): integrazione, dispositivo (Netatmo: un dispositivo per modulo) e stanza solo per i sensori sparsi */
   for (const e of REG.entities) { const z = STAZ_IDS[e.ei]; if (z) { e.pl = SZ[0]; e.di = "dev_staz_" + (z.mod || "1"); e.ai = z.area; } if (e.ei.startsWith("sensor.shelly_em_")) { e.pl = "shelly"; e.di = "dev_shelly_em"; e.ai = null; }
     /* Shelly Pro 3EM e prese con misuratore (0.8.2) */
@@ -1139,6 +1151,7 @@ export function casaFinta(O = {}) {
     if (FU_IDS[e.ei]) { e.pl = FU_IDS[e.ei]; e.di = FU_IDS[e.ei] === "ecowitt" ? "dev_staz_wh57" : null; e.ai = null; } }
   /* telecamera Arlo (0.8.2, #1): dispositivo, integrazione aarlo, in Esterno; rilevamento e riavvio «configurazione» (ec 0), pila «diagnostica» (ec 1) */
   for (const e of REG.entities) if (/^[a-z_]+\.arlo_cancello/.test(e.ei)) { e.di = "dev_arlo"; e.pl = "aarlo"; e.ai = "esterno"; if (/rilevamento|riavvia/.test(e.ei)) e.ec = 0; if (/battery/.test(e.ei)) e.ec = 1; }
+  for (const e of REG.entities) if (e.ei === "alarm_control_panel.aarlo_base_arlo") { e.di = "dev_arlo_base"; e.pl = "aarlo"; }   // base Arlo (0.8.8)
   /* caldaia (0.7.37): integrazione, dispositivo e categoria «diagnostica» (OpenTherm Gateway) come in Home Assistant */
   for (const e of REG.entities) {
     if (/ariston|^climate\.caldaia_/.test(e.ei)) { e.di = "dev_a"; e.pl = "ariston"; if (e.ei === "climate.ariston_zona_1") e.ai = "soggiorno"; }
@@ -1801,7 +1814,7 @@ export function casaFinta(O = {}) {
           return mockCopie(m);
         case "config/entity_registry/list_for_display": return REG;
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -1942,6 +1955,11 @@ export function casaFinta(O = {}) {
           if (m.domain === "weather") { const pd = localStorage.getItem("mockPioggiaDomani");
             /* meteo (0.7.41): 48 ore inventate (pioggia adesso, poi schiarite, rovesci domani pomeriggio) */
             if (m.service_data?.type === "hourly" && /astroweather/.test(m.target.entity_id)) return { response: { [m.target.entity_id]: { forecast: astroPrev() } } };
+            /* LS mockPioggiaOre = N (0.8.8): sereno adesso, pioggia probabile tra N ore (70%) per tre ore */
+            const pOre = localStorage.getItem("mockPioggiaOre");
+            if (m.service_data?.type === "hourly" && pOre != null) { const h0 = new Date(), N = +pOre; h0.setMinutes(0, 0, 0);
+              return { response: { [m.target.entity_id]: { forecast: Array.from({ length: 48 }, (_, i) => { const d = new Date(h0.getTime() + i * 3600e3), h = d.getHours(), piove = i >= N && i < N + 3;
+                return { datetime: d.toISOString(), condition: piove ? "rainy" : h < 7 || h >= 18 ? "clear-night" : "partlycloudy", temperature: 12 + (i % 6), precipitation_probability: piove ? 70 : 10, precipitation: piove ? 1.5 : 0, wind_speed: 8, humidity: 70 }; }) } } }; }
             if (m.service_data?.type === "hourly") { const h0 = new Date(); h0.setMinutes(0, 0, 0);
               return { response: { [m.target.entity_id]: { forecast: Array.from({ length: 48 }, (_, i) => { const d = new Date(h0.getTime() + i * 3600e3), h = d.getHours(), notte = h < 7 || h >= 18;
                 const pr = i < 3 ? 75 - i * 15 : i >= 26 && i <= 30 ? 55 + (i - 26) * 8 : i > 30 && i < 34 ? 30 : i < 6 ? 25 : 5;

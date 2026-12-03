@@ -20,6 +20,7 @@ ADESSO = datetime.now(timezone.utc).astimezone()
 class Stato:
     def __init__(self, eid, state, attrs=None):
         self.entity_id, self.state, self.attributes = eid, state, attrs or {}
+        self.domain = eid.split(".")[0]
         self.name = self.attributes.get("friendly_name", eid.split(".")[1].replace("_", " "))
 
 
@@ -27,6 +28,11 @@ def stato(eid):
     d = eid.split(".")[0]
     if d == "weather":
         return Stato(eid, "rainy", {"temperature": 19, "temperature_unit": "°C"})
+    if d == "binary_sensor" and "dpc" in eid:   # DPC (0.8.8): sì/no senza attributi, acceso = allerta
+        acceso = "tomorrow_thunderstorm" in eid or "temporali_domani" in eid
+        return Stato(eid, "on" if acceso else "off", {"friendly_name": "Savigno · Domani Rischio temporali" if acceso else eid})
+    if d == "sensor" and "dpc" in eid:          # DPC: livello come colore
+        return Stato(eid, "orange" if "idraulico" in eid or "hydraulic" in eid else "green", {"friendly_name": "Savigno · Domani Livello rischio idraulico"})
     if d == "binary_sensor":
         return Stato(eid, "on" if "finestra" in eid or "meteoalarm" in eid else "off",
                      {"headline": "Allerta arancione per vento"} if "meteoalarm" in eid else {})
@@ -77,8 +83,21 @@ def is_number(v):
         return False
 
 
+def cerca(v, re_, ignorecase=False):
+    import re
+    return bool(re.search(re_, str(v), re.I if ignorecase else 0))
+
+
+def combacia(v, re_, ignorecase=False):
+    import re
+    return bool(re.match(re_, str(v), re.I if ignorecase else 0))
+
+
 env = ImmutableSandboxedEnvironment(undefined=Undefined)
-env.globals.update(states=states, state_attr=state_attr, expand=expand, now=lambda: ADESSO, as_timestamp=as_timestamp, timedelta=timedelta)
+env.globals.update(states=states, state_attr=state_attr, expand=expand, now=lambda: ADESSO, as_timestamp=as_timestamp, timedelta=timedelta,
+                   is_state=lambda eid, v: states(eid) == v)
+env.tests["search"] = cerca
+env.tests["match"] = combacia
 env.filters["timestamp_custom"] = lambda ts, fmt: datetime.fromtimestamp(float(ts)).strftime(fmt)
 env.filters["is_number"] = is_number
 env.tests["is_number"] = is_number
@@ -117,7 +136,23 @@ imp = {"calendar.famiglia": {"events": [{"start": (ADESSO + timedelta(hours=3)).
                                          {"start": ADESSO.date().isoformat(), "end": "", "summary": "Compleanno di Anna"}]}}
 ia = next(a for a in cfg["actions"] if a.get("action", "").startswith(("ai_task", "conversation")))
 campo = "instructions" if ia["action"].startswith("ai_task") else "text"
-testo = disegna("dati per l'IA (con le previsioni)", ia["data"][campo], previsioni=prev, impegni=imp)
+h0 = ADESSO.replace(minute=0, second=0, microsecond=0)
+ora = {"weather.forecast_casa": {"forecast": [
+    {"datetime": (h0 + timedelta(hours=i)).isoformat(), "condition": "rainy" if 3 <= i < 6 else "partlycloudy", "temperature": 12, "precipitation_probability": 70 if 3 <= i < 6 else 10}
+    for i in range(48)]}}
+testo = disegna("dati per l'IA (con le previsioni)", ia["data"][campo], previsioni=prev, impegni=imp, previsioni_ora=ora)
+quando = (h0 + timedelta(hours=3)).strftime("%H:%M")
+assert "Domani:" in testo and "minima 12" in testo and "massima 21" in testo, "domani con minima e massima"
+if "previsioni_ora" in ia["data"][campo]:
+    assert f"in arrivo: probabile " in testo and f"verso le {quando} (70%)" in testo, "pioggia in arrivo tra 3 ore"
+    secco = {"weather.forecast_casa": {"forecast": [{"datetime": (h0 + timedelta(hours=i)).isoformat(), "condition": "sunny", "precipitation_probability": 0} for i in range(30)]}}
+    t2 = disegna("dati per l'IA (niente pioggia)", ia["data"][campo], previsioni=prev, impegni=imp, previsioni_ora=secco)
+    assert "24 ore: nessuna" in t2 or "24 hours: none" in t2
+    piove = {"weather.forecast_casa": {"forecast": [{"datetime": (h0 + timedelta(hours=i)).isoformat(), "condition": "rainy" if i < 4 else "sunny", "precipitation_probability": 80 if i < 4 else 5} for i in range(30)]}}
+    t3 = disegna("dati per l'IA (sta piovendo)", ia["data"][campo], previsioni=prev, impegni=imp, previsioni_ora=piove)
+    assert "sta piovendo adesso" in t3 and "smettere" in t3 and (h0 + timedelta(hours=4)).strftime("%H:%M") in t3
+if "Allerte meteo" in ia["data"][campo]:
+    assert "Allerte meteo:" in testo and "(livello" in testo, "allerte"
 disegna("dati per l'IA (previsioni non riuscite)", ia["data"][campo])
 assert testo and "{{" not in testo and "{%" not in testo
 assert len(testo) < 4000, len(testo)

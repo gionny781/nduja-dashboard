@@ -18,7 +18,7 @@ import { TRASCINA } from "./trascina.js";
 export const AUT = "nduja_distacco";
 const C = () => LAYOUT.distacco || {};
 /** le cose che servono dalla pagina Energia (la potenza impegnata e da dove si legge la potenza): le mette energia.js */
-export const FONTE = { impegnata: () => 3, potenza: () => ({ ids: [], segno: 1 }) };
+export const FONTE = { impegnata: () => 3, potenza: () => ({ ids: [], segno: 1 }), colori: () => ({ at: .8, ko: 1 }) };
 
 /* ---------- numeri regolabili ---------- */
 const DEF = { ritardo: 20, minuti: 5, margine: 300, minW: 10 };
@@ -230,9 +230,9 @@ function rigaReg(r) {
   const [ic, tx] = REG_TX()[r.a] || ["•", r.a];
   return `<div class="ds1r"><span class="ic">${ic}</span><span class="tx"><b>${esc(nomeDi(r.id))}</b> ${tx}${r.p != null && r.a === "stacca" ? ` · ${t("eri a", "you were at")} ${kwTx(r.p)}` : ""}${r.w ? ` · ${watts(r.w)}` : ""}${r.ciclo ? ` · ${t("a metà ciclo", "mid-cycle")}` : ""}</span><time>${r.q ? esc(ago(r.q)) : ""}</time></div>`;
 }
-/** la lancetta orizzontale verso la soglia */
+/** la lancetta orizzontale verso la soglia: arancione e rossa con le percentuali di ⚙️ Contatore e bolletta (0.8.8) */
 function barra(p, R) {
-  const q = p == null ? 0 : Math.max(0, p) / R.soglia, liv = q > 1 ? "ko" : q >= .85 ? "at" : "";
+  const SC = FONTE.colori(), q = p == null ? 0 : Math.max(0, p) / R.soglia, liv = q > SC.ko ? "ko" : q >= SC.at ? "at" : "";
   return `<div class="ds1b ${liv}"><div class="ds1bt"><b>${p == null ? "—" : watts(p)}</b><span>${p == null ? t("in attesa della potenza", "waiting for the power reading") : Math.round(q * 100) + "% " + t("della soglia", "of the threshold")} · ${t("soglia", "threshold")} ${watts(R.soglia)}</span></div>
     <i><u style="width:${Math.min(100, q * 100).toFixed(1)}%"></u></i></div>`;
 }
@@ -286,6 +286,8 @@ function schedaRegole() {
     <div class="apn1">${num("soglia", t("Soglia (W)", "Threshold (W)"), "W", sogliaAuto())}${num("ritardo", t("Sopra per almeno (secondi)", "Above for at least (seconds)"), "s", DEF.ritardo)}</div>
     ${aiuto(t(`Vuoto = il 110% della potenza impegnata (${fnum(FONTE.impegnata(), FONTE.impegnata() % 1 ? 1 : 0)} kW → ${watts(sogliaAuto())}), che si cambia in ⚙️ Contatore e bolletta. Il contatore tollera un po' di sforamento per poco tempo: il ritardo evita di staccare per un picco di pochi secondi.`,
       `Empty = 110% of your contracted power (${fnum(FONTE.impegnata(), FONTE.impegnata() % 1 ? 1 : 0)} kW → ${watts(sogliaAuto())}), set in ⚙️ Meter and bill. The meter tolerates a short overrun: the delay avoids switching off for a spike of a few seconds.`))}
+    ${aiuto(t(`🎨 La pillola della potenza in alto diventa arancione dal ${Math.round(FONTE.colori().at * 100)}% di questa soglia e rossa con ⚠️ oltre il ${Math.round(FONTE.colori().ko * 100)}%, prima che io stacchi qualcosa. Le percentuali si cambiano in ⚙️ Contatore e bolletta.`,
+      `🎨 The power pill at the top turns orange from ${Math.round(FONTE.colori().at * 100)}% of this threshold and red with ⚠️ above ${Math.round(FONTE.colori().ko * 100)}%, before I switch anything off. The percentages are set in ⚙️ Meter and bill.`))}
     <div class="apn1">${num("minW", t("Salta le prese sotto (W)", "Skip plugs below (W)"), "W", DEF.minW)}</div>
     ${aiuto(t("Una presa con misuratore che consuma meno di così (in stand-by) non aiuta: la salto e passo alla successiva.", "A metered plug using less than this (standby) doesn't help: I skip it and move to the next one."))}
     <div class="fl1">🔌 ${t("Quando riattaccare", "When to switch back on")}</div>

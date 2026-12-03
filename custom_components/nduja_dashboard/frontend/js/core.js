@@ -749,6 +749,9 @@ function renderNav() {
 export const FISSI = [];
 /* pillole in alto: meteo, persone, luci accese, energia (se configurata) */
 export const STRIP = [];
+/** pillole che vanno prima delle altre (0.8.8, #1: allarme e telecamere): sul telefono si vedono solo le prime tre.
+    Una pillola con la classe «pr1» (allarme scattato, potenza oltre la soglia) si vede sempre, anche sul telefono */
+export const STRIP_PRIMA = [];
 /** schede della Home aggiunte dalle altre pagine: { chiave: { title(), render(), show(), cfg? } } (compaiono solo se show() è vero; cfg() facoltativo mette ⚙️ sulla scheda in ✏️ Modifica) */
 export const HOME_EXTRA = {};
 /** blocchi pronti per 👁️ Colpo d'occhio (pages/colpo.js) che non sono già schede della Home:
@@ -778,7 +781,8 @@ export const comeFare = id => `<button class="btn sm" data-act="agPassi" data-id
 export const linkBtn = (testo, url, cls = "") => `<a class="btn sm ${cls}" href="${esc(url)}" target="_blank" rel="noopener">↗ ${testo}</a>`;
 function renderStrip() {
   const w = weatherEnt(), home = ents("person").filter(p => S[p].state === "home").length, L = lightsOn().length;
-  const extra = STRIP.map(f => { try { return f(); } catch { return ""; } }).join("");
+  const pill = L => L.map(f => { try { return f() || ""; } catch { return ""; } }).join("");
+  const extra = pill(STRIP_PRIMA) + pill(STRIP);
   /* editTutti: la pagina si modifica anche da chi non è amministratore (Colpo d'occhio: ognuno ha la sua vista) */
   const P = PAGES[UI.page], canEdit = puoModificare(P);
   if (P?.bare) { patch($("#strip"), ""); return; }   // benvenuto e configurazione: niente dati in alto

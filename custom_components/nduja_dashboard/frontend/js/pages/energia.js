@@ -4,12 +4,12 @@
    dell'integrazione, poi la configurazione «Energia» di Home Assistant, infine i nomi dei sensori.
    Segni: rete + = prelievo / − = immissione; batteria + = scarica / − = carica (come Home Assistant). */
 import { S, ACT, CHG, LAYOUT, UI, STRIP, t, LOC, IT, esc, fnum, nm, nmHA, ok, val, attr, unit, W, watts, ws, cached, card, empty, page, isAdmin, sGet, sSet,
-  saveLayout, toast, openSheet, closeSheet, render, allEnts, deviceClass, REG, DEVICES, VISTE, COLPO, myHA, manca, linkBtn, hhmm, VERS, idsDispositivo } from "../core.js";
+  saveLayout, toast, openSheet, closeSheet, render, allEnts, deviceClass, REG, DEVICES, VISTE, COLPO, myHA, manca, linkBtn, hhmm, VERS, idsDispositivo, go, menoMoto } from "../core.js";
 import { scegli, cambia } from "../edit.js";
 import { statistiche, barre } from "../grafici.js";
 import { scena, intestazione, etichette } from "../scenaenergia.js";
 import { auto, ricarica } from "./auto.js";
-import { distaccoCard, FONTE } from "../distacco.js";
+import { distaccoCard, FONTE, regole, potenzaOra, staccati } from "../distacco.js";
 
 /* ---------- da dove leggo ---------- */
 const prefs = () => cached("energy:prefs", 10 * 60000, () => ws({ type: "energy/get_prefs" }).catch(() => ({}))) || {};
@@ -664,14 +664,27 @@ const VERSgen = () => VERS.gen;
 /* ---------- potenza impegnata e lancetta ---------- */
 /** potenza impegnata del contratto, in kW (3 se non scelta) */
 export const impegnata = () => { const v = parseFloat(EC().impegnata); return v > 0 && v < 1000 ? v : 3; };
-/** lancetta dalla potenza di adesso verso la potenza impegnata: verde, arancione dall'80%, rossa oltre il 100%. dim = "" | "sm" */
+/* ---------- colori della potenza (0.8.8, #1) ----------
+   Arancione da «pctAt»% e rosso oltre «pctKo»% (di partenza 80% e 100%), scelti in ⚙️ Contatore e bolletta (LAYOUT.energy.pctAt, pctKo).
+   Valgono per la lancetta (verso la potenza impegnata), per la barra del distacco e per la pillola della potenza in alto
+   (verso la soglia del distacco carichi se è acceso, altrimenti verso la potenza impegnata). */
+const PCT = { pctAt: [50, 99, 80], pctKo: [60, 150, 100] };
+/** le due soglie dei colori, come frazioni: { at: .8, ko: 1 } (il rosso sempre sopra l'arancione) */
+export function soglieColori() {
+  const E = EC(), n = k => { const v = parseFloat(E[k]); return isNaN(v) ? PCT[k][2] : Math.min(PCT[k][1], Math.max(PCT[k][0], Math.round(v))); };
+  const ko = n("pctKo"), at = Math.min(n("pctAt"), ko - 1);
+  return { at: at / 100, ko: ko / 100 };
+}
+/** livello di una potenza rispetto a un riferimento: "ko" oltre il rosso, "at" dall'arancione, "" sotto */
+export const livello = (w, ref) => { if (w == null || !(ref > 0) || w <= 0) return ""; const q = w / ref, S_ = soglieColori(); return q > S_.ko ? "ko" : q >= S_.at ? "at" : ""; };
+/** lancetta dalla potenza di adesso verso la potenza impegnata: verde, arancione dall'80%, rossa oltre il 100% (regolabili). dim = "" | "sm" */
 export function lancetta(w, stim, dim = "") {
-  const lim = impegnata() * 1000, M = lim * 1.2, q = w == null ? 0 : Math.max(0, w) / lim, ang = -90 + 180 * Math.min(1, (w || 0) / M);
-  const liv = w == null ? "" : q > 1 ? "ko" : q >= .8 ? "at" : "";
+  const SC = soglieColori(), lim = impegnata() * 1000, M = lim * Math.max(1.2, SC.ko + .2), q = w == null ? 0 : Math.max(0, w) / lim, ang = -90 + 180 * Math.min(1, (w || 0) / M);
+  const liv = livello(w, lim);
   const P = a => { const r = a * Math.PI / 180; return [(Math.sin(r) * 46).toFixed(1), (-Math.cos(r) * 46).toFixed(1)]; };
   const arco = (f0, f1) => { const [x0, y0] = P(-90 + 180 * f0), [x1, y1] = P(-90 + 180 * f1); return `M${x0} ${y0}A46 46 0 0 1 ${x1} ${y1}`; };
-  const f80 = .8 / 1.2, f100 = 1 / 1.2, [tx, ty] = P(-90 + 180 * f100);
-  const avviso = liv === "ko" ? t("Oltre la potenza impegnata: rischio che salti il contatore", "Above your contracted power: the meter may trip")
+  const fM = M / lim, f80 = SC.at / fM, f100 = SC.ko / fM, [tx, ty] = P(-90 + 180 * f100);
+  const avviso = liv === "ko" ? (q > 1 ? t("Oltre la potenza impegnata: rischio che salti il contatore", "Above your contracted power: the meter may trip") : t("Al limite: spegni qualcosa", "At the limit: switch something off"))
     : liv === "at" ? t("Vicino al limite: meglio non accendere altro", "Close to the limit: better not to switch anything else on") : "";
   return `<div class="en8 ${dim} ${liv}" role="img" aria-label="${esc(watts(w) + " · " + Math.round(q * 100) + "% · " + fnum(impegnata(), impegnata() % 1 ? 1 : 0) + " kW")}">
     <svg class="en8g" viewBox="-56 -54 112 62" aria-hidden="true"><path class="tr" d="${arco(0, 1)}"/><path class="z1" d="${arco(0, f80)}"/><path class="z2" d="${arco(f80, f100)}"/><path class="z3" d="${arco(f100, 1)}"/>
@@ -684,6 +697,7 @@ export function lancetta(w, stim, dim = "") {
 /* il distacco dei carichi (distacco.js) usa la potenza impegnata e legge la potenza dalla rete (il contatore conta il prelievo),
    altrimenti dal consumo della casa; senza un sensore in W (solo la stima dal contatore) non si può usare */
 FONTE.impegnata = impegnata;
+FONTE.colori = () => soglieColori();
 FONTE.potenza = () => { const P = idsPotenza(); return P.rete.length ? { ids: P.rete, segno: P.gridInv ? -1 : 1 } : { ids: P.casa, segno: 1 }; };
 
 /* ---------- fasce orarie ---------- */
@@ -992,9 +1006,13 @@ function schedaContatore() {
         <button class="add1" data-act="enAdd" data-k="impKwh" data-da="cnt"><span>＋</span>${scelti("impKwh").length ? t("Aggiungi un altro contatore", "Add another meter") : t("Scegli il contatore", "Choose the meter")}</button></div>
       <small class="muted">${t("Senza un sensore di potenza (W) la potenza di adesso si stima da quanto cresce il contatore.", "Without a power sensor (W) the current power is estimated from how fast the meter grows.")}</small>
       ${(() => { const R = periodici(), L = [...R.giorno, ...R.mese, ...R.anno]; return `<div class="li" style="margin-top:8px"><span class="ic">📏</span><div class="tx"><b>${t("kWh di oggi, del mese, dell'anno", "kWh today, this month, this year")}</b><span>${L.length ? esc(L.map(id => nm(id)).join(" · ")) : t("Nessuno: se il tuo misuratore li ha, sceglili in Sensori", "None: if your meter has them, pick them in Sensors")}</span></div><button class="btn sm" data-act="enSensors">🔌 ${t("Sensori", "Sensors")}</button></div>`; })()}</div>
-    <div class="en2"><b>🎚️ ${t("Potenza impegnata", "Contracted power")}</b><small class="muted"> ${t("Quella del contratto (in bolletta). La lancetta diventa arancione dall'80% e rossa oltre il 100%.", "The one in your contract (on the bill). The needle turns orange from 80% and red above 100%.")}</small>
+    <div class="en2"><b>🎚️ ${t("Potenza impegnata", "Contracted power")}</b><small class="muted"> ${t(`Quella del contratto (in bolletta). La lancetta diventa arancione dal ${Math.round(soglieColori().at * 100)}% e rossa oltre il ${Math.round(soglieColori().ko * 100)}%.`, `The one in your contract (on the bill). The needle turns orange from ${Math.round(soglieColori().at * 100)}% and red above ${Math.round(soglieColori().ko * 100)}%.`)}</small>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><div class="seg">${[3, 4.5, 6].map(v => `<button class="${impegnata() === v ? "act" : ""}" data-act="enImp" data-v="${v}">${fnum(v, v % 1 ? 1 : 0)} kW</button>`).join("")}</div>
         <label class="fld1" style="flex:1;min-width:120px;margin:0"><span>${t("Altro (kW)", "Other (kW)")}</span>${num("impegnata", E.impegnata, "3", "0.5", 'max="999"')}</label></div></div>
+    <div class="en2 en2pct"><b>🎨 ${t("Colori della potenza", "Power colours")}</b><small class="muted"> ${t("Quando la lancetta, la barra del distacco e la pillola della potenza in alto diventano arancioni (vicino al limite) e rosse con ⚠️ (oltre). In percentuale della potenza impegnata; per la pillola, della soglia del distacco carichi se è acceso, così vedi il rosso prima che stacchi qualcosa.", "When the needle, the load shedding bar and the power pill at the top turn orange (close to the limit) and red with ⚠️ (above it). As a percentage of your contracted power; for the pill, of the load shedding threshold if it's on, so you see red before it switches anything off.")}</small>
+      <div class="row" style="gap:10px;margin-top:8px"><label class="fld1" style="flex:1;margin:0;min-width:0"><span>🟠 ${t("Arancione da (%)", "Orange from (%)")}</span>${num("pctAt", E.pctAt, "80", "1", 'max="99"')}</label>
+        <label class="fld1" style="flex:1;margin:0;min-width:0"><span>🔴 ${t("Rosso oltre (%)", "Red above (%)")}</span>${num("pctKo", E.pctKo, "100", "1", 'max="150"')}</label></div>
+      <small class="muted">${t("Vuoto = 80% e 100%.", "Empty = 80% and 100%.")}</small></div>
     <div class="en2"><b>🕐 ${t("Fasce orarie", "Time bands")}</b>
       <label class="row" style="gap:8px;margin-top:6px;font-size:13px"><input type="checkbox" data-chg="enFasceOn" ${fasceOn() ? "checked" : ""}> ${t("Mostra le fasce F1, F2, F3 (spegnile se hai la tariffa monoraria)", "Show the F1, F2, F3 bands (turn off for a flat-rate tariff)")}</label>
       ${fasceOn() ? `<div style="margin-top:8px"><div class="seg">${[["it", "🇮🇹 " + t("Italia (ARERA)", "Italy (ARERA)")], ["mio", "✋ " + t("Le mie fasce", "My own bands")]].map(([v, n]) => `<button class="${(F.schema === "mio" ? "mio" : "it") === v ? "act" : ""}" data-act="enSchema" data-v="${v}">${n}</button>`).join("")}</div></div>
@@ -1013,10 +1031,17 @@ function schedaContatore() {
 }
 const salvaC = (fn, msg) => cambia(l => { l.energy = JSON.parse(JSON.stringify(l.energy || {})); fn(l.energy); }, msg).then(() => { if (!UI.sheet) openSheet(schedaContatore); });
 CHG.enCntNum = el => { const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", "."));
+  const via = el.value === "" || isNaN(v) || v < 0;
+  /* colori della potenza (0.8.8): numeri interi nei limiti, il rosso sempre sopra l'arancione */
+  let x = null;
+  if (k in PCT && !via) {
+    x = Math.min(PCT[k][1], Math.max(PCT[k][0], Math.round(v)));
+    const at = k === "pctAt" ? x : Math.round(soglieColori().at * 100), ko = k === "pctKo" ? x : Math.round(soglieColori().ko * 100);
+    if (at >= ko) { el.value = EC()[k] ?? ""; return toast(k === "pctAt" ? t(`L'arancione deve stare sotto il rosso (${ko}%)`, `Orange must be below red (${ko}%)`) : t(`Il rosso deve stare sopra l'arancione (${at}%)`, `Red must be above orange (${at}%)`), true); }
+  }
   salvaC(e => {
-    const via = el.value === "" || isNaN(v) || v < 0;
     if (/^f[123]$/.test(k)) { e.prezzoF = { ...(e.prezzoF || {}) }; if (via) delete e.prezzoF[k]; else e.prezzoF[k] = v; return; }
-    if (via) delete e[k]; else e[k] = k === "giornoBolletta" ? Math.min(28, Math.max(1, Math.round(v))) : v;
+    if (via) delete e[k]; else e[k] = x ?? (k === "giornoBolletta" ? Math.min(28, Math.max(1, Math.round(v))) : v);
   }, "💾 " + t("Salvato", "Saved")); };
 CHG.enFasceOn = el => salvaC(e => { e.fasce = { ...(e.fasce || {}), on: el.checked }; });
 CHG.enFestivi = el => salvaC(e => { e.fasce = { ...(e.fasce || {}), festivi: el.checked }; });
@@ -1060,10 +1085,32 @@ page("energia", { richiede: RICHIEDE, title: t("Energia", "Energy"), short: t("E
 COLPO.energia = { title: () => t("Energia adesso", "Energy now"), icon: "⚡", pagina: "energia", show: haEnergia,
   render: dim => adesso(dim !== "l" || window.innerWidth < 700, dim !== "l") };
 
-/* pillole in alto: sole e rete */
+/* pillole in alto: sole e rete (o la casa, con «solo contatore").
+   La potenza prende il colore delle soglie (0.8.8, #1): arancione vicino al limite, rossa con ⚠️ oltre la soglia, prima che intervenga
+   il distacco dei carichi. Il limite è la soglia del distacco se è acceso, altrimenti la potenza impegnata; le percentuali sono quelle
+   di ⚙️ Contatore e bolletta. Con delle prese staccate dal distacco c'è anche «⚡ 2 staccate», che porta alla sezione del distacco. */
+/** la potenza da colorare e il suo livello: { w, ref, liv, ds (il distacco è acceso), n (prese staccate) } */
+export function statoPotenza(w) {
+  const ds = LAYOUT.distacco?.on === true, pd = ds ? potenzaOra() : null, p = pd ?? w, ref = ds ? regole().soglia : impegnata() * 1000;
+  return { w: p, ref, liv: livello(p, ref), ds, n: ds ? staccati().length : 0 };
+}
+function pillPotenza(ic, w, cls, P) {
+  const pct = P.w != null && P.w > 0 ? Math.round(P.w / P.ref * 100) : null;
+  const det = pct == null ? "" : " · " + pct + "% " + (P.ds ? t("della soglia del distacco carichi", "of the load shedding threshold") : t("della potenza impegnata", "of your contracted power")) + " (" + watts(P.ref) + ")";
+  const lv = P.liv === "ko" ? " · " + t("oltre la soglia", "above the threshold") : P.liv === "at" ? " · " + t("vicino al limite", "close to the limit") : "";
+  return `<span class="pillv ${cls} pw1 ${P.liv} ${P.liv === "ko" ? "pr1" : ""}" data-act="go" data-id="energia" title="${esc(t("Potenza", "Power") + " " + watts(w) + det + lv)}">${P.liv === "ko" ? `<span class="pw1w" aria-hidden="true">⚠️</span>` : ic} ${watts(w)}</span>`;
+}
 STRIP.push(() => {
   if (!haEnergia()) return "";
-  const { pv, rete, casa } = letture();
-  if (pv == null && soloContatore()) return casa != null ? `<span class="pillv" data-act="go" data-id="energia">⚡ ${watts(casa)}</span>` : "";
-  return `${pv != null ? `<span class="pillv sun" data-act="go" data-id="energia">☀ ${watts(pv)}</span>` : ""}${rete != null ? `<span class="pillv ${rete > 20 ? "grid" : "exp"}" data-act="go" data-id="energia">${rete > 20 ? "↓" : "↑"} ${watts(Math.abs(rete))}</span>` : ""}`;
+  const { pv, rete, casa } = letture(), cnt = pv == null && soloContatore();
+  const P = statoPotenza(cnt ? casa : rete);
+  const giu = P.n ? `<button class="pillv pw1ds pr1" data-act="pwDs" title="${esc(t("Prese staccate dal distacco carichi: tocca per vederle", "Plugs switched off by load shedding: tap to see them"))}">⚡ ${P.n} ${P.n === 1 ? t("staccata", "off") : t("staccate", "off")}</button>` : "";
+  if (cnt) return (casa != null ? pillPotenza("⚡", casa, "", P) : "") + giu;
+  return `${pv != null ? `<span class="pillv sun" data-act="go" data-id="energia">☀ ${watts(pv)}</span>` : ""}${rete != null ? (rete > 20 ? pillPotenza("↓", Math.abs(rete), "grid", P) : `<span class="pillv exp" data-act="go" data-id="energia">↑ ${watts(Math.abs(rete))}</span>`) : ""}${giu}`;
 });
+/* «⚡ 2 staccate»: apre Energia sulla sezione del distacco dei carichi */
+ACT.pwDs = () => {
+  go("energia");
+  let n = 0; const cerca = () => { const el = document.querySelector(".ds1"); if (el) return el.scrollIntoView({ behavior: menoMoto() ? "auto" : "smooth", block: "start" }); if (++n < 20) setTimeout(cerca, 150); };
+  setTimeout(cerca, 120);
+};

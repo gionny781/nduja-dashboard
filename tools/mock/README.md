@@ -493,3 +493,12 @@ I comandi del calendario compaiono in console come `CAL {…}`. `prova_raccolta.
 node tools/mock/prova_raccolta.mjs tutti /tmp/raccolta            # desktop, tema scuro
 L=1 node tools/mock/prova_raccolta.mjs nuova /tmp/raccolta 390 844  # telefono, tema chiaro
 ```
+
+**Badge in alto e riassunto** (0.8.8, #1 e #9): `alarm_control_panel.alarmo` (Alarmo, disinserito) e `alarm_control_panel.aarlo_base_arlo` (base Arlo, integrazione `aarlo`, «fuori casa»: è la modalità delle telecamere, come la dà hass-aarlo).
+Con `mockAllarme2` (`1` = inserito fuori casa, oppure uno stato, es. `triggered`) c'è una seconda centrale, «Allarme garage». Con `mockPioggiaOre` = N il meteo è sereno e le previsioni ora per ora danno pioggia al 70% tra N ore;
+con `mockDPC` arrivano le allerte della Protezione Civile come le dà l'integrazione DPC (sì/no senza attributi e livelli come colore). `tools/mock/prova_badge.mjs` prova tutto (badge, potenza con le soglie, prese staccate,
+riassunto con domani e pioggia in arrivo, automazione degli orari con `riassunto_jinja.py`, tempi con 3000 entità).
+```bash
+node tools/mock/prova_badge.mjs /tmp/schermate
+LS='{"mockAllarme2":"triggered","mockTipoCasa":"contatore-w","mockCntW":"3200"}' node tools/mock/shot.mjs home 390 844 tel.png
+```
