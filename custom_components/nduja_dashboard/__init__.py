@@ -91,6 +91,14 @@ SEZIONE = vol.All(str, vol.Match(r"^[a-z][a-z0-9_]{0,31}$"))
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Pubblica i file della plancia, carica le scelte del wizard e aggiunge la voce nella barra laterale."""
     data = hass.data.setdefault(DOMAIN, {})
+    # prima le scelte salvate, poi la plancia e i comandi: un tablet che si collega mentre Home Assistant riparte
+    # non deve ricevere scelte vuote e finire sul benvenuto (0.8.8.1)
+    if "store" not in data:
+        data["store"] = Store(hass, STORE_VERSION, f"{DOMAIN}.layout")
+        data["layout"] = await data["store"].async_load() or {}
+    if "casa_store" not in data:
+        data["casa_store"] = Store(hass, STORE_VERSION, STORE_CASA)
+        data["casa"] = await data["casa_store"].async_load() or {}
     if not data.get("static"):
         # versione + impronta dei file nell'indirizzo: i file nuovi si scaricano appena cambiano
         data["build"] = f"{VERSION}-{await hass.async_add_executor_job(_build_id)}"
@@ -106,12 +114,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         websocket_api.async_register_command(hass, ws_casa_subscribe)
         websocket_api.async_register_command(hass, ws_pausa)
         data["static"] = True
-    if "store" not in data:
-        data["store"] = Store(hass, STORE_VERSION, f"{DOMAIN}.layout")
-        data["layout"] = await data["store"].async_load() or {}
-    if "casa_store" not in data:
-        data["casa_store"] = Store(hass, STORE_VERSION, STORE_CASA)
-        data["casa"] = await data["casa_store"].async_load() or {}
     # copie di sicurezza delle scelte (copie.py): anche quella «prima dell'aggiornamento», con i dati appena caricati
     await async_setup_copie(hass, EVENT_LAYOUT, EVENT_CASA, SEZIONE, CASA_MAX_BYTES, CASA_MAX_SEZIONI)
     await async_setup_chat(hass)   # chat di famiglia (chat.py)

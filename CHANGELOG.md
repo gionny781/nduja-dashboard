@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.8.1
+- 🇮🇹 **🛠️ Tablet fermo sul «Benvenuto»**: se il tablet apriva la plancia proprio mentre Home Assistant ripartiva (per esempio dopo un aggiornamento), riceveva le scelte vuote e restava sul benvenuto finché non lo ricaricavi. Adesso Home Assistant carica le scelte prima di aprire la plancia, e la plancia riprova da sola e torna alla Home appena arrivano. Le rilegge anche quando la connessione torna.
+- 🇮🇹 **🛡️ Scelte al sicuro**: con le scelte non ancora arrivate la plancia non salva più niente da sola, così non rischia di sovrascrivere quelle buone.
+- 🇬🇧 **🛠️ Tablet stuck on «Welcome»**: if the tablet opened the dashboard right while Home Assistant was restarting (for example after an update), it got empty settings and stayed on the welcome screen until you reloaded it. Now Home Assistant loads the settings before opening the dashboard, and the dashboard retries by itself and goes back to Home as soon as they arrive. It also reloads them when the connection comes back.
+- 🇬🇧 **🛡️ Settings kept safe**: while the settings haven't arrived yet, the dashboard no longer saves anything on its own, so it can't overwrite the good ones.
+
 ## 0.8.8
 - 🇮🇹 **🛡️ Badge dell'allarme in alto** (#1): accanto al meteo e alle persone una pillola con lo stato della centrale: 🛡️ Inserito in casa, fuori casa o notte, 🔓 Disinserito, ⏳ In inserimento, 🚨 Scattato in rosso. Con più centrali è una sola, con lo stato più importante e quante sono (per esempio «1/2»). Un tocco apre Sicurezza.
 - 🇮🇹 **📷 Badge delle telecamere** (#1): la modalità delle telecamere, come quella delle **Arlo** (🏠 In casa, 🚶 Fuori casa, 💤 Disattivate, anche le modalità personalizzate col loro nome), più quante **registrano** (⏺️) e quante sono **in privacy** (🙈). La modalità arriva dall'integrazione Arlo più usata (hass-aarlo) e da Blink, Eufy e Ring, e non finisce nel badge dell'allarme. Un tocco apre Telecamere.

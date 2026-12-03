@@ -62,7 +62,9 @@ const nuovo = id => Array.isArray(LAYOUT.seen) && !LAYOUT.seen.includes(id);
 let inizioFatto = false;
 HOOKS.push(() => {
   caricaAuto();
-  if (inizioFatto || !isAdmin() || !pronti()) return;
+  /* solo con le scelte della plancia già arrivate: con scelte vuote (Home Assistant che riparte) salverei solo i «visti»
+     e cancellerei tutto il resto (0.8.8.1) */
+  if (inizioFatto || !isAdmin() || !pronti() || !LAYOUT.configured) return;
   if (Array.isArray(LAYOUT.seen) && Array.isArray(LAYOUT.seenCars)) return;
   inizioFatto = true;
   const l = copia();

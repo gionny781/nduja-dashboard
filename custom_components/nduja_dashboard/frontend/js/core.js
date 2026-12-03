@@ -895,11 +895,20 @@ export function stanzaDalNome(id) {
 async function loadConfig() {
   try { const c = await ws({ type: "nduja_dashboard/config" }); UI.opt = c.options || {}; UI.version = c.version || "";
     /* rileggo le scelte anche a ogni ritorno sulla finestra: se non sono cambiate non rifaccio niente (con migliaia di entità costa, 0.7.65) */
-    const L = c.layout || {}; if (JSON.stringify(L) === JSON.stringify(LAYOUT)) return;
-    for (const k in LAYOUT) delete LAYOUT[k]; Object.assign(LAYOUT, L); nuovaGen(); } catch {}
+    const L = c.layout || {};
+    /* scelte vuote ma una plancia già configurata qui prima, o Home Assistant che sta ripartendo: riprovo tra poco
+       invece di mostrare il benvenuto (0.8.8.1: un tablet a muro restava fermo lì fino a un ricaricamento) */
+    if (!Object.keys(L).length && (loadConfig.tent || 0) < 6) { loadConfig.tent = (loadConfig.tent || 0) + 1; setTimeout(() => loadConfig().then(() => render()), 2500); }
+    else if (Object.keys(L).length) loadConfig.tent = 0;
+    if (JSON.stringify(L) === JSON.stringify(LAYOUT)) return;
+    for (const k in LAYOUT) delete LAYOUT[k]; Object.assign(LAYOUT, L); nuovaGen();
+    /* le scelte sono arrivate dopo: se ero finito sul benvenuto per scelte vuote, torno alla Home */
+    if (LAYOUT.configured && UI.page === "benvenuto") setTimeout(() => go("home"), 0); } catch {}
 }
 /** salva le scelte del wizard in Home Assistant (solo amministratori) */
 export async function saveLayout(layout) {
+  /* scelte mai arrivate da Home Assistant: non sovrascrivo quelle salvate con un pezzo solo (0.8.8.1) */
+  if (!Object.keys(LAYOUT).length && !("configured" in layout)) throw new Error(t("scelte della plancia non ancora caricate, riprova tra poco", "dashboard settings not loaded yet, try again shortly"));
   await ws({ type: "nduja_dashboard/save_layout", layout });
   mettiLayout(layout);
 }
@@ -952,7 +961,8 @@ async function start() {
   try { UI.user = await ws({ type: "auth/current_user" }); } catch {}
   await loadConfig();
   await loadRegistry();
-  conn.addEventListener("ready", () => loadRegistry().then(() => render()));
+  /* riconnessione (Home Assistant riavviato, rete tornata): rileggo anche le scelte, non solo i registri */
+  conn.addEventListener("ready", () => loadConfig().then(loadRegistry).then(() => render()));
   conn.addEventListener("disconnected", () => render());
   /* registri cambiati (nuove aree, dispositivi spostati): li ricarico */
   for (const ev of ["area_registry_updated", "device_registry_updated", "entity_registry_updated", "floor_registry_updated"])
