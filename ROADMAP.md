@@ -116,8 +116,9 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.8.2 ✅ | gio 3 dic | Correttiva: le segnalazioni di Fabrizio (#24, #21): AstroWeather, batteria del telefono, Agenda senza i ritiri della raccolta, data della sospensione dell'irrigazione |
 | 0.8.9 ✅ | ven 4 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie, «Fai un backup adesso», avviso nella Home (#15) |
 | 0.8.9.1 | ven 4 dic | Correttiva: il gruppo luci del Colpo d'occhio non accende più tutto con un tocco; messaggi di Alexa da cancellare (#26) |
-| 0.8.10 | lun 7 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
-| 0.8.11 | mar 8 dic | 🔌 Wallbox, foto nuova per «Cosa vede?» (da tenere o buttare), diretta Arlo che non si blocca, ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
+| 0.8.10 | sab 5 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
+| 0.8.11 | dom 6 dic | 🔌 Wallbox, foto nuova per «Cosa vede?» (da tenere o buttare), diretta Arlo che non si blocca, ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
+| 0.8.12 | lun 7 dic | ⛽ Carburante: prezzi dei distributori vicino a casa (Fuel Prices Italy), i 5 più economici, tendenza, costo del pieno, avviso sotto soglia |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
