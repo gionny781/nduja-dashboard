@@ -115,14 +115,22 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.8 ✅ | gio 3 dic | Badge in alto: allarme, telecamere e potenza con le soglie; meteo di domani e pioggia in arrivo nel riassunto (#1, #9) |
 | 0.8.8.2 ✅ | gio 3 dic | Correttiva: le segnalazioni di Fabrizio (#24, #21): AstroWeather, batteria del telefono, Agenda senza i ritiri della raccolta, data della sospensione dell'irrigazione |
 | 0.8.9 ✅ | ven 4 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie, «Fai un backup adesso», avviso nella Home (#15) |
+| 0.8.9.1 | ven 4 dic | Correttiva: il gruppo luci del Colpo d'occhio non accende più tutto con un tocco; messaggi di Alexa da cancellare (#26) |
 | 0.8.10 | lun 7 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
-| 0.8.11 | mar 8 dic | 🔌 Wallbox, foto nuova per «Cosa vede?», ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
+| 0.8.11 | mar 8 dic | 🔌 Wallbox, foto nuova per «Cosa vede?» (da tenere o buttare), diretta Arlo che non si blocca, ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
 ## Idee dagli utenti
 - **#2 · Planimetria da una foto o da un'immagine** della pianta, giardino compreso. Prima, più semplice: caricare l'immagine della pianta come **sfondo** della mappa 2D, con i riquadri delle stanze disegnati sopra. Poi, più avanti, il riconoscimento automatico con l'IA.
 - **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione).
+- **#1, #25 · Movimento con l'allarme «fuori casa»** (facoltativo): notifica sul telefono, o avviso in cima alla Home, con la foto e la descrizione dell'IA, e i tasti «Tieni» / «Butta» (la foto sparisce del tutto).
+- **#25 · «Si avvicina» con la distanza scelta** nella scheda persona (oggi lo dice anche a 22 km; per esempio 5 km, regolabile).
+- **#25 · Caldaia animata dal termostato** quando scalda, anche per chi non ha la caldaia collegata; disegno a scelta (radiatori o riscaldamento a pavimento).
+- **#25 · Automazioni: alba e tramonto nella stessa automazione** (oggi se ne fanno due).
+- **#25 · Mappa del robot più grande** (o a tutto schermo).
+- **#25 · Pacchi Amazon** negli Avvisi, se c'è un'integrazione che li legge (da verificare).
+- **#25 · Resoconto quando uscite tutti** (facoltativo): quando tutte le persone sono oltre una distanza scelta (es. 5 km), notifica con allarme inserito o no, luci accese, apparecchi in funzione e temperatura del termostato.
 - **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop.
 
 ## Dopo
