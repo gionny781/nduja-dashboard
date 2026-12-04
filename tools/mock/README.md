@@ -321,6 +321,14 @@ cambiandola tra un caricamento e l'altro compare la copia «prima dell'aggiornam
 LS='{"mockVersione":"0.7.63-dev"}' node tools/mock/shot.mjs impostazioni 1280 900 copie.png '[data-act="cpApri"]'
 ```
 
+**🛟 Backup di Home Assistant** (0.8.9, #15): `backup/config/info`, `backup/config/update`, `backup/agents/info`, `backup/info`, `backup/generate_with_automatic_settings`,
+`backup/subscribe_events` (fasi e caricamento su ogni posizione) e `supervisor/api` GET `/addons`, come in Home Assistant 2026.11. `get_config` dichiara `components` (con `hassio`, salvo `core`).
+`mockBackup` = `""` (Supervisor, questo Home Assistant + Google Drive + cartella di rete) | `nogdrive` | `core` (senza Supervisor) | `fallito` | `vecchio` (11 giorni) | `incorso`
+| `nuovo` (backup automatici mai attivati) | `manca` (integrazione assente). `mockBackupKo`: «Fai un backup adesso» non riesce. Ogni `backup/config/update` finisce in `window.mockBackupLog`.
+```bash
+LS='{"mockBackup":"fallito"}' node tools/mock/shot.mjs impostazioni 1280 900 backup.png '[data-act="bkApri"]'
+```
+
 **Automazioni** (0.7.64): oltre a `automation.luci_giardino`, `raccolta`, `vecchia` e `irrigazione_serale` ci sono altre automazioni «fatte in Home Assistant» con la loro
 configurazione (`AUTO_CFG` in `casa.js`: alcune si modificano nel costruttore, altre — modello, `time_pattern`, `choose`, script con variabili — si leggono soltanto),
 stanze ed etichette («Sera», «Promemoria», «Sicurezza»), la cronologia finta (`trace/list`, `trace/get`, con una esecuzione fermata dalle condizioni e una con errore),

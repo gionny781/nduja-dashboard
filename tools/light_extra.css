@@ -325,3 +325,12 @@ body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#fff!important;backgroun
 body.light .pillv.pw1ds{color:#c4001a!important;background:rgba(255,69,58,.14)!important;border-color:rgba(215,0,21,.4)!important}
 body.light .bd1n,body.light .bd1x{background:rgba(0,0,0,.08)}body.light .pillv.bd1.ko .bd1n{background:rgba(255,255,255,.3)!important}
 body.light .pillv.bd1cfg{color:#a35400}
+
+/* 0.8.9 (#15): 🛟 backup — i colori dello stato restano anche nel tema chiaro; giorno scelto bianco sul verde; barra «Salva» chiara */
+body.light .bk1s.ok,body.light .bk1a.ok{background:rgba(48,209,88,.1)!important}
+body.light .bk1s.bad,body.light .bk1a.bad{background:rgba(255,69,58,.09)!important}
+body.light .bk1s.warn,body.light .bk1a.warn{background:rgba(255,159,10,.1)!important}
+body.light .bk1s.run,body.light .bk1a.run{background:rgba(10,132,255,.08)!important}
+body.light .bk1g button.act{color:#fff!important}
+body.light .bk1sv.on{background:rgba(255,255,255,.94)!important}body.light .bk1sv{border-color:rgba(0,0,0,.14)!important}
+body.light .bk1sv.on{border-color:rgba(10,132,255,.45)!important}

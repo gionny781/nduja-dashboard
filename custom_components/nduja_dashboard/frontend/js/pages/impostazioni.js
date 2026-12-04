@@ -11,6 +11,7 @@ import { assistenteCard } from "../assistente.js";
 import { aggiungiCard } from "../aggiungi.js";
 import { manualeCard } from "../manuale.js";
 import { copiaPrima, copieCard } from "../copie.js";
+import { backupCard } from "../backup.js";
 import { casaRicarica } from "../casa.js";
 import { segnalaCard } from "../segnala.js";
 import { schedeGrandi } from "../oggetti.js";
@@ -256,6 +257,7 @@ function pagina() {
     ${aggiungiCard()}
     ${controllaCard()}
     ${copieCard()}
+    ${backupCard()}
     ${segnalaCard()}
 `;
   const guida = `<section class="card wz1">

@@ -490,6 +490,11 @@ body.light .nvh1{border:1px solid rgba(0,0,0,0.126)!important}
 body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#1c1c1e!important}
 body.light .bd1n,body.light .bd1x{background:rgba(0,0,0,0.070)!important}
 body.light .pillv.bd1.ko .bd1n{background:rgba(0,0,0,0.120)!important}
+body.light .bk1s,body.light .bk1a{background:rgba(0,0,0,0.025)!important}
+body.light .bk1g button{background:rgba(0,0,0,0.030)!important}
+body.light .bk1g button.act{color:#1c1c1e!important}
+body.light .bk1t,body.light .bk1n{background:rgba(0,0,0,0.040)!important}
+body.light .bk1k{background:rgba(0,0,0,0.020)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -733,6 +738,10 @@ body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .pillv.bd1cfg{color:#8f5700}
 :where(body.light) .st-unlocked em,:where(body.light) .acpv1.st-unlocked b{color:#8f5700}
 :where(body.light) .st-unlocked .aci1{color:#8f5700}
+:where(body.light) .bk1sf.ok{color:#1a7631}
+:where(body.light) .bk1sf.bad{color:#ce0b00}
+:where(body.light) .bk1w{color:#8f5700}
+:where(body.light) .bk1l .cp1t small.bk1w{color:#8f5700}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -1060,4 +1069,13 @@ body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#fff!important;backgroun
 body.light .pillv.pw1ds{color:#c4001a!important;background:rgba(255,69,58,.14)!important;border-color:rgba(215,0,21,.4)!important}
 body.light .bd1n,body.light .bd1x{background:rgba(0,0,0,.08)}body.light .pillv.bd1.ko .bd1n{background:rgba(255,255,255,.3)!important}
 body.light .pillv.bd1cfg{color:#a35400}
+
+/* 0.8.9 (#15): 🛟 backup — i colori dello stato restano anche nel tema chiaro; giorno scelto bianco sul verde; barra «Salva» chiara */
+body.light .bk1s.ok,body.light .bk1a.ok{background:rgba(48,209,88,.1)!important}
+body.light .bk1s.bad,body.light .bk1a.bad{background:rgba(255,69,58,.09)!important}
+body.light .bk1s.warn,body.light .bk1a.warn{background:rgba(255,159,10,.1)!important}
+body.light .bk1s.run,body.light .bk1a.run{background:rgba(10,132,255,.08)!important}
+body.light .bk1g button.act{color:#fff!important}
+body.light .bk1sv.on{background:rgba(255,255,255,.94)!important}body.light .bk1sv{border-color:rgba(0,0,0,.14)!important}
+body.light .bk1sv.on{border-color:rgba(10,132,255,.45)!important}
 

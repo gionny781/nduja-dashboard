@@ -1275,7 +1275,7 @@ export const PAGINE = [
         "**Installa**: uno alla volta; **Installa tutti**: Home Assistant per ultimo.",
         "**Salta**: non propone più quella versione (si può rimettere).",
       ],
-      sola: "Raccoglie da sola tutti gli aggiornamenti che Home Assistant conosce, divisi per tipo.",
+      sola: "Raccoglie da sola tutti gli aggiornamenti che Home Assistant conosce, divisi per tipo. Per gli amministratori il blocco **🛟 Backup**: l'ultimo backup di Home Assistant («oggi alle 3:02 ✅»), il prossimo e «Fai adesso».",
       consigli: [
         "Dopo un aggiornamento di 'Nduja riavvia Home Assistant.",
       ],
@@ -1287,7 +1287,7 @@ export const PAGINE = [
         "**Install**: one at a time; **Install all**: Home Assistant last.",
         "**Skip**: stops offering that version (you can bring it back).",
       ],
-      sola: "It gathers every update Home Assistant knows about, grouped by type.",
+      sola: "It gathers every update Home Assistant knows about, grouped by type. For admins the **🛟 Backups** block: Home Assistant's last backup («today at 3:02 ✅»), the next one and «Back up now».",
       consigli: [
         "After updating 'Nduja, restart Home Assistant.",
       ],
@@ -1297,7 +1297,7 @@ export const PAGINE = [
     id: "impostazioni", scatto: { p: "impostazioni" },
     it: {
       sotto: "Il manuale, le scelte di questo dispositivo e quelle della casa.",
-      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, dove sta ✏️ Modifica, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant e 🛟 Copie di sicurezza. Per tutti c'è 🐞 Segnala un problema.",
+      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, dove sta ✏️ Modifica, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant, 🛟 Copie di sicurezza e 🛟 Backup di Home Assistant. Per tutti c'è 🐞 Segnala un problema.",
       tocchi: [
         "**📖 Apri / ⬇️ Scarica PDF**: questo manuale.",
         "**👀 Prova la casa di esempio**: una casa inventata dentro la plancia; niente arriva a Home Assistant.",
@@ -1313,7 +1313,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "The manual, this device's choices and the home's.",
-      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, where ✏️ Edit sits, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant and 🛟 Safety copies. Everyone has 🐞 Report a problem.",
+      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, where ✏️ Edit sits, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant, 🛟 Safety copies and 🛟 Home Assistant backups. Everyone has 🐞 Report a problem.",
       tocchi: [
         "**📖 Open / ⬇️ Download PDF**: this manual.",
         "**👀 Try the sample home**: a made-up home inside the dashboard; nothing reaches Home Assistant.",
@@ -1412,6 +1412,39 @@ export const PAGINE = [
       sola: "Admins only. Restoring doesn't touch Home Assistant devices or automations; things of the moment stay out, like automation pauses and watering in progress.",
       consigli: [
         "The copies are also in Home Assistant's backups: if you rebuild Home Assistant from a backup, they come back too.",
+      ],
+    },
+  },
+  {
+    id: "backup", dopo: "impostazioni", icona: "🛟", scatto: { p: "impostazioni", clic: '[data-act="bkApri"]', attesa: 1600 },
+    it: {
+      titolo: "Backup di Home Assistant",
+      sotto: "Tutto Home Assistant al sicuro, regolato dalla plancia (#15).",
+      serve: "Usa i **backup automatici di Home Assistant**: quello che scegli qui lo ritrovi in Impostazioni → Sistema → Backup. Salva **tutto Home Assistant** (impostazioni, cronologia, app), non solo le scelte della plancia come le 🛟 Copie di sicurezza.",
+      tocchi: [
+        "**⚙️ Impostazioni → 🛟 Backup di Home Assistant → Apri**: com'è andato l'ultimo backup, il prossimo e **🛟 Fai un backup adesso**, con l'avanzamento.",
+        "**Cosa salvare** (tutto o solo alcune parti), **quando** (ogni giorno, alcuni giorni o solo a mano, all'ora che vuoi), **dove** (questo Home Assistant, Google Drive, NAS…), **quante copie tenere**. Poi **💾 Salva in Home Assistant**.",
+        "In fondo gli **ultimi backup**; per ripristinare o scaricare c'è il collegamento a Home Assistant.",
+      ],
+      sola: "Solo per gli amministratori. Mostra solo le scelte e le posizioni che il tuo Home Assistant ha; se manca Google Drive c'è il pulsante per aggiungerlo. Negli **Avvisi** della Home avvisa se l'ultimo backup non è riuscito o ha più di 8 giorni; nella pagina **Aggiornamenti** c'è l'ultimo backup.",
+      consigli: [
+        "La **chiave di cifratura** la crea Home Assistant e la plancia non la mostra mai: conservala fuori da Home Assistant. Senza la chiave i backup non si ripristinano.",
+        "Tieni almeno una copia **fuori casa** (Google Drive o un NAS).",
+      ],
+    },
+    en: {
+      titolo: "Home Assistant backups",
+      sotto: "All of Home Assistant kept safe, set from the dashboard (#15).",
+      serve: "It uses **Home Assistant's automatic backups**: what you choose here shows up in Settings → System → Backups. It saves **all of Home Assistant** (settings, history, apps), not just the dashboard's choices like 🛟 Safety copies.",
+      tocchi: [
+        "**⚙️ Settings → 🛟 Home Assistant backups → Open**: how the last backup went, the next one and **🛟 Back up now**, with progress.",
+        "**What to save** (everything or only some parts), **when** (every day, some days or manual only, at the time you want), **where** (this Home Assistant, Google Drive, NAS…), **how many copies to keep**. Then **💾 Save to Home Assistant**.",
+        "At the bottom the **latest backups**; to restore or download there's a link to Home Assistant.",
+      ],
+      sola: "Admins only. It shows only the choices and locations your Home Assistant has; if Google Drive is missing there's a button to add it. The Home **Alerts** warn you if the last backup failed or is older than 8 days; the **Updates** page shows the last backup.",
+      consigli: [
+        "Home Assistant creates the **encryption key** and the dashboard never shows it: keep it outside Home Assistant. Without the key backups can't be restored.",
+        "Keep at least one copy **off-site** (Google Drive or a NAS).",
       ],
     },
   },

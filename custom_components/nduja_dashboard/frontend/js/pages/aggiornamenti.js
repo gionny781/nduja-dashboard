@@ -1,7 +1,9 @@
 /* Aggiornamenti: installa dalla plancia quello che Home Assistant propone (Home Assistant, componenti aggiuntivi,
-   Marketplace/HACS, firmware). Novità, backup prima di installare, avanzamento, «Installa tutti» (Home Assistant per ultimo), versioni saltate. */
+   Marketplace/HACS, firmware). Novità, backup prima di installare, avanzamento, «Installa tutti» (Home Assistant per ultimo), versioni saltate.
+   Per gli amministratori anche il blocco 🛟 Backup (backup.js, 0.8.9): l'ultimo backup di Home Assistant, «Fai adesso» e le sue impostazioni. */
 import { S, ACT, CHG, VISTE, LAYOUT, esc, card, svc, ws, toast, render, openSheet, page, t, isAdmin, idsDi } from "../core.js";
 import { cambia } from "../edit.js";
+import { backupBlocco } from "../backup.js";
 
 const F = { INSTALL: 1, VERSION: 2, PROGRESS: 4, BACKUP: 8, NOTES: 16 };
 const has = (id, f) => ((S[id]?.attributes?.supported_features || 0) & f) === f;
@@ -61,10 +63,11 @@ function pagina() {
         <a class="btn sm up69a" href="/config/updates" target="_top">${t("Apri in Home Assistant", "Open in Home Assistant")} ›</a>
       </div>
       ${L.length ? `<div class="stack">${L.map(riga).join("")}</div>` : `<div class="small muted">${t("Nessun aggiornamento in attesa.", "No pending updates.")}</div>`}`, { cls: "span2" })}
-    ${card("📋 " + t("Riepilogo", "Summary"), `<div class="stack">${Object.entries(gruppi).sort((a, b) => a[1].o - b[1].o).map(([g, x]) => `<div class="row between small"><span>${x.ic} ${esc(g)}</span><b>${x.on ? `<span class="tag warn">${x.on} ${t("da fare", "to do")}</span> ` : ""}<span class="muted">${x.n}</span></b></div>`).join("")}
+    <div class="up89c">${card("📋 " + t("Riepilogo", "Summary"), `<div class="stack">${Object.entries(gruppi).sort((a, b) => a[1].o - b[1].o).map(([g, x]) => `<div class="row between small"><span>${x.ic} ${esc(g)}</span><b>${x.on ? `<span class="tag warn">${x.on} ${t("da fare", "to do")}</span> ` : ""}<span class="muted">${x.n}</span></b></div>`).join("")}
       <div class="small muted" style="margin-top:6px">${tot} ${t("elementi controllati.", "items checked.")}</div></div>
       ${isAdmin() && tutte().some(id => has(id, F.BACKUP)) ? `<label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="upBkBase" ${backupBase() ? "checked" : ""}> 💾 ${t("Backup prima di installare", "Backup before installing")}</label>
         <p class="small muted" style="margin:4px 0 0">${t("Più sicuro ma più lento. È la scelta di partenza: per un singolo aggiornamento la cambi con la casella «backup».", "Safer but slower. It's the starting choice: for a single update change it with the «backup» box.")}</p>` : ""}`)}
+    ${backupBlocco()}</div>
     ${sk.length ? card(`⏭️ ${t("Versioni saltate", "Skipped versions")} <span class="tag">${sk.length}</span>`, `<div class="stack">${sk.map(id => `<div class="up69 sk"><span class="ic">${tipo(id)[0]}</span>
       <div class="tx"><b>${esc(nome(id))}</b><span class="v">${esc(A(id).installed_version || "—")} <i>→</i> <em>${esc(A(id).latest_version || "—")}</em> ${t("saltata", "skipped")}</span></div>
       <div class="ac"><button class="btn sm" data-act="upUnskip" data-id="${id}">↩︎ ${t("Ripristina", "Restore")}</button></div></div>`).join("")}</div>`, { cls: "span3" }) : ""}

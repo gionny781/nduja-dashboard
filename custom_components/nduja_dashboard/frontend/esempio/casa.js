@@ -1772,6 +1772,77 @@ export function casaFinta(O = {}) {
     }
     throw { code: "unknown_command", message: "Unknown command." };
   }
+  /* 🛟 backup di Home Assistant (0.8.9, #15): i comandi di homeassistant/components/backup/websocket.py, con risposte inventate.
+     LS mockBackup = "" (Supervisor, questo Home Assistant + Google Drive + una cartella di rete, ultimo backup stanotte) | "nogdrive" (senza Google Drive)
+       | "core" (Home Assistant senza Supervisor: niente app né cartelle) | "fallito" (l'ultimo automatico non è riuscito) | "vecchio" (ultimo 11 giorni fa)
+       | "incorso" (un backup sta caricando su Google Drive) | "nuovo" (backup automatici mai attivati) | "manca" (integrazione Backup assente).
+     mockBackupKo = "1": «Fai un backup adesso» non riesce (caricamento su Google Drive). Ogni backup/config/update finisce in window.mockBackupLog. */
+  const BKM = (() => {
+    const modo = localStorage.getItem("mockBackup") || "", core = modo === "core", gd = !["nogdrive", "core"].includes(modo), H = 3600e3;
+    const loc = core ? "backup.local" : "hassio.local", GD = "google_drive.01JDEMO0GDRIVE", NAS = "hassio.NAS_backup";
+    const notte = (g, h = 3, m = 2) => { const d = new Date(); d.setDate(d.getDate() - g); d.setHours(h, m, 0, 0); return d; };
+    const agenti = [{ agent_id: loc, name: "local" }, ...(core ? [] : [{ agent_id: NAS, name: "NAS_backup" }]), ...(gd ? [{ agent_id: GD, name: "casa.demo@example.com" }] : [])];
+    const nuovo = modo === "nuovo", vecchio = modo === "vecchio" ? 11 : 0;
+    const ultimo = nuovo ? null : notte(vecchio || (new Date().getHours() >= 4 ? 0 : 1)), tentato = modo === "fallito" ? new Date(ultimo.getTime() + 864e5) : ultimo;
+    if (modo === "fallito" && tentato > Date.now()) { ultimo.setDate(ultimo.getDate() - 1); tentato.setDate(tentato.getDate() - 1); }
+    const prossimo = (() => { const d = new Date(); d.setHours(3, 0, 0, 0); if (d < Date.now()) d.setDate(d.getDate() + 1); return d; })();
+    const cfg = nuovo ? { agents: {}, automatic_backups_configured: false, create_backup: { agent_ids: [], include_addons: null, include_all_addons: false, include_database: true, include_folders: null, name: null, password: null },
+        last_attempted_automatic_backup: null, last_completed_automatic_backup: null, last_completed_automatic_backup_size: null, retention: { copies: null, days: null }, schedule: { days: [], recurrence: "never", time: null } }
+      : { agents: { [loc]: { protected: false, retention: null }, ...(gd ? { [GD]: { protected: true, retention: null } } : {}) }, automatic_backups_configured: true,
+        create_backup: { agent_ids: gd ? [loc, GD] : [loc], include_addons: [], include_all_addons: !core, include_database: true, include_folders: [], name: null, password: "FINTA-FINTA-FINTA-FINTA-FINTA-FINTA-FINT" },
+        last_attempted_automatic_backup: tentato.toISOString(), last_completed_automatic_backup: ultimo.toISOString(), last_completed_automatic_backup_size: 482e6,
+        retention: { copies: 3, days: null }, schedule: { days: [], recurrence: "daily", time: "03:00:00" } };
+    const app = core ? [] : [{ name: "Mosquitto broker", slug: "core_mosquitto" }, { name: "File editor", slug: "core_configurator" }, { name: "Zigbee2MQTT", slug: "45df7312_zigbee2mqtt" }, { name: "ESPHome Device Builder", slug: "5c53de3b_esphome" }];
+    const backup = (d, auto, size, x = {}) => ({ backup_id: Math.abs(d.getTime() / 6e4 | 0).toString(16), name: auto ? "Automatic backup 2026.11.2" : x.name || "Custom backup 2026.11.2", date: d.toISOString(),
+      addons: core ? [] : app.map(a => ({ ...a, version: "1.0" })), database_included: true, extra_metadata: { "supervisor.backup_request_date": d.toISOString(), with_automatic_settings: auto }, folders: [],
+      homeassistant_included: true, homeassistant_version: x.v || "2026.11.2", agents: Object.fromEntries((x.ag || (gd ? [loc, GD] : [loc])).map(a => [a, { protected: a !== loc, size }])),
+      failed_addons: [], failed_agent_ids: x.ko || [], failed_folders: [], with_automatic_settings: auto });
+    const elenco = nuovo ? [backup(notte(6, 21, 14), false, 468e6, { name: "Home Assistant Core 2026.11.1", v: "2026.11.0", ag: [loc] })]
+      : [0, 1, 2].map(g => backup(notte(g + (vecchio || (new Date().getHours() >= 4 ? 0 : 1))), true, 482e6 - g * 3e6))
+        .concat([backup(notte(4 + vecchio, 18, 40), false, 471e6, { name: "Home Assistant Core 2026.11.2", v: "2026.11.1", ag: [loc] })]);
+    if (modo === "fallito" && gd) { const { [GD]: _, ...resto } = elenco[1].agents; elenco[1] = { ...elenco[1], agents: resto, failed_agent_ids: [GD] }; }   // caricamento su Google Drive non riuscito
+    let ev = { manager_state: "idle" }; const SUB = new Set(), invia = e => { ev = "uploaded_bytes" in e ? ev : e; SUB.forEach(cb => { try { cb(e); } catch {} }); };
+    const ids = () => cfg.create_backup.agent_ids.filter(a => agenti.some(x => x.agent_id === a));
+    /* un backup finto: fasi, caricamento su ogni posizione (Google Drive più lento), poi riuscito o no */
+    function fai() {
+      const ko = localStorage.getItem("mockBackupKo"), size = 476e6, A = ids(), passi = [["home_assistant", 900], ...(core ? [] : [["addons", 1300], ["folders", 500]]), ["finishing_file", 500], ["upload_to_agents", 0]];
+      cfg.last_attempted_automatic_backup = new Date().toISOString();
+      let t0 = 200; for (const [stage, d] of passi) { setTimeout(() => invia({ manager_state: "create_backup", reason: null, stage, state: "in_progress" }), t0); t0 += d; }
+      for (let i = 1; i <= 5; i++) setTimeout(() => A.forEach(a => invia({ manager_state: "create_backup", agent_id: a, uploaded_bytes: Math.round(size * Math.min(1, i / (a === GD ? 5 : 2))), total_bytes: size })), t0 + i * 700);
+      setTimeout(() => {
+        if (ko) { invia({ manager_state: "create_backup", reason: "upload_failed", stage: null, state: "failed" }); }
+        else { const d = new Date(); elenco.unshift(backup(d, true, size, { ag: A })); cfg.last_completed_automatic_backup = d.toISOString(); cfg.last_completed_automatic_backup_size = size;
+          invia({ manager_state: "create_backup", reason: null, stage: null, state: "completed" }); }
+        setTimeout(() => invia({ manager_state: "idle" }), 60);
+      }, t0 + 5 * 700 + 400);
+    }
+    if (modo === "incorso") { ev = { manager_state: "create_backup", reason: null, stage: "upload_to_agents", state: "in_progress" }; cfg.last_attempted_automatic_backup = new Date(Date.now() - 6 * 6e4).toISOString();
+      let i = 2; const tic = () => { if (i > 9) return; ids().forEach(a => invia({ manager_state: "create_backup", agent_id: a, uploaded_bytes: Math.round(476e6 * Math.min(1, (a === GD ? i / 12 : 1))), total_bytes: 476e6 })); i++; setTimeout(tic, 1500); }; setTimeout(tic, 600); }
+    window.mockBackupLog = [];
+    return {
+      core, manca: modo === "manca",
+      ws(m) {
+        if (modo === "manca") throw { code: "unknown_command", message: "Unknown command." };
+        switch (m.type) {
+          case "backup/config/info": return { config: { ...JSON.parse(JSON.stringify(cfg)), next_automatic_backup: cfg.schedule.recurrence === "never" ? null : prossimo.toISOString(), next_automatic_backup_additional: false } };
+          case "backup/agents/info": return { agents: JSON.parse(JSON.stringify(agenti)) };
+          case "backup/info": return new Promise(r => setTimeout(() => r({ agent_errors: {}, agent_error_translations: {}, backups: JSON.parse(JSON.stringify(elenco)), last_attempted_automatic_backup: cfg.last_attempted_automatic_backup,
+            last_completed_automatic_backup: cfg.last_completed_automatic_backup, last_action_event: null, next_automatic_backup: prossimo.toISOString(), next_automatic_backup_additional: false, state: ev.manager_state }), gd ? 700 : 150));
+          case "backup/config/update": { const x = { ...m }; delete x.type; delete x.id; window.mockBackupLog.push(JSON.parse(JSON.stringify(x))); console.log("BACKUP update", JSON.stringify(x));
+            if (x.create_backup) Object.assign(cfg.create_backup, x.create_backup);
+            if (x.schedule) cfg.schedule = { days: x.schedule.days || [], recurrence: x.schedule.recurrence || "never", time: x.schedule.time ? (x.schedule.time.length === 5 ? x.schedule.time + ":00" : x.schedule.time) : null };
+            if (x.retention) cfg.retention = { copies: x.retention.copies ?? null, days: x.retention.days ?? null };
+            if ("automatic_backups_configured" in x) cfg.automatic_backups_configured = x.automatic_backups_configured; return null; }
+          case "backup/generate_with_automatic_settings": if (ev.manager_state !== "idle") throw { code: "home_assistant_error", message: "Backup manager busy: create_backup" };
+            if (!ids().length) throw { code: "home_assistant_error", message: "At least one available backup agent must be selected, got []" };
+            console.log("BACKUP adesso"); fai(); return { backup_job_id: "finto" };
+        }
+        throw { code: "unknown_command", message: "Unknown command." };
+      },
+      sub(cb) { if (modo === "manca") return Promise.reject({ code: "unknown_command", message: "Unknown command." }); SUB.add(cb); setTimeout(() => cb(ev), 20); return Promise.resolve(() => SUB.delete(cb)); },
+      app: () => ({ addons: app.map(a => ({ ...a, version: "1.0", state: "started" })) }),
+    };
+  })();
   const conn = {
     socket: SOCKET, connected: true, haVersion: "2026.11.2",
     addEventListener() {}, subscribeEvents() { return Promise.resolve(() => {}); },
@@ -1782,6 +1853,7 @@ export function casaFinta(O = {}) {
         (TODO_SUB[m.entity_id] = TODO_SUB[m.entity_id] || new Set()).add(cb); setTimeout(() => todoInvia(m.entity_id), 40); console.log("TODO sub", m.entity_id);
         return Promise.resolve(() => { TODO_SUB[m.entity_id].delete(cb); console.log("TODO unsub", m.entity_id); }); }
       if (m?.type === "assist_pipeline/run") return assistRun(cb, m);
+      if (m?.type === "backup/subscribe_events") return BKM.sub(cb);
       if (m?.type === "nduja_dashboard/chat_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockChatEv = cb; return Promise.resolve(() => {}); }
       if (m?.type === "nduja_dashboard/casa_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockCasaEv = cb; return Promise.resolve(() => {}); }
       window.mockStati = cb; window.mockDati = () => cb({ a: ENT });
@@ -1973,7 +2045,9 @@ export function casaFinta(O = {}) {
           if (/\/Salvaschermo\//.test(m.media_content_id)) return { url: IMG + m.media_content_id.split("/").pop(), mime_type: "image/svg+xml" };
           return { url: brano(m.media_content_id), mime_type: "audio/wav" };
         case "auth/sign_path": return { path: /\/chat_foto\//.test(m.path) ? IMG + "cam-hd.svg?authSig=finto" : m.path + "?authSig=finto" };
-        case "get_config": return { version: "2026.10.1", location_name: "Casa", currency: localStorage.getItem("mockValuta") || "EUR" };
+        case "get_config": return { version: "2026.10.1", location_name: "Casa", currency: localStorage.getItem("mockValuta") || "EUR", components: ["frontend", "backup", ...(BKM.core ? [] : ["hassio"])] };
+        case "backup/config/info": case "backup/agents/info": case "backup/info": case "backup/config/update": case "backup/generate_with_automatic_settings": return BKM.ws(m);
+        case "supervisor/api": if (BKM.core) throw { code: "unknown_command", message: "Unknown command." }; if (m.endpoint === "/addons" && m.method === "get") return BKM.app(); throw { code: "unknown_error", message: m.endpoint };
         case "config/label_registry/list": return JSON.parse(localStorage.getItem("mockLabels") || '[{"label_id":"festa","name":"Natale"},{"label_id":"sera","name":"Sera"},{"label_id":"promemoria","name":"Promemoria"},{"label_id":"sicurezza","name":"Sicurezza"}]');
         case "config/label_registry/create": { const L = JSON.parse(localStorage.getItem("mockLabels") || '[{"label_id":"festa","name":"Natale"},{"label_id":"sera","name":"Sera"},{"label_id":"promemoria","name":"Promemoria"},{"label_id":"sicurezza","name":"Sicurezza"}]'), l = { label_id: "nduja", name: m.name, icon: m.icon }; L.push(l); localStorage.setItem("mockLabels", JSON.stringify(L)); console.log("WS", JSON.stringify(m)); return l; }
         case "config/entity_registry/get": return { entity_id: m.entity_id, labels: ["casa"], ...(m.entity_id.startsWith("media_player.ma_") ? { config_entry_id: "ma_finta", platform: "music_assistant" } : {}) };

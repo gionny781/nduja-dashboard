@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.9
+- 🇮🇹 **🛟 Backup di Home Assistant dalla plancia** (#15): in ⚙️ Impostazioni, accanto alle Copie di sicurezza, la scheda **🛟 Backup** (solo amministratori). Usa i backup automatici di Home Assistant, non un sistema suo: quello che scegli qui lo ritrovi in Impostazioni → Sistema → Backup, e viceversa.
+- 🇮🇹 **Cosa salvare**: «Tutto (consigliato)» oppure «Solo alcune parti», con le impostazioni di Home Assistant sempre dentro e la cronologia, le app (tutte, nessuna o quelle che scegli) e le cartelle (share, media, ssl, app locali) da togliere una per una. Scrive cosa resta fuori. Con Home Assistant installato senza Supervisor compare solo quello che c'è.
+- 🇮🇹 **Quando**: ogni giorno, alcuni giorni della settimana o mai (solo a mano), all'ora che scegli o in automatico (tra le 4:45 e le 5:45, come consiglia Home Assistant).
+- 🇮🇹 **Dove**: tutte le posizioni che Home Assistant conosce, anche più d'una (questo Home Assistant, cartelle di rete, Google Drive, Home Assistant Cloud…), con cifrati o no. Se Google Drive non c'è, un pulsante porta ad aggiungerlo.
+- 🇮🇹 **Quante copie tenere**: le ultime N, per N giorni o tutte; le più vecchie si cancellano da sole.
+- 🇮🇹 **🛟 Fai un backup adesso** con l'avanzamento (le fasi e il caricamento su ogni posizione) e l'elenco degli ultimi backup: data, dimensione, dove sta, riuscito o no. Per ripristinare o scaricare c'è il collegamento alla pagina di Home Assistant.
+- 🇮🇹 **🔑 Chiave di cifratura**: la crea Home Assistant; la plancia non la legge e non la mostra, ma dice dove ritrovarla e ricorda di conservarla. Chi non ha mai attivato i backup automatici li attiva in Home Assistant (che fa salvare la chiave) e poi regola tutto dalla plancia.
+- 🇮🇹 **⬆️ Aggiornamenti**: il blocco «🛟 Backup» con l'ultimo backup («oggi alle 3:02 ✅»), il prossimo e «Fai adesso».
+- 🇮🇹 **🔔 Avviso nella Home** (solo amministratori) se l'ultimo backup automatico non è riuscito o ha più di 8 giorni. I giorni si cambiano nella scheda Backup o in ⚙️ Avvisi; l'avviso si spegne da lì.
+- 🇮🇹 **📖 Manuale** aggiornato.
+- 🇬🇧 **🛟 Home Assistant backups from the dashboard** (#15): in ⚙️ Settings, next to Safety copies, the **🛟 Backups** card (admins only). It uses Home Assistant's automatic backups, not a system of its own: what you choose here shows up in Settings → System → Backups, and the other way round.
+- 🇬🇧 **What to save**: «Everything (recommended)» or «Only some parts», with Home Assistant's settings always included and history, apps (all, none or the ones you pick) and folders (share, media, ssl, local apps) to remove one by one. It says what's left out. With Home Assistant installed without the Supervisor only what exists is shown.
+- 🇬🇧 **When**: every day, some days of the week or never (manual only), at the time you choose or automatically (between 4:45 and 5:45, as Home Assistant recommends).
+- 🇬🇧 **Where**: every location Home Assistant knows, more than one too (this Home Assistant, network folders, Google Drive, Home Assistant Cloud…), encrypted or not. If Google Drive is missing, a button leads to adding it.
+- 🇬🇧 **How many copies to keep**: the latest N, for N days or all; older ones are deleted by themselves.
+- 🇬🇧 **🛟 Back up now** with progress (the stages and the upload to each location) and the list of the latest backups: date, size, where it is, successful or not. To restore or download there's a link to Home Assistant's page.
+- 🇬🇧 **🔑 Encryption key**: Home Assistant creates it; the dashboard never reads or shows it, but tells you where to find it and reminds you to keep it. If you never turned on automatic backups, you turn them on in Home Assistant (which has you save the key) and then set everything from the dashboard.
+- 🇬🇧 **⬆️ Updates**: the «🛟 Backups» block with the last backup («today at 3:02 ✅»), the next one and «Back up now».
+- 🇬🇧 **🔔 Home alert** (admins only) if the last automatic backup failed or is older than 8 days. Change the days in the Backups card or in ⚙️ Alerts; the alert is turned off from there.
+- 🇬🇧 **📖 Manual** updated.
+
 ## 0.8.8.4
 - 🇮🇹 **🔓 Porta chiusa ma non a chiave**: con una serratura che ha anche il sensore della porta, negli Accessi la plancia diceva solo «Chiusa» anche con la serratura non girata. Adesso dice «Chiusa, non a chiave» in arancione, e il pulsante diventa «Chiudi a chiave». Negli Avvisi della Home compare «… chiusa ma non a chiave» quando resta così più dei minuti scelti per le porte aperte (⚙️ Avvisi, 10 minuti di partenza).
 - 🇬🇧 **🔓 Door closed but not locked**: with a lock that also has a door sensor, Access only said «Closed» even when the lock wasn't turned. Now it says «Closed, not locked» in orange, and the button becomes «Lock». Home Alerts show «… closed but not locked» when it stays like that longer than the minutes chosen for open doors (⚙️ Alerts, 10 minutes by default).

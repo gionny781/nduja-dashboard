@@ -10,6 +10,7 @@
    - possibile perdita: l'acqua scorre senza sosta da più dei minuti scelti (pagina Acqua e gas, 120 se non scegli)
    - piante da annaffiare o da concimare oggi (promemoria) e piante che hanno sete (sensore) (pagina Piante)
    - prese staccate dal distacco dei carichi, finché restano staccate (pagina Energia, distacco.js)
+   - backup di Home Assistant non riuscito o più vecchio dei giorni scelti (8 se non scegli; solo amministratori, backup.js)
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
    e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi). */
@@ -28,10 +29,10 @@ const vecchio = id => Date.now() - new Date(S[id].last_changed).getTime();
 const nascosti = () => { try { return JSON.parse(sGet("dismiss") || "{}"); } catch { return {}; } };
 
 /* --- regole scelte dall'amministratore (⚙️ nella scheda Avvisi): senza scelte, i valori di sempre --- */
-const REGOLE_DEF = { portaMin: 10, pioggiaOre: 3, pioggiaPr: 60, finitoOre: 6, telBatt: 20, raccoltaOra: 17 };
+export const REGOLE_DEF = { portaMin: 10, pioggiaOre: 3, pioggiaPr: 60, finitoOre: 6, telBatt: 20, raccoltaOra: 17, backupGiorni: 8 };
 /* limiti dei campi: [minimo, massimo] */
-const REGOLE_LIM = { portaMin: [1, 1440], pioggiaOre: [1, 24], pioggiaPr: [5, 100], finitoOre: [1, 48], telBatt: [1, 99], raccoltaOra: [0, 23] };
-/** i numeri degli avvisi: { portaMin, pioggiaOre, pioggiaPr, finitoOre, telBatt, raccoltaOra } */
+export const REGOLE_LIM = { portaMin: [1, 1440], pioggiaOre: [1, 24], pioggiaPr: [5, 100], finitoOre: [1, 48], telBatt: [1, 99], raccoltaOra: [0, 23], backupGiorni: [1, 90] };
+/** i numeri degli avvisi: { portaMin, pioggiaOre, pioggiaPr, finitoOre, telBatt, raccoltaOra, backupGiorni } */
 export function regole() {
   const a = LAYOUT.avvisi || {}, r = {};
   for (const k in REGOLE_DEF) { const v = +a[k], [lo, hi] = REGOLE_LIM[k]; r[k] = a[k] != null && !isNaN(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : REGOLE_DEF[k]; }
@@ -46,6 +47,7 @@ const TIPI_HOME = () => [
   ["pile", "🪫 " + t("Pile scariche", "Low batteries")],
   ["raccolta", "♻️ " + t("Raccolta da esporre stasera", "Waste to put out tonight")],
   ["aggiornamenti", "⬆️ " + t("Aggiornamenti", "Updates")],
+  ["backup", "🛟 " + t("Backup non riuscito o vecchio", "Backup failed or old")],
 ];
 const inHome = k => !(LAYOUT.avvisi?.off || []).includes(k);
 
@@ -122,6 +124,7 @@ export function avvisi() {
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
   try { A.push(...(VISTE.distaccoAvvisi?.() || [])); } catch {}   // prese staccate dal distacco dei carichi (distacco.js)
+  if (inHome("backup")) try { A.push(...(VISTE.backupAvvisi?.(R.backupGiorni) || [])); } catch {}   // backup di Home Assistant non riuscito o vecchio (backup.js, solo amministratori)
   try { A.push(...(VISTE.irrigAvvisi?.() || [])); } catch {}   // programmi dell'irrigazione: in corso, saltati, chiusi per pioggia, sospesi (programmi.js)
   try { A.push(...(VISTE.caldaiaAvvisi?.() || [])); } catch {}
   try { A.push(...(VISTE.stufaAvvisi?.() || [])); } catch {}   // pellet quasi finito, allarme della stufa (stufa.js)
@@ -243,8 +246,11 @@ function schedaRegole() {
     ${haRaccolta() ? `<div class="fl1">♻️ ${t("Raccolta differenziata", "Waste collection")}</div>
     <label class="fld1"><span>${t("«Stasera esponi» dalle", "«Put out tonight» from")}</span><select data-chg="avrN" data-k="raccoltaOra">${ore.map(h => `<option value="${h}" ${h === r.raccoltaOra ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("")}</select></label>
     ${aiuto(t("Da quest'ora gli Avvisi ricordano cosa portare fuori per il ritiro di domani.", "From this time the Alerts remind you what to put out for tomorrow's pickup."))}` : ""}
+    ${VISTE.backupConf?.() ? `<div class="fl1">🛟 ${t("Backup di Home Assistant", "Home Assistant backups")}</div>
+    <div class="apn1">${num("backupGiorni", t("Avvisa se più vecchio di (giorni)", "Alert if older than (days)"))}</div>
+    ${aiuto(t("Avviso se l'ultimo backup automatico non è riuscito o è più vecchio di così. Cosa salvare, quando e dove: ⚙️ Impostazioni → 🛟 Backup.", "Alert if the last automatic backup failed or is older than this. What, when and where: ⚙️ Settings → 🛟 Backups."))}` : ""}
     <div class="fl1">🏠 ${t("Da mostrare nella Home", "Show on Home")}</div>
-    <div class="cks1">${TIPI_HOME().map(ck).join("")}</div>
+    <div class="cks1">${TIPI_HOME().filter(([k]) => k !== "backup" || VISTE.backupConf?.()).map(ck).join("")}</div>
     ${aiuto(t("Fumo, gas, acqua e allarme si vedono sempre. Gli avvisi delle altre pagine (aria, acqua, meteo, piante, scadenze…) si regolano nelle loro pagine.", "Smoke, gas, water and alarm are always shown. Alerts from other pages (air, water, weather, plants, deadlines…) are set on their own pages."))}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="avrSave">💾 ${t("Salva", "Save")}</button><button class="btn" data-act="avrDef">↺ ${t("Valori di partenza", "Defaults")}</button></div>`;
 }
