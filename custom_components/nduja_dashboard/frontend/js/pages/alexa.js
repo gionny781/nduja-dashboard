@@ -5,7 +5,8 @@
    - Il disegno si accende quando qualcuno dice «Alexa…» a quell'Echo: Alexa Media Player aggiorna last_called (vero sull'Echo
      chiamato per ultimo), last_called_timestamp e last_called_summary (la frase). Se mancano (versioni vecchie), ripiego:
      l'Echo che inizia a suonare o cambia volume. Resta acceso circa 8 secondi, poi si spegne in dissolvenza.
-   - Messaggio: a chi (chip), testo, 📢 Annuncio o 🗣️ Parla, frasi pronte, ultimi 10 mandati (su questo dispositivo).
+   - Messaggio: a chi (chip), testo, 📢 Annuncio o 🗣️ Parla, frasi pronte, ultimi 10 mandati (su questo dispositivo),
+     che si tolgono con ✕ uno per volta o con «Cancella tutti» (0.8.9.1, #26), con «Annulla».
      Servizio notify.alexa_media (target = gli Echo scelti, data.type = announce | tts), altrimenti notify.alexa_media_<nome>.
    - Comandi per tutti (volume uguale, Ferma tutto, muto) e «Chiedi ad Alexa» (play_media con media_content_type custom).
    - Altrove: scheda della Home «Manda un messaggio» (HOME_EXTRA), blocchi del Colpo d'occhio (COLPO), pannello del
@@ -13,7 +14,7 @@
    Scelte della casa in LAYOUT.alexa: { mostra: { id: true|false }, colori: { id: "#rrggbb" }, frasi: [testo], tipo: "announce"|"tts", ss: false };
    l'ordine in LAYOUT.ordine.alexa; i nomi in LAYOUT.names (come nel resto della plancia). */
 import { VERS, memoGen, memoVer, S, REG, DEVICES, AREAS, ACT, CHG, UI, LAYOUT, PAGES, HOME_EXTRA, COLPO, VISTE, HOOKS, t, esc, nmHA, ok, attr, idsDi,
-  areaOf, card, page, svc, ws, cached, uncache, toast, openSheet, closeSheet, render, isAdmin, sGet, sSet, ordina, weatherEnt, WX, fnum, hhmm,
+  areaOf, card, page, svc, ws, cached, uncache, toast, openSheet, closeSheet, render, isAdmin, sGet, sSet, sicuro, ordina, weatherEnt, WX, fnum, hhmm,
   utenteCfg, linkHacs, myHA } from "../core.js";
 import { cambia } from "../edit.js";
 import { TRASCINA, salvaOrdine, inModifica } from "../trascina.js";
@@ -249,10 +250,14 @@ function ricorda(x, a, k) {
   sSet("alexa_rec", JSON.stringify(L)); render();
 }
 const aChi = a => a === "tutti" ? t("Tutti", "Everyone") : (Array.isArray(a) ? a : []).filter(id => S[id]).map(nome).join(", ") || "—";
+const salvaRecenti = L => { sSet("alexa_rec", JSON.stringify(L.slice(0, 10))); render(); };
 function recentiHtml() {
   const L = recenti(); if (!L.length) return "";
-  return `<div class="fl1">🕘 ${t("Ultimi mandati", "Recently sent")}</div><div class="ax1rc">${L.map((r, i) => `<button class="ax1rr" data-act="axRimanda" data-i="${i}" title="${esc(t("Rimanda", "Send again"))}">
-    <span class="ic">${r.k === "tts" ? "🗣️" : "📢"}</span><span class="tx"><b>${esc(r.x)}</b><small>${esc(aChi(r.a))} · ${esc(hhmm(r.t))}</small></span><span class="rp" aria-hidden="true">↻</span></button>`).join("")}</div>`;
+  return `<div class="fl1">🕘 ${t("Ultimi mandati", "Recently sent")}</div><div class="ax1rc">${L.map((r, i) => `<div class="ax1ri"><button class="ax1rr" data-act="axRimanda" data-i="${i}" title="${esc(t("Rimanda", "Send again"))}">
+    <span class="ic">${r.k === "tts" ? "🗣️" : "📢"}</span><span class="tx"><b>${esc(r.x)}</b><small>${esc(aChi(r.a))} · ${esc(hhmm(r.t))}</small></span><span class="rp" aria-hidden="true">↻</span></button>
+    <button class="ax1rx" data-act="axTogli" data-t="${esc(String(r.t))}" title="${esc(t("Cancella", "Delete"))}" aria-label="${esc(t("Cancella: ", "Delete: ") + r.x)}">✕</button></div>`).join("")}</div>
+    <div class="ax1rf"><small class="muted">${t("Tengo gli ultimi 10, solo su questo dispositivo.", "I keep the last 10, on this device only.")}</small>
+      <button class="btn sm" data-act="axTogliTutti">🗑️ ${t("Cancella tutti", "Delete all")}</button></div>`;
 }
 /** la scheda del messaggio: pg (pagina), hm (Home), cd (Colpo d'occhio) */
 function messaggio(dove = "pg") {
@@ -336,6 +341,18 @@ Object.assign(ACT, {
   },
   axFrase: el => { const f = frasi()[+el.dataset.i]; if (f) manda(f, scelti(), tipoOra(), tutti() ? "tutti" : scelti()); },
   axRimanda: el => { const r = recenti()[+el.dataset.i]; if (!r) return; manda(r.x, r.a === "tutti" ? griglia().filter(ok) : (r.a || []).filter(id => S[id] && ok(id)), r.k, r.a === "tutti" ? "tutti" : (r.a || [])); },
+  /* ✕ toglie un messaggio dagli ultimi mandati (trovato per ora d'invio, non per posizione: l'elenco può essere cambiato), con «Annulla» */
+  axTogli: el => {
+    const L = recenti(), i = L.findIndex(r => String(r.t) === el.dataset.t);
+    if (i < 0) return; const via = L[i]; salvaRecenti(L.filter((_, j) => j !== i));
+    toast("✕ " + t("Cancellato", "Deleted"), false, [t("Annulla", "Undo"), () => { const R = recenti(); if (!R.some(r => r.t === via.t && r.x === via.x)) salvaRecenti([...R, via].sort((a, b) => b.t - a.t)); }]);
+  },
+  axTogliTutti: el => {
+    const L = recenti(); if (!L.length) return;
+    if (!sicuro(el, t("Tocca ancora: li cancello tutti", "Tap again: delete them all"))) return;
+    salvaRecenti([]);
+    toast("🗑️ " + t("Ultimi mandati cancellati", "Recently sent cleared"), false, [t("Annulla", "Undo"), () => { if (!recenti().length) salvaRecenti(L); }]);
+  },
   axMuto: el => { const id = el.dataset.id; svc("media_player", "volume_mute", { is_volume_muted: !muto(id) }, { entity_id: id }).catch(() => {}); },
   axMutoTutti: el => { const L = griglia().filter(id => ok(id) && ha(id, F.MUTE)); if (L.length) svc("media_player", "volume_mute", { is_volume_muted: el.dataset.v === "1" }, { entity_id: L }).catch(() => {}); },
   axFerma: () => {

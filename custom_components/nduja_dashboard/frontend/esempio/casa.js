@@ -1104,6 +1104,8 @@ export function casaFinta(O = {}) {
       .forEach(([k, s, a]) => F("sensor.iphone_di_mario_" + k, s, { friendly_name: "iPhone di Mario " + k.replace(/_/g, " "), ...a }, "tel"));
     F("binary_sensor.iphone_di_mario_focus", "off", { friendly_name: "iPhone di Mario Focus" }, "tel");
   }
+  /* gruppo luci del Colpo d'occhio (0.8.9.1, #26): mockGiardino8 = "spente" | "una" | "tutte": Esterno con 8 luci (quelle di sempre più dei faretti) */
+  if (localStorage.getItem("mockGiardino8")) for (let i = 1; i <= 6; i++) ENT["light.giardino_faretto_" + i] = st("off", { friendly_name: "Faretto giardino " + i, supported_color_modes: ["brightness"] });
   /* badge delle stanze (0.8.6, #10): mockBadge = presenza da sensori diversi (mmWave «occupancy» in cucina, FP2 senza tipo in soggiorno, stato «presence» di un radar
      Zigbee2MQTT in lavanderia), umidità senza device_class in cucina (solo «%») e umidità dal termostato nel corridoio (current_humidity, senza sensore) */
   if (localStorage.getItem("mockBadge")) {
@@ -1219,6 +1221,15 @@ export function casaFinta(O = {}) {
   for (const e of REG.entities) e.pl = { "calendar.promemoria": "local_calendar", "todo.shopping_list": "shopping_list","todo.cose_da_fare": "local_todo", "todo.commissioni": "google_tasks", "todo.scadenze": "local_todo",
     "device_tracker.iphone_di_mario": "mobile_app", "device_tracker.iphone_di_anna": "mobile_app" }[e.ei] || e.pl;
   /* entità «tecniche» (0.8.6, #14): browser_mod senza stanza, un dispositivo per browser; Fully Kiosk nel corridoio; i sensori dell'app sul telefono di Mario */
+  { const g = localStorage.getItem("mockGiardino8");
+    if (g) { const est = REG.entities.filter(e => e.ai === "esterno" && e.ei.startsWith("light.") && !Array.isArray(ENT[e.ei].a.entity_id)).map(e => e.ei);
+      est.slice(8).forEach(id => { delete ENT[id]; REG.entities = REG.entities.filter(e => e.ei !== id); });
+      est.slice(0, 8).forEach((id, i) => { const on = g === "tutte" || (g === "una" && i === 0); ENT[id].s = on ? "on" : "off";
+        const { brightness, color_mode, ...a } = ENT[id].a; ENT[id].a = on ? { ...a, brightness: 255, color_mode: a.supported_color_modes?.[0] || "brightness" } : a; });
+      ENT["light.giardino"].s = g === "spente" ? "off" : "on"; } }
+  /* mockBrowserModNoReg (0.8.9.1, #26): i lettori di browser_mod senza unique_id, quindi fuori dal registro, con l'attributo type: "browser_mod" */
+  if (localStorage.getItem("mockBrowserModNoReg")) { REG.entities = REG.entities.filter(e => !(BMOD[e.ei] && e.ei.startsWith("media_player.")));
+    for (const id in BMOD) if (id.startsWith("media_player.")) ENT[id].a = { ...ENT[id].a, type: "browser_mod" }; }
   for (const e of REG.entities) {
     if (BMOD[e.ei]) { e.pl = "browser_mod"; e.di = BMOD[e.ei]; e.ai = null; }
     if (e.ei in FKIO) { if (FKIO[e.ei] === "tel") { e.pl = "mobile_app"; e.di = "dev_g"; e.ai = null; } else { e.pl = "fully_kiosk"; e.di = "dev_fully"; e.ai = "corridoio"; if (FKIO[e.ei] != null) e.ec = FKIO[e.ei]; } }

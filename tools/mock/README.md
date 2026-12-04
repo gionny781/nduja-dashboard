@@ -519,3 +519,12 @@ riassunto con domani e pioggia in arrivo, automazione degli orari con `riassunto
 node tools/mock/prova_badge.mjs /tmp/schermate
 LS='{"mockAllarme2":"triggered","mockTipoCasa":"contatore-w","mockCntW":"3200"}' node tools/mock/shot.mjs home 390 844 tel.png
 ```
+
+**0.8.9.1 · gruppo luci e browser_mod (#26)**: con `mockGiardino8` = `spente` | `una` | `tutte` l'Esterno ha 8 luci (quelle di sempre più dei faretti), tutte spente, una accesa
+o tutte accese: per provare la tessera «gruppo luci» del Colpo d'occhio (`luci|a:esterno`), il tocco e la pressione lunga. Con `mockBrowserModNoReg` (insieme a `mockBrowserMod`)
+i lettori di browser_mod non sono nel registro (come un'entità senza `unique_id`) e hanno solo l'attributo `type: "browser_mod"`. Il caso della modalità manuale con i lettori
+di browser_mod in `include` (entrati con «Tutti» della configurazione guidata) si prova con `mockLayout`.
+```bash
+LS='{"mockGiardino8":"spente","mockCasa":"{\"colpo\":{\"rev\":1,\"dati\":{\"u1\":{\"t\":[{\"id\":\"g1\",\"k\":\"g\",\"x\":\"luci|a:esterno\",\"d\":\"m\",\"n\":\"Giardino\"}]}}}}"}' node tools/mock/shot.mjs colpo 390 844 colpo.png '[data-act="cdTap"][data-k="g1"]'
+LAYOUT='{"configured":true,"mode":"manual","include":["media_player.echo_cucina","media_player.tablet_cucina"]}' LS='{"mockBrowserMod":"1"}' node tools/mock/shot.mjs musica 1280 900 musica.png
+```

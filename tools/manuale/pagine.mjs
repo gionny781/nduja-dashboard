@@ -124,7 +124,7 @@ export const PAGINE = [
       sotto: "La tua vista con le cose più importanti, grandi e leggibili da lontano.",
       serve: "Una pagina tutta tua, ideale per il **tablet a muro**: tessere grandi con i dispositivi, i sensori, le stanze e i blocchi pronti delle altre pagine (meteo, energia adesso, agenda, avvisi, lista della spesa, allarme…). Ognuno ha la sua, anche chi non è amministratore, e la ritrova su tutti i suoi dispositivi.",
       tocchi: [
-        "**Tocco**: l'azione naturale (accendi o spegni, apri o chiudi, avvia la scena). Serrature, cancelli e sirene chiedono un secondo tocco.",
+        "**Tocco**: l'azione naturale (accendi o spegni, apri o chiudi, avvia la scena). Serrature, cancelli e sirene chiedono un secondo tocco. Un **gruppo** di luci o tapparelle spegne (o chiude) quelle accese; se sono tutte spente apre la finestra e scegli tu.",
         "**Pressione lunga** (o clic destro): i dettagli, per esempio le luci di un gruppo o la pagina di un blocco.",
         "In **✏️ Modifica**: ＋ aggiunge, ✕ toglie, ogni tessera può essere piccola, media o grande, con nome e icona tuoi; si sposta trascinandola.",
       ],
@@ -138,7 +138,7 @@ export const PAGINE = [
       sotto: "Your own view with what matters most, big and readable from afar.",
       serve: "A page that is all yours, ideal for a **wall tablet**: big tiles with devices, sensors, rooms and ready-made blocks from the other pages (weather, energy now, agenda, alerts, shopping list, alarm…). Everyone has their own, non-admins too, and finds it on all their devices.",
       tocchi: [
-        "**Tap**: the natural action (on or off, open or close, run the scene). Locks, gates and sirens ask for a second tap.",
+        "**Tap**: the natural action (on or off, open or close, run the scene). Locks, gates and sirens ask for a second tap. A **group** of lights or covers turns off (or closes) the ones that are on; if they're all off it opens the window and you choose.",
         "**Long press** (or right-click): the details, for example the lights in a group or the page of a block.",
         "In **✏️ Edit**: ＋ adds, ✕ removes, each tile can be small, medium or large, with your own name and icon; drag it to move it.",
       ],
@@ -743,7 +743,7 @@ export const PAGINE = [
       serve: "Ogni Echo è **disegnato** come il suo modello (Show con l'ora e il meteo, Dot, Pop, Studio…) con una barra del volume grande nel suo colore. Quando qualcuno dice «Alexa…» il suo Echo **si accende** sullo schermo e compare la frase detta. Sotto i **messaggi**: annuncio o voce a uno, a più Echo o a tutti.",
       tocchi: [
         "**Barra del volume**: trascinala; 🔈 accanto = muto.",
-        "**Messaggi**: scegli a chi, scrivi, **📢 Annuncio** o **🗣️ Parla**; frasi pronte e ultimi messaggi a un tocco.",
+        "**Messaggi**: scegli a chi, scrivi, **📢 Annuncio** o **🗣️ Parla**; frasi pronte e ultimi messaggi a un tocco (✕ ne toglie uno, «Cancella tutti» li toglie tutti).",
         "**✨ Chiedi ad Alexa**: scrivi un comando come se lo dicessi.",
       ],
       sola: "Compare con **Alexa Media Player** (dal Marketplace). Fire TV, Echo Auto e quelli non disponibili vanno in «Altri».",
@@ -756,7 +756,7 @@ export const PAGINE = [
       serve: "Each Echo is **drawn** like its model (Show with time and weather, Dot, Pop, Studio…) with a big volume bar in its colour. When someone says «Alexa…» their Echo **lights up** on screen with the words spoken. Below are the **messages**: announcement or voice to one, several or all Echos.",
       tocchi: [
         "**Volume bar**: drag it; 🔈 next to it = mute.",
-        "**Messages**: choose who, type, **📢 Announce** or **🗣️ Speak**; ready phrases and recent messages in one tap.",
+        "**Messages**: choose who, type, **📢 Announce** or **🗣️ Speak**; ready phrases and recent messages in one tap (✕ removes one, «Delete all» clears them).",
         "**✨ Ask Alexa**: type a command as if you were saying it.",
       ],
       sola: "It appears with **Alexa Media Player** (from the Marketplace). Fire TV, Echo Auto and unavailable ones go to «Others».",

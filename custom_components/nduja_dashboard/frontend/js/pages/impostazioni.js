@@ -18,7 +18,7 @@ import { schedeGrandi } from "../oggetti.js";
 import { dimTesto, contrastoAlto } from "../leggibilita.js";
 import { esitoMisura, fpsMisurati, sogliaFps } from "../fluido.js";
 import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, t, LOC, esc, nm, ok, attr, allEnts, shortName, climateSensors,
-  saveLayout, mettiLayout, render, toast, go, page, ws, openSheet, isAdmin, deviceClass, HVAC, manualKind, excluded, tema, navMode, chiosco, sGet, sSet, sDel, grafica, leggera, applyTheme, ESEMPIO, motoScelta, menoMoto, barraPos, barraDim, edPos, edPosAuto, edConferma, puoModificare, visible } from "../core.js";
+  saveLayout, mettiLayout, render, toast, go, page, ws, openSheet, isAdmin, deviceClass, HVAC, manualKind, excluded, tecnica, tema, navMode, chiosco, sGet, sSet, sDel, grafica, leggera, applyTheme, ESEMPIO, motoScelta, menoMoto, barraPos, barraDim, edPos, edPosAuto, edConferma, puoModificare, visible } from "../core.js";
 import { scorriAcceso } from "../scorri.js";
 import { avvisoDoppie } from "../stanze.js";
 import { avvioCard } from "../avvio.js";
@@ -56,6 +56,7 @@ function riga(id) {
 }
 /** elenco per stanza con «tutti / nessuno» */
 function perStanza(ids, vuoto) {
+  ids = ids.filter(id => !tecnica(id) || (draft().show || []).includes(id));   // browser_mod e Fully Kiosk: solo con ＋ nelle pagine (core.js, 0.8.9.1)
   if (!ids.length) return `<div class="small muted">${vuoto}</div>`;
   const g = {}; ids.forEach(id => (g[areaDi(id)] = g[areaDi(id)] || []).push(id));
   const ord = [...stanzeOrdinate().filter(a => g[a] && visibile(a)), ...(g._ ? ["_"] : [])];
@@ -140,7 +141,7 @@ function passoPagine() {
       <button class="add1" data-act="edNewPage"><span>＋</span>${t("Nuova pagina", "New page")}</button></div>`;
 }
 function passoFine() {
-  const d = draft(), tolte = d.mode === "manual" ? d.include.filter(id => S[id]).length : d.exclude.filter(id => S[id]).length;
+  const d = draft(), tolte = d.mode === "manual" ? d.include.filter(id => S[id] && (!tecnica(id) || (d.show || []).includes(id))).length : d.exclude.filter(id => S[id]).length;
   return `<div class="wz-h"><span>✅</span><div><h3>${t("Tutto pronto", "All set")}</h3><p>${t(`Modalità ${d.mode === "manual" ? "manuale" : "automatica"} · stanze nascoste: ${d.hiddenAreas.length} · elementi ${d.mode === "manual" ? "scelti" : "tolti"}: ${tolte}. Premi «Salva»: le scelte valgono su tutti i tablet e telefoni. Per cambiarle torna in ⚙️ Impostazioni.`, `${d.mode === "manual" ? "Manual" : "Automatic"} mode · hidden rooms: ${d.hiddenAreas.length} · items ${d.mode === "manual" ? "chosen" : "removed"}: ${tolte}. Press «Save»: your choices apply to every tablet and phone. To change them come back to ⚙️ Settings.`)}</p></div></div>
     <button class="btn sm" data-act="wzReset" style="margin-top:10px">↺ ${t("Annulla le scelte di questi passi", "Undo the choices in these steps")}</button>`;
 }
@@ -294,7 +295,7 @@ Object.assign(ACT, conBozza({
   wzX: el => { const id = el.dataset.id; toggle(manuale(id) ? draft().include : draft().exclude, id); render(); },
   wzMode: el => {
     const d = draft(), m = el.dataset.v; if (d.mode === m) return;
-    const K = Object.keys(S).filter(manualKind);
+    const K = Object.keys(S).filter(id => manualKind(id) && !tecnica(id));
     if (m === "manual") d.include = K.filter(id => !d.exclude.includes(id) && !REG[id]?.hidden && REG[id]?.cat == null);   // tengo quello che si vede adesso
     else d.exclude = K.filter(id => !d.include.includes(id));
     d.mode = m; render();

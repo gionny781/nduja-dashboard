@@ -4,7 +4,7 @@
    Sotto, casse e lettori per stanza (le TV stanno nella pagina Media, se c'è: vedi tvInMedia in core.js).
    In Home la scheda «In riproduzione» mostra solo quello che sta suonando (anche su questo dispositivo). */
 import { S, ACT, CHG, UI, REG, DEVICES, LAYOUT, t, esc, nm, ok, attr, ents, areaOf, AREAS, areasSorted, card, empty, page, svc, svcResp, ws, sGet, sSet,
-  toast, render, cached, uncache, go, patch, FISSI, isAdmin, openSheet, closeSheet, PAGES, isTV, tvInMedia, myHA, VISTE } from "../core.js";
+  toast, render, cached, uncache, go, patch, FISSI, isAdmin, openSheet, closeSheet, PAGES, isTV, tvInMedia, myHA, VISTE, allEnts } from "../core.js";
 import { item, addBtn, cambia } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
 import { registra, tocca, quadrante, em, coloreDi, allArticolo, elencoParole } from "../oggetti.js";
@@ -535,10 +535,13 @@ function cardMA() {
   /* 0.8.5.3: con «Questo dispositivo» la scelta qui è la stessa di «Dove ascolti» (prima valeva solo per la ricerca e «Sfoglia» suonava ancora qui).
      Con un'altra cassa che non è di Music Assistant resta la cassa per la sola ricerca, e lo dice. */
   const opz = id => `<option value="${id}" ${id === pid ? "selected" : ""}>${esc(nm(id))}</option>`;
-  const scegli = chi === "qui" ? `<label class="fld1 ma1dv"><span>${t("Suona su", "Plays on")}</span><select data-chg="ma1cassa" data-dove="1"><option value="qui" selected>📱 ${esc(t("Questo dispositivo", "This device"))}</option>${C.map(id => `<option value="${id}">${esc(nm(id))}</option>`).join("")}</select></label>
+  /* 0.8.9.1: senza casse di Music Assistant nella plancia (modalità manuale) niente scelta: prima nm(null) fermava tutta la pagina */
+  const scegli = !C.length ? "" : chi === "qui" ? `<label class="fld1 ma1dv"><span>${t("Suona su", "Plays on")}</span><select data-chg="ma1cassa" data-dove="1"><option value="qui" selected>📱 ${esc(t("Questo dispositivo", "This device"))}</option>${C.map(id => `<option value="${id}">${esc(nm(id))}</option>`).join("")}</select></label>
       <div class="small muted">${t("Scegli una cassa e suonerà lì tutto, anche «Sfoglia». La ricerca suona sempre su una cassa di Music Assistant: se non la scegli, uso ", "Pick a speaker and everything plays there, «Browse» too. Search always plays on a Music Assistant speaker: if you don't pick one, I'll use ")}<b>${esc(nm(pid))}</b>.</div>`
     : C.length > 1 && !C.includes(chi) ? `<label class="fld1 ma1dv"><span>${t("La ricerca suona su", "Search plays on")}</span><select data-chg="ma1cassa">${C.map(opz).join("")}</select></label>` : "";
-  const corpo = !C.length ? empty(t("Music Assistant non ha ancora casse in Home Assistant: aggiungile nella sua app.", "Music Assistant has no speakers in Home Assistant yet: add them in its app."))
+  const corpo = !C.length ? empty(allEnts("media_player", isMA).length
+      ? t("Le casse di Music Assistant non sono nella plancia: aggiungile con ✏️ Modifica → ＋ Aggiungi.", "Music Assistant's speakers aren't on the dashboard: add them with ✏️ Edit → ＋ Add.")
+      : t("Music Assistant non ha ancora casse in Home Assistant: aggiungile nella sua app.", "Music Assistant has no speakers in Home Assistant yet: add them in its app."))
     : `<form class="row mu1axf" data-ma1f><input id="ma1q" type="search" enterkeyhint="search" autocomplete="off" value="${esc(MAS.q)}" placeholder="${t("Brani, artisti, album, playlist, radio…", "Songs, artists, albums, playlists, radio…")}" aria-label="${t("Cerca in Music Assistant", "Search Music Assistant")}">
         <button class="btn pri" data-act="ma1cerca">🔎 ${t("Cerca", "Search")}</button></form>
       <div class="mu1axs ma1ts">${TIPI_MA().map(([k, n]) => `<button class="${MAS.tipo === k ? "act" : ""}" data-act="ma1tipo" data-v="${k}" aria-pressed="${MAS.tipo === k}">${esc(n)}</button>`).join("")}</div>

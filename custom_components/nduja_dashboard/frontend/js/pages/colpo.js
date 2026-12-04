@@ -269,8 +269,8 @@ function tesseraEnt(T) {
 function tesseraGruppo(T) {
   const tipo = T.x.split("|")[0], M = membri(T.x), A = accesiG(T.x), nome = nomeT(T);
   const r = { cls: A.length ? "on" : "", ico: T.i || TIPI_G()[tipo]?.[0] || "▦", v: M.length ? String(A.length) : "—", u: M.length ? "/" + M.length : "", txt: false,
-    sub: !M.length ? t("niente qui", "nothing here") : tipo === "luci" ? (A.length ? t(A.length === 1 ? "accesa · tocca per spegnere" : "accese · tocca per spegnerle", "on · tap to turn off") : t("tutte spente", "all off"))
-      : (A.length ? t(A.length === 1 ? "aperta · tocca per chiudere" : "aperte · tocca per chiuderle", "open · tap to close") : t("tutte chiuse", "all closed")) };
+    sub: !M.length ? t("niente qui", "nothing here") : tipo === "luci" ? (A.length ? t(A.length === 1 ? "accesa · tocca per spegnere" : "accese · tocca per spegnerle", "on · tap to turn off") : t("tutte spente · tocca per scegliere", "all off · tap to choose"))
+      : (A.length ? t(A.length === 1 ? "aperta · tocca per chiudere" : "aperte · tocca per chiuderle", "open · tap to close") : t("tutte chiuse · tocca per scegliere", "all closed · tap to choose")) };
   if (!M.length) r.cls = "dis";
   return cella(T, "grp", tessuto(T, r, nome));
 }
@@ -329,9 +329,12 @@ page("colpo", { title: t("Colpo d'occhio", "At a glance"), short: t("Colpo", "Gl
 function tocco(el) {
   const T = trova(el.dataset.k); if (!T) return;
   if (T.k === "g") {
+    /* 0.8.9.1 (#26): un tocco spegne (o chiude) quelle accese; se sono tutte spente (o chiuse) apre la finestra e scegli tu,
+       così non si accende tutto il giardino per sbaglio. «Accendi tutte» e «Apri tutte» sono nella finestra. */
     const tipo = T.x.split("|")[0], M = membri(T.x), A = accesiG(T.x); if (!M.length) return;
-    if (tipo === "luci") return luciComando(A.length ? A : M, !A.length).then(() => toast((A.length ? "💡 " + t("Spente: ", "Off: ") : "💡 " + t("Accese: ", "On: ")) + (A.length || M.length))).catch(() => {});
-    return svc("cover", A.length ? "close_cover" : "open_cover", {}, { entity_id: M }).then(() => toast("🪟 " + (A.length ? t("Chiudo: ", "Closing: ") : t("Apro: ", "Opening: ")) + M.length)).catch(() => {});
+    if (!A.length) return openSheet(() => foglioGruppo(T.x, T.n));
+    if (tipo === "luci") return luciComando(A, false).then(() => toast("💡 " + t("Spente: ", "Off: ") + A.length)).catch(() => {});
+    return svc("cover", "close_cover", {}, { entity_id: M }).then(() => toast("🪟 " + t("Chiudo: ", "Closing: ") + M.length)).catch(() => {});
   }
   if (T.k === "a") return ACT.room({ dataset: { id: T.x } });
   if (T.k !== "e" || !S[T.x] || !ok(T.x)) return T.k === "e" && S[T.x] ? moreInfo(T.x) : undefined;
@@ -354,16 +357,17 @@ function dettagli(k) {
   const T = trova(k); if (!T) return;
   if (T.k === "e") { if (!S[T.x]) return; return domain(T.x) === "light" || isLightSwitch(T.x) ? ACT.luDet?.({ dataset: { id: T.x } }) : moreInfo(T.x); }
   if (T.k === "a") return ACT.room({ dataset: { id: T.x } });
-  if (T.k === "g") return openSheet(() => foglioGruppo(T.x));
+  if (T.k === "g") return openSheet(() => foglioGruppo(T.x, T.n));
   const B = blocchi()[T.x];
   if (B?.pagina && visible().includes(B.pagina)) return go(B.pagina);
   toast(t("Questo blocco non ha una pagina da aprire", "This block has no page to open"));
 }
-function foglioGruppo(x) {
+/** la finestra di un gruppo: tutte le luci (o tapparelle) una per una e «Accendi/Spegni tutte» (o «Apri/Chiudi tutte»); n = nome dato alla tessera */
+function foglioGruppo(x, n) {
   const tipo = x.split("|")[0], M = membri(x), A = accesiG(x);
   const tutti = tipo === "luci" ? `<button class="btn sm" data-act="cdGr" data-x="${esc(x)}" data-v="${A.length ? 0 : 1}">${A.length ? "💡 " + t("Spegni tutte", "Turn all off") : "💡 " + t("Accendi tutte", "Turn all on")}</button>`
     : `<button class="btn sm" data-act="cdGr" data-x="${esc(x)}" data-v="1">▲ ${t("Apri tutte", "Open all")}</button><button class="btn sm" data-act="cdGr" data-x="${esc(x)}" data-v="0">▼ ${t("Chiudi tutte", "Close all")}</button>`;
-  return `<div class="sh-head"><div><h3>${TIPI_G()[tipo]?.[0] || ""} ${esc(nomeGruppo(x))}</h3><div class="small muted">${M.length} · ${tipo === "luci" ? A.length + " " + t("accese", "on") : A.length + " " + t("aperte", "open")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+  return `<div class="sh-head"><div><h3>${TIPI_G()[tipo]?.[0] || ""} ${esc(n || nomeGruppo(x))}</h3><div class="small muted">${M.length} · ${tipo === "luci" ? A.length + " " + t("accese", "on") : A.length + " " + t("aperte", "open")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">${M.length ? tutti : ""}</div>
     ${!M.length ? empty(t("Qui non c'è niente.", "Nothing here.")) : tipo === "luci" ? `<div class="tiles">${M.map(id => VISTE.luce ? VISTE.luce(id) : "").join("")}</div>` : `<div class="stack">${M.map(id => VISTE.tapRiga?.(id) || "").join("")}</div>`}`;
 }
@@ -445,7 +449,7 @@ function foglioAggiungi() {
     corpo = `<p class="small muted" style="margin:0 0 8px">${t("Gli stessi disegni delle altre pagine, aggiornati da soli. Ci sono solo quelli che hai in casa.", "The same drawings as the other pages, always up to date. Only the ones you have at home are listed.")}</p>
       <div class="pkl1 vq1l">${B.map(([k, b]) => riga("b", k, b.icona, b.titolo, b.pagina && PAGES[b.pagina] ? t("dalla pagina ", "from the page ") + PAGES[b.pagina].title : t("dalla Home", "from Home"))).join("") || empty(t("Nessun risultato.", "No results."))}</div>`;
   } else if (AG.tab === "grp") {
-    corpo = `<p class="small muted" style="margin:0 0 8px">${t("Un tocco solo per tutte: se una è accesa (o aperta) le spegne (o chiude) tutte, altrimenti le accende (o apre). Cancelli e garage non entrano mai nelle tapparelle.", "One tap for all of them: if any is on (or open) it turns them all off (or closes them), otherwise it turns them on (or opens them). Gates and garages are never part of the covers.")}</p>
+    corpo = `<p class="small muted" style="margin:0 0 8px">${t("Un tocco solo per tutte: se una è accesa (o aperta) le spegne (o chiude) tutte; se sono tutte spente (o chiuse) si apre la finestra e scegli tu quali accendere, o «Accendi tutte». Cancelli e garage non entrano mai nelle tapparelle.", "One tap for all of them: if any is on (or open) it turns them all off (or closes them); if they're all off (or closed) a window opens and you pick which ones to turn on, or «Turn all on». Gates and garages are never part of the covers.")}</p>
       ${Object.entries(TIPI_G()).map(([tipo, [ic, n]]) => { const P = postiGruppo(tipo).filter(([p]) => !q || nomeGruppo(tipo + "|" + p).toLowerCase().includes(q)); return P.length ? `<div class="fl1">${ic} ${esc(n)}</div><div class="pkl1 vq1l">${P.map(([p, c]) => riga("g", tipo + "|" + p, ic, nomeGruppo(tipo + "|" + p), c + " " + (tipo === "luci" ? t("luci", "lights") : t("tapparelle", "covers")))).join("")}</div>` : ""; }).join("")
         || empty(t("Non ho trovato luci né tapparelle.", "No lights or covers found."))}`;
   } else {

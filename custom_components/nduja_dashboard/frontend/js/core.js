@@ -110,13 +110,16 @@ export const defaultOff = id => DEFAULT_OFF.some(f => { try { return f(id); } ca
 /* ---------- entità «tecniche» (0.8.6, #14) ----------
    Integrazioni che creano entità per ogni browser o tablet e non per la casa: browser_mod (percorso, visibilità, utente, misure,
    pila, schermo come luce, lettore… per ogni browser registrato) e Fully Kiosk (lettore, telecamera, schermo, salvaschermo del tablet a muro).
-   Restano fuori da tutta la plancia, in tutte e due le modalità, finché l'utente non le aggiunge a mano con ＋ (LAYOUT.show o LAYOUT.include).
+   Restano fuori da tutta la plancia, in tutte e due le modalità, finché l'utente non le aggiunge a mano con ＋ (LAYOUT.show).
+   0.8.9.1 (#26): in manuale non basta più LAYOUT.include, che si riempie anche con «Tutti» della configurazione guidata o passando
+   da automatica a manuale (così tornavano i lettori dei browser in «Dove ascolti»); ＋ ora le mette anche in LAYOUT.show (edit.js, mostra).
+   Senza registro (entità senza unique_id) le riconosco dall'attributo type: "browser_mod", se c'è.
    I sensori dell'app di Home Assistant (mobile_app) non sono qui: li usano già Persone e Batterie, e le altre pagine non li mostrano. */
 export const PIATT_TECNICHE = ["browser_mod", "fully_kiosk"];
-export const tecnica = id => PIATT_TECNICHE.includes(REG[id]?.platform);
+export const tecnica = id => PIATT_TECNICHE.includes(REG[id]?.platform) || (!REG[id] && S[id]?.attributes?.type === "browser_mod");
 DEFAULT_OFF.push(tecnica);
-/** nascosta di partenza? In automatica tutte quelle di DEFAULT_OFF; in manuale (dove si vede solo quello che hai scelto) le tecniche, salvo quelle aggiunte */
-export const nascostaPartenza = id => isManual() ? tecnica(id) && !(LAYOUT.show || []).includes(id) && !(LAYOUT.include || []).includes(id) : defaultOff(id);
+/** nascosta di partenza? In automatica tutte quelle di DEFAULT_OFF; in manuale (dove si vede solo quello che hai scelto) le tecniche, salvo quelle aggiunte con ＋ */
+export const nascostaPartenza = id => isManual() ? tecnica(id) && !(LAYOUT.show || []).includes(id) : defaultOff(id);
 export const OPENING = ["door", "window", "opening", "garage_door"];
 export const manualKind = id => MANUAL.includes(id.split(".")[0]) || (id.startsWith("binary_sensor.") && OPENING.includes(S[id]?.attributes?.device_class));
 export const isManual = () => LAYOUT.mode === "manual";
