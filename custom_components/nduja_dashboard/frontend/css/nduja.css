@@ -4298,3 +4298,6 @@ body.lite .cd1s.hp .ari path{opacity:.5}
 @keyframes bd1Pulse{0%,100%{box-shadow:0 0 0 3px rgba(255,69,58,.25)}50%{box-shadow:0 0 0 7px rgba(255,69,58,0)}}
 @media (prefers-reduced-motion:no-preference){body:not(.rm):not(.lite) .pillv.bd1.ko,body:not(.rm):not(.lite) .pillv.pw1.ko{animation:bd1Pulse 1.6s ease-in-out infinite}}
 @media (max-width:860px){.strip .pillv.pr1{display:inline-flex!important}}
+
+/* 0.8.8.4: serratura con la porta chiusa ma non a chiave */
+.ac1.st-unlocked{background:rgba(255,159,10,.08);border-color:rgba(255,159,10,.42)}.st-unlocked em,.acpv1.st-unlocked b{color:var(--orange)}.st-unlocked .aci1{color:var(--orange)}.ach1>div.st-unlocked{border-color:rgba(255,159,10,.35)}

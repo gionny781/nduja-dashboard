@@ -103,7 +103,9 @@ function statoDi(a) {
   let k = null, src = id;
   if (d === "cover" && (s === "opening" || s === "closing")) k = s;
   else if (d === "lock" && ["opening", "unlocking", "locking", "jammed"].includes(s)) k = s === "locking" ? "closing" : s === "jammed" ? "jammed" : "opening";
-  if (!k && sn) { k = S[sn].state === "on" ? "open" : "closed"; src = sn; }
+  if (!k && sn) { k = S[sn].state === "on" ? "open" : "closed"; src = sn;
+    /* porta chiusa ma serratura non girata: «chiusa, non a chiave» (0.8.8.4: prima diceva solo «Chiusa») */
+    if (k === "closed" && d === "lock" && (s === "unlocked" || s === "open")) { k = "unlocked"; src = id; } }
   if (!k && ok(id)) {
     if (d === "cover") k = s === "open" ? "open" : s === "closed" ? "closed" : null;
     else if (d === "lock") k = s === "locked" ? "closed" : s === "unlocked" || s === "open" ? "open" : null;
@@ -112,6 +114,7 @@ function statoDi(a) {
   return { k, src };
 }
 const parola = (k, f) => ({ open: f ? t("Aperta", "Open") : t("Aperto", "Open"), closed: f ? t("Chiusa", "Closed") : t("Chiuso", "Closed"), opening: t("Si apre…", "Opening…"),
+  unlocked: f ? t("Chiusa, non a chiave", "Closed, not locked") : t("Chiuso, non a chiave", "Closed, not locked"),
   closing: t("Si chiude…", "Closing…"), jammed: f ? t("Bloccata", "Jammed") : t("Bloccato", "Jammed") }[k] || "");
 
 /* disegni della plancia (SVG fatti apposta, animati solo col CSS «accessi» di nduja.css): .mv è la parte che si muove */
@@ -132,8 +135,8 @@ export const disegnoAccesso = (forma, k) => `<svg class="acd1 k-${forma} s-${k |
 
 /** pulsanti: [comando, testo, icona, chiede conferma, principale] */
 function pulsanti(a, st) {
-  const c = cmdDi(a), k = st.k, lock = domain(a.id) === "lock", aperto = k === "open" || k === "opening", moto = k === "opening" || k === "closing";
-  const AP = [t("Apri", "Open"), lock ? "🔓" : "▲"], CH = [t("Chiudi", "Close"), lock ? "🔒" : "▼"];
+  const c = cmdDi(a), k = st.k, lock = domain(a.id) === "lock", aperto = k === "open" || k === "opening" || k === "unlocked", moto = k === "opening" || k === "closing";
+  const AP = [t("Apri", "Open"), lock ? "🔓" : "▲"], CH = [k === "unlocked" ? t("Chiudi a chiave", "Lock") : t("Chiudi", "Close"), lock ? "🔒" : "▼"];
   if (c === "tre") return [["apri", ...AP, true, !moto && k !== "open"], ["stop", t("Ferma", "Stop"), "■", false, moto], ["chiudi", ...CH, false, !moto && k === "open"]];
   if (c === "toggle") return [aperto ? ["chiudi", ...CH, false, true] : ["apri", ...AP, true, true]];
   return [["impulso", ...(lock || !(k === "open") ? AP : CH), true, true]];
@@ -330,6 +333,13 @@ Object.assign(ACT, {
   ogPorta: el => ogPorta(el.dataset.id, el.dataset.v),
 });
 /** riga di una serratura nella finestra della stanza (Home): con le schede grandi si tocca e si apre la scheda della porta */
+/** Avvisi: una serratura con la porta chiusa ma non a chiave da più dei minuti delle porte aperte (⚙️ Avvisi), 0.8.8.4 */
+VISTE.accessiAvvisi = (minuti = 10) => accessi().filter(a => domain(a.id) === "lock" && raggiungibile(a.id)).flatMap(a => {
+  const st = statoDi(a); if (st.k !== "unlocked") return [];
+  const da = (Date.now() - new Date(S[a.id].last_changed)) / 60000; if (da < minuti) return [];
+  return [{ k: "lk:" + a.id + S[a.id].last_changed, ic: "🔓", b: esc(nomeDi(a)) + " " + t("chiusa ma non a chiave", "closed but not locked"),
+    s: t("da ", "for ") + ago(S[a.id].last_changed).replace(t(" fa", " ago"), ""), id: a.id, cls: "alert" }];
+});
 VISTE.oggRigaLock = id => { const a = accessoDi(id); if (!a || tipoOggetto(a) !== "porta" || !schedeGrandi()) return "";
   const p = statoPorta(a);
   return `<button class="li og1li" data-act="ogApri" data-k="porta:${esc(id)}"><span class="apv1 og1v xs2">${disegnoPorta(p.k, { off: !raggiungibile(id) })}</span><div class="tx"><b>${esc(nomeDi(a))}</b><span>${esc(frase("porta:" + id, { testo: true }))}</span></div><span class="st">›</span></button>`; };

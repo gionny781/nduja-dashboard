@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.8.4
+- 🇮🇹 **🔓 Porta chiusa ma non a chiave**: con una serratura che ha anche il sensore della porta, negli Accessi la plancia diceva solo «Chiusa» anche con la serratura non girata. Adesso dice «Chiusa, non a chiave» in arancione, e il pulsante diventa «Chiudi a chiave». Negli Avvisi della Home compare «… chiusa ma non a chiave» quando resta così più dei minuti scelti per le porte aperte (⚙️ Avvisi, 10 minuti di partenza).
+- 🇬🇧 **🔓 Door closed but not locked**: with a lock that also has a door sensor, Access only said «Closed» even when the lock wasn't turned. Now it says «Closed, not locked» in orange, and the button becomes «Lock». Home Alerts show «… closed but not locked» when it stays like that longer than the minutes chosen for open doors (⚙️ Alerts, 10 minutes by default).
+
 ## 0.8.8.3
 - 🇮🇹 **🛠️ Tablet ancora sul «Benvenuto»**: un dispositivo che si ricordava il benvenuto come ultima pagina aperta (per esempio il tablet con Fully Kiosk finito lì mentre Home Assistant ripartiva) ci tornava a ogni avvio, anche con la plancia già preparata. Adesso il benvenuto compare solo se la plancia non è ancora preparata, altrimenti si apre la Home.
 - 🇮🇹 **🔗 «Apri 'Nduja all'avvio» sempre aggiornato**: l'indirizzo che porta alla plancia non viene più tenuto in memoria dal browser, così dopo un aggiornamento apre subito la versione nuova.
