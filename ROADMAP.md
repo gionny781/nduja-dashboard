@@ -120,7 +120,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.11 | dom 6 dic | 🔌 Wallbox, foto nuova per «Cosa vede?» (da tenere o buttare), diretta Arlo che non si blocca, ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
 | 0.8.12 | lun 7 dic | ⛽ Carburante: prezzi dei distributori vicino a casa (Fuel Prices Italy), i 5 più economici, tendenza, costo del pieno, avviso sotto soglia |
 | 0.8.13 | mar 8 dic | ✨ «Ti manca questo»: per ogni funzione 'Nduja dice quale integrazione installare (squadra, F1, Alexa, AstroWeather, carburante…), dentro le pagine e nella Home |
-| 0.8.14 | mer 9 dic | 🧺 Elettrodomestici «vivi»: fase del lavaggio (anche Samsung SmartThings), anello di avanzamento, ora di fine, kWh e costo del ciclo, contatore dei cicli, animazioni per fase |
+| 0.8.14 | mer 9 dic | 🧺❄️ Elettrodomestici e condizionatori «vivi»: cosa sta facendo il clima, avvicinamento alla temperatura, consumi e costo; fase del lavaggio (anche Samsung SmartThings), anello di avanzamento, ora di fine, kWh e costo del ciclo, contatore dei cicli, animazioni per fase |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
