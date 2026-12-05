@@ -495,6 +495,16 @@ body.light .bk1g button{background:rgba(0,0,0,0.030)!important}
 body.light .bk1g button.act{color:#1c1c1e!important}
 body.light .bk1t,body.light .bk1n{background:rgba(0,0,0,0.040)!important}
 body.light .bk1k{background:rgba(0,0,0,0.020)!important}
+body.light .cr1b{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.063)!important}
+body.light .cr1b small{background:rgba(0,0,0,0.035)!important}
+body.light .cr1b:hover{background:rgba(0,0,0,0.050)!important}
+body.light .cr1np button{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .cr1s{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .cr1l{background:rgba(0,0,0,0.025)!important;border:1.5px solid rgba(0,0,0,0.056)!important}
+body.light .cr1d{background:rgba(0,0,0,0.025)!important}
+body.light .cr1r.sel .cr1d{color:#1c1c1e!important}
+body.light .cr1bar{background:rgba(0,0,0,0.025)!important}
+body.light .cr1fr{background:rgba(0,0,0,0.020)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -1078,4 +1088,12 @@ body.light .bk1s.run,body.light .bk1a.run{background:rgba(10,132,255,.08)!import
 body.light .bk1g button.act{color:#fff!important}
 body.light .bk1sv.on{background:rgba(255,255,255,.94)!important}body.light .bk1sv{border-color:rgba(0,0,0,.14)!important}
 body.light .bk1sv.on{border-color:rgba(10,132,255,.45)!important}
+/* cronotermostato (0.8.10): programma Netatmo attivo, preimpostazione attiva, giorno scelto e livello del pennello restano colorati */
+body.light .cr1np button.act{background:rgba(48,209,88,.18)!important;border-color:rgba(36,160,70,.6)!important;color:#1c1c1e}
+body.light .og1md.cr1md button.act{background:rgba(10,132,255,.13);border-color:rgba(10,132,255,.6);color:#1c1c1e}
+body.light .cr1r.sel .cr1d{background:#0a84ff!important;color:#fff!important}
+body.light .cr1l.act.l-c{background:rgba(255,159,10,.15)!important;border-color:#f08c00!important}
+body.light .cr1l.act.l-e{background:rgba(48,209,88,.14)!important;border-color:#25a244!important}
+body.light .cr1l.act.l-n{background:rgba(94,92,230,.13)!important;border-color:#5e5ce6!important}
+body.light .cr1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 

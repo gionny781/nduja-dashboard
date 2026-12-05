@@ -373,7 +373,8 @@ export function lightTile(id, label) {
     <b>${esc(label || shortName(id))}</b><span>${un ? t("non raggiungibile", "unavailable") : on ? t("accesa", "on") : t("spenta", "off")}</span>
     ${dim ? `<input type="range" min="1" max="100" value="${pct}" data-chg="bright" data-id="${id}">` : ""}</div>`;
 }
-/** disegni registrati da altri moduli (climadisegni.js: VISTE.clima(id) = l'aspetto del clima, animato o con le tue immagini) */
+/** disegni registrati da altri moduli (climadisegni.js: VISTE.clima(id) = l'aspetto del clima, animato o con le tue immagini;
+    crono.js: VISTE.climaProg(id) = la riga «📅» del programma, 0.8.10) */
 export const VISTE = {};
 export function climateCard(id, label) {
   const c = S[id]; if (!c) return "";
@@ -387,6 +388,7 @@ export function climateCard(id, label) {
       <button class="step" data-act="cstep" data-id="${id}" data-d="-1" aria-label="−">−</button><span class="tgt">${fnum(a.temperature, step >= 1 ? 0 : 1)}°</span>
       <button class="step" data-act="cstep" data-id="${id}" data-d="1" aria-label="+">+</button></div>` : ""}
     ${modes.length > 1 ? `<div class="seg">${modes.map(x => `<button class="${x === m ? "act" : ""}" data-act="cmode" data-id="${id}" data-v="${x}">${H[x] || x}</button>`).join("")}</div>` : ""}
+    ${VISTE.climaProg ? VISTE.climaProg(id) : ""}
   </div>`;
 }
 /** riga generica per interruttori, prese, tapparelle, ventole, serrature */

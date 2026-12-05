@@ -477,6 +477,7 @@ export const PAGINE = [
         "**− e +**: temperatura voluta; i pulsanti sotto cambiano modalità; **⏻** accende o spegne.",
         "**Tocco sul disegno**: la scheda grande con il **cerchio da trascinare** per la temperatura.",
         "✏️ → **🎞️ Aspetto**: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
+        "**📅 sotto il termostato**: il programma attivo (Netatmo o di 'Nduja) e il programma per giorni e ore (pagina dopo).",
       ],
       sola: "Separa i circuiti della caldaia (vanno nella pagina Caldaia) dai termostati veri delle stanze.",
       consigli: [
@@ -491,10 +492,46 @@ export const PAGINE = [
         "**− and +**: target temperature; the buttons below change mode; **⏻** turns it on or off.",
         "**Tap the drawing**: the big card with the **dial to drag** for the temperature.",
         "✏️ → **🎞️ Look**: the dashboard's animations, your own images or GIFs, or the icon.",
+        "**📅 under the thermostat**: the active schedule (Netatmo or 'Nduja) and the schedule by days and hours (next page).",
       ],
       sola: "It separates boiler circuits (they go to the Boiler page) from the real room thermostats.",
       consigli: [
         "In the big card the sentence also says how long it takes: «It's 19°, I'll get you to 23° in about half an hour».",
+      ],
+    },
+  },
+  {
+    id: "cronotermostato", dopo: "clima", icona: "📅", scatto: { p: "clima", lay: "{\"configured\": true, \"mode\": \"auto\", \"energy\": {\"pv\": [\"sensor.inverter_pv1_power\", \"sensor.inverter_pv2_power\", \"sensor.inverter_pv3_power\"]}, \"crono\": {\"climate.termostato_corridoio\": {\"on\": true, \"pres\": true, \"liv\": {\"c\": 21, \"e\": 18, \"n\": 17}, \"g\": [\"nnnnnnnnnnnnnccceeeeeeeeeeeeeeeeeeeccccccccccnnn\", \"nnnnnnnnnnnnnccceeeeeeeeeeeeeeeeeeeccccccccccnnn\", \"nnnnnnnnnnnnnccceeeeeeeeeeeeeeeeeeeccccccccccnnn\", \"nnnnnnnnnnnnnccceeeeeeeeeeeeeeeeeeeccccccccccnnn\", \"nnnnnnnnnnnnnccceeeeeeeeeeeeeeeeeeeccccccccccnnn\", \"nnnnnnnnnnnnnnnnccccccccccccccccccccccccccccccnn\", \"nnnnnnnnnnnnnnnnccccccccccccccccccccccccccccccnn\"]}}}", clic: '[data-act="crApri"][data-id="climate.termostato_corridoio"]' },
+    it: {
+      titolo: "Programma del termostato",
+      sotto: "Le temperature per giorni e ore, anche a plancia chiusa.",
+      serve: "Tocca **📅** sotto un termostato. Con **Netatmo** (anche BTicino Smarther) vedi i **programmi** creati nell'app, con quello attivo in evidenza, e li cambi con un tocco; sotto le **preimpostazioni** (programma, fuori casa, antigelo, massimo) e «fuori casa», «antigelo» o una temperatura **fino a** un'ora scelta. Per tutti c'è il **programma settimanale di 'Nduja**: una griglia giorni × ore con tre temperature, **Comfort**, **Eco** e **Notte**.",
+      tocchi: [
+        "**Scegli un livello** (☀️ Comfort, 🍃 Eco, 🌙 Notte) e **tocca o trascina** sulle ore per colorarle; − e + cambiano le temperature.",
+        "**Tocca un giorno** per vederne gli orari e scriverne uno preciso («Dalle… Alle…»); **📋 Copia** lo mette su lun–ven, sul weekend o su tutta la settimana.",
+        "**Modelli pronti**: Casa tutto il giorno, Lavoro 8–18, Weekend. **💾 Salva** accende il programma.",
+        "Con il programma acceso: **🏖️ Vacanza dal… al…** e **⏱️ Fino alle…**, poi torna da solo al programma; **«Se non c'è nessuno, Eco»** usa le persone di Home Assistant.",
+      ],
+      sola: "Crea in Home Assistant l'automazione «'Nduja · programma · <termostato>»: cambia la temperatura a ogni fascia anche a plancia chiusa, e non accende un termostato spento. Spento di partenza; lo cambia solo un amministratore.",
+      consigli: [
+        "Le fasce dei programmi Netatmo si cambiano nell'app Netatmo o BTicino: Home Assistant non può scriverle.",
+        "Se il termostato ha già un programma suo (Netatmo, tado°…), non usarli tutti e due insieme: la plancia lo ricorda.",
+      ],
+    },
+    en: {
+      titolo: "Thermostat schedule",
+      sotto: "Temperatures by days and hours, even with the dashboard closed.",
+      serve: "Tap **📅** under a thermostat. With **Netatmo** (BTicino Smarther too) you see the **schedules** made in its app, with the active one highlighted, and switch them with a tap; below are the **presets** (schedule, away, frost guard, boost) and «away», «frost guard» or a temperature **until** a chosen time. For everyone there's the **'Nduja weekly schedule**: a days × hours grid with three temperatures, **Comfort**, **Eco** and **Night**.",
+      tocchi: [
+        "**Pick a level** (☀️ Comfort, 🍃 Eco, 🌙 Night) and **tap or drag** over the hours to colour them; − and + change the temperatures.",
+        "**Tap a day** to see its times and write an exact one («From… To…»); **📋 Copy** puts it on Mon–Fri, the weekend or the whole week.",
+        "**Ready-made**: Home all day, Work 8–18, Weekend. **💾 Save** turns the schedule on.",
+        "With the schedule on: **🏖️ Holiday from… to…** and **⏱️ Until…**, then back to the schedule by itself; **«If nobody's home, Eco»** uses Home Assistant's people.",
+      ],
+      sola: "It creates the «'Nduja · schedule · <thermostat>» automation in Home Assistant: it changes the temperature at each slot even with the dashboard closed, and never turns on a thermostat that's off. Off to start with; only an administrator changes it.",
+      consigli: [
+        "The slots of Netatmo schedules are changed in the Netatmo or BTicino app: Home Assistant can't write them.",
+        "If the thermostat already has its own schedule (Netatmo, tado°…), don't use both at once: the dashboard reminds you.",
       ],
     },
   },

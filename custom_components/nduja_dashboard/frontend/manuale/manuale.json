@@ -1,9 +1,9 @@
 {
- "versione": "0.8.9.1",
- "data": "2026-12-04",
+ "versione": "0.8.10",
+ "data": "2026-12-05",
  "it": {
-  "byte": 5968496,
-  "pagine": 70,
+  "byte": 5946631,
+  "pagine": 71,
   "indice": [
    "Benvenuto",
    "Installazione in breve",
@@ -15,8 +15,8 @@
   ]
  },
  "en": {
-  "byte": 5874753,
-  "pagine": 70,
+  "byte": 5864557,
+  "pagine": 71,
   "indice": [
    "Welcome",
    "Installation in short",

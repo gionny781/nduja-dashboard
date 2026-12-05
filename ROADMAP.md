@@ -116,7 +116,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.8.2 ✅ | gio 3 dic | Correttiva: le segnalazioni di Fabrizio (#24, #21): AstroWeather, batteria del telefono, Agenda senza i ritiri della raccolta, data della sospensione dell'irrigazione |
 | 0.8.9 ✅ | ven 4 dic | 🛟 Backup di Home Assistant dalla plancia: cosa, quando, dove (anche Google Drive), quante copie, «Fai un backup adesso», avviso nella Home (#15) |
 | 0.8.9.1 ✅ | ven 4 dic | Correttiva: il gruppo luci del Colpo d'occhio non accende più tutto con un tocco; messaggi di Alexa da cancellare (#26) |
-| 0.8.10 | sab 5 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
+| 0.8.10 ✅ | sab 5 dic | Cronotermostato: programmi per giorni e ore, anche Netatmo/BTicino Smarther (#1) |
 | 0.8.11 | dom 6 dic | 🔌 Wallbox, foto nuova per «Cosa vede?» (da tenere o buttare), diretta Arlo che non si blocca, ultimo ciclo degli elettrodomestici, temperatura della stazione nella Home (#17, #18, #19, #20) |
 | 0.8.12 | lun 7 dic | ⛽ Carburante: prezzi dei distributori vicino a casa (Fuel Prices Italy), i 5 più economici, tendenza, costo del pieno, avviso sotto soglia |
 | 0.8.13 | mar 8 dic | ✨ «Ti manca questo»: per ogni funzione 'Nduja dice quale integrazione installare (squadra, F1, Alexa, AstroWeather, carburante…), dentro le pagine e nella Home |

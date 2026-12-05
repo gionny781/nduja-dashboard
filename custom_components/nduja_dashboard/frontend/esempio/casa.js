@@ -93,6 +93,11 @@ export function casaFinta(O = {}) {
     "climate.termostato_corridoio": st("heat", { friendly_name: "Termostato corridoio", current_temperature: 19.8, temperature: 20.5, hvac_modes: ["off","heat"], hvac_action: "heating" }),
     "climate.radiatore_lavanderia": st("heat", { friendly_name: "Radiatore lavanderia", current_temperature: 21.2, temperature: 21, hvac_modes: ["off","heat"], hvac_action: "idle" }),
     "climate.deumidificatore_lavanderia": st("dry", { friendly_name: "Deumidificatore lavanderia", current_temperature: 21, hvac_modes: ["off","dry","fan_only"], fan_mode: "2", fan_modes: ["1","2","3"] }),
+    /* cronotermostato (0.8.10, #1): un BTicino Smarther con l'integrazione Netatmo, in modalità «programma», con due programmi creati nell'app
+       (elenco nel select della casa Netatmo, come select.myhome di Home Assistant) */
+    "climate.smarther_cucina": st("auto", { friendly_name: "Smarther cucina", current_temperature: 19.6, temperature: 20, min_temp: 7, max_temp: 30, target_temp_step: 0.5, hvac_modes: ["auto", "heat", "off"], hvac_action: "heating",
+      preset_mode: "schedule", preset_modes: ["away", "boost", "frost_guard", "schedule"], selected_schedule: "Inverno", selected_schedule_id: "5f3a1b2c", supported_features: 401 }),
+    "select.casa": st("Inverno", { friendly_name: "Casa", options: ["Inverno", "Settimana corta"] }),
     "climate.camera_ospiti": st("off", { friendly_name: "Clima esterno veranda", current_temperature: 17, temperature: 22, hvac_modes: ["off","cool","heat","fan_only"] }),
     "binary_sensor.finestra_soggiorno": st("on", { device_class: "window", friendly_name: "Finestra soggiorno" }, 1500),
     "binary_sensor.porta_ingresso": st("on", { device_class: "door", friendly_name: "Porta ingresso" }, 1500),
@@ -1208,6 +1213,8 @@ export function casaFinta(O = {}) {
     if (e.ei === "sensor.livello_pellet") { e.di = "dev_tasmota_pellet"; e.ai = "soggiorno"; e.pl = "tasmota"; }
     if (/^(climate|sensor)\.stufa_taverna/.test(e.ei)) { e.di = "dev_stufa_wifi"; e.pl = "aguaiot"; }
   }
+  /* cronotermostato (0.8.10): lo Smarther e la casa Netatmo (il select dei programmi sta sul dispositivo della casa) */
+  for (const e of REG.entities) { if (e.ei === "climate.smarther_cucina") { e.di = "dev_smarther"; e.pl = "netatmo"; } if (e.ei === "select.casa") { e.di = "dev_netatmo_casa"; e.pl = "netatmo"; e.ai = null; } }
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
   /* registro che cambia (0.8.5): aree eliminate e stanze dei dispositivi spostati; dispositivi delle prove nuove */
   const AREE_TOLTE = new Set(), DEV_AREA = {};
@@ -2106,6 +2113,15 @@ export function casaFinta(O = {}) {
           if (m.domain === "valve" && [].concat(m.target?.entity_id || []).includes("valve.acqua_principale") && ENT["sensor.portata_acqua"]) { const q = m.service === "close_valve" ? "0" : String(ACQUA_M[0]); ENT["sensor.portata_acqua"].s = q; ENT["sensor.portata_acqua"].lc = Date.now() / 1000; setTimeout(() => window.mockStati?.({ c: { "sensor.portata_acqua": { "+": { s: q, lc: Date.now() / 1000 } } } }), 300); }
           if (mockIrr(m)) { console.log("SVC", JSON.stringify(m)); return { response: {} }; }
           /* caldaia (0.7.37): acqua calda, modalità e circuito cambiano lo stato finto */
+          /* Netatmo (0.8.10): programmi, preimpostazioni e «fino a» cambiano lo Smarther finto come farebbe l'integrazione */
+          if (m.domain === "netatmo" || (m.domain === "climate" && m.service === "set_preset_mode")) for (const id of [].concat(m.target?.entity_id || [])) { const e = ENT[id]; if (!e) continue; const d = m.service_data || {}, a = { ...e.a };
+            if (m.service === "set_schedule") { if (!(ENT["select.casa"]?.a.options || []).includes(d.schedule_name)) throw { code: "home_assistant_error", message: d.schedule_name + " is not a valid schedule" };
+              a.selected_schedule = d.schedule_name; a.preset_mode = "schedule"; ENT["select.casa"].s = d.schedule_name; setTimeout(() => window.mockStati?.({ c: { "select.casa": { "+": { s: d.schedule_name } } } }), 120); }
+            else if (m.service === "set_preset_mode" || m.service === "set_preset_mode_with_end_datetime") a.preset_mode = d.preset_mode;
+            else if (m.service === "set_temperature_with_end_datetime") { a.temperature = d.target_temperature; a.preset_mode = "manual"; }
+            else if (m.service === "clear_temperature_setting") a.preset_mode = "schedule";
+            e.a = a; setTimeout(() => window.mockStati?.({ c: { [id]: { "+": { s: e.s, a } } } }), 120); }
+          if (m.domain === "climate" && m.service === "set_temperature" && ENT[[].concat(m.target?.entity_id || [])[0]]?.a.selected_schedule != null) { const e = ENT[[].concat(m.target.entity_id)[0]]; e.a = { ...e.a, preset_mode: "manual" }; }
           if (["water_heater", "select", "climate"].includes(m.domain) && /^(set_temperature|set_operation_mode|select_option|set_hvac_mode|turn_on|turn_off)$/.test(m.service)) for (const id of [].concat(m.target?.entity_id || [])) { const e = ENT[id]; if (!e) continue; const d = m.service_data || {}, a = { ...e.a };
             if (m.service === "set_temperature") a.temperature = d.temperature; else if (m.service === "set_operation_mode") { a.operation_mode = d.operation_mode; e.s = d.operation_mode; }
             else if (m.service === "select_option") { e.s = d.option;

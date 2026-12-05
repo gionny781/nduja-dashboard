@@ -528,3 +528,9 @@ di browser_mod in `include` (entrati con «Tutti» della configurazione guidata)
 LS='{"mockGiardino8":"spente","mockCasa":"{\"colpo\":{\"rev\":1,\"dati\":{\"u1\":{\"t\":[{\"id\":\"g1\",\"k\":\"g\",\"x\":\"luci|a:esterno\",\"d\":\"m\",\"n\":\"Giardino\"}]}}}}"}' node tools/mock/shot.mjs colpo 390 844 colpo.png '[data-act="cdTap"][data-k="g1"]'
 LAYOUT='{"configured":true,"mode":"manual","include":["media_player.echo_cucina","media_player.tablet_cucina"]}' LS='{"mockBrowserMod":"1"}' node tools/mock/shot.mjs musica 1280 900 musica.png
 ```
+
+**Cronotermostato (0.8.10, #1)**: `climate.smarther_cucina` è un BTicino Smarther con l'integrazione Netatmo (`netatmo`, in modalità `auto`, preimpostazione `schedule`, `selected_schedule` «Inverno») e `select.casa` è la casa Netatmo con i programmi «Inverno» e «Settimana corta». `netatmo.set_schedule`, `climate.set_preset_mode`, `netatmo.set_preset_mode_with_end_datetime`, `netatmo.set_temperature_with_end_datetime` e `netatmo.clear_temperature_setting` cambiano lo Smarther finto; `climate.set_temperature` lo mette in `manual`, come l'integrazione vera. Il programma settimanale di 'Nduja sta in `crono` dentro `mockLayout` (`{ "climate.x": { on, liv: {c,e,n}, g: [7 × 48 lettere c|e|n], pres, vac, fino } }`).
+```bash
+node tools/mock/crono.mjs /tmp/crono               # 58 prove: griglia, fasce, copia, modelli, salvataggio, automazione, vacanza, «fino alle», Netatmo, sola lettura; scrive /tmp/nduja-crono-cfg.json
+/tmp/hav/bin/python tools/mock/crono_ha.py         # l'automazione nel Home Assistant vero (Europe/Rome): fasce, presenza, termostato spento, eccezioni, trigger (serve anche freezegun)
+```

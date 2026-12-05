@@ -1,4 +1,5 @@
 /* Clima: termostati e condizionatori per stanza (animati o con le tue immagini, vedi climadisegni.js), più temperatura e umidità di ogni stanza.
+   Programmi per giorni e ore (Netatmo e quello settimanale di 'Nduja): crono.js (0.8.10, #1).
    Purificatori, deumidificatori e umidificatori stanno nella pagina Aria, se c'è. */
 import { S, AREAS, UI, VISTE, ACT, t, esc, fnum, ok, attr, unit, ents, areaOf, areasSorted, roomTemp, roomHum, climateCard, entityRow, card, empty, page, isAdmin, myHA, ordina, nm, svc, toast, ws, cached, HVAC, ACTION } from "../core.js";
 import { item, addBtn } from "../edit.js";
@@ -6,6 +7,7 @@ import { TRASCINA, salvaOrdine } from "../trascina.js";
 import { registra, quadrante, em, fraPoco } from "../oggetti.js";
 import { vistaClima, momentoClima } from "../climadisegni.js";
 import { stufe } from "../stufa.js";
+import { extraScheda } from "../crono.js";
 
 /* l'ordine si sceglie trascinando in ✏️ Modifica (LAYOUT.ordine.clima e .ventilatori); i nuovi vanno in fondo */
 /* le stufe a pellet WiFi hanno la loro scheda «Stufa» (stufa.js): qui non le ripeto */
@@ -110,7 +112,8 @@ registra("clima", {
       a.hvac_action && S[id].state !== "off" ? ["", esc(A[a.hvac_action] || a.hvac_action)] : null, a.fan_mode != null && S[id].state !== "off" ? ["🌀", esc(String(a.fan_mode).replace(/_/g, " "))] : null]; },
   extra: id => { const M = modi(id), m = S[id].state, H = HVAC(), F = attr(id, "fan_modes") || [], fm = attr(id, "fan_mode"), off = !ok(id);
     return `${M.length > 1 ? `<div class="fl1">${t("Modalità", "Mode")}</div><div class="og1md">${M.map(x => `<button class="${x === m ? "act" : ""} m-${x}" data-act="cmode" data-id="${id}" data-v="${x}" ${off ? "disabled" : ""}><i>${ICO_M[x] || "•"}</i>${esc(H[x] || x)}</button>`).join("")}</div>` : ""}
-      ${F.length > 1 && m !== "off" ? `<div class="fl1">${t("Ventola", "Fan")}</div><div class="seg og1fn">${F.map(x => `<button class="${x === fm ? "act" : ""}" data-act="ogClFan" data-id="${id}" data-v="${esc(x)}" ${off ? "disabled" : ""}>${esc(String(x).replace(/_/g, " "))}</button>`).join("")}</div>` : ""}`; },
+      ${F.length > 1 && m !== "off" ? `<div class="fl1">${t("Ventola", "Fan")}</div><div class="seg og1fn">${F.map(x => `<button class="${x === fm ? "act" : ""}" data-act="ogClFan" data-id="${id}" data-v="${esc(x)}" ${off ? "disabled" : ""}>${esc(String(x).replace(/_/g, " "))}</button>`).join("")}</div>` : ""}
+      ${extraScheda(id)}`; },
   gesti: id => conSpegni(id) && ok(id) ? { tocco: () => ACT.cpower({ dataset: { id } }),
     aiuto: S[id].attributes.temperature != null || S[id].attributes.target_temp_low != null ? t("Trascina il cerchio per cambiare la temperatura · tocca il disegno per accendere o spegnere", "Drag the ring to change the temperature · tap the drawing to turn it on or off") : t("Tocca il disegno per accendere o spegnere", "Tap the drawing to turn it on or off") } : {},
 });
