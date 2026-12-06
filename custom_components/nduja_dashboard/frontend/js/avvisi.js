@@ -14,7 +14,7 @@
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
    e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi). */
-import { S, ACT, CHG, LAYOUT, PAGES, VISTE, utenteCfg, t, esc, nm, ok, val, attr, ents, allEnts, isOn, ago, deviceClass, areaOf, openings, shortName, card, render, sGet, sSet, weatherEnt, forecast,
+import { S, ACT, CHG, LAYOUT, PAGES, VISTE, utenteCfg, t, esc, nm, ok, val, W, attr, ents, allEnts, isOn, ago, deviceClass, areaOf, openings, shortName, card, render, sGet, sSet, weatherEnt, forecast,
   ws, cached, api, toast, openSheet, closeSheet, isAdmin, etichettaNduja, idsDi } from "./core.js";
 import { cambia } from "./edit.js";
 import { ritiri, chip, haRaccolta } from "./raccolta.js";
@@ -63,24 +63,53 @@ export function soglie(id) {
   let s = null;
   for (const f of SOGLIE) { try { s = f(id); } catch {} if (s) break; }
   s = s || {};
-  return { on: +s.threshold || 15, off: +s.fineW || 5, min: +s.fineMin || 3, ciclo: s.cicloMin === 0 ? 0 : (+s.cicloMin || 10), avviso: s.avviso !== false };
+  /* quiete (0.8.11, #19): nei minuti dopo «ha finito» i movimenti brevi (giri antipiega della lavatrice, ventola dell'asciugatrice…) non sono un ciclo nuovo
+     se non lavorano davvero per almeno «Ciclo più breve»; ore: quanto resta «Finito» sulla scheda (pagina Elettrodomestici → ✏️) */
+  return { on: +s.threshold || 15, off: +s.fineW || 5, min: +s.fineMin || 3, ciclo: s.cicloMin === 0 ? 0 : (+s.cicloMin || 10), quiete: s.quiete == null || isNaN(+s.quiete) ? 60 : Math.max(0, +s.quiete),
+    ore: s.fineOre == null || isNaN(+s.fineOre) ? null : Math.max(0, +s.fineOre), avviso: s.avviso !== false };
 }
 const elettro = () => [...new Set([...allEnts("sensor", id => deviceClass(id) === "power" && ELETTRO.test(id + " " + nm(id)) && ok(id)), ...POTENZE_EXTRA.flatMap(f => { try { return f(); } catch { return []; } }).filter(id => S[id] && ok(id))])];
 /** i sensori di potenza degli elettrodomestici che la plancia segue (anche per «Quando un elettrodomestico finisce» delle automazioni) */
 export const elettrodomestici = () => elettro();
-/** stato del ciclo di un sensore di potenza: { on: inizio (ms) o 0, fine: fine dell'ultimo ciclo (ms) } */
+/** stato del ciclo di un sensore di potenza: { on: inizio dell'attività in corso (ms) o 0, fine: fine dell'ultimo ciclo (ms), ini: inizio dell'ultimo ciclo,
+    att: ms passati sopra la soglia nell'attività in corso } */
 export const ciclo = id => EL[id] || { on: 0, fine: 0 };
+/** l'attività in corso è un movimento breve dopo «ha finito» (antipiega…), non ancora un ciclo nuovo? */
+export function inQuiete(id, adesso = Date.now()) {
+  const c = ciclo(id), g = soglie(id);
+  return !!c.fine && g.quiete > 0 && (c.on || adesso) - (c.qd || c.fine) < g.quiete * MIN && (c.att || 0) < g.ciclo * MIN;
+}
+/** l'attività appena finita conta come ciclo? Dopo un «ha finito», per i minuti di quiete conta solo se ha lavorato davvero (sopra la soglia)
+    almeno «Ciclo più breve»; altrimenti deve durare almeno «Ciclo più breve». Stessa regola di cicliFiniti (pages/elettrodomestici.js).
+    qd: fine dell'ultima attività dopo un «ha finito» (anche di quelle che non contavano): così un antipiega che dura ore resta tutto «quiete» */
+export const valeCiclo = (on, low, att, qd, g) => qd && g.quiete > 0 && on - qd < g.quiete * MIN ? att >= g.ciclo * MIN : low - on >= g.ciclo * MIN;
+/** quando è finito davvero: se dopo un calo ci sono stati solo picchi brevi (in tutto meno dei minuti di «…per almeno»), il ciclo era già finito
+    a quel calo. cad: i cali dell'attività [[ms, att a quel momento]]; così i primi giri antipiega, se arrivano prima dei minuti scelti,
+    non spostano in avanti la fine (e la durata) del lavaggio */
+export const fineVera = (cad, att, low, g) => (cad || []).find(([, a]) => att - a < g.min * MIN)?.[0] || low;
+/** aggiunge un calo all'elenco, togliendo quelli che non possono più essere la fine (dopo di loro ha già lavorato troppo) */
+export const nuovaCaduta = (cad, t, att, g) => [...(cad || []).filter(([, a]) => att - a < g.min * MIN), [t, att]];
+/* Prima (fino alla 0.8.10) lo stato stava solo in questo browser, che guardava la potenza ogni 30 secondi: ogni picco dei giri antipiega faceva
+   ripartire un «ciclo» che poi «finiva» di nuovo e spostava in avanti l'ora di fine (e un tablet rimasto spento segnava «finito» quando si riaccendeva).
+   Ora l'ultimo stato calcolato dalla cronologia di Home Assistant (CICLI_NOTI, pages/elettrodomestici.js) sostituisce quello del browser,
+   che serve solo per accorgersi subito di quello che succede dopo. */
+/** stato del ciclo calcolato dai dati di Home Assistant: ogni funzione riceve il sensore di potenza e restituisce { t, on, low, att, fine, ini } o niente */
+export const CICLI_NOTI = [];
 let EL = {}; try { EL = JSON.parse(sGet("appl") || "{}"); } catch {}
-function seguiElettro() {
+const chiaveEl = s => [s.on, s.low, s.fine, s.ini, s.qd].join("/");
+export function seguiElettro() {
   let cambiato = false;
   for (const id of elettro()) {
-    const w = val(id) || 0, s = EL[id] || { on: 0, low: 0, fine: 0 }, now = Date.now(), g = soglie(id);
-    if (w > g.on) { if (!s.on) s.on = now; s.low = 0; }
-    else if (s.on && w < g.off) {
-      if (!s.low) s.low = now;
-      if (now - s.low > g.min * MIN) { if (now - s.on > g.ciclo * MIN) s.fine = now; s.on = 0; s.low = 0; }
-    }
-    if (JSON.stringify(s) !== JSON.stringify(EL[id])) { EL[id] = s; cambiato = true; }
+    let s = { on: 0, low: 0, fine: 0, ...(EL[id] || {}) };
+    const w = W(id) ?? 0, now = Date.now(), g = soglie(id), prima = chiaveEl(s);
+    for (const f of CICLI_NOTI) { let n = null; try { n = f(id); } catch {} if (!n) continue; if (n.t > (s.sync || 0)) s = { on: n.on || 0, low: n.low || 0, att: n.att || 0, fine: n.fine || 0, ini: n.ini || 0, qd: n.qd || 0, alto: n.alto ? 1 : 0, cad: n.cad || [], ult: n.t, sync: n.t }; break; }
+    if (s.on && s.alto && s.ult) s.att = (s.att || 0) + Math.max(0, Math.min(now - s.ult, 10 * MIN));   // era sopra la soglia dall'ultima occhiata
+    if (w > g.on) { if (!s.on) { s.on = now; s.att = 0; s.cad = []; } s.low = 0; s.alto = 1; }
+    else { s.alto = 0; if (s.on && w < g.off && !s.low) { s.low = now; s.cad = nuovaCaduta(s.cad, now, s.att || 0, g); } }
+    if (s.on && s.low && now - s.low >= g.min * MIN) { const f = fineVera(s.cad, s.att || 0, s.low, g); if (valeCiclo(s.on, f, s.att || 0, s.qd || s.fine, g)) { s.fine = f; s.ini = s.on; s.qd = f; } else if (s.fine) s.qd = s.low; s.on = 0; s.low = 0; s.att = 0; s.cad = []; }
+    s.ult = now;
+    EL[id] = s;
+    if (chiaveEl(s) !== prima) cambiato = true;
   }
   if (cambiato) sSet("appl", JSON.stringify(EL));
 }
@@ -114,8 +143,13 @@ export function avvisi() {
   }
   if (inHome("pioggia") && openings().some(o => isOn(o) && deviceClass(o) === "window") && pioggia(R))
     A.unshift({ k: "rain", ic: "🌧️", b: t("Sta arrivando la pioggia", "Rain is coming"), s: t("ci sono finestre aperte", "some windows are open"), cls: "alert" });
-  if (inHome("elettro")) for (const id of elettro()) if (soglie(id).avviso && EL[id]?.fine && Date.now() - EL[id].fine < R.finitoOre * 3600e3)
-    A.push({ k: "el:" + id + EL[id].fine, ic: "🧺", b: `${esc(shortName(id).replace(/\s*(potenza|power|consumo)\s*/ig, " ").trim())} ${t("ha finito", "is done")}`, s: ago(new Date(EL[id].fine).toISOString()), id, ogg: id });
+  /* «ha finito» resta per le ore di ⚙️ (finitoOre), ma non più di quanto resta «Finito» sulla scheda dell'elettrodomestico (se non è 0), e sparisce
+     quando parte un ciclo nuovo. Nascosto con ✕ resta nascosto anche se l'ora di fine si precisa di qualche minuto (dai dati di Home Assistant) */
+  if (inHome("elettro")) { const N0 = nascosti(), ora = Date.now();
+    const tolto = (id, f) => Object.keys(N0).some(k => k.startsWith("el:" + id) && Math.abs(+k.slice(3 + id.length) - f) < 30 * MIN);
+    for (const id of elettro()) { const g = soglie(id), c = EL[id], ore = g.ore > 0 ? Math.min(R.finitoOre, g.ore) : R.finitoOre;
+      if (!g.avviso || !c?.fine || ora - c.fine >= ore * 3600e3 || (c.on > c.fine && !inQuiete(id, ora) && ora - c.on >= g.ciclo * MIN) || tolto(id, c.fine)) continue;
+      A.push({ k: "el:" + id + c.fine, ic: "🧺", b: `${esc(shortName(id).replace(/\s*(potenza|power|consumo)\s*/ig, " ").trim())} ${t("ha finito", "is done")}`, s: ago(new Date(c.fine).toISOString()), id, ogg: id }); } }
   const RF = inHome("raccolta") && new Date().getHours() >= R.raccoltaOra ? ritiri().domani : [];
   if (RF.length) A.push({ k: "rf:" + new Date().toDateString(), ic: "♻️", b: t("Stasera esponi", "Put out tonight"), s: RF.map(chip).join(" "), raw: true });
   /* pile scariche: le scelte della pagina Batterie (soglie, nascoste, aggiunte; niente telefoni, auto e batteria di casa) */
@@ -239,7 +273,7 @@ function schedaRegole() {
     ${aiuto(t("Avviso se piove già o se le previsioni orarie danno pioggia, o almeno questa probabilità, nelle prossime ore.", "Alert if it's already raining or the hourly forecast shows rain, or at least this chance, in the next hours.") + (w ? ` ${t("Meteo usato", "Weather used")}: <b>${esc(nm(w))}</b>.` : ` ⚠️ ${t("Nessun meteo in casa.", "No weather in your home.")}`))}
     <div class="fl1">🧺 ${t("Elettrodomestici", "Appliances")}</div>
     <div class="apn1">${num("finitoOre", t("«Ha finito» resta per (ore)", "«Done» stays for (hours)"))}</div>
-    ${aiuto(t("Dopo questo tempo l'avviso sparisce da solo. Le soglie di ogni elettrodomestico sono nella pagina Elettrodomestici → ✏️.", "After this time the alert goes away by itself. Each appliance's thresholds are on the Appliances page → ✏️."))}
+    ${aiuto(t("Dopo questo tempo l'avviso sparisce da solo; sparisce prima se «Finito» sulla scheda dell'elettrodomestico dura meno, o se parte un altro ciclo. Le soglie di ogni elettrodomestico sono nella pagina Elettrodomestici → ✏️.", "After this time the alert goes away by itself; it goes earlier if «Done» on the appliance card lasts less, or if another cycle starts. Each appliance's thresholds are on the Appliances page → ✏️."))}
     <div class="fl1">📱 ${t("Telefoni", "Phones")}</div>
     <div class="apn1">${num("telBatt", t("Scarico sotto (%)", "Low below (%)"))}</div>
     ${aiuto(t("Solo quando il telefono non è in carica.", "Only when the phone isn't charging.") + (bat.length ? " " + t("Adesso", "Now") + ": " + bat.map(p => `${esc(p.nome)} <b>${Math.round(p.bat)}%</b>`).join(" · ") + "." : "") + " " + t("Le pile dei sensori hanno le loro soglie nella pagina Batterie.", "Sensor batteries have their own thresholds on the Batteries page."))}

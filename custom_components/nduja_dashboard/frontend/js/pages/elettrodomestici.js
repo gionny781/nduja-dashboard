@@ -5,13 +5,13 @@
    Aspetto per fermo, in funzione e finito: le animazioni della plancia (disegni.js), le tue immagini o GIF (/local/…) oppure l'icona.
    Lo stesso aspetto compare nella pagina, nella scheda della Home e nella mappa (nella stanza della presa o del sensore). */
 import { memoGen, memoVer, tutteLeEntita, S, REG, ACT, CHG, LAYOUT, UI, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, val, attr, allEnts, deviceClass, watts, W, fnum, ago, hhmm, card, empty, page, svc, toast,
-  openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet, ws } from "../core.js";
+  openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet, ws, idsDispositivo, durata } from "../core.js";
 import { casa, casaCambia } from "../casa.js";
 import { TRASCINA } from "../trascina.js";
 import { scegli, cambia, fileEsiste, indirizzoLocale } from "../edit.js";
 import { disegno, DISEGNI, riconosci } from "../disegni.js";
 import { oggi } from "./energia.js";
-import { ciclo, POTENZE_EXTRA, SOGLIE, soglie, aggiornaAvvisiTelefono } from "../avvisi.js";
+import { ciclo, inQuiete, valeCiclo, fineVera, nuovaCaduta, seguiElettro, CICLI_NOTI, POTENZE_EXTRA, SOGLIE, soglie, aggiornaAvvisiTelefono } from "../avvisi.js";
 import { registra, tocca, schedeGrandi, em, quanto, articolo } from "../oggetti.js";
 
 const TIPI = () => [
@@ -75,7 +75,7 @@ const trovati = memoGen(() => {
     const E = tutte.filter(id => KEY.test(id) && re.test(id + " " + nm(id)) && !REG[id]?.hidden && REG[id]?.cat == null);
     if (!E.length) continue;
     const pw = E.filter(id => id.startsWith("sensor.") && deviceClass(id) === "power" && !SCARTA.test(id));
-    const en = E.filter(id => id.startsWith("sensor.") && deviceClass(id) === "energy" && !SCARTA.test(id));
+    const en = E.filter(id => isEnergia(id) && !SCARTA.test(id));
     const st = E.filter(id => id.startsWith("sensor.") && /machine_state|operation_state|operating_state|stato|status|run_state/i.test(id));
     const fine = E.filter(id => id.startsWith("sensor.") && (deviceClass(id) === "timestamp" && /complet|fine|end|finish/i.test(id) || /remaining|residuo|time_left/i.test(id)));
     const sw = E.filter(id => id.startsWith("switch.") && !SCARTA.test(id));
@@ -88,28 +88,59 @@ const automatici = memoVer(() => {
   const out = [];
   for (const { k, ic, nome, pw, en, st, fine, sw } of trovati()) {
     const best = L => L.find(id => ok(id) && (W(id) || 0) > 0) || L.find(ok) || L[0] || null;
-    out.push({ id: k, nome, icona: ic, power: best(pw), energy: en.find(ok) || en[0] || null, status: st[0] || null, end: fine[0] || null, switch: [...sw].sort((a, b) => a.length - b.length)[0] || null });
+    /* il contatore di energia lo cerca energiaDi (anche sullo stesso dispositivo della presa): niente energy = ✨ automatico */
+    out.push({ id: k, nome, icona: ic, power: best(pw), status: st[0] || null, end: fine[0] || null, switch: [...sw].sort((a, b) => a.length - b.length)[0] || null });
   }
   return out;
 });
+/* ---------- 📊 contatore di energia (0.8.11, #19) ----------
+   Prima lo cercavo solo tra i sensori con il nome dell'elettrodomestico e con device_class «energy»: il contatore della presa («Shelly Plug S Energia»,
+   «ENERGY Today» di Tasmota, in Wh, o con state_class «total» e last_reset) spesso non lo nomina, e senza device_class restava fuori.
+   Ora cerco anche sullo stesso dispositivo della presa e del sensore di potenza, riconosco anche l'unità (Wh, kWh, MWh) e scarto ieri, immessa, costi.
+   In ✏️ si sceglie ✨ automatico (energy assente), un sensore, oppure 🚫 nessuno (energy: "none"). */
+const isEnergia = id => id.startsWith("sensor.") && (deviceClass(id) === "energy" || /^(k|m)?wh$/i.test(String(attr(id, "unit_of_measurement") || "")));
+const ENERGIA_NO = /yesterday|ieri|(^|[^a-z])(last|previous|prev|precedente|scors[oa]|passat[oa])([^a-z]|$)|returned|export|immess|immission|restituit|produz|production|generat|feed.?in|(^|[^a-z])cost|costo|price|prezzo|tariff|forecast|previs|stimat|estimat/i;
+const PERIODO = /(^|[^a-z])(today|oggi|daily|giorno|giornalier[oa]|day|week|settiman[ae]|month|mese|mensile|year|anno|annuale)([^a-z]|$)/i;
+/** il contatore più adatto: prima quelli con le statistiche (state_class total o total_increasing), poi quelli «di sempre», poi «di oggi» */
+const punteggio = id => (["total", "total_increasing"].includes(attr(id, "state_class")) ? 4 : 0) + (ok(id) ? 2 : 0) + (!PERIODO.test(id + " " + nm(id)) ? 1 : /today|oggi|daily|giorn|day/i.test(id + " " + nm(id)) ? .5 : 0);
+const energieAuto = memoGen(() => new Map());
+export function energiaAuto(a) {
+  const k = [a.id, a.power, a.switch, a.status].join("|"), M = energieAuto(); if (M.has(k)) return M.get(k);
+  const D = new Set([a.power, a.switch, a.status].filter(x => x && S[x]).map(x => REG[x]?.device).filter(Boolean));
+  const L = [...[...D].flatMap(d => idsDispositivo(d)), ...(trovati().find(x => x.k === a.id)?.en || [])]
+    .filter((id, i, T) => T.indexOf(id) === i && isEnergia(id) && !REG[id]?.hidden && !ENERGIA_NO.test(id + " " + nm(id)));
+  const r = L.sort((x, y) => punteggio(y) - punteggio(x))[0] || null;
+  M.set(k, r); return r;
+}
+/** il contatore di energia dell'elettrodomestico: quello scelto in ✏️, altrimenti quello trovato da solo; null se 🚫 nessuno */
+export const energiaDi = a => a.energy === "none" ? null : a.energy && S[a.energy] ? a.energy : energiaAuto(a);
 /** gli elettrodomestici, nell'ordine scelto trascinando le schede in ✏️ Modifica (LAYOUT.ordine.elettrodomestici) */
 const elenco = memoVer(() => ordina(Array.isArray(LAYOUT.appliances) ? LAYOUT.appliances : automatici(), "elettrodomestici", a => a.id));
 TRASCINA.elettrodomestici = { nome: id => elenco().find(a => a.id === id)?.nome || "",
   salva: ({ ids }) => cambia(l => { const o = l.ordine?.elettrodomestici || []; l.ordine = { ...(l.ordine || {}), elettrodomestici: [...ids, ...o.filter(x => !ids.includes(x))] }; }) };
 POTENZE_EXTRA.push(() => elenco().map(a => a.power).filter(Boolean));
-/* «ha finito» non ha senso per frigo e congelatore (il compressore si accende e spegne da solo): lì l'avviso parte spento */
-const avvisoDi = a => a.avviso ?? !/frigo|fridge|freez|congel|refrigerat/i.test(a.id + " " + (a.nome || ""));
-SOGLIE.push(id => { const a = elenco().find(x => x.power === id); return a && { threshold: a.threshold || 10, fineW: a.fineW, fineMin: a.fineMin, cicloMin: a.cicloMin, avviso: avvisoDi(a) }; });
+/* «ha finito» non ha senso per frigo e congelatore (il compressore si accende e spegne da solo): lì l'avviso parte spento, e niente «ultimo ciclo» */
+const continuo = a => /frigo|fridge|freez|congel|refrigerat/i.test(a.id + " " + (a.nome || ""));
+const avvisoDi = a => a.avviso ?? !continuo(a);
+SOGLIE.push(id => { const a = elenco().find(x => x.power === id); return a && { threshold: a.threshold || 10, fineW: a.fineW, fineMin: a.fineMin, cicloMin: a.cicloMin, quiete: a.quiete, fineOre: a.fineOre != null ? oreFinito(a) : null, avviso: avvisoDi(a) }; });
+/** per quante ore resta «Finito» (anche decimali: 0,5 = mezz'ora; 0 = non mostrarlo) */
+const oreFinito = a => { const v = parseFloat(String(a.fineOre ?? 3).replace(",", ".")); return isNaN(v) || v < 0 ? 3 : v; };
 
 /* stato: dal sensore di stato del produttore, altrimenti dal consumo */
 const ATTIVO = /run|running|on\b|wash|dry|rins|spin|cook|heat|bake|active|in.?corso|lavaggio|asciug|cottura|funzion/i;
 const FERMO = /stop|off|idle|ready|none|pausa|pause|finish|end|complet|standby|ferm/i;
+/** quando ha finito l'ultimo ciclo (ms): dai dati di Home Assistant (analisi), aggiornato da questo browser per quello che è successo dopo */
+const finitoAlle = a => a.power ? ciclo(a.power).fine || analisi(a)?.stato?.fine || 0 : 0;
 function stato(a) {
-  const w = a.power && ok(a.power) ? W(a.power) : null, soglia = a.threshold || 10, c = a.power ? ciclo(a.power) : null;
+  const w = a.power && ok(a.power) ? W(a.power) : null, soglia = a.threshold || 10;
+  if (a.power) analisi(a);   // fa partire (o rinfresca ogni 5 minuti) il calcolo dei cicli dai dati di Home Assistant
   const s = a.status && ok(a.status) ? String(S[a.status].state) : null;
-  const acceso = s ? ATTIVO.test(s) && !FERMO.test(s) || (w != null && w > soglia) : w != null && w > soglia;
+  /* dopo «Finito», nei minuti di quiete, i picchi brevi (antipiega…) non lo rimettono «in funzione» finché non lavora davvero per «Ciclo più breve» */
+  const picco = w != null && w > soglia && !inQuiete(a.power);
+  const acceso = s ? ATTIVO.test(s) && !FERMO.test(s) || picco : picco;
   if (acceso) return { k: "on", n: t("In funzione", "Running"), w };
-  if (c?.fine && Date.now() - c.fine < (a.fineOre ?? 3) * 3600e3) return { k: "done", n: t("Finito", "Done") + " · " + ago(new Date(c.fine).toISOString()), w };
+  const fine = finitoAlle(a);
+  if (fine && Date.now() - fine < oreFinito(a) * 3600e3) return { k: "done", n: t("Finito", "Done") + " · " + ago(new Date(fine).toISOString()), w };
   if (a.switch && S[a.switch]?.state === "off") return { k: "off", n: t("Spento", "Off"), w };
   return { k: "idle", n: s && !/^none$/i.test(s) ? s.replace(/_/g, " ") : t("Fermo", "Idle"), w };
 }
@@ -141,29 +172,149 @@ function sanStato(a) {
   const q = [cfg.cicli && a.power ? cicli / cfg.cicli : 0, cfg.giorni ? giorni / cfg.giorni : 0];
   return { r, cicli, giorni, cfg, pct: Math.min(1, Math.max(...q)), tocca: !!r && ((cfg.cicli > 0 && !!a.power && cicli >= cfg.cicli) || (cfg.giorni > 0 && giorni >= cfg.giorni)) };
 }
-/** cicli finiti in una serie di campioni [{ t, hi, lo }] (hi: il valore più alto del tratto, lo: il più basso), con le soglie di avvisi.js
-    ({ on, off, min, ciclo }): { fini: [ms], inCorso: inizio del ciclo non ancora finito o 0 } */
-export function cicliFiniti(C, g, ora = Date.now()) {
-  let on = 0, low = 0; const fini = [];
+/** cicli finiti in una serie di campioni [{ t, hi, lo, me }] (hi: il valore più alto del tratto, lo: il più basso, me: la media; per la cronologia
+    sono lo stesso valore, che resta fino al campione dopo), con le soglie di avvisi.js ({ on, off, min, ciclo, quiete }).
+    Un tratto sopra «In funzione» fa partire (o continuare) un'attività; finisce quando resta sotto «Ha finito» per i minuti scelti. È un ciclo se dura
+    almeno «Ciclo più breve»; nei minuti di quiete dopo un ciclo (ultimo) solo se ha lavorato davvero (media sopra la soglia) per «Ciclo più breve»:
+    così i giri antipiega dopo il lavaggio non sono cicli nuovi e non spostano l'ora di fine (0.8.11, #19).
+    Prima un tratto di 5 minuti con un picco e un calo chiudeva subito l'attività: un lavaggio con le pause tra un giro e l'altro non contava.
+    → { fini: [ms], inCorso: inizio dell'attività non ancora finita o 0, cicli: [{ on, fine, att }], stato: { on, low, att, fine, ini, alto } } */
+export function cicliFiniti(C, g, ora = Date.now(), ultimo = 0) {
+  let on = 0, low = 0, att = 0, ini = 0, alto = false, cad = [], qd = ultimo; const fini = [], cicli = [], gq = { ...g, quiete: g.quiete ?? 60 };
   for (let i = 0; i < C.length; i++) {
-    const { t: ti, hi, lo } = C[i], fine = i + 1 < C.length ? C[i + 1].t : ora;
-    if (hi > g.on) { if (!on) on = ti; low = lo < g.off ? ti + 1 : 0; }   // un tratto di 5 minuti che contiene già il calo
-    else if (on && lo < g.off) { if (!low) low = ti; }
-    if (on && low && fine - low >= g.min * MIN) { if (low - on >= g.ciclo * MIN) fini.push(low); on = 0; low = 0; }
+    const { t: ti, hi, lo } = C[i], me = C[i].me ?? hi, fine = Math.max(ti, i + 1 < C.length ? C[i + 1].t : ora);
+    alto = hi > g.on;
+    if (alto) { if (!on) { on = ti; att = 0; cad = []; } low = 0; if (me > g.on) att += fine - ti; }
+    else if (on && lo < g.off && !low) { low = ti; cad = nuovaCaduta(cad, ti, att, g); }
+    if (on && low && fine - low >= g.min * MIN) {
+      const f = fineVera(cad, att, low, g);   // i primi giri antipiega non spostano la fine
+      if (valeCiclo(on, f, att, qd, gq)) { fini.push(f); cicli.push({ on, fine: f, att }); ultimo = f; ini = on; qd = f; }
+      else if (ultimo) qd = low;   // un movimento breve dopo «ha finito»: la quiete continua da qui
+      on = 0; low = 0; att = 0; cad = [];
+    }
   }
-  return { fini, inCorso: on };
+  return { fini, inCorso: on, cicli, stato: { on, low, att, fine: ultimo, ini, alto, cad, qd } };
 }
 const inVolo = new Set(), ultimo = {};
+const tempo = x => typeof x === "number" ? x : Date.parse(x);
+/** statistiche ogni 5 minuti di un sensore di potenza (W) tra da e a: [{ t, hi, lo, me }] (vuoto se Home Assistant non le ha) */
+async function stat5(id, da, a = Date.now()) {
+  const k = String(attr(id, "unit_of_measurement") || "").toLowerCase() === "kw" ? 1000 : 1;
+  const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(da).toISOString(), end_time: new Date(a).toISOString(), statistic_ids: [id], period: "5minute", types: ["max", "mean", "min"] });
+  return (r?.[id] || []).map(x => ({ t: tempo(x.start), hi: (x.max ?? x.mean) * k, lo: (x.min ?? x.mean) * k, me: x.mean != null ? x.mean * k : undefined }))
+    .filter(x => x.hi != null && x.lo != null && !isNaN(x.hi) && !isNaN(x.t)).sort((x, y) => x.t - y.t);
+}
+/** cronologia di un sensore di potenza (W) tra da e a: [{ t, hi, lo, me }] con lo stesso valore (resta fino al campione dopo) */
+async function storia(id, da, a = Date.now()) {
+  const k = String(attr(id, "unit_of_measurement") || "").toLowerCase() === "kw" ? 1000 : 1;
+  const h = await ws({ type: "history/history_during_period", start_time: new Date(da).toISOString(), end_time: new Date(a).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false });
+  return (h?.[id] || []).map(x => { const v = parseFloat(x.s) * k; return { t: (x.lu ?? x.lc) * 1000, hi: v, lo: v, me: v }; }).filter(x => !isNaN(x.hi) && !isNaN(x.t)).sort((x, y) => x.t - y.t);
+}
+/** la stessa cronologia, ma ricordata in AN[sensore].H: verso adesso chiede solo i campioni nuovi (dall'ultima richiesta, meno 1 minuto
+    per quelli scritti in ritardo dal recorder); una finestra nel passato non cambia e si chiede una volta sola. Così ogni 5 minuti
+    non si riscaricano due giorni di cronologia per ogni elettrodomestico e per ogni plancia aperta (0.8.11). */
+async function storiaC(x, id, da, a, ora) {
+  const c = x.H;
+  if (a < ora) { const k = da + "-" + a; if (c?.k === k) return c.L; const L = await storia(id, da, a); x.H = { k, L }; return L; }
+  if (c?.vivo && c.da <= da && ora - c.fino < GIORNO) {
+    const N = await storia(id, c.fino - MIN, ora), u = c.L.length ? c.L[c.L.length - 1].t : -Infinity;
+    let i = 0; for (let j = 0; j < c.L.length && c.L[j].t <= da; j++) i = j;   // l'ultimo campione prima di «da» vale ancora a «da»
+    const L = [...c.L.slice(i), ...N.filter(p => p.t > u)];
+    x.H = { vivo: true, da, fino: ora, L }; return L;
+  }
+  const L = await storia(id, da, ora); x.H = { vivo: true, da, fino: ora, L }; return L;
+}
 /** campioni della potenza da «da» a adesso: statistiche ogni 5 minuti (max e min), altrimenti la cronologia degli ultimi 2 giorni */
 async function campioni(id, da) {
-  const ora = Date.now();
-  try {
-    const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(da).toISOString(), end_time: new Date(ora).toISOString(), statistic_ids: [id], period: "5minute", types: ["max", "mean", "min"] });
-    const L = (r?.[id] || []).map(x => ({ t: typeof x.start === "number" ? x.start : Date.parse(x.start), hi: x.max ?? x.mean, lo: x.min ?? x.mean })).filter(x => x.hi != null && x.lo != null && !isNaN(x.t));
-    if (L.length) return L;
+  try { const L = await stat5(id, da); if (L.length) return L; } catch {}
+  return storia(id, Math.max(da, Date.now() - 2 * GIORNO));
+}
+
+/* ---------- 🕒 cicli dai dati di Home Assistant (0.8.11, #19) ----------
+   Per ogni elettrodomestico con il sensore di potenza, ogni 5 minuti (e subito dopo un «ha finito» visto da questo browser):
+   1. le statistiche ogni 5 minuti degli ultimi 10 giorni (la prima volta; poi solo quelle nuove) dicono dove sono i cicli;
+   2. la cronologia dall'ultimo ciclo ad adesso (al massimo 2 giorni) li precisa al secondo, con le stesse regole e soglie del browser;
+   3. l'energia del ciclo: dal contatore di energia (statistiche ogni 5 minuti), altrimenti dalla potenza.
+   Vale per tutti i dispositivi e anche per i cicli fatti a plancia chiusa; il suo stato sostituisce quello del browser (CICLI_NOTI, avvisi.js).
+   AN[sensore] = { C: statistiche, t: ultima analisi, k: soglie usate, ris: { t, ultimo: { on, fine, att, kwh } | null, stato }, en: energia dell'ultimo ciclo } */
+const AN = {};
+const chiaveAn = (a, g) => [g.on, g.off, g.min, g.ciclo, g.quiete, energiaDi(a) || ""].join("/");
+function analisi(a) {
+  const id = a.power; if (!id || !S[id] || continuo(a)) return null;   // frigo e congelatore: niente cicli da contare
+  const x = AN[id] || (AN[id] = { C: [], t: 0 }), g = soglie(id), k = chiaveAn(a, g), ora = Date.now(), c = ciclo(id);
+  const visto = c.fine && c.fine > (x.ris?.ultimo?.fine || 0) + 2 * MIN && x.visto !== c.fine;   // questo browser l'ha visto finire e i dati non lo hanno ancora
+  if (!x.lavoro && (x.k !== k || ora - x.t > 5 * MIN || (visto && ora - x.t > MIN))) {
+    if (visto) x.visto = c.fine;
+    x.t = ora; x.k = k;
+    x.lavoro = analizza(a, id, g, x).then(ris => {
+      const prima = JSON.stringify([x.ris?.ultimo, ciclo(id).fine]);
+      x.ris = ris; seguiElettro();
+      if (JSON.stringify([ris.ultimo, ciclo(id).fine]) !== prima) render();
+    }).catch(e => console.warn("nduja elettrodomestici", id, e)).finally(() => { x.lavoro = null; });
+  }
+  return x.ris || null;
+}
+CICLI_NOTI.push(id => { const r = AN[id]?.ris; return r && elenco().some(a => a.power === id) ? { ...r.stato, t: r.t } : null; });
+async function analizza(a, id, g, x) {
+  const ora = Date.now(), da = x.C.length ? x.C[x.C.length - 1].t : ora - 10 * GIORNO;
+  let N = []; try { N = await stat5(id, da, ora); } catch {}
+  x.C = [...x.C.filter(c => c.t < da && c.t > ora - 10 * GIORNO), ...N];
+  /* niente statistiche (sensore senza state_class): solo la cronologia degli ultimi 2 giorni */
+  if (!x.C.length) { const H = await storiaC(x, id, ora - 2 * GIORNO, ora, ora), r = cicliFiniti(H, g, ora);
+    return { t: ora, ultimo: await conEnergia(a, r.cicli[r.cicli.length - 1], H), stato: r.stato }; }
+  const r = cicliFiniti(x.C, g, ora), L = r.cicli, cl = L[L.length - 1] || null, cp = L[L.length - 2] || null;
+  if (!cl && !r.inCorso) return { t: ora, ultimo: null, stato: r.stato };
+  /* la cronologia dall'ultimo ciclo (o dall'attività in corso) ad adesso; se è troppo lontano, solo intorno all'ultimo ciclo */
+  const da2 = Math.min(cl ? cl.on : Infinity, r.inCorso || Infinity) - 15 * MIN, tutto = ora - da2 <= 2 * GIORNO;
+  if (!tutto && !cl) return { t: ora, ultimo: null, stato: r.stato };
+  const a2 = tutto ? ora : Math.min(ora, cl.fine + (g.min + 20) * MIN);
+  let H = []; try { H = await storiaC(x, id, tutto ? da2 : cl.on - 15 * MIN, a2, ora); } catch {}
+  if (!H.length) return { t: ora, ultimo: await conEnergia(a, cl, x.C), stato: r.stato };
+  const rh = cicliFiniti(H, g, a2, cp && cp.fine < H[0].t ? cp.fine : 0);
+  const ul = rh.cicli.length ? rh.cicli[rh.cicli.length - 1] : cp;   // la cronologia dice che l'ultimo «ciclo» delle statistiche non lo era
+  const stato = tutto ? { ...rh.stato, ini: ul?.on || 0 } : { ...r.stato, fine: ul?.fine || 0, ini: ul?.on || 0 };
+  return { t: ora, ultimo: await conEnergia(a, ul, rh.cicli.length ? H : x.C), stato };
+}
+const kwhK = id => { const u = String(attr(id, "unit_of_measurement") || "").toLowerCase(); return u === "wh" ? .001 : u === "mwh" ? 1000 : 1; };
+/** kWh dalla potenza: campioni [{ t, me }] che valgono fino al campione dopo, tra da e a */
+function integrale(P, da, a) {
+  let wh = 0, visto = false;
+  for (let i = 0; i < P.length; i++) { const x0 = Math.max(P[i].t, da), x1 = Math.min(i + 1 < P.length ? P[i + 1].t : a, a), w = P[i].me ?? (P[i].hi + P[i].lo) / 2;
+    if (x1 > x0 && !isNaN(w)) { wh += w * (x1 - x0) / 3600e3; visto = true; } }
+  return visto ? wh / 1000 : null;
+}
+/** l'ultimo ciclo con la sua energia: dal contatore se c'è (statistiche ogni 5 minuti, anche con state_class «total» e last_reset), altrimenti dalla potenza */
+async function conEnergia(a, c, P) {
+  if (!c) return null;
+  const x = AN[a.power], e = energiaDi(a), k = c.on + "-" + c.fine + "|" + (e || "");
+  if (x.en?.k === k) return { ...c, kwh: x.en.v };
+  let v = null;
+  if (e) try {
+    const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(Math.floor(c.on / 3e5) * 3e5).toISOString(), end_time: new Date(Math.ceil(c.fine / 3e5) * 3e5).toISOString(), statistic_ids: [e], period: "5minute", types: ["change"] });
+    const L = (r?.[e] || []).map(y => y.change).filter(y => y != null && !isNaN(y));
+    if (L.length) v = L.reduce((s, y) => s + y, 0) * kwhK(e);
   } catch {}
-  const h = await ws({ type: "history/history_during_period", start_time: new Date(Math.max(da, ora - 2 * GIORNO)).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false });
-  return (h?.[id] || []).map(x => ({ t: (x.lu ?? x.lc) * 1000, hi: parseFloat(x.s), lo: parseFloat(x.s) })).filter(x => !isNaN(x.hi) && !isNaN(x.t));
+  if (v == null || v < 0) v = integrale(P, c.on, c.fine);
+  x.en = { k, v }; return { ...c, kwh: v };
+}
+/** l'ultimo ciclo finito: { on, fine, kwh? } (dai dati di Home Assistant, o appena visto finire da questo browser) o null */
+function ultimoCiclo(a) {
+  if (!a.power) return null;
+  const r = analisi(a)?.ultimo || null, c = ciclo(a.power);
+  if (c.fine && c.ini && (!r || c.fine > r.fine + 2 * MIN)) return { on: c.ini, fine: c.fine };
+  return r;
+}
+/** «oggi», «ieri», «lunedì», «27 nov» */
+function giorno(ms) {
+  const g0 = new Date(); g0.setHours(0, 0, 0, 0);
+  const n = Math.round((g0 - new Date(ms).setHours(0, 0, 0, 0)) / GIORNO);
+  return n <= 0 ? t("oggi", "today") : n === 1 ? t("ieri", "yesterday") : n < 7 ? new Date(ms).toLocaleDateString(LOC, { weekday: "long" }) : new Date(ms).toLocaleDateString(LOC, { day: "numeric", month: "short" });
+}
+/** «ieri 21:40–23:32 · 1 h 52 min · 0,9 kWh» */
+function testoCiclo(u) {
+  if (!u) return "";
+  const stesso = giorno(u.on) === giorno(u.fine), quando = giorno(u.on) + " " + hhmm(u.on) + (stesso ? "–" : " – " + giorno(u.fine) + " ") + hhmm(u.fine);
+  return [quando, durata((u.fine - u.on) / 1000), u.kwh != null && u.kwh > 0 ? fnum(u.kwh, u.kwh < 0.1 ? 2 : 1) + " kWh" : ""].filter(Boolean).join(" · ");
 }
 /** conta i lavaggi nuovi (al massimo ogni 15 minuti per elettrodomestico, su questo dispositivo) e li salva nei dati della casa */
 async function sanConta(a) {
@@ -173,8 +324,7 @@ async function sanConta(a) {
   if (!a.power || ora - (ultimo[a.id] || 0) < 15 * MIN || ora - r.fino < 10 * MIN) return;
   ultimo[a.id] = ora; inVolo.add(a.id);
   try {
-    const k = String(attr(a.power, "unit_of_measurement") || "").toLowerCase() === "kw" ? 1000 : 1;
-    const C = (await campioni(a.power, Math.max(r.fino - 12 * 3600e3, ora - 10 * GIORNO))).map(x => ({ t: x.t, hi: x.hi * k, lo: x.lo * k })).sort((x, y) => x.t - y.t);
+    const C = await campioni(a.power, Math.max(r.fino - 12 * 3600e3, ora - 10 * GIORNO));   // già in W, in ordine
     if (!C.length) return;
     const { fini, inCorso } = cicliFiniti(C, soglie(a.power), ora), nuovi = fini.filter(x => x > r.fino).length;
     const fino = Math.max(r.fino, inCorso ? inCorso - 1 : C[C.length - 1].t);
@@ -206,16 +356,16 @@ ACT.apSanOk = el => {
 };
 
 function scheda(a, i) {
-  const st = stato(a), fin = st.k === "on" ? quandoFinisce(a) : null, kwh = a.energy ? oggi(a.energy) : null;
+  const st = stato(a), fin = st.k === "on" ? quandoFinisce(a) : null, en = energiaDi(a), kwh = en ? oggi(en) : null, u = continuo(a) ? null : ultimoCiclo(a);
   const sw = a.switch && S[a.switch];
   return `<section class="card ap1 ${st.k}" data-tri="${esc(a.id)}">
     <div class="ch"><h2>${esc(a.nome)}</h2>${isAdmin() ? `<button class="btn sm" data-act="apEdit" data-i="${i}">✏️</button>` : ""}</div>
     <div class="apr1">${tocca("elettro:" + a.id, vista(a, st.k, "pg" + i), a.nome, "ap1t")}<div class="grow aps1"><b>${esc(st.n)}</b>${fin ? `<span>⏱ ${esc(fin)}</span>` : ""}</div></div>
     <div class="apg1">
       ${a.power ? `<button data-act="more" data-id="${a.power}"><small>${t("Adesso", "Now")}</small><b>${st.w != null ? watts(st.w) : "—"}</b></button>` : ""}
-      ${a.energy ? `<button data-act="more" data-id="${a.energy}"><small>${t("Oggi", "Today")}</small><b>${kwh != null ? fnum(kwh, 2) + " kWh" : "—"}</b></button>` : ""}
-      ${a.power && ciclo(a.power).fine ? `<div><small>${t("Ultimo ciclo", "Last cycle")}</small><b>${new Date(ciclo(a.power).fine).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" })}</b></div>` : ""}
+      ${en ? `<button data-act="more" data-id="${en}"><small>${t("Oggi", "Today")}</small><b>${kwh != null ? fnum(kwh, 2) + " kWh" : "—"}</b></button>` : ""}
     </div>
+    ${u ? `<div class="ap1ul"><span aria-hidden="true">🕒</span><span><b>${t("Ultimo ciclo", "Last cycle")}:</b> ${testoCiclo(u).split(" · ").map(x => `<i>${esc(x)}</i>`).join(" · ")}</span></div>` : ""}
     ${rigaSan(a)}
     ${sw ? `<div class="row between" style="margin-top:12px"><span class="small muted">🔌 ${t("Presa", "Plug")} · ${esc(nm(a.switch))}</span><button class="sw ${sw.state === "on" ? "on" : ""}" data-act="apSwitch" data-i="${i}" aria-label="${t("Presa", "Plug")}"><i></i></button></div>` : ""}
   </section>`;
@@ -247,7 +397,7 @@ function campoImmagine(a, k, n) {
 }
 function config() {
   const a = bz, asp = aspettoDi(a), ric = riconosci(a);
-  const auto = k => k === "pausa" ? pausaAuto(a) : k === "riprendi" ? riprendiAuto(a) : null;
+  const auto = k => k === "pausa" ? pausaAuto(a) : k === "riprendi" ? riprendiAuto(a) : k === "energy" ? energiaAuto(a) : null;
   const riga = ([k, label]) => `<button class="li" data-act="apPick" data-k="${k}"><div class="tx"><b>${label}</b><span>${a[k] && S[a[k]] ? esc(nm(a[k])) + " · " + esc(S[a[k]].state) + " " + esc(attr(a[k], "unit_of_measurement") || "") : auto(k) && a[k] !== "none" ? "✨ " + esc(nm(auto(k))) + " · " + t("trovato da solo", "found by itself") : t("nessuno", "none")}</span></div><span class="st">›</span></button>`;
   const parti = {
     plancia: `<div class="fl1">${t("Disegno", "Drawing")}</div>
@@ -289,9 +439,10 @@ function config() {
       <label class="fld1"><span>${t("Ha finito sotto (W)", "Done below (W)")}</span><input type="text" inputmode="decimal" value="${String(a.fineW || 5).replace(".", ",")}" data-chg="apN" data-k="fineW"></label>
       <label class="fld1"><span>${t("…per almeno (minuti)", "…for at least (minutes)")}</span><input type="number" min="1" value="${a.fineMin || 3}" data-chg="apN" data-k="fineMin"></label>
       <label class="fld1"><span>${t("Ciclo più breve (minuti)", "Shortest cycle (minutes)")}</span><input type="number" min="0" value="${a.cicloMin ?? 10}" data-chg="apN" data-k="cicloMin"></label>
-      <label class="fld1"><span>${t("«Finito» resta per (ore)", "«Done» stays for (hours)")}</span><input type="text" inputmode="decimal" value="${String(a.fineOre ?? 3).replace(".", ",")}" data-chg="apN" data-k="fineOre"></label>
+      <label class="fld1"><span>${t("«Finito» resta per (ore)", "«Done» stays for (hours)")}</span><input type="text" inputmode="decimal" value="${String(oreFinito(a)).replace(".", ",")}" data-chg="apN" data-k="fineOre"></label>
+      <label class="fld1"><span>${t("Quiete dopo la fine (minuti)", "Quiet after the end (minutes)")}</span><input type="number" min="0" max="1440" value="${a.quiete ?? 60}" data-chg="apN" data-k="quiete"></label>
     </div>
-    <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("«Ciclo più breve»: i cicli più corti non contano come «ha finito». «Finito» resta sulla scheda, nella scheda della Home e nella mappa per queste ore, poi torna «Fermo» (0 = non mostrarlo). L'avviso «ha finito» ha la sua durata in Home → Avvisi → ⚙️.", "«Shortest cycle»: shorter cycles don't count as «done». «Done» stays on the card, the Home card and the map for these hours, then goes back to «Idle» (0 = don't show it). The «is done» alert has its own duration in Home → Alerts → ⚙️.")}</p>
+    <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("«Ciclo più breve»: i cicli più corti non contano come «ha finito». «Finito» resta sulla scheda, nella scheda della Home e nella mappa per queste ore (anche 0,5 = mezz'ora), poi torna «Fermo» (0 = non mostrarlo). «Quiete dopo la fine»: dopo la fine molte lavatrici girano ancora il cestello ogni tanto (antipiega) e le asciugatrici la ventola; in quei minuti un consumo che non dura almeno «Ciclo più breve» non è un ciclo nuovo e non sposta l'ora di fine, e la quiete riparte da lì (0 = conta tutto). L'avviso «ha finito» della Home dura al massimo quanto «Finito» qui (se non è 0), e al massimo le ore di Home → Avvisi → ⚙️.", "«Shortest cycle»: shorter cycles don't count as «done». «Done» stays on the card, the Home card and the map for these hours (0.5 = half an hour works too), then goes back to «Idle» (0 = don't show it). «Quiet after the end»: after finishing many washers still turn the drum now and then (anti-crease) and dryers run the fan; in those minutes a draw that doesn't last at least «Shortest cycle» is not a new cycle and doesn't move the end time, and the quiet starts again from there (0 = count everything). The Home «is done» alert lasts at most as long as «Done» here (if not 0), and at most the hours in Home → Alerts → ⚙️.")}</p>
     ${(a.fineW || 5) >= (a.threshold || 10) ? `<div class="small" style="color:var(--orange);margin-top:6px">⚠️ ${t("«Ha finito sotto» deve essere più basso di «In funzione sopra».", "«Done below» must be lower than «Running above».")}</div>` : ""}
     <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-chg="apAvviso" ${avvisoDi(a) ? "checked" : ""}> 🔔 ${t("Avvisami quando ha finito (Home e telefono)", "Tell me when it's done (Home and phone)")}</label>
     <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="apMappa" ${a.mappa === false ? "" : "checked"}> ${t("Mostra nella mappa (nella stanza della presa o del sensore)", "Show on the map (in the plug's or sensor's room)")}</label>
@@ -311,8 +462,8 @@ CHG.apImg = el => immagineScritta(el, true);
 let attesaImg = null;
 document.addEventListener("input", e => { if (e.target.dataset?.chg !== "apImg" || !bz) return; clearTimeout(attesaImg); const el = e.target; attesaImg = setTimeout(() => immagineScritta(el, false), 700); });
 CHG.apN = el => { const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", "."));
-  const def = { threshold: 10, fineW: 5, fineMin: 3, cicloMin: 10, fineOre: 3 }[k];
-  bz[k] = isNaN(v) || v < 0 ? def : k === "cicloMin" ? Math.round(v) : k === "fineOre" ? Math.round(v * 10) / 10 : Math.max(k === "fineMin" ? 1 : 0.1, v); render(); };
+  const def = { threshold: 10, fineW: 5, fineMin: 3, cicloMin: 10, fineOre: 3, quiete: 60 }[k];
+  bz[k] = isNaN(v) || v < 0 ? def : k === "cicloMin" || k === "quiete" ? Math.min(1440, Math.round(v)) : k === "fineOre" ? Math.round(v * 100) / 100 : Math.max(k === "fineMin" ? 1 : 0.1, v); render(); };
 CHG.apAvviso = el => { bz.avviso = el.checked; };
 CHG.apSanOn = el => { bz.sanif = { ...(bz.sanif || {}), on: el.checked }; render(); };
 CHG.apSanN = el => { const v = parseInt(el.value, 10), k = el.dataset.k; bz.sanif = { ...(bz.sanif || {}), on: sanOn(bz), [k]: isNaN(v) || v < 0 ? 30 : Math.min(k === "cicli" ? 500 : 365, v) }; };
@@ -328,8 +479,10 @@ Object.assign(ACT, {
   apDis: el => { if (el.dataset.v === "auto") delete bz.disegno; else bz.disegno = el.dataset.v; render(); },
   apTipo: el => { bz.icona = el.dataset.ic; if (!bz.nome) bz.nome = el.dataset.n; render(); },
   apPick: el => { const k = el.dataset.k, v = VOCI().find(x => x[0] === k), keep = { ...bz }, i = idx;
-    const opz = k === "pausa" || k === "riprendi";   // pausa e riprendi: «automatico» li cerca tra i pulsanti del produttore, «nessuno» li toglie
-    scegli({ titolo: v[1], filtro: v[2], attuale: opz ? bz[k] || "" : bz[k] || "none", auto: opz ? (k === "pausa" ? pausaAuto(bz) : riprendiAuto(bz)) || null : false, nessuno: true,
+    /* pausa e riprendi: «automatico» li cerca tra i pulsanti del produttore, «nessuno» li toglie; il contatore di energia (0.8.11) allo stesso modo,
+       cercandolo sullo stesso dispositivo della presa (energy assente = automatico, "none" = nessuno; il vecchio null vale automatico) */
+    const opz = k === "pausa" || k === "riprendi" || k === "energy";
+    scegli({ titolo: v[1], filtro: v[2], area: stanzaDi(bz), attuale: opz ? bz[k] || "" : bz[k] || "none", auto: opz ? (k === "pausa" ? pausaAuto(bz) : k === "riprendi" ? riprendiAuto(bz) : energiaAuto(bz)) || null : false, nessuno: true,
       onPick: id => { idx = i; bz = { ...keep, [k]: opz ? id || undefined : id && id !== "none" ? id : null }; openSheet(config); } }); },
   apManAdd: () => { const keep = { ...bz }, i = idx;
     scegli({ titolo: "🧽 " + t("Sensore di manutenzione", "Maintenance sensor"), sotto: t("Qualsiasi sensore: filtro, sale, pulizia…", "Any sensor: filter, salt, cleaning…"), auto: false, attuale: null,
@@ -353,7 +506,9 @@ Object.assign(ACT, {
 function homeCard() {
   const L = elenco(); if (!L.length) return "";
   return card("🧺 " + t("Elettrodomestici", "Appliances"), `<div class="aph1">${L.map((a, i) => { const st = stato(a), fin = st.k === "on" ? quandoFinisce(a) : null;
-    return `<button class="${st.k}" ${schedeGrandi() ? `data-act="ogApri" data-k="elettro:${esc(a.id)}"` : `data-act="apGo"`}>${vista(a, st.k, "hm" + i, "sm")}<span class="tx"><b>${esc(a.nome)}</b><span>${esc(fin ? "⏱ " + fin.replace(/^(finisce alle|ends at) /, "") : st.n)}</span></span></button>`; }).join("")}</div>`,
+    /* l'ultimo ciclo nel suggerimento (la scheda è stretta: nel testo resta lo stato) */
+    const u = st.k !== "on" && !continuo(a) ? ultimoCiclo(a) : null;
+    return `<button class="${st.k}" ${schedeGrandi() ? `data-act="ogApri" data-k="elettro:${esc(a.id)}"` : `data-act="apGo"`} ${u ? `title="${esc(a.nome + " · " + t("ultimo ciclo: ", "last cycle: ") + testoCiclo(u))}"` : ""}>${vista(a, st.k, "hm" + i, "sm")}<span class="tx"><b>${esc(a.nome)}</b><span>${esc(fin ? "⏱ " + fin.replace(/^(finisce alle|ends at) /, "") : st.n)}</span></span></button>`; }).join("")}</div>`,
     { link: [t("Tutti", "All"), "elettrodomestici"] });
 }
 HOME_EXTRA.elettrodomestici = { title: () => t("Elettrodomestici", "Appliances"), render: homeCard, show: () => elenco().length > 0 };
@@ -367,7 +522,7 @@ VISTE.elettroPresa = sw => { const a = elenco().find(x => x.switch === sw); retu
 /** l'elettrodomestico su quella presa è in funzione (a metà ciclo)? */
 VISTE.elettroInFunzione = sw => { const a = elenco().find(x => x.switch === sw); return !!a && stato(a).k === "on"; };
 /** stanza di un elettrodomestico: quella della presa, altrimenti dei suoi sensori */
-const stanzaDi = a => [a.switch, a.power, a.status, a.energy, a.end].map(id => id && S[id] ? areaOf(id) : null).find(Boolean) || null;
+const stanzaDi = a => [a.switch, a.power, a.status, energiaDi(a), a.end].map(id => id && S[id] ? areaOf(id) : null).find(Boolean) || null;
 /** pallini degli elettrodomestici di una stanza, per la mappa */
 export function elettroMappa(area) { return elettroStanza(area).map(e => e.html).join(""); }
 /** elettrodomestici di una stanza, uno per uno (per metterli al loro posto nella mappa e nella casa in 3D): [{ id, nome, on, html }] */
@@ -381,7 +536,7 @@ export function elettroStanza(area, pre = "mp") {
 const apDi = id => elenco().find(a => a.id === id) || null;
 /** le entità dei dispositivi dell'elettrodomestico (presa, sensori, app del produttore): per pausa e manutenzione */
 function parenti(a) {
-  const D = new Set([a.power, a.status, a.switch, a.end, a.energy].filter(x => x && S[x]).map(x => REG[x]?.device).filter(Boolean)), mie = new Set([a.power, a.status, a.switch, a.end, a.energy]);
+  const E = [a.power, a.status, a.switch, a.end, energiaDi(a)], D = new Set(E.filter(x => x && S[x]).map(x => REG[x]?.device).filter(Boolean)), mie = new Set(E);
   return Object.keys(S).filter(x => D.has(REG[x]?.device) && !mie.has(x));
 }
 const PAUSA = /pause|pausa|sospend|interromp/i, RIPRENDI = /resume|riprend|continu|start|avvia|play/i;
@@ -435,7 +590,7 @@ function anticipo(a) {
   if (!a.power) return null;
   const c = ciclo(a.power), r = PREV[a.id];
   if (!c.fine || !r || r.on > c.fine || c.fine - r.on > 12 * 3600e3) return null;
-  return (r.fine - (c.fine - soglie(a.power).min * 60e3)) / 60e3;   // il consumo è sceso qualche minuto prima che me ne accorgessi
+  return (r.fine - c.fine) / 60e3;   // c.fine è già quando il consumo è sceso (dalla 0.8.11), non quando me ne sono accorto
 }
 /** «38 minuti in anticipo», «con 12 minuti di ritardo», «puntuale» (null se non lo so) */
 const comeAnticipo = m => m == null ? null : Math.abs(m) < 3 ? t("puntuale", "right on time") : m > 0 ? quanto(m * 60) + t(" in anticipo", " early") : t("con ", "") + quanto(-m * 60) + t(" di ritardo", " late");
@@ -455,7 +610,7 @@ function fraseElettro(a) {
     if (c?.on && Date.now() - c.on > 120e3) return `${V} ` + t(`da ${em(quanto((Date.now() - c.on) / 1000))}`, `for ${em(quanto((Date.now() - c.on) / 1000))}`) + (st.w != null ? t(`, consumo ${watts(st.w)}.`, `, using ${watts(st.w)}.`) : ".") + coda;
     return `${V}` + (st.w != null ? t(`: consumo ${em(watts(st.w))}.`, `: using ${em(watts(st.w))}.`) : ".") + coda;
   }
-  if (st.k === "done") { const fine = a.power ? ciclo(a.power).fine : 0, k = CONSIGLIO()[tipo];
+  if (st.k === "done") { const fine = finitoAlle(a), k = CONSIGLIO()[tipo];
     return t(`${em("Ho finito")}`, `${em("I'm done")}`) + (fine ? " " + t(`${quanto((Date.now() - fine) / 1000)} fa`, `${quanto((Date.now() - fine) / 1000)} ago`) : "") + (k ? t(": ", ": ") + k : ".") + coda; }
   if (st.k === "off") return t(`Sono ${em(f ? "spenta" : "spento")} dalla presa.`, `I'm ${em("switched off")} at the plug.`) + coda;
   if (tipo === "frigo") return t(`Tengo tutto ${em("al fresco")}.`, `I'm keeping everything ${em("cool")}.`) + coda;
@@ -480,7 +635,7 @@ registra("elettro", {
     if (!raggiungibileAp(a)) return t("Non raggiungibile", "Unavailable");
     return [inPausa(a) ? t("In pausa", "Paused") : st.n, fi ? (fi.ore ? t("fine ", "ends ") + hhmm(fi.ore) : t("mancano ", "") + quanto(fi.min * 60) + t("", " left")) : st.k === "on" && st.w != null ? watts(st.w) : ""].filter(Boolean).join(" · "); },
   /* le entità dell'elettrodomestico (presa, sensori) portano a lui: per le frasi negli Avvisi */
-  trova: e => elenco().find(a => a.id === e || [a.power, a.status, a.switch, a.end, a.energy].includes(e))?.id ?? null,
+  trova: e => elenco().find(a => a.id === e || [a.power, a.status, a.switch, a.end, energiaDi(a)].includes(e))?.id ?? null,
   /* negli Avvisi (se chi usa la plancia lo sceglie): «La lavatrice ha finito, 38 minuti in anticipo.» */
   avviso: id => { const a = apDi(id); if (stato(a).k !== "done") return null;
     const an = comeAnticipo(anticipo(a)), k = CONSIGLIO()[riconosci(a) || disegnoDi(a)], chi = esc(soggetto(a)) + " " + t("ha finito", "is done");
@@ -493,10 +648,10 @@ registra("elettro", {
       B.push(gira ? { act: "ogApPresa", id, ic: "🔌", txt: t("Spegni la presa", "Switch off the plug"), tieni: t("Tieni premuto: lo fermi mentre lavora", "Press and hold: it stops while running"), cls: "bad", off: !ok(a.switch) }
         : { act: "ogApPresa", id, ic: "🔌", txt: on ? t("Spegni la presa", "Switch off the plug") : t("Accendi la presa", "Switch on the plug"), pri: !on, off: !ok(a.switch) }); }
     return B; },
-  dati: id => { const a = apDi(id), st = stato(a), kwh = a.energy ? oggi(a.energy) : null, fi = st.k === "on" ? fineDi(a) : null, c = a.power ? ciclo(a.power) : null;
+  dati: id => { const a = apDi(id), st = stato(a), en = energiaDi(a), kwh = en ? oggi(en) : null, fi = st.k === "on" ? fineDi(a) : null, u = st.k !== "on" && !continuo(a) ? ultimoCiclo(a) : null;
     return [a.power ? ["⚡", st.w != null ? watts(st.w) : "—"] : null, kwh != null ? ["📊", fnum(kwh, 2) + t(" kWh oggi", " kWh today")] : null,
       fi ? ["⏱", fi.ore ? t("fine ", "ends ") + hhmm(fi.ore) : quanto(fi.min * 60)] : null,
-      c?.fine && st.k !== "on" ? ["🕒", t("ultimo ciclo ", "last cycle ") + new Date(c.fine).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" })] : null,
+      u ? ["🕒", t("ultimo ciclo ", "last cycle ") + esc(testoCiclo(u))] : null,
       st.k === "done" && comeAnticipo(anticipo(a)) ? ["🎯", esc(comeAnticipo(anticipo(a)))] : null]; },
   extra: id => { const a = apDi(id), M = manutenzioneDi(a); if (!M.length) return "";
     return `<div class="fl1">🧽 ${t("Manutenzione", "Maintenance")}</div><div class="og1mn">${M.map(x => { const v = valoreManut(x); return `<button class="${v.cls}" data-act="more" data-id="${x}"><small>${esc(nomeManut(a, x))}</small><b>${esc(v.tx)}</b></button>`; }).join("")}</div>`; },

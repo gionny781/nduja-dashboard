@@ -52,7 +52,10 @@ function meteo() {
   const w = weatherEnt(); if (!w) return UI.edit ? card(`🌤️ ${t("Meteo", "Weather")}`, `<div class="small muted">${t("Nessun meteo in Home Assistant.", "No weather in Home Assistant.")}</div>`) : "";
   const a = S[w].attributes, [ic, txt] = WX()[S[w].state] || ["🌡️", S[w].state];
   const fc = forecast(w).slice(0, giorniMeteo());
-  return card(`${ic} ${t("Meteo", "Weather")}`, `${UI.edit ? `<div class="small muted" style="margin:-4px 0 8px">${esc(nm(w))}</div>` : ""}<div class="row" style="gap:14px"><div class="wxbig1">${fnum(tempFuori(w), 0)}°</div>
+  /* accanto alle previsioni la temperatura della stazione di casa (0.8.11: Meteo → ⚙️ → «Tutte e due») */
+  let st = null; try { st = VISTE.tempStazioneAccanto?.() ?? null; } catch {}
+  const big = `<div class="wxbig1">${fnum(tempFuori(w), 0)}°</div>`;
+  return card(`${ic} ${t("Meteo", "Weather")}`, `${UI.edit ? `<div class="small muted" style="margin:-4px 0 8px">${esc(nm(w))}</div>` : ""}<div class="row" style="gap:14px">${st != null ? `<div class="wxst0">${big}<div class="wxst1" title="${t("Misurata dalla tua stazione", "Measured by your station")}">🏡 ${t("Stazione", "Station")} <b>${fnum(st, 1)}°</b></div></div>` : big}
       <div><b>${esc(txt)}</b><div class="small muted">${daStazione() ? "🏡 " + t("dalla tua stazione", "from your station") + " · " : ""}${a.humidity != null ? t("Umidità ", "Humidity ") + Math.round(a.humidity) + "%" : ""}${a.wind_speed != null ? ` · ${t("vento", "wind")} ${fnum(a.wind_speed, 0)} ${esc(a.wind_speed_unit || "")}` : ""}</div></div></div>
     ${fc.length ? `<div class="fc1"${giorniMeteo() !== 5 ? ` style="grid-template-columns:repeat(${giorniMeteo()},1fr)"` : ""}>${fc.map(d => `<div><small>${new Date(d.datetime).toLocaleDateString(LOC, { weekday: "short" })}</small><span>${(WX()[d.condition] || ["·"])[0]}</span><b>${fnum(d.temperature, 0)}°</b><i>${d.templow != null ? fnum(d.templow, 0) + "°" : ""}</i></div>`).join("")}</div>` : ""}`, UI.edit ? { right: `<button class="btn sm" data-act="wxEdit">✏️</button>` } : PAGES.meteo?.show() && LAYOUT.pages?.meteo !== false && utenteCfg().pages?.meteo !== false ? { link: [t("Dettagli", "Details"), "meteo"] } : {});
 }

@@ -534,3 +534,14 @@ LAYOUT='{"configured":true,"mode":"manual","include":["media_player.echo_cucina"
 node tools/mock/crono.mjs /tmp/crono               # 58 prove: griglia, fasce, copia, modelli, salvataggio, automazione, vacanza, «fino alle», Netatmo, sola lettura; scrive /tmp/nduja-crono-cfg.json
 /tmp/hav/bin/python tools/mock/crono_ha.py         # l'automazione nel Home Assistant vero (Europe/Rome): fasce, presenza, termostato spento, eccezioni, trigger (serve anche freezegun)
 ```
+
+**«✨ Cosa vede?» con una foto nuova e diretta Arlo ferma (0.8.11, #17 e #1)**: `camera.arlo_cancello` (hass-aarlo finto) parte con l'ultima foto salvata al movimento di due giorni fa (`cam-arlo-vecchia.svg`, attributo `image_source`);
+`get_services` ha `aarlo.camera_request_snapshot`/`camera_start_stream` (`mockArloNoSvc` li toglie). L'istantanea passa per «taking snapshot» e dopo 1,8 s dà `cam-arlo-nuova.svg`; con `mockArloScatto` = `no` la telecamera non risponde (avviso «foto di …»).
+`nduja_dashboard/cam_foto` e `cam_foto_scelta` fanno come `telecamere.py` (le foto stanno in `window.mockCamFoto`); `mockNoCamFoto` = Home Assistant non riavviato (si torna a `media-source://camera/…`), `mockNoMedia` = niente cartella dei media.
+Le scelte stanno in `telecamere` dentro `mockLayout`: `dopo` (`""` chiedi, `tieni`, `mai`), `pulisciOre`, `voci.<telecamera>.ia` (`anteprima`). Diretta: `mockArloMov` = N → N secondi dopo l'apertura l'Arlo passa a `recording` per `mockArloRec` secondi (14)
+e la sua diretta si ferma sull'ultimo fotogramma; `window.mockCamFerma = true` ferma le altre dirette; `window.mockArloLog` conserva gli stati.
+```bash
+node tools/mock/telecamere.mjs /tmp/schermate        # comandi, «Cosa vede?» con istantanea, foto nei media, Tieni
+LS='{"mockArloScatto":"no"}' node tools/mock/shot.mjs telecamere 1280 1100 vecchia.png '[data-act="camLive"][data-id="camera.arlo_cancello"]|[data-act="camVede"]'
+/tmp/hav/bin/python tools/mock/telecamere_ha.py     # telecamere.py nel Home Assistant vero: nomi, path traversal, tieni/butta, pulizia, media_source
+```

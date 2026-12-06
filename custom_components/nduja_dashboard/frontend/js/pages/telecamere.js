@@ -7,7 +7,7 @@ import { S, REG, ACT, CHG, UI, AREAS, FLOORS, LAYOUT, t, LOC, esc, nm, nmHA, ok,
   openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, tecnica, myHA, linkIntegrazione, idsDi } from "../core.js";
 import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
-import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA } from "../camextra.js";
+import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre } from "../camextra.js";
 import { anteprima, telecamere, flussi, proposta, gruppiCam, gruppoDi, padreDi, fotoCam, METODI, NOME_METODO } from "../video.js";
 
 DEFAULT_OFF.push(id => id.startsWith("camera.") && (/sub_?stream|transcod|_ptz|snapshot/i.test(id) || S[id]?.state === "unavailable"));
@@ -120,6 +120,9 @@ function scheda() {
       ${flusso("diretta", dir, dir === id ? t("questa telecamera", "this camera") : "")}${metodi("m", dir)}</div>
     <div class="cfl1"><div class="cfl1h">▦ ${t("Anteprima in griglia", "Grid preview")} <span>${t("il flusso leggero", "the light stream")}</span></div>
       ${flusso("anteprima", ant, !e.anteprima && prop ? "✨ " + t("trovato da solo", "found automatically") : ant === dir ? t("uguale alla diretta", "same as the live view") : "")}${metodi("ma", ant)}</div>
+    ${dir !== ant && vedeAttivo() ? `<div class="cfl1"><div class="cfl1h">✨ ${t("Per l'IA usa il flusso…", "For the AI use the stream…")} <span>${t("«Cosa vede?»", "«What does it see?»")}</span></div>
+      <div class="seg cms2">${[["", "▶ " + t("Diretta", "Live view") + " · " + nm(dir)], ["anteprima", "▦ " + t("Anteprima", "Preview") + " · " + nm(ant)]].map(([v, n]) => `<button class="${(e.ia || "") === v ? "act" : ""}" data-act="camIAFl" data-v="${v}">${esc(n)}</button>`).join("")}</div>
+      <p class="small muted cmn2">${e.ia === "anteprima" ? t("Il flusso leggero: l'immagine pesa meno e l'IA risponde prima, ma vede meno dettagli.", "The light stream: the image is smaller and the AI answers sooner, but it sees fewer details.") : t("Il flusso principale: più dettagli (di solito è la scelta migliore).", "The main stream: more details (usually the best choice).")}</p></div>` : ""}
     ${!prop && !e.anteprima ? `<p class="small muted" style="margin-top:8px">${t("Non ho trovato un flusso leggero (sub-stream, SD) per questa telecamera: se c'è, sceglilo toccando l'anteprima.", "I didn't find a light stream (sub-stream, SD) for this camera: if there is one, pick it by tapping the preview.")}</p>` : ""}
     ${schedaComandi(id)}${schedaVede()}
     <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn pri" data-act="camSave">💾 ${t("Salva", "Save")}</button>
@@ -141,9 +144,23 @@ function schedaVede() {
   return `<div class="fl1">✨ ${t("Cosa vede?", "What does it see?")} <span class="cmo2">· ${t("per tutte le telecamere", "for every camera")}</span></div>
     ${L.length ? `<div class="li"><span class="ic">✨</span><div class="tx"><b>${t("Pulsante «Cosa vede?»", "«What does it see?» button")}</b><span>${t("Nella telecamera aperta: l'IA guarda l'immagine di adesso e la descrive in poche righe. Ogni domanda è una richiesta alla tua IA (può costare).", "In the open camera: the AI looks at the current image and describes it in a few lines. Each question is a request to your AI (it may cost).")}</span></div>
         <button class="sw ${on ? "on" : ""}" data-act="camIAOn" role="switch" aria-checked="${on}" aria-label="${t("Pulsante «Cosa vede?»", "«What does it see?» button")}"><i></i></button></div>
-      ${on && L.length > 1 ? `<div class="pkt1" style="margin-top:8px">${L.map(x => `<button class="${x === ia ? "act" : ""}" data-act="camIA" data-v="${esc(x)}">🤖 ${esc(nomeIA(x))}</button>`).join("")}</div>` : ""}`
+      ${on && L.length > 1 ? `<div class="pkt1" style="margin-top:8px">${L.map(x => `<button class="${x === ia ? "act" : ""}" data-act="camIA" data-v="${esc(x)}">🤖 ${esc(nomeIA(x))}</button>`).join("")}</div>` : ""}
+      ${on ? schedaDopo() : ""}`
       : `<p class="small muted cmn2">${t("Serve un'IA di Home Assistant che accetta immagini: Google Gemini, OpenAI, Anthropic, Ollama… con il loro «AI Task» (Home Assistant 2025.8 o dopo). Quando c'è, il pulsante compare da solo.", "It needs a Home Assistant AI that accepts images: Google Gemini, OpenAI, Anthropic, Ollama… with their «AI Task» (Home Assistant 2025.8 or later). Once there is one, the button appears by itself.")}</p>`}`;
 }
+/* dopo «Cosa vede?» (0.8.11, #1): la foto guardata si tiene o no (vale per tutte le telecamere, si salva subito) */
+function schedaDopo() {
+  const d = dopoVede(), ore = pulisciOre();
+  const NOTA = { "": t("Sotto la risposta «💾 Tieni» e «🗑️ Butta».", "Below the answer «💾 Keep» and «🗑️ Delete»."), tieni: t("Ogni foto guardata resta in Media › nduja › telecamere, con data e ora.", "Every photo looked at stays in Media › nduja › telecamere, with date and time."), mai: t("La foto si butta appena c'è la risposta: la cartella resta vuota.", "The photo is deleted as soon as the answer arrives: the folder stays empty.") };
+  return `<div class="li cvd1"><span class="ic">💾</span><div class="tx"><b>${t("Dopo «Cosa vede?»", "After «What does it see?»")}</b><span>${esc(NOTA[d])}</span></div></div>
+    <div class="seg cms2">${[["", "❓ " + t("Chiedi", "Ask")], ["tieni", "💾 " + t("Tieni sempre", "Always keep")], ["mai", "🗑️ " + t("Non tenere mai", "Never keep")]].map(([v, n]) => `<button class="${d === v ? "act" : ""}" data-act="camDopo" data-v="${v}">${esc(n)}</button>`).join("")}</div>
+    ${d === "" ? `<label class="fld1 cvd2"><span>${t("Se non scegli, la foto si toglie da sola dopo (ore)", "If you don't choose, the photo is removed by itself after (hours)")}</span><input id="cv1o" type="number" min="0" max="8760" step="1" inputmode="numeric" value="${ore}" data-chg="camPulisci"></label>
+      <p class="small muted cmn2">${t("0 = mai: restano in Media › nduja › telecamere › da_decidere finché non le togli tu. Le foto tenute non si toccano mai.", "0 = never: they stay in Media › nduja › telecamere › da_decidere until you remove them. Kept photos are never touched.")}</p>` : ""}`;
+}
+CHG.camPulisci = el => { const v = el.value.trim(), n = Math.max(0, Math.min(8760, Math.round(+v)));
+  /* vuoto o non numero: resta la scelta di prima (vuoto NON vuol dire 0 = mai) */
+  if (v === "" || !Number.isFinite(n)) { el.value = pulisciOre(); return; }
+  salvaCam(C => { if (n === 24) delete C.pulisciOre; else C.pulisciOre = n; }, "🗑️ " + (n ? n + " " + t("ore", "hours") : t("mai", "never"))); };
 const apri = e => { E = e; openSheet(scheda); };
 /* prima di aprire un altro foglio tengo quello che è già scritto */
 function tieni() {
@@ -195,13 +212,15 @@ Object.assign(ACT, {
   camAdd: () => { AG.q = ""; openSheet(aggiungi); },
   camPick: el => { const id = el.dataset.id; cambia(l => mostra(l, id, { forza: true }), "＋ " + nm(id)); },
   camEdit: el => { const id = el.dataset.id, v = LAYOUT.telecamere?.voci?.[id] || {}, g = gruppoDi(id);
-    apri({ id, nome: LAYOUT.names?.[id] || "", area: LAYOUT.rooms?.[id] || "", gruppo: g, diretta: v.diretta && S[v.diretta] ? v.diretta : "", anteprima: v.anteprima && S[v.anteprima] ? v.anteprima : "", m: v.m || "", ma: v.ma && v.ma !== "foto" ? v.ma : "", cmd: { ...(v.cmd || {}) } }); },
+    apri({ id, nome: LAYOUT.names?.[id] || "", area: LAYOUT.rooms?.[id] || "", gruppo: g, diretta: v.diretta && S[v.diretta] ? v.diretta : "", anteprima: v.anteprima && S[v.anteprima] ? v.anteprima : "", ia: v.ia === "anteprima" ? "anteprima" : "", m: v.m || "", ma: v.ma && v.ma !== "foto" ? v.ma : "", cmd: { ...(v.cmd || {}) } }); },
   camCmdT: el => { tieni(); const x = el.dataset.id, c = candidatiCmd(E.id).find(k => k.id === x); if (!c) return;
     const ora = E.cmd[x] != null ? !!E.cmd[x] : c.auto; if (!ora === c.auto) delete E.cmd[x]; else E.cmd[x] = !ora; render(); },
   camIAOn: () => { tieni(); salvaCam(C => { if (C.noIA) delete C.noIA; else C.noIA = true; }, LAYOUT.telecamere?.noIA ? "✨ " + t("«Cosa vede?» acceso", "«What does it see?» on") : "✨ " + t("«Cosa vede?» spento", "«What does it see?» off")); },
   camIA: el => { tieni(); const v = el.dataset.v; salvaCam(C => { C.ia = v; }, "🤖 " + nomeIA(v)); },
   camG: el => { tieni(); E.gruppo = el.dataset.v; const i = $id("cm1g"); if (i) i.value = ""; render(); },
   camM: el => { tieni(); E[el.dataset.f] = el.dataset.v; render(); },
+  camIAFl: el => { tieni(); E.ia = el.dataset.v; render(); },
+  camDopo: el => { tieni(); const v = el.dataset.v; salvaCam(C => { if (v) C.dopo = v; else delete C.dopo; }, "✨ " + el.textContent.trim()); },
   camFl: el => { tieni(); const e = { ...E }, ruolo = el.dataset.v, prop = proposta(e.id), dir = e.diretta || e.id;
     scegli({ titolo: ruolo === "diretta" ? "▶ " + t("Flusso della diretta", "Live view stream") : "▦ " + t("Flusso dell'anteprima", "Preview stream"),
       sotto: ruolo === "diretta" ? t("Di solito il flusso principale (HD): si vede al tocco, nel foglio grande.", "Usually the main stream (HD): shown on tap, in the large sheet.")
@@ -216,7 +235,7 @@ Object.assign(ACT, {
       if (e.area) l.rooms[id] = e.area; else delete l.rooms[id];
       const C = JSON.parse(JSON.stringify(l.telecamere || {})); C.voci = C.voci || {}; C.gruppi = C.gruppi || [];
       const g = gNuovo ? gruppoPerNome(C, gNuovo) : C.gruppi.some(x => x.id === e.gruppo) ? e.gruppo : "";
-      C.voci[id] = { diretta: e.diretta && e.diretta !== id ? e.diretta : "", anteprima: e.anteprima || "", m: e.m, ma: e.ma, gruppo: g, cmd: e.cmd && Object.keys(e.cmd).length ? e.cmd : "" };
+      C.voci[id] = { diretta: e.diretta && e.diretta !== id ? e.diretta : "", anteprima: e.anteprima || "", ia: e.ia || "", m: e.m, ma: e.ma, gruppo: g, cmd: e.cmd && Object.keys(e.cmd).length ? e.cmd : "" };
       pulisci(C, id); l.telecamere = C;
     }, "💾 " + (e.nome || nmHA(id))); },
   camGruppi: () => openSheet(gruppi),

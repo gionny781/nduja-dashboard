@@ -109,7 +109,7 @@ export const TESTI = {
           { img: "salvaschermo", larga: true, cap: "Il salvaschermo «Fotovoltaico in tempo reale»." },
           { ul: [
             "**Sfondi** (⚙️ Impostazioni → 🎨 Aspetto): fermi (classico, tinta unita, sfumatura, carta, notte, la tua immagine) o animati (aurora, onde, stelle, bokeh, cielo vivo che segue l'ora e il meteo). Ognuno ha la versione chiara e scura.",
-            "**Salvaschermo** (⚙️ Impostazioni → Questo dispositivo): dopo 1, 5, 10 o 30 minuti senza tocchi. Orologio, orologio analogico, cielo vivo, fotovoltaico, consumi, meteo, la giornata, la tua casa, un minimal per la notte, le tue foto o uno sfondo animato; **Automatico** (uno per il giorno e uno per la notte) o **Alterna**. Si sveglia al tocco.",
+            "**Salvaschermo** (⚙️ Impostazioni → Questo dispositivo): dopo 1, 5, 10 o 30 minuti senza tocchi. Orologio, orologio analogico, cielo vivo, fotovoltaico, consumi, meteo, la giornata, la tua casa, un minimal per la notte, le tue foto o uno sfondo animato; **Automatico** (uno per il giorno e uno per la notte) o **Alterna**. Si sveglia al tocco; in 🎨 Personalizza puoi farlo chiudere anche **quando passa qualcuno** davanti a un sensore di movimento o presenza.",
             "**«Automatico a Natale»**: nel periodo di festa sfondo e salvaschermo di Natale, poi tornano da soli quelli di sempre.",
           ] },
           { h: "Grafica e fluidità" },
@@ -339,7 +339,7 @@ export const TESTI = {
           { img: "salvaschermo", larga: true, cap: "The «Live solar» screensaver." },
           { ul: [
             "**Backgrounds** (⚙️ Settings → 🎨 Appearance): still (classic, solid colour, gradient, paper, night, your own image) or animated (aurora, waves, stars, bokeh, live sky following time and weather). Each has a light and a dark version.",
-            "**Screensaver** (⚙️ Settings → This device): after 1, 5, 10 or 30 minutes without touches. Clock, analog clock, live sky, solar, energy use, weather, your day, your home, a night minimal, your photos or an animated background; **Automatic** (one for day and one for night) or **Rotate**. Wakes on touch.",
+            "**Screensaver** (⚙️ Settings → This device): after 1, 5, 10 or 30 minutes without touches. Clock, analog clock, live sky, solar, energy use, weather, your day, your home, a night minimal, your photos or an animated background; **Automatic** (one for day and one for night) or **Rotate**. Wakes on touch; in 🎨 Customize you can also make it close **when someone walks by** a motion or presence sensor.",
             "**«Automatic at Christmas»**: during the festive season, Christmas background and screensaver, then your usual ones come back by themselves.",
           ] },
           { h: "Graphics and smoothness" },

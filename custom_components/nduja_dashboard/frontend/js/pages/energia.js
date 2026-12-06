@@ -151,7 +151,10 @@ function picco(ids, pv) {
 function autoACasa() {
   if ((LAYOUT.energy || {}).noAuto) return null;   // l'utente non la vuole nella scena (⚙️ Sensori)
   const L = auto().map(ricarica).filter(a => a.casa === true || (a.casa == null && (a.ric || a.spina)));
-  return L.find(a => a.ric) || L.find(a => a.spina) || L[0] || null;
+  /* la wallbox (0.8.11): senza un'auto integrata la ricarica si vede dalla colonnina; se l'auto non dice la potenza, la dà la colonnina */
+  const A = L.find(a => a.ric) || L.find(a => a.spina) || L[0] || null, wb = (() => { try { return VISTE.wallboxScena?.() || null; } catch { return null; } })();
+  if (!A) return wb;
+  return A.ric && A.w == null && wb?.ric && wb.w != null ? { ...A, w: wb.w } : A;
 }
 /** riepilogo in parole semplici: «Il sole copre il 78% dei consumi, stai immettendo 1,2 kW.» */
 function riepilogo(Lt, F, A) {
@@ -248,12 +251,14 @@ const minW = () => { const n = +(LAYOUT.energy || {}).minW; return n >= 0 && (LA
 export function chiConsuma(n = righe()) {
   const s = sensori(), escl = [s.pv, s.grid, s.battery, s.home].filter(Boolean);
   const tolti = new Set((LAYOUT.energy || {}).nascosti || []), soglia = minW();
-  return (scelti("devW").length ? scelti("devW") : potenze().filter(id => !escl.includes(id) && !tolti.has(id) && !/inverter|grid|rete|solar|pv|batter|total|totale|house|casa_consumo|consumo_casa/i.test(id)))
+  /* le wallbox (0.8.11) ci sono sempre, anche se il loro sensore non ha il tipo «potenza»; la potenza dell'auto che caricano non la conto due volte */
+  const wb = (() => { try { return VISTE.wallboxConsumi?.() || []; } catch { return []; } })().map(x => x.id), doppi = (() => { try { return VISTE.wallboxDoppi?.() || new Set(); } catch { return new Set(); } })();
+  return (scelti("devW").length ? scelti("devW") : [...new Set([...potenze(), ...wb])].filter(id => !escl.includes(id) && !tolti.has(id) && !doppi.has(id) && !/inverter|grid|rete|solar|pv|batter|total|totale|house|casa_consumo|consumo_casa/i.test(id)))
     .filter(id => ok(id) && (W(id) || 0) > soglia).map(id => ({ id, w: W(id) })).sort((a, b) => b.w - a.w).slice(0, n);
 }
 function consumi(gia = null) {
   const P = prefs(), dc = (scelti("devKwh").length ? scelti("devKwh") : (P.device_consumption || []).map(d => d.stat_consumption).filter(Boolean)).filter(id => !gia?.has(id));
-  const nomeD = id => esc(S[id] ? nm(id) : id.split(".").pop().replace(/_/g, " "));
+  const nomeD = id => { const wb = (() => { try { return VISTE.wallboxDi?.(id); } catch { return null; } })(); return wb ? "🔌 " + esc(wb) : esc(S[id] ? nm(id) : id.split(".").pop().replace(/_/g, " ")); };
   /* oggi in kWh (dalla configurazione Energia) */
   const giorno = dc.map(id => ({ id, v: oggi(id) })).filter(r => r.v != null && r.v > 0.005).sort((a, b) => b.v - a.v);
   /* adesso in W: sensori di potenza dei dispositivi (non quelli dell'impianto) */
@@ -743,6 +748,9 @@ export function prezzoModo() {
 }
 /** €/kWh unico (fisso o sensore); null = non c'è */
 const prezzoUnico = () => prezzoModo() === "sensore" ? val(EC().prezzoSensore) : prezzi().compra;
+/* il prezzo di adesso (con le fasce: quello della fascia di adesso) e la valuta, per il costo della ricarica delle wallbox (wallbox.js, 0.8.11) */
+VISTE.prezzoKwh = () => prezzoModo() === "fasce" ? prezzoF()[fascia(new Date())] : prezzoUnico();
+VISTE.euro = v => euro(v);
 const quota = () => { const v = parseFloat(EC().quota); return v > 0 ? v : 0; };
 const giornoBolletta = () => { const v = Math.round(+EC().giornoBolletta); return v >= 1 && v <= 28 ? v : 1; };
 

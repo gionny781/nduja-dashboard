@@ -388,7 +388,7 @@ export const PAGINE = [
       serve: "Se hai una **stazione meteo** (Ecowitt, Netatmo, Davis, Tempest, Ambient Weather, Fine Offset) o anche solo un termometro esterno e un pluviometro, in cima alla pagina Meteo c'è **«La mia stazione»**: la temperatura con la **minima e la massima di oggi** e a che ora, percepita, umidità e rugiada, la **pioggia** di oggi, della settimana, del mese e dell'anno, il **vento** con la raffica massima di oggi, la **pressione** con la tendenza delle ultime 3 ore («in calo: possibile peggioramento»), UV e luce. Sotto i grafici delle ultime 24 ore e 7 giorni e il confronto con le previsioni.",
       tocchi: [
         "**Temperatura, Pioggia, Vento, Pressione** e **24 ore / 7 giorni**: scegli il grafico.",
-        "**⚙️** (amministratori): correggi i sensori; puoi mostrare la temperatura della stazione nella Home e nel Colpo d'occhio.",
+        "**⚙️** (amministratori): correggi i sensori; nella Home mostri la temperatura delle previsioni, della stazione o tutte e due. C'è anche la **☁️ base delle nubi**, stimata da temperatura e rugiada.",
       ],
       sola: "Trova da sola i sensori della stazione (anche con i nomi in inglese delle integrazioni) e scarta quelli dentro casa, delle caldaie e delle piante.",
       consigli: [
@@ -401,7 +401,7 @@ export const PAGINE = [
       serve: "If you have a **weather station** (Ecowitt, Netatmo, Davis, Tempest, Ambient Weather, Fine Offset) or just an outdoor thermometer and a rain gauge, the Weather page starts with **«My station»**: the temperature with **today's low and high** and when, feels-like, humidity and dew point, **rain** today, this week, month and year, **wind** with today's highest gust, **pressure** with the 3-hour trend («falling: weather may get worse»), UV and light. Below, charts of the last 24 hours and 7 days and the comparison with the forecast.",
       tocchi: [
         "**Temperature, Rain, Wind, Pressure** and **24 h / 7 days**: pick the chart.",
-        "**⚙️** (admins): fix the sensors; you can show the station temperature on Home and in Glance.",
+        "**⚙️** (admins): fix the sensors; on Home show the forecast temperature, the station's or both. There's also the **☁️ cloud base**, estimated from temperature and dew point.",
       ],
       sola: "It finds the station's sensors by itself (also with the integrations' English names) and skips indoor, boiler and plant sensors.",
       consigli: [
@@ -690,11 +690,11 @@ export const PAGINE = [
     id: "elettrodomestici", scatto: { p: "elettrodomestici" },
     it: {
       sotto: "Lavatrice, asciugatrice, lavastoviglie, forno: cosa fanno e quando finiscono.",
-      serve: "Ogni elettrodomestico è **animato** (l'oblò gira, la lavastoviglie spruzza, il forno si accende) con lo stato: fermo, in funzione, finito. Potenza, consumi di oggi, ora di fine e la presa.",
+      serve: "Ogni elettrodomestico è **animato** (l'oblò gira, la lavastoviglie spruzza, il forno si accende) con lo stato: fermo, in funzione, finito. Potenza, consumi di oggi, ora di fine, la presa e l'**ultimo ciclo** (quando, quanto è durato, i kWh).",
       tocchi: [
         "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️.",
         "**Tocco**: la scheda grande con l'anello di quanto manca, «finisco alle…», pausa e riprendi quando si può.",
-        "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, la durata minima di un ciclo e se avvisarti.",
+        "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, la durata minima di un ciclo, la quiete dopo la fine (i giri antipiega non sono un ciclo nuovo) e se avvisarti.",
         "✏️ → aspetto: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
       ],
       sola: "Li riconosce da prese con il consumo e dalle integrazioni (per esempio Home Connect).",
@@ -704,11 +704,11 @@ export const PAGINE = [
     },
     en: {
       sotto: "Washing machine, dryer, dishwasher, oven: what they're doing and when they'll finish.",
-      serve: "Each appliance is **animated** (the drum spins, the dishwasher sprays, the oven glows) with its state: idle, running, done. Power, today's usage, end time and the plug.",
+      serve: "Each appliance is **animated** (the drum spins, the dishwasher sprays, the oven glows) with its state: idle, running, done. Power, today's usage, end time, the plug and the **last cycle** (when, how long, kWh).",
       tocchi: [
         "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️.",
         "**Tap**: the big card with a ring showing what's left, «I'll finish at…», pause and resume when possible.",
-        "**✏️ → «When it's running and when it's done»**: watts and minutes, the shortest cycle and whether to alert you.",
+        "**✏️ → «When it's running and when it's done»**: watts and minutes, the shortest cycle, the quiet time after the end (anti-crease turns aren't a new cycle) and whether to alert you.",
         "✏️ → look: the dashboard's animations, your own images or GIFs, or the icon.",
       ],
       sola: "It recognises them from plugs with power metering and from integrations (for example Home Connect).",
@@ -770,6 +770,35 @@ export const PAGINE = [
       sola: "It appears only if Home Assistant has a car (Tesla, BMW, VW, Kia/Hyundai, Renault, Polestar, Mercedes…) and finds its photo by itself.",
       consigli: [
         "Add an unrecognised car at the bottom of the page; «🚫 None» for sensors your car doesn't have.",
+      ],
+    },
+  },
+  {
+    id: "wallbox", dopo: "auto", icona: "🔌", scatto: { p: "auto", scorri: ".wb1" },
+    it: {
+      titolo: "Wallbox",
+      sotto: "La colonnina di ricarica: stato, potenza, costo e comandi.",
+      serve: "La colonnina è **disegnata** con il cavo, e quando carica l'energia scorre verso l'auto. Accanto lo **stato** (libera, auto collegata, in pausa, in carica, finita, errore), la potenza di adesso, la corrente, l'energia della ricarica e quella totale e il **costo della ricarica** col prezzo della pagina Energia. Se l'auto collegata è in Home Assistant vedi anche batteria e autonomia.",
+      tocchi: [
+        "**Avvia / Ferma**, **Pausa / Riprendi**, la **corrente di ricarica** e la modalità **solare/eco**, se la wallbox li ha.",
+        "**✏️**: nome, auto abbinata, ogni sensore e comando (✨ automatico, a mano o 🚫 nessuno), prezzo della ricarica, scheda nella Home.",
+      ],
+      sola: "Riconosce Wallbox, Easee, Zaptec, go-e, OCPP, openWB, evcc, zappi, Ohme, Pod Point, Tesla Wall Connector e altre, anche dal produttore o dal nome. Sta nella pagina Auto, o in una pagina sua se non hai auto.",
+      consigli: [
+        "Colonnina collegata con Modbus o MQTT? «＋ Aggiungi una wallbox» e scegli i sensori in ✏️. Nella Home la scheda «Wallbox» compare quando c'è un'auto collegata.",
+      ],
+    },
+    en: {
+      titolo: "EV charger",
+      sotto: "The charging station: status, power, cost and controls.",
+      serve: "The charger is **drawn** with its cable, and while charging the energy flows to the car. Next to it the **status** (free, car plugged in, paused, charging, done, error), power now, current, session and total energy and the **charging cost** at the Energy page price. If the plugged-in car is in Home Assistant you also see battery and range.",
+      tocchi: [
+        "**Start / Stop**, **Pause / Resume**, the **charging current** and **solar/eco** mode, if the charger has them.",
+        "**✏️**: name, paired car, every sensor and control (✨ automatic, by hand or 🚫 none), charging price, Home card.",
+      ],
+      sola: "It recognises Wallbox, Easee, Zaptec, go-e, OCPP, openWB, evcc, zappi, Ohme, Pod Point, Tesla Wall Connector and more, also by maker or name. It sits in the Car page, or a page of its own if you have no car.",
+      consigli: [
+        "Charger connected via Modbus or MQTT? «＋ Add a charger» and pick the sensors in ✏️. On Home the «Charger» card appears while a car is plugged in.",
       ],
     },
   },
@@ -1220,28 +1249,28 @@ export const PAGINE = [
       sotto: "Le telecamere, dall'anteprima alla diretta.",
       serve: "Anteprime leggere di tutte le telecamere e, al tocco, la **diretta** con audio, tutto schermo e istantanea. Gruppi facoltativi («Esterno», «Interno»).",
       tocchi: [
-        "**Telecamera aperta**: i comandi del dispositivo (luce notturna, faretto, sirena al secondo tocco, privacy) e **✨ Cosa vede?**, l'IA che descrive l'immagine.",
+        "**Telecamera aperta**: i comandi del dispositivo (luce notturna, faretto, sirena al secondo tocco, privacy) e **✨ Cosa vede?**: chiede una foto nuova, l'IA la descrive e sotto vedi la foto con l'ora, con «💾 Tieni» o «🗑️ Butta».",
         "**Tocco sull'anteprima**: la diretta.",
         "**🔊 · ⛶ · 📸**: audio, tutto schermo, istantanea (sul telefono si apre «Condividi»).",
-        "**✏️**: flusso per la diretta e per l'anteprima, metodo, nome, ordine, gruppi.",
+        "**✏️**: flusso per la diretta, l'anteprima e l'IA, metodo, nome, ordine, gruppi, e cosa fare delle foto di «Cosa vede?».",
       ],
       sola: "Sceglie da solo il modo migliore (WebRTC, poi HLS, MJPEG o una foto ogni 2 secondi) e lo ricorda; unisce i doppioni della stessa telecamera.",
       consigli: [
-        "Mentre guardi una diretta il salvaschermo non parte.",
+        "Mentre guardi una diretta il salvaschermo non parte. Se la diretta si blocca compare «⏸️ Diretta ferma · ↻ Riprova».",
       ],
     },
     en: {
       sotto: "Cameras, from preview to live.",
       serve: "Light previews of all cameras and, on tap, the **live view** with audio, full screen and snapshot. Optional groups («Outdoor», «Indoor»).",
       tocchi: [
-        "**Open camera**: the device's controls (night light, spotlight, siren on second tap, privacy) and **✨ What does it see?**, the AI describing the image.",
+        "**Open camera**: the device's controls (night light, spotlight, siren on second tap, privacy) and **✨ What does it see?**: it asks for a new photo, the AI describes it and below you see the photo with its time, with «💾 Keep» or «🗑️ Delete».",
         "**Tap a preview**: live view.",
         "**🔊 · ⛶ · 📸**: audio, full screen, snapshot (on phones «Share» opens).",
-        "**✏️**: stream for live and for preview, method, name, order, groups.",
+        "**✏️**: stream for live, preview and the AI, method, name, order, groups, and what to do with «What does it see?» photos.",
       ],
       sola: "It picks the best way by itself (WebRTC, then HLS, MJPEG or a photo every 2 seconds) and remembers it; it merges duplicate streams of the same camera.",
       consigli: [
-        "While you watch a live view the screensaver doesn't start.",
+        "While you watch a live view the screensaver doesn't start. If the live view freezes you see «⏸️ Live view stopped · ↻ Try again».",
       ],
     },
   },

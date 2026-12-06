@@ -24,9 +24,9 @@
    (transform e opacity), tutto si ferma quando la scheda non è visibile e con «Riduci movimento».
    Anteprima dal vivo nel foglio «Personalizza» (stesso disegno, in piccolo). */
 import { S, ACT, CHG, FISSI, UI, AGGIUNGI, VISTE, t, LOC, esc, fnum, attr, W, nm, watts, sGet, sSet, ws, toast, openSheet, closeSheet, render, patch, cached,
-  weatherEnt, WX, ents, roomTemp, roomHum, areasSorted, AREAS, forecast, myHA, tempFuori, daStazione } from "./core.js";
+  weatherEnt, WX, ents, roomTemp, roomHum, areasSorted, AREAS, forecast, myHA, tempFuori, daStazione, REG, DEVICES, idsDi, deviceClass, areaOf, fullyKiosk } from "./core.js";
 import { inDiretta } from "./video.js";
-import { indirizzoLocale, fileEsiste } from "./edit.js";
+import { indirizzoLocale, fileEsiste, scegli } from "./edit.js";
 import { calendari, eventi, inizio, fine, allDay, nomeGiorno, colore, nelGiorno, perAgenda } from "./agenda.js";
 import { info as persona } from "./people.js";
 import { sole, mix, etichette } from "./scenaenergia.js";
@@ -669,7 +669,7 @@ function disegna(x) {
 let timer = null, attivo = false, el = null, ctl = null;
 function riarma() {
   clearTimeout(timer);
-  if (attivo || !ssMin()) return;
+  if (attivo || !ssMin() || qualcuno()) return;   // qualcuno davanti (sensore di movimento scelto): i minuti ripartono quando torna libero
   timer = setTimeout(mostra, ssMin() * 60000);
 }
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => document.addEventListener(ev, () => { if (attivo) nascondi(); else riarma(); }, { passive: true, capture: true }));
@@ -679,7 +679,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !a
 
 export function mostra(prova) {
   if (attivo) return;
-  if (prova !== true && (inDiretta() || document.hidden)) { riarma(); return; }   // si sta guardando una telecamera: non la copro
+  if (prova !== true && (inDiretta() || document.hidden || qualcuno())) { riarma(); return; }   // si sta guardando una telecamera (o c'è qualcuno davanti): non la copro
   attivo = true; clearTimeout(timer);
   el = document.createElement("div"); el.className = "ss1";
   document.body.appendChild(el);
@@ -695,6 +695,75 @@ function nascondi() {
   if (e) { e.classList.remove("on"); setTimeout(() => { c?.stop(); e.remove(); }, 450); }
   render(true); riprendi(); riarma();
 }
+
+/* ================= 🏃 si chiude quando passa qualcuno (0.8.11, #23) =================
+   Spento di base. Con «Chiudi quando qualcuno passa davanti» (nduja_ssMoto = "1") e i sensori scelti (nduja_ssMotoSens: [entity_id],
+   binary_sensor di movimento, presenza o occupazione): quando uno passa a «on» il salvaschermo si chiude come al tocco e resta la pagina
+   di prima; finché uno resta «on» non riparte, e il conto dei minuti riparte quando tornano tutti liberi. Con il salvaschermo acceso
+   la plancia non si ridisegna, quindi guardo io ogni secondo lo stato di quei pochi sensori (niente scansioni di tutte le entità).
+   La plancia non accende lo schermo fisico: con Fully Kiosk serve il suo rilevamento del movimento o un'automazione (riga ℹ️ nel foglio). */
+const MOTO_DC = ["motion", "occupancy", "presence"];
+const PIATT_DISP = ["browser_mod", "fully_kiosk"];
+const isMoto = id => id.startsWith("binary_sensor.") && MOTO_DC.includes(deviceClass(id));
+const motoOn = () => sGet("ssMoto") === "1";
+const motoSens = () => { const L = J("ssMotoSens", []); return Array.isArray(L) ? L.filter(id => typeof id === "string") : []; };
+/** c'è qualcuno davanti? (un sensore scelto è «on») */
+const qualcuno = () => motoOn() && motoSens().some(id => S[id]?.state === "on");
+let eraMoto = null;
+setInterval(() => {
+  const q = qualcuno();
+  if (eraMoto === null || q === eraMoto) { eraMoto = q; return; }
+  eraMoto = q;
+  if (!q) riarma();                    // tutti liberi: i minuti ripartono da adesso
+  else if (attivo) nascondi();         // qualcuno passa davanti: si chiude come al tocco
+  else clearTimeout(timer);            // e finché c'è non parte
+}, 1000);
+/** la stanza di questo dispositivo, se la plancia la conosce: dal browser registrato in browser_mod, oppure dall'unico tablet Fully Kiosk */
+function stanzaDispositivo() {
+  const area = id => REG[id]?.area || DEVICES[REG[id]?.device]?.area || null;
+  try {
+    const b = (localStorage.getItem("browser_mod-browser-id") || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (b) { const id = Object.keys(REG).find(x => REG[x].platform === "browser_mod" && x.includes(b) && area(x)); if (id) return area(id); }
+  } catch {}
+  if (fullyKiosk()) {
+    const D = new Set(Object.keys(REG).filter(x => REG[x].platform === "fully_kiosk" && REG[x].device).map(x => REG[x].device));
+    if (D.size === 1) { const d = [...D][0], a = DEVICES[d]?.area || area(Object.keys(REG).find(x => REG[x].device === d && area(x)) || ""); if (a) return a; }
+  }
+  return null;
+}
+/** il sensore da proporre: quello di movimento (poi presenza, poi occupazione) della stanza del dispositivo */
+function motoProposto() {
+  const a = stanzaDispositivo(); if (!a) return null;
+  return idsDi("binary_sensor").filter(id => isMoto(id) && areaOf(id) === a && !PIATT_DISP.includes(REG[id]?.platform))
+    .sort((x, y) => MOTO_DC.indexOf(deviceClass(x)) - MOTO_DC.indexOf(deviceClass(y)) || x.localeCompare(y))[0] || null;
+}
+function motoFoglio() {
+  const on = motoOn(), L = motoSens(), a = on ? stanzaDispositivo() : null;
+  const riga = id => { const s = S[id]?.state, dove = AREAS[areaOf(id)]?.name;
+    return `<div class="li"><span class="ic">🏃</span><div class="tx"><b>${esc(S[id] ? nm(id) : id)}</b><span>${esc([dove, id].filter(Boolean).join(" · "))}</span></div>
+      <span class="st ${s === "on" ? "on" : ""}">${!S[id] ? t("non trovato", "not found") : s === "on" ? t("rileva qualcuno", "detecting") : ["unavailable", "unknown"].includes(s) ? t("non raggiungibile", "unavailable") : t("libero", "clear")}</span>
+      <button class="btn sm" data-act="ssMotoVia" data-id="${esc(id)}" aria-label="${t("Togli", "Remove")}">✕</button></div>`; };
+  return `<div class="fl1">🏃 ${t("Quando passa qualcuno", "When someone walks by")}</div>
+    <label class="row" style="gap:8px;margin:2px 2px 0;font-size:13.5px;align-items:flex-start"><input type="checkbox" data-chg="ssMoto" ${on ? "checked" : ""}> <span><b>${t("Chiudi quando qualcuno passa davanti", "Close when someone walks by")}</b><br>
+      <span class="small muted">${t("Con un sensore di movimento o di presenza: quando rileva qualcuno il salvaschermo si chiude come al tocco e torna la pagina di prima. Finché il sensore rileva non riparte; i minuti ripartono quando torna libero.", "With a motion or presence sensor: when it detects someone the screensaver closes as if touched and the previous page comes back. It doesn't start again while the sensor detects; the minutes restart when it's clear.")}</span></span></label>
+    ${on ? `<div class="ss1mo">${L.map(riga).join("")}
+      ${L.length ? "" : `<div class="note1" style="margin-top:2px">${a ? t("Nessun sensore di movimento in ", "No motion sensor in ") + esc(AREAS[a]?.name || a) + t(": scegline uno con ＋.", ": pick one with ＋.") : t("Non so in che stanza è questo dispositivo: scegli il sensore con ＋.", "I don't know which room this device is in: pick the sensor with ＋.")}</div>`}
+      <button class="add1 wide1" data-act="ssMotoPiu"><span>＋</span>${L.length ? t("Aggiungi un altro sensore", "Add another sensor") : t("Scegli un sensore", "Pick a sensor")}</button></div>
+    <p class="small muted" style="margin-top:8px">ℹ️ ${t("La plancia chiude il salvaschermo, ma non accende lo schermo spento del tablet. Con Fully Kiosk, per accenderlo quando passi davanti, attiva il rilevamento del movimento di Fully (con la fotocamera, nelle sue impostazioni) oppure crea un'automazione che, quando il sensore scatta, accende lo schermo con l'integrazione Fully Kiosk (interruttore «Screen»).", "The dashboard closes the screensaver, but it doesn't turn on the tablet's switched-off screen. With Fully Kiosk, to turn it on when you walk by, enable Fully's motion detection (with the camera, in its settings) or create an automation that turns on the screen with the Fully Kiosk integration («Screen» switch) when the sensor fires.")}</p>` : ""}`;
+}
+Object.assign(ACT, {
+  ssMotoPiu: () => { const L = motoSens(), a = stanzaDispositivo();
+    scegli({ titolo: "🏃 " + t("Sensore di movimento", "Motion sensor"), sotto: t("Movimento, presenza o occupazione: quando rileva qualcuno il salvaschermo si chiude.", "Motion, presence or occupancy: when it detects someone the screensaver closes."),
+      filtro: id => isMoto(id) && !L.includes(id), area: a || undefined, auto: false, attuale: null,
+      onPick: id => { if (id && id !== "none") { sSet("ssMotoSens", JSON.stringify([...motoSens().filter(x => x !== id), id])); toast("🏃 " + nm(id)); } openSheet(foglio); } }); },
+  ssMotoVia: el => { sSet("ssMotoSens", JSON.stringify(motoSens().filter(x => x !== el.dataset.id))); riarma(); render(); },
+});
+CHG.ssMoto = el => {
+  sSet("ssMoto", el.checked ? "1" : "0");
+  /* la prima volta propongo il sensore della stanza del dispositivo (si toglie con ✕) */
+  if (el.checked && sGet("ssMotoSens") == null) { const p = motoProposto(); sSet("ssMotoSens", JSON.stringify(p ? [p] : [])); if (p) toast("🏃 " + nm(p)); }
+  eraMoto = qualcuno(); riarma(); render();
+};
 riarma();
 
 /* ================= Impostazioni ================= */
@@ -725,7 +794,8 @@ export function ssVoce() {
       `By day ${N[giornoVero()][1].toLowerCase()}${conSolare() ? " (or solar while it produces)" : ""}, at night ${N[notteStile()][1].toLowerCase()} (${notteDa()}–${notteA()})`)
     : s === "alterna" ? t(`Gira tra ${giroAlterna().map(k => N[k][1].toLowerCase()).join(", ")} · ogni ${cfg("alterna").min} min`, `Rotates ${giroAlterna().map(k => N[k][1].toLowerCase()).join(", ")} · every ${cfg("alterna").min} min`)
     : s === "foto" && !haFoto() ? t("Scegli le foto", "Choose your photos") : !disponibile(s) ? t("Non disponibile qui: mostro l'orologio", "Not available here: showing the clock") : N[s][2];
-  return `<button class="li sz1v" data-act="ssCfg"><span class="ic">${ic}</span><div class="tx"><b>${esc(n)}</b><span>${esc(sotto)}</span></div><span class="st">›</span></button>
+  const moto = motoOn() && motoSens().length ? " · 🏃 " + t("si chiude quando passa qualcuno", "closes when someone walks by") : "";
+  return `<button class="li sz1v" data-act="ssCfg"><span class="ic">${ic}</span><div class="tx"><b>${esc(n)}</b><span>${esc(sotto + moto)}</span></div><span class="st">›</span></button>
     <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="ssCfg">🎨 ${t("Personalizza", "Customize")}</button><button class="btn sm" data-act="ssProva">▶ ${t("Prova", "Try")}</button></div>`;
 }
 /* foglio «Personalizza»: in alto l'anteprima dal vivo, poi lo stile e le sue opzioni */
@@ -829,7 +899,8 @@ function foglio() {
     <p class="small muted">${t("In queste ore gli stili chiari si abbassano (si cambia in ogni stile, «Di notte»); in Automatico c'è lo stile della notte.", "During these hours bright styles are dimmed (change it in each style, «At night»); in Automatic the night style is used.")}</p>
     <div class="fl1">⏱️ ${t("Parte dopo", "Starts after")}</div>
     ${seg("ssMin", String(ssMin()), [["0", t("Spento", "Off")], ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"]])}
-    <p class="small muted" style="margin-top:8px">${t("Senza tocchi per questo tempo. Si sveglia al primo tocco; non parte mentre guardi una telecamera.", "With no touches for this long. Wakes on the first touch; doesn't start while you watch a camera.")}</p>`;
+    <p class="small muted" style="margin-top:8px">${t("Senza tocchi per questo tempo. Si sveglia al primo tocco; non parte mentre guardi una telecamera.", "With no touches for this long. Wakes on the first touch; doesn't start while you watch a camera.")}</p>
+    ${motoFoglio()}`;
 }
 /* anteprima nel foglio: si monta (e si rimonta quando cambia qualcosa) dopo ogni disegno */
 let PV = null;

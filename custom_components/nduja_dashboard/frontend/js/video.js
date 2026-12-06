@@ -13,14 +13,24 @@
    Uso: un segnaposto <div class="vp1" data-keep data-cam="camera.x" data-ruolo="diretta|anteprima"></div> nel codice della pagina;
    il lettore si monta da solo quando compare e si smonta quando sparisce. data-cam è la telecamera della plancia: il flusso
    e il metodo li leggo dalle scelte fatte con ✏️ (diretta = flusso principale, anteprima = flusso leggero, in piccolo e senza comandi). */
-import { S, REG, ACT, LAYOUT, UI, conn, t, esc, nm, nmHA, ok, attr, ws, sGet, sSet, openSheet, closeSheet, render, areaOf, AREAS, toast, $, LOC, ents, excluded, isManual, HOOKS, idsDi } from "./core.js";
-import { comandiFoglio, cosaVede } from "./camextra.js";
+import { S, REG, ACT, LAYOUT, UI, conn, t, esc, nm, nmHA, ok, attr, ws, sGet, sSet, openSheet, closeSheet, render, areaOf, AREAS, toast, $, LOC, ents, excluded, isManual, HOOKS, idsDi, cached } from "./core.js";
+import { comandiFoglio, cosaVede, oraFotoSalvata, quandoFoto } from "./camextra.js";
 
 const ORDINE = ["webrtc", "hls", "mjpeg", "foto"];
 const NOME = { webrtc: "WebRTC", hls: "HLS", mjpeg: "MJPEG", foto: t("Foto", "Photo") };
 /* quanto aspetto il primo fotogramma prima di passare al metodo dopo */
 const ATTESA = { webrtc: 8000, hls: 16000, mjpeg: 10000, foto: 10000 };
 const memoria = id => sGet("camMetodo_" + id);
+/* diretta ferma (0.8.11, #1): Arlo (hass-aarlo) chiude la diretta quando la telecamera inizia a registrare per un movimento
+   e la plancia restava sull'ultimo fotogramma, o sulla foto salvata al movimento, come se fosse dal vivo. Ora:
+   - per ogni diretta video, se per FERMO_MS non arrivano fotogrammi nuovi compare «⏸ diretta ferma · ↻ riprova» (il flusso resta aperto);
+   - per Arlo (aarlo/arlo), quando lo stato della telecamera cambia (idle → recording…) la diretta si riapre da sola,
+     e prima di aprirla chiedo alla telecamera di partire (aarlo.camera_start_stream, se il servizio c'è);
+   - per Arlo la «foto ogni 2 s» è l'ultima foto salvata, non la diretta: la mostro spenta, con l'ora, e con «↻ riprova». */
+const FERMO_MS = 6000;
+const ARLO = ["aarlo", "arlo"];
+const arlo = id => ARLO.includes(REG[id]?.platform);
+const servizi = () => cached("services", 3600e3, () => ws({ type: "get_services" }));
 /* la «foto ogni 2 s» non la ricordo: è il ripiego, la volta dopo riprovo i metodi veri */
 const ricorda = (id, m) => { if (m !== "foto") sSet("camMetodo_" + id, m); };
 
@@ -135,6 +145,7 @@ function monta(box) {
   box.innerHTML = `<div class="vps1"></div>
     <div class="vpb1" role="status"><i></i><span></span></div>
     <div class="vpe1" hidden><b>${t("Non riesco a mostrare questa telecamera", "I can't show this camera")}</b><small></small><button type="button" data-v="riprova">↻ ${t("Riprova", "Try again")}</button><button type="button" data-v="libero" hidden>${t("Prova gli altri metodi", "Try the other methods")}</button></div>
+    <div class="vpz1" hidden><b>⏸️ ${t("Diretta ferma", "Live view stopped")}</b><small></small><button type="button" data-v="riprova">↻ ${t("Riprova", "Try again")}</button></div>
     <div class="vpf1"></div>
     <div class="vpc1">
       <button type="button" data-v="audio" hidden></button>
@@ -142,12 +153,12 @@ function monta(box) {
       <button type="button" data-v="tutto"></button>
     </div>`;
   /* id: il flusso che guardo; tile: la telecamera della plancia; forzato: il metodo scelto con ✏️; libero: per questa volta li provo tutti */
-  const p = { id: f.id, tile, ruolo, mini: ruolo === "anteprima", forzato: f.m, libero: false, box, scena: box.querySelector(".vps1"), metodo: null, gen: 0, pulizie: [], audio: false, cadute: 0, sospeso: false, pagina: UI.page };
+  const p = { id: f.id, tile, ruolo, mini: ruolo === "anteprima", forzato: f.m, libero: false, box, scena: box.querySelector(".vps1"), metodo: null, gen: 0, pulizie: [], audio: false, cadute: 0, sospeso: false, pagina: UI.page, statoCam: S[f.id]?.state, fermo: false, tFermo: 0, tRiapri: 0, riapertaAt: 0, riaperture: [], vivaAt: 0 };
   box._p = p; ATTIVI.add(p);
   box.addEventListener("click", e => {
     const b = e.target.closest("button[data-v]");
     if (!b) { const v = p.scena.querySelector("video"); if (v?.paused) v.play().catch(() => {}); return; }   // autoplay bloccato (risparmio energetico): parte al tocco
-    if (b.dataset.v === "riprova") { p.cadute = 0; avvia(p, true); }
+    if (b.dataset.v === "riprova") { p.cadute = 0; p.riaperture = []; avvia(p, true); }
     else if (b.dataset.v === "libero") { p.cadute = 0; p.libero = true; avvia(p, true); }
     else if (b.dataset.v === "audio") audio(p);
     else if (b.dataset.v === "scatta") scatta(p);
@@ -157,7 +168,7 @@ function monta(box) {
   avvia(p);
 }
 function smonta(p) {
-  ferma(p); ATTIVI.delete(p); p.box._p = null;
+  ferma(p); ATTIVI.delete(p); p.box._p = null; clearTimeout(p.tFermo); clearTimeout(p.tRiapri);
   esciTutto(p);
   p.box.innerHTML = "";
 }
@@ -171,8 +182,9 @@ function ferma(p) { p.gen = 0; pulisci(p); }
 function stato(p, fase, dettaglio = "") {
   const b = p.box.querySelector(".vpb1"), e = p.box.querySelector(".vpe1");
   if (!b) return;
+  const salvata = fase === "live" && p.metodo === "foto" && !p.mini && arlo(p.id);   // Arlo: la foto è quella salvata, non la diretta
   b.className = "vpb1 " + fase + (fase === "live" && p.metodo === "foto" ? " foto" : "");
-  b.querySelector("span").textContent = fase === "live" ? (p.metodo === "foto" ? t("Foto ogni 2 s", "Photo every 2 s") : "LIVE · " + NOME[p.metodo])
+  b.querySelector("span").textContent = salvata ? "📷 " + t("Ultima foto", "Last photo") : fase === "live" ? (p.metodo === "foto" ? t("Foto ogni 2 s", "Photo every 2 s") : "LIVE · " + NOME[p.metodo])
     : fase === "errore" ? t("Non disponibile", "Not available")
     : (p.metodo ? NOME[p.metodo] + " · " : "") + t("collegamento…", "connecting…");
   e.hidden = fase !== "errore";
@@ -182,7 +194,59 @@ function stato(p, fase, dettaglio = "") {
     e.querySelector('[data-v="libero"]').hidden = !scelto;
   }
   p.box.classList.toggle("errore", fase === "errore");
+  if (fase === "errore") fermo(p, false);
+  else if (salvata) { const q = oraFotoSalvata(p.id); fermo(p, true, q ? t("Ultima foto: ", "Last photo: ") + quandoFoto(q) : ""); }
+  else if (fase === "live") fermo(p, false);
   comandi(p);
+}
+/** «⏸ diretta ferma · ↻ riprova» sopra l'immagine (che si spegne), invece di un fotogramma vecchio che sembra dal vivo */
+function fermo(p, si, nota = "") {
+  const z = p.box.querySelector(".vpz1"); if (!z || p.mini) return;
+  p.fermo = si; z.hidden = !si; z.querySelector("small").textContent = nota;
+  p.box.classList.toggle("fermo", si);
+}
+/** controlla che i fotogrammi continuino ad arrivare (WebRTC e HLS) */
+function guardia(p, g) {
+  const v = p.scena.querySelector("video"); if (!v || p.mini) return;
+  let ultimo = Date.now(), tempo = v.currentTime;
+  if (v.requestVideoFrameCallback) { const cb = () => { if (g !== p.gen) return; ultimo = Date.now(); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+  const tm = setInterval(() => {
+    if (g !== p.gen) return;
+    if (document.hidden || v.paused) { ultimo = Date.now(); return; }   // in pausa (serve un tocco) non è «ferma»
+    if (v.currentTime !== tempo) { tempo = v.currentTime; if (!v.requestVideoFrameCallback) ultimo = Date.now(); }
+    p.vivaAt = ultimo;
+    const ferma = Date.now() - ultimo > FERMO_MS;
+    if (ferma && !p.fermo) { fermo(p, true, t("Non arrivano immagini nuove da qualche secondo.", "No new images for a few seconds.")); if (arlo(p.id)) riapri(p, 0, false); }
+    else if (!ferma && p.fermo) fermo(p, false);
+  }, 1000);
+  p.pulizie.push(() => clearInterval(tm));
+}
+/** riapre la diretta (Arlo): subito se lo stato è cambiato, al massimo una volta ogni 15 s se le immagini si sono fermate da sole.
+    In tutto al massimo RIAPRI_MAX volte al minuto: poi resta «Diretta ferma · ↻ Riprova» (niente giri infiniti streaming → idle → riapri → streaming). */
+const RIAPRI_MAX = 2;
+function riapri(p, ritardo = 1500, forza = true) {
+  clearTimeout(p.tRiapri);
+  p.tRiapri = setTimeout(() => {
+    if (!ATTIVI.has(p) || p.sospeso || (!forza && Date.now() - p.riapertaAt < 15000)) return;
+    const ora = Date.now(); p.riaperture = p.riaperture.filter(x => ora - x < 60000);
+    if (p.riaperture.length >= RIAPRI_MAX) { console.info("nduja video: troppe riaperture", p.id); fermo(p, true, t("Si ferma di continuo: tocca Riprova quando vuoi.", "It keeps stopping: tap Try again when you like.")); return; }
+    p.riaperture.push(ora); p.riapertaAt = ora; p.cadute = 0; avvia(p, false, true);
+  }, ritardo);
+}
+/* Arlo: idle → recording (movimento) e ritorno; «taking snapshot» e «streaming» (la diretta stessa) non contano */
+const SCATTO = /snapshot|istantan/i;
+function statoCambiato(p, da, a) {
+  if (p.mini || !arlo(p.id) || da === a || SCATTO.test(String(da) + " " + String(a)) || a === "streaming" || a === "unavailable") return;
+  /* la diretta va (fotogrammi negli ultimi 2 s): non la tocco; se poi si ferma ci pensa la guardia (guardia → riapri) */
+  if (p.box.querySelector(".vpb1.live") && !p.fermo && p.metodo !== "foto" && Date.now() - p.vivaAt < 2500) return;
+  console.info("nduja video: stato", p.id, da, "→", a, "riapro la diretta");
+  riapri(p);
+}
+/** Arlo: chiede alla telecamera di far partire la diretta (solo se l'integrazione ha il servizio), al massimo 4 s */
+async function partiArlo(p) {
+  const pl = REG[p.id]?.platform, SV = servizi() || await ws({ type: "get_services" }).catch(() => null);
+  const srv = ["camera_start_stream", "start_stream"].find(k => SV?.[pl]?.[k]); if (!srv) return;
+  await entro(ws({ type: "call_service", domain: pl, service: srv, service_data: {}, target: { entity_id: p.id } }).then(() => true), 4000).catch(e => console.warn("nduja video", pl + "." + srv, e));
 }
 function comandi(p) {
   const a = p.box.querySelector('[data-v="audio"]'), f = p.box.querySelector('[data-v="tutto"]'), v = p.scena.querySelector("video");
@@ -197,10 +261,15 @@ function comandi(p) {
 /** prova i metodi uno dopo l'altro, partendo da quello che ha funzionato l'ultima volta.
     p.gen è la «generazione»: cambia a ogni tentativo, così quelli vecchi non toccano più niente. */
 const nuovaGen = p => (p.gen = Math.random() + 1);
-async function avvia(p, daCapo) {
+async function avvia(p, daCapo, riapertura) {
   ferma(p);
   const g = nuovaGen(p);
   p.metodo = null; p.audio = false; stato(p, "collega");
+  /* diretta che non riparte (Arlo, o riaperta da sola): dopo FERMO_MS lo dico invece di lasciare il nero «collegamento…» */
+  clearTimeout(p.tFermo);
+  if (!riapertura) fermo(p, false);
+  if (!p.mini && (riapertura || arlo(p.id))) p.tFermo = setTimeout(() => { if (ATTIVI.has(p) && !p.box.querySelector(".vpb1.live") && !p.box.classList.contains("errore")) fermo(p, true, t("La telecamera non manda ancora la diretta: riprovo da solo.", "The camera isn't sending the live view yet: I keep trying.")); }, FERMO_MS);
+  if (!p.mini && arlo(p.id)) { await partiArlo(p); if (g !== p.gen) return; }
   let tipi = null;
   try { tipi = (await ws({ type: "camera/capabilities", entity_id: p.id }))?.frontend_stream_types || []; } catch { tipi = null; }   // Home Assistant vecchio: provo comunque
   if (g !== p.gen) return;
@@ -217,10 +286,10 @@ async function avvia(p, daCapo) {
     let fatto = false;
     try { fatto = await entro(PROVA[m](p, gm), ATTESA[m]); } catch (e) { ultimo = e?.message || e?.code || String(e); console.warn("nduja video", p.id, m, e); }
     if (gm !== p.gen) return;
-    if (fatto) { if (!p.forzato || p.libero) ricorda(p.id, m); stato(p, "live"); setTimeout(() => { if (gm === p.gen) p.cadute = 0; }, 30000); return; }
+    if (fatto) { if (!p.forzato || p.libero) ricorda(p.id, m); clearTimeout(p.tFermo); stato(p, "live"); guardia(p, gm); setTimeout(() => { if (gm === p.gen) p.cadute = 0; }, 30000); return; }
     pulisci(p);
   }
-  p.gen = 0; p.metodo = null; stato(p, "errore", ultimo);
+  p.gen = 0; p.metodo = null; clearTimeout(p.tFermo); stato(p, "errore", ultimo);
 }
 const entro = (pr, ms) => new Promise((ok, ko) => { const tm = setTimeout(() => ok(false), ms); pr.then(v => { clearTimeout(tm); ok(v); }, e => { clearTimeout(tm); ko(e); }); });
 /** lo stream si è interrotto dopo essere partito: riprovo (al massimo 3 volte di fila, poi «Riprova») */
@@ -434,6 +503,8 @@ function sync() {
   /* cambio di pagina della plancia con la diretta aperta: chiudo il foglio (e quindi lo stream) */
   if ([...ATTIVI].some(p => p.box.closest("#sheet") && UI.page !== p.pagina) && UI.sheet) closeSheet();
   for (const p of [...ATTIVI]) if (!p.box.isConnected || !visibile(p.box) || cambiato(p)) smonta(p);
+  /* Arlo: lo stato della telecamera è cambiato (movimento) → riapro la diretta */
+  for (const p of ATTIVI) { const s = S[p.id]?.state; if (s !== p.statoCam) { const da = p.statoCam; p.statoCam = s; statoCambiato(p, da, s); } }
   for (const box of document.querySelectorAll(".vp1[data-cam]")) if (!box._p && visibile(box)) monta(box);
 }
 const presto = () => { if (!inCoda) { inCoda = true; queueMicrotask(sync); } };

@@ -3,8 +3,9 @@
    Tutto viene dal dispositivo dell'auto: batteria, autonomia, ricarica, clima, serrature, posizione e comandi.
    La foto è quella dell'integrazione; se non c'è, la cerco su Wikipedia con marca e modello. */
 import { VERS, memoGen, S, REG, DEVICES, ACT, CHG, LAYOUT, UI, STRIP, HOME_EXTRA, DEFAULT_OFF, t, LOC, esc, fnum, nm, ok, val, attr, unit, W, card, empty, page,
-  svc, toast, go, isAdmin, shortName, deviceClass, km, ago, sGet, sSet, render, openSheet, closeSheet, sicuro, myHA, manca, idsDispositivo } from "../core.js";
+  svc, toast, go, isAdmin, shortName, deviceClass, km, ago, sGet, sSet, render, openSheet, closeSheet, sicuro, myHA, manca, idsDispositivo, VISTE } from "../core.js";
 import { cambia, scegli } from "../edit.js";
+import "../wallbox.js";   // 🔌 le wallbox (0.8.11, #20): una scheda qui sotto le auto, o una pagina loro se non ci sono auto
 
 /* integrazioni delle auto più diffuse (dominio della piattaforma) */
 const PIATTAFORME = /^(tesla_fleet|teslemetry|tessie|tesla_custom|tesla|bmw_connected_drive|volkswagen_we_connect_id|volkswagencarnet|myskoda|skodaconnect|seatconnect|cupra_we_connect|audiconnect|kia_uvo|hyundai_kia_connect|renault|polestar|polestar_api|mbapi2020|mercedes_me|fordpass|ford|nissan_leaf|leaf|smartcar|volvo|volvooncall|toyota|mazda|subaru|porscheconnect|porsche|jlrincontrol|stellantis_vehicles|psa_car_controller|byd|saic_ismart|mg_saic|zeekr|ovms|weconnect|bmw|mini)$/;
@@ -142,6 +143,13 @@ export function ricarica(d) {
   const r = ruoli(d), p = dove(r);
   return { id: r.potenza || r.batt || null, nome: nomeAuto(d), b: r.batt ? val(r.batt) : null, ric: inRicarica(r), w: r.potenza && ok(r.potenza) ? W(r.potenza) : null,
     spina: r.spina && ok(r.spina) ? S[r.spina].state === "on" : null, casa: p ? p.home : null };
+}
+/** dati di un'auto per la sua wallbox (wallbox.js): nome, batteria (% e colore), autonomia, limite, fine della ricarica, cavo, a casa, sensore di potenza, foto */
+export function datiAuto(d) {
+  const r = ruoli(d), p = dove(r), b = r.batt ? val(r.batt) : null, ric = inRicarica(r);
+  return { d, nome: nomeAuto(d), b, col: coloreBatt(d, b), range: r.range && ok(r.range) ? valU(r.range) : null, lim: r.limite && ok(r.limite) ? val(r.limite) : null,
+    fine: ric && r.fine && ok(r.fine) ? durata(minuti(r.fine)) : null, ric, spina: r.spina && ok(r.spina) ? S[r.spina].state === "on" : null, casa: p ? p.home : null,
+    potenza: r.potenza || null, foto: cls => fotoHtml(d, r, cls) };
 }
 const minuti = id => { const v = val(id), u = unit(id).toLowerCase(); if (v == null) { const d = Date.parse(S[id]?.state); return isNaN(d) ? null : Math.max(0, Math.round((d - Date.now()) / 60000)); } return u.startsWith("h") ? v * 60 : u.startsWith("s") ? v / 60 : v; };
 const durata = m => m == null ? "—" : m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}` : `${Math.round(m)} min`;
@@ -327,7 +335,8 @@ CHG.carSel = el => svc("select", "select_option", { option: el.value }, { entity
 function pagina() {
   const L = auto(), H = (LAYOUT.cars?._hide || []).filter(d => DEVICES[d]);
   return `<div class="g g3">${L.map(scheda).join("") || card("🚗 " + t("Auto", "Car"), empty(t("Nessuna auto collegata a Home Assistant.", "No car connected to Home Assistant.")), { cls: "span3" })}
-    ${isAdmin() ? `<section class="card span3"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="add1" data-act="carAdd" style="flex:1"><span>＋</span>${t("Aggiungi un'auto che non ho riconosciuto", "Add a car I didn't recognise")}</button></div>
+    ${VISTE.wallboxAuto?.() || ""}
+    ${isAdmin() ? `<section class="card span3"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="add1" data-act="carAdd" style="flex:1"><span>＋</span>${t("Aggiungi un'auto che non ho riconosciuto", "Add a car I didn't recognise")}</button>${VISTE.wallboxAggiungi?.() || ""}</div>
       ${H.length ? `<div class="fl1">🙈 ${t("Nascoste (non sono auto)", "Hidden (not cars)")}</div><div class="row" style="gap:8px;flex-wrap:wrap">${H.map(d => `<button class="btn sm" data-act="carShow" data-id="${d}">↩︎ ${esc(nomeAuto(d))}</button>`).join("")}</div>` : ""}</section>` : ""}</div>`;
 }
 /** auto nella scheda della Home: tutte, tranne quelle tolte in ✏️ */
@@ -353,4 +362,4 @@ const RICHIEDE = {
     t("La trovo da sola quando ha la batteria e l'autonomia o la posizione; altrimenti sceglila qui sotto.", "I find it by myself when it has battery and range or location; otherwise pick it below.")],
   link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]], scegli: ["carAdd", t("Ce l'ho già: scegli l'auto", "I have one: pick the car")],
   anteprima: [["🚗", "Auto", t("in carica · 312 km", "charging · 312 km"), "72%", 72]] };
-page("auto", { richiede: RICHIEDE, title: t("Auto", "Car"), short: "Auto", icon: "🚗", order: 33.5, show: () => auto().length > 0 || (isAdmin() && (LAYOUT.cars?._hide || []).some(d => DEVICES[d])), badge: () => auto().some(d => inRicarica(ruoli(d))), render: pagina });
+page("auto", { richiede: RICHIEDE, title: t("Auto", "Car"), short: "Auto", icon: "🚗", order: 33.5, show: () => auto().length > 0 || (isAdmin() && (LAYOUT.cars?._hide || []).some(d => DEVICES[d])), badge: () => auto().some(d => inRicarica(ruoli(d))) || !!VISTE.wallboxCarica?.(), render: pagina });

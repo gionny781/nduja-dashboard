@@ -272,7 +272,8 @@ export function casaFinta(O = {}) {
     "camera.soggiorno_cam": st("idle", { friendly_name: "Soggiorno", entity_picture: IMG + "cam-hd.svg", access_token: "x" }),
     "camera.cantina": st("idle", { friendly_name: "Cantina", entity_picture: IMG + "cam-sd.svg", access_token: "x" }),
     /* telecamera Arlo (0.8.2, #1): comandi sullo stesso dispositivo; la luce notturna è accesa, il rilevamento e il riavvio sono «di configurazione» */
-    "camera.arlo_cancello": st("idle", { friendly_name: "Arlo Cancello", entity_picture: IMG + "cam-garage.svg", access_token: "x" }),
+    /* 0.8.11 (#17): come hass-aarlo dà l'ultima foto salvata (quella del movimento di due giorni fa); aarlo.camera_request_snapshot la rinnova */
+    "camera.arlo_cancello": st("idle", { friendly_name: "Arlo Cancello", entity_picture: IMG + "cam-arlo-vecchia.svg", access_token: "x", image_source: "capture/" + new Date(now * 1000 - 40 * 3600e3).toISOString(), supported_features: 3 }, 40 * 3600),
     "light.arlo_cancello_luce_notturna": st("on", { friendly_name: "Arlo Cancello Luce notturna", brightness: 120, supported_color_modes: ["brightness"], color_mode: "brightness" }),
     "light.arlo_cancello_faretto": st("off", { friendly_name: "Arlo Cancello Faretto", supported_color_modes: ["onoff"], color_mode: null }),
     "siren.arlo_cancello_sirena": st("off", { friendly_name: "Arlo Cancello Sirena", supported_features: 3 }),
@@ -943,6 +944,43 @@ export function casaFinta(O = {}) {
     const [ogni, durMin, w] = c, ora = Date.now(), P = [{ t: ora - 11 * 864e5, w: 2 }];
     for (let s0 = ora - 40 * 60e3; s0 > ora - 11 * 864e5; s0 -= ogni) { P.push({ t: s0, w }, { t: s0 + 20 * 60e3, w: Math.round(w * .3) }, { t: s0 + 30 * 60e3, w }); if (s0 + durMin * 60e3 < ora) P.push({ t: s0 + durMin * 60e3, w: 2 }); }
     return P.sort((x, y) => x.t - y.t); };
+  /* elettrodomestici (0.8.11, #19), con l'ora di partenza fissata all'apertura (così con l'orologio che avanza nelle prove la storia non si sposta):
+     - asciugatrice su una presa Shelly (dispositivo dev_presa_asciug) con il contatore in Wh, state_class «total» e last_reset, che non nomina l'asciugatrice,
+       più il contatore «di ieri» (da scartare): un ciclo di 1 h 52 min ogni giorno, l'ultimo partito 24 ore fa;
+     - LS mockAntipiega = minuti dalla fine dell'ultimo lavaggio (negativo: finisce tra quei minuti): la lavatrice è solo su presa (niente stato del produttore),
+       a riposo segna 0,3 W e dopo ogni lavaggio fa i giri antipiega (40 secondi a 30–80 W ogni 2–5 minuti, per un'ora); un lavaggio al giorno negli ultimi 10. */
+  const T_AP = Date.now(), MIN_AP = 60e3, ANTIPIEGA = localStorage.getItem("mockAntipiega") != null && !isNaN(+localStorage.getItem("mockAntipiega")) ? +localStorage.getItem("mockAntipiega") : null;
+  const casuale = k => { const x = Math.sin(k * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+  const PUNTI_AP = {};
+  if (ANTIPIEGA != null) { const P = [{ t: T_AP - 11 * 864e5, w: 0.3 }];
+    for (let g = 0; g < 10; g++) { const fine = T_AP - ANTIPIEGA * MIN_AP - g * 26 * 3600e3, ini = fine - 112 * MIN_AP;
+      P.push({ t: ini, w: 2050 });   // scalda l'acqua
+      for (let x = ini + 20 * MIN_AP; x < fine - 8 * MIN_AP; x += MIN_AP) P.push({ t: x, w: 230 }, { t: x + 40e3, w: 4 });   // giri con le pause
+      P.push({ t: fine - 8 * MIN_AP, w: 450 }, { t: fine, w: 0.3 });   // centrifuga, poi riposo
+      for (let x = fine + 150e3, k = 0; x < fine + 60 * MIN_AP; x += (2 + 3 * casuale(k + g * 31)) * MIN_AP, k++) P.push({ t: x, w: 30 + Math.round(50 * casuale(k * 7 + g)) }, { t: x + 40e3, w: 0.3 }); }
+    PUNTI_AP["sensor.lavatrice_power"] = P.sort((x, y) => x.t - y.t); }
+  { const P = [{ t: T_AP - 11 * 864e5, w: 2.6 }];
+    for (let g = 1; g <= 10; g++) { const ini = T_AP - g * 864e5; P.push({ t: ini, w: 1900 }, { t: ini + 35 * MIN_AP, w: 650 }, { t: ini + 95 * MIN_AP, w: 180 }, { t: ini + 112 * MIN_AP, w: 2.6 }); }
+    PUNTI_AP["sensor.asciugatrice_power"] = P.sort((x, y) => x.t - y.t); }
+  /** i punti [{ t, w }] della potenza di un elettrodomestico (cronologia e statistiche) */
+  const PUNTI = id => PUNTI_AP[id] || ELETTRO_P(id);
+  const valoreAp = (P, x) => { let w = P[0].w; for (const p of P) { if (p.t > x) break; w = p.w; } return w; };
+  /** max, min e media pesata sul tempo della potenza tra x0 e x1, e i Wh */
+  const tratto = (P, x0, x1) => { let w = valoreAp(P, x0), t0 = x0, wh = 0, hi = w, lo = w;
+    for (const p of P) { if (p.t <= x0) continue; if (p.t >= x1) break; wh += w * (p.t - t0) / 3600e3; w = p.w; t0 = p.t; hi = Math.max(hi, w); lo = Math.min(lo, w); }
+    wh += w * (x1 - t0) / 3600e3; return { max: hi, min: lo, mean: wh / ((x1 - x0) / 3600e3), wh }; };
+  /* contatori di energia legati a una potenza finta: [sensore di potenza, Wh per unità] */
+  const EN_AP = { "sensor.lavatrice_energy": ["sensor.lavatrice_power", 1000], "sensor.shelly_plug_s_lavanderia_energia": ["sensor.asciugatrice_power", 1] };
+  Object.assign(ENT, {
+    "sensor.shelly_plug_s_lavanderia_energia": st("48211", { device_class: "energy", state_class: "total", unit_of_measurement: "Wh", last_reset: new Date(T_AP - 300 * 864e5).toISOString(), friendly_name: "Shelly Plug S lavanderia Energia" }, 300),
+    "sensor.shelly_plug_s_lavanderia_energia_ieri": st("3412", { device_class: "energy", unit_of_measurement: "Wh", friendly_name: "Shelly Plug S lavanderia Energia ieri" }, 3600),
+  });
+  if (ANTIPIEGA != null) {
+    delete ENT["sensor.lavatrices_washer_machine_state"]; delete ENT["sensor.lavatrices_washer_completion_time"];
+    const P = PUNTI_AP["sensor.lavatrice_power"], ora = () => String(valoreAp(P, Date.now()));
+    ENT["sensor.lavatrice_power"] = { s: ora(), a: ENT["sensor.lavatrice_power"].a, lc: Date.now() / 1000 };
+    setInterval(() => { const v = ora(), e = ENT["sensor.lavatrice_power"]; if (!e || e.s === v) return; e.s = v; e.lc = Date.now() / 1000; window.mockStati?.({ c: { "sensor.lavatrice_power": { "+": { s: v, lc: e.lc } } } }); }, 5000);
+  }
   Object.assign(ENT, {
     "switch.stufa_pellet": st("on", { friendly_name: "Stufa pellet" }, 3 * H),
     "sensor.stufa_pellet_potenza": st(String(STUFA_W[STUFA_W.length - 1][1]), { device_class: "power", state_class: "measurement", unit_of_measurement: "W", friendly_name: "Stufa pellet potenza" }, STUFA_W[STUFA_W.length - 1][0] * 60),
@@ -1122,11 +1160,44 @@ export function casaFinta(O = {}) {
     ENT["sensor.radar_lavanderia_presence_state"] = st("presence", { friendly_name: "Radar lavanderia Presence state", options: ["none", "presence", "move"], device_class: "enum" }, 120);
     ENT["binary_sensor.movimento_lavanderia"] = st("off", { friendly_name: "Movimento lavanderia", device_class: "motion" }, 3600);
   }
+  /* 🔌 wallbox (0.8.11, #20), dati inventati: una Easee in garage che carica la Model 3 e una go-e al posto auto con un'auto collegata in pausa
+     (ricarica forzata «non caricare»). I comandi (abilita, pausa e riprendi, corrente, modalità, forza) cambiano davvero lo stato finto (mockWallbox).
+     mockNoWallbox: niente wallbox; mockWbGoe = "libera" | "carica": la go-e senza auto o in carica */
+  if (!localStorage.getItem("mockNoWallbox")) {
+    const goe = localStorage.getItem("mockWbGoe") || "pausa", goeA = goe !== "libera", goeC = goe === "carica";
+    Object.assign(ENT, {
+      "sensor.easee_garage_status": st("charging", { device_class: "enum", options: ["disconnected", "awaiting_start", "charging", "completed", "error", "ready_to_charge"], friendly_name: "Easee Garage Status" }, 72 * 60),
+      "sensor.easee_garage_power": st("6.9", { device_class: "power", unit_of_measurement: "kW", state_class: "measurement", friendly_name: "Easee Garage Power" }, 30),
+      "sensor.easee_garage_current": st("10.0", { device_class: "current", unit_of_measurement: "A", state_class: "measurement", friendly_name: "Easee Garage Current" }, 30),
+      "sensor.easee_garage_session_energy": st("8.31", { device_class: "energy", unit_of_measurement: "kWh", state_class: "total", friendly_name: "Easee Garage Session energy" }, 30),
+      "sensor.easee_garage_lifetime_energy": st("2431.7", { device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing", friendly_name: "Easee Garage Lifetime energy" }, 30),
+      "binary_sensor.easee_garage_online": st("on", { device_class: "connectivity", friendly_name: "Easee Garage Online" }, 9 * H),
+      "switch.easee_garage_is_enabled": st("on", { friendly_name: "Easee Garage Charger enabled" }, 20 * H),
+      "switch.easee_garage_smart_charging": st("off", { friendly_name: "Easee Garage Smart charging" }, 20 * H),
+      "button.easee_garage_pause_charging": st("unknown", { friendly_name: "Easee Garage Pause charging" }),
+      "button.easee_garage_resume_charging": st("unknown", { friendly_name: "Easee Garage Resume charging" }),
+      "number.easee_garage_dynamic_charger_limit": st("10", { unit_of_measurement: "A", device_class: "current", min: 6, max: 16, step: 1, mode: "slider", friendly_name: "Easee Garage Dynamic charger limit" }, 20 * H),
+      "sensor.goe_posto_auto_car_value": st(goeC ? "charging" : goeA ? "wait_car" : "idle", { device_class: "enum", options: ["idle", "charging", "wait_car", "complete", "error"], friendly_name: "go-e Posto auto Car state" }, 25 * 60),
+      "sensor.goe_posto_auto_nrg_11": st(goeC ? "3680" : "0", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "go-e Posto auto Charging power" }, 25 * 60),
+      "sensor.goe_posto_auto_nrg_4": st(goeC ? "16" : "0", { device_class: "current", unit_of_measurement: "A", state_class: "measurement", friendly_name: "go-e Posto auto Current L1" }, 25 * 60),
+      "sensor.goe_posto_auto_wh": st(goeA ? "3140" : "0", { device_class: "energy", unit_of_measurement: "Wh", state_class: "total", friendly_name: "go-e Posto auto Energy since car connected" }, 25 * 60),
+      "sensor.goe_posto_auto_eto": st("1873420", { device_class: "energy", unit_of_measurement: "Wh", state_class: "total_increasing", friendly_name: "go-e Posto auto Total energy" }, 25 * 60),
+      "select.goe_posto_auto_lmo": st(goeC ? "default" : "eco", { options: ["default", "eco", "daylight_trip"], friendly_name: "go-e Posto auto Logic mode" }, 3 * H),
+      "select.goe_posto_auto_frc": st(goeA && !goeC ? "dont_charge" : "neutral", { options: ["neutral", "dont_charge", "charge"], friendly_name: "go-e Posto auto Force state" }, 25 * 60),
+      "number.goe_posto_auto_amp": st("16", { unit_of_measurement: "A", device_class: "current", min: 6, max: 16, step: 1, friendly_name: "go-e Posto auto Requested current" }, 3 * H),
+      "switch.goe_posto_auto_cable_lock": st("on", { friendly_name: "go-e Posto auto Cable lock" }, 3 * H),
+    });
+  }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
       id.startsWith("media_player.ma_") ? "music_assistant" : id.includes("model_3") ? "tesla_fleet" : ALEXA[id] ? "alexa_media" : id.startsWith("media_player.sonos") ? "sonos" : /^media_player\.(nest|casa_tutta)/.test(id) ? "cast" : undefined,
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
+  /* wallbox (0.8.11): Easee (HACS «easee») in garage, go-e (HACS «goecharger_api2») senza stanza; online e blocco del cavo sono «diagnostica» / «configurazione» */
+  for (const e of REG.entities) {
+    if (/^[a-z_]+\.easee_garage_/.test(e.ei)) { e.pl = "easee"; e.di = "dev_easee"; e.ai = "esterno"; if (e.ei.endsWith("_online")) e.ec = 1; }
+    if (/^[a-z_]+\.goe_posto_auto_/.test(e.ei)) { e.pl = "goecharger_api2"; e.di = "dev_goe"; e.ai = null; if (e.ei.endsWith("_cable_lock")) e.ec = 0; }
+  }
   /* batterie (0.7.35): dispositivi e categoria «diagnostica» (ec: 1) come in Home Assistant */
   for (const e of REG.entities) {
     if (/^(switch|sensor)\.stufetta_bagno/.test(e.ei)) e.di = "dev_stufetta"; if (/^(switch|sensor)\.scaldabagno/.test(e.ei)) e.di = "dev_scaldab"; if (/^(switch|sensor)\.forno(_power)?$/.test(e.ei)) e.di = "dev_forno";
@@ -1213,12 +1284,15 @@ export function casaFinta(O = {}) {
     if (e.ei === "sensor.livello_pellet") { e.di = "dev_tasmota_pellet"; e.ai = "soggiorno"; e.pl = "tasmota"; }
     if (/^(climate|sensor)\.stufa_taverna/.test(e.ei)) { e.di = "dev_stufa_wifi"; e.pl = "aguaiot"; }
   }
+  /* elettrodomestici (0.8.11): la presa dell'asciugatrice, con i suoi contatori di energia che non nominano l'asciugatrice */
+  for (const e of REG.entities) if (/^(sensor|switch)\.(asciugatrice(_power)?|shelly_plug_s_lavanderia_.*)$/.test(e.ei)) { e.di = "dev_presa_asciug"; e.pl = "shelly"; e.ai = "lavanderia"; }
   /* cronotermostato (0.8.10): lo Smarther e la casa Netatmo (il select dei programmi sta sul dispositivo della casa) */
   for (const e of REG.entities) { if (e.ei === "climate.smarther_cucina") { e.di = "dev_smarther"; e.pl = "netatmo"; } if (e.ei === "select.casa") { e.di = "dev_netatmo_casa"; e.pl = "netatmo"; e.ai = null; } }
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
   /* registro che cambia (0.8.5): aree eliminate e stanze dei dispositivi spostati; dispositivi delle prove nuove */
   const AREE_TOLTE = new Set(), DEV_AREA = {};
-  const DEV_EXTRA = () => [...(localStorage.getItem("mockTaverna") ? [{ id: "dev_th_taverna", name: "T&H Taverna", manufacturer: "Demo", model: "Air monitor demo" }, { id: "dev_gw2000a", name: "GW2000A", manufacturer: "Ecowitt", model: "GW2000A" }] : []),
+  const DEV_EXTRA = () => [{ id: "dev_presa_asciug", name: "Shelly Plug S lavanderia", manufacturer: "Shelly", model: "Shelly Plug S", area_id: "lavanderia" }, ...(localStorage.getItem("mockNoWallbox") ? [] : [{ id: "dev_easee", name: "Easee Garage", manufacturer: "Easee", model: "Easee Home", area_id: "esterno" }, { id: "dev_goe", name: "go-e Posto auto", manufacturer: "go-e", model: "go-eCharger Gemini 11 kW" }]),
+    ...(localStorage.getItem("mockTaverna") ? [{ id: "dev_th_taverna", name: "T&H Taverna", manufacturer: "Demo", model: "Air monitor demo" }, { id: "dev_gw2000a", name: "GW2000A", manufacturer: "Ecowitt", model: "GW2000A" }] : []),
     ...(localStorage.getItem("mockDoppie") ? [{ id: "dev_lampada_lettura", name: "Lampada lettura", manufacturer: "Demo", model: "Bulb demo", area_id: "soggiorno_2" }] : []),
     ...(localStorage.getItem("mockRoborock") ? [{ id: "dev_rr", name: "Roborock S8", manufacturer: "Roborock", model: "S8 Pro Ultra" }, { id: "dev_rr_dock", name: "Roborock S8 Dock", manufacturer: "Roborock", model: "Empty Wash Fill Dock", via_device_id: "dev_rr" }] : [])];
   const REG_FULL = () => { const oggi = new Date(); oggi.setHours(0, 0, 0, 0); const prima = oggi.getTime() / 1000 - 40 * 86400;
@@ -1253,23 +1327,40 @@ export function casaFinta(O = {}) {
      | "hls" (serve /mockhls/, vedi README) | "mjpeg" | "foto". mockCamLog conta gli stream aperti e chiusi. */
   const CAMM = () => localStorage.getItem("mockCam") || "webrtc";
   window.mockCamLog = { aperti: 0, chiusi: 0 };
-  function fintaCam() {
+  /* Arlo che registra (0.8.11, #1): LS mockArloMov = "5" → 5 s dopo l'apertura della diretta la telecamera passa da streaming a recording
+     (un movimento) per mockArloRec secondi (predefinito 14), poi torna idle. Mentre registra la sua diretta si ferma sull'ultimo fotogramma
+     e le dirette nuove non mandano immagini, come racconta laurafabry. mockArloLog conserva i passaggi. */
+  const ARLO_CAM = "camera.arlo_cancello";
+  window.mockArloLog = [];
+  const arloStato = s => { const e = ENT[ARLO_CAM]; if (!e) return; e.s = s; e.lc = Date.now() / 1000; window.mockArloLog.push([Math.round(performance.now()), s]); console.log("ARLO", s); window.mockStati?.({ c: { [ARLO_CAM]: { "+": { s, lc: e.lc } } } }); };
+  let arloMov = false;
+  function arloDiretta() {
+    const mov = +(localStorage.getItem("mockArloMov") || 0);
+    if (ENT[ARLO_CAM]?.s === "idle") setTimeout(() => ENT[ARLO_CAM]?.s === "idle" && arloStato("streaming"), 400);
+    if (!mov || arloMov) return; arloMov = true;
+    setTimeout(() => arloStato("recording"), mov * 1000);
+    setTimeout(() => arloStato("idle"), (mov + +(localStorage.getItem("mockArloRec") || 14)) * 1000);
+  }
+  function fintaCam(arlo) {
     const c = document.createElement("canvas"); c.width = 960; c.height = 540; const g = c.getContext("2d");
     const disegna = () => { const t = Date.now() / 1000;
+      if (arlo && ENT[ARLO_CAM]?.s === "recording") return;   // Arlo registra: niente fotogrammi nuovi
+      if (!arlo && window.mockCamFerma) return;   // window.mockCamFerma = true: le altre dirette si fermano sull'ultimo fotogramma
       const gr = g.createLinearGradient(0, 0, 960, 540); gr.addColorStop(0, "#1b2a3a"); gr.addColorStop(1, "#3a2416"); g.fillStyle = gr; g.fillRect(0, 0, 960, 540);
       g.fillStyle = "#e8eef7"; g.globalAlpha = .12; for (let i = 0; i < 6; i++) g.fillRect(((t * 60 + i * 180) % 1140) - 180, 300 + i * 30, 120, 10); g.globalAlpha = 1;
       g.beginPath(); g.arc(480 + Math.cos(t) * 260, 270 + Math.sin(t * 1.3) * 120, 34, 0, 7); g.fillStyle = "#ff6a3d"; g.fill();
-      g.font = "bold 30px sans-serif"; g.fillStyle = "#fff"; g.fillText("CAM DEMO  " + new Date().toLocaleTimeString("it-IT"), 30, 52); };
+      g.font = "bold 30px sans-serif"; g.fillStyle = "#fff"; g.fillText((arlo ? "ARLO  " : "CAM DEMO  ") + new Date().toLocaleTimeString("it-IT"), 30, 52); };
     disegna(); setInterval(disegna, 66);
     const st = c.captureStream(15);
     if (O.camAudio !== false) try { const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); d.stream.getAudioTracks().forEach(tr => st.addTrack(tr)); } catch {}
     return st;
   }
-  let CAMST = null; const PCS = {};
+  let CAMST = null, CAMST_ARLO = null; const PCS = {};
   function offerta(cb, m) {
     if (CAMM() === "webrtc_ko") { setTimeout(() => cb({ type: "error", code: "webrtc_offer_failed", message: "go2rtc non raggiungibile (finto)" }), 300); return Promise.resolve(() => Promise.resolve()); }
     const sid = "s" + Math.random().toString(36).slice(2, 8), pc = new RTCPeerConnection(); PCS[sid] = pc; window.mockCamLog.aperti++; console.log("CAM aperto", m.entity_id);
-    CAMST ||= fintaCam(); CAMST.getTracks().forEach(tr => pc.addTrack(tr, CAMST));
+    if (m.entity_id === ARLO_CAM) { arloDiretta(); CAMST_ARLO ||= fintaCam(true); CAMST_ARLO.getTracks().forEach(tr => pc.addTrack(tr, CAMST_ARLO)); }
+    else { CAMST ||= fintaCam(); CAMST.getTracks().forEach(tr => pc.addTrack(tr, CAMST)); }
     pc.onicecandidate = e => { if (e.candidate) cb({ type: "candidate", candidate: e.candidate.toJSON() }); };
     (async () => { cb({ type: "session", session_id: sid }); await pc.setRemoteDescription({ type: "offer", sdp: m.offer }); const a = await pc.createAnswer(); await pc.setLocalDescription(a); cb({ type: "answer", answer: a.sdp }); })();
     return Promise.resolve(() => { if (PCS[sid]) { PCS[sid].close(); delete PCS[sid]; window.mockCamLog.chiusi++; console.log("CAM chiuso", m.entity_id); } return Promise.resolve(); });
@@ -1399,6 +1490,36 @@ export function casaFinta(O = {}) {
         const np = p < fine ? Math.min(fine, p + 5) : Math.max(fine, p - 5); e.a = { ...e.a, current_position: np }; e.s = p < fine ? "opening" : "closing"; manda(); };
       MOV[id] = setInterval(passo, 350); passo(); }
   }
+  /* ---- wallbox finte (0.8.11): i comandi cambiano lo stato come farebbero Easee e go-e; la Model 3 segue la Easee che la carica ---- */
+  const WB = { pausa: false };
+  function mockWallbox(m) {
+    const d = m.service_data || {}, ids = [].concat(m.target?.entity_id || d.entity_id || []);
+    if (!ids.some(id => /\.(easee_garage|goe_posto_auto)_/.test(id) && ENT[id])) return false;
+    const ch = {}, E = "easee_garage_", G = "goe_posto_auto_";
+    const metti = (id, s, a) => { const e = ENT[id]; if (!e) return; e.s = String(s); if (a) e.a = { ...e.a, ...a }; e.lc = Date.now() / 1000; ch[id] = { "+": { s: e.s, a: e.a, lc: e.lc } }; };
+    const easee = carica => { const lim = +ENT["number." + E + "dynamic_charger_limit"].s, kw = (lim * 0.69).toFixed(1);
+      metti("sensor." + E + "status", carica ? "charging" : "awaiting_start"); metti("sensor." + E + "power", carica ? kw : "0"); metti("sensor." + E + "current", carica ? lim.toFixed(1) : "0");
+      if (ENT["sensor.model_3_charging"]) { metti("sensor.model_3_charging", carica ? "charging" : "stopped"); metti("sensor.model_3_charger_power", carica ? kw : "0"); } };
+    const goe = () => { const auto = ENT["sensor." + G + "car_value"].s !== "idle", amp = +ENT["number." + G + "amp"].s, c = auto && ENT["select." + G + "frc"].s !== "dont_charge";
+      if (auto) metti("sensor." + G + "car_value", c ? "charging" : "wait_car"); metti("sensor." + G + "nrg_11", c ? String(Math.round(amp * 230)) : "0"); metti("sensor." + G + "nrg_4", c ? String(amp) : "0"); };
+    for (const id of ids) {
+      if (!ENT[id]) continue;
+      if (id.startsWith("switch.")) { const on = m.service === "toggle" ? ENT[id].s !== "on" : m.service === "turn_on"; metti(id, on ? "on" : "off");
+        if (id === "switch." + E + "is_enabled") easee(on && !WB.pausa); }
+      else if (id === "button." + E + "pause_charging") { WB.pausa = true; easee(false); }
+      else if (id === "button." + E + "resume_charging") { WB.pausa = false; easee(ENT["switch." + E + "is_enabled"].s === "on"); }
+      else if (id === "number." + E + "dynamic_charger_limit") { metti(id, d.value); if (ENT["sensor." + E + "status"].s === "charging") easee(true); }
+      else if (id.startsWith("number.")) { metti(id, d.value); goe(); }
+      else if (id.startsWith("select.")) { metti(id, d.option); goe(); }
+    }
+    setTimeout(() => window.mockStati?.({ c: ch }), 120); return true;
+  }
+  /* l'energia della ricarica cresce davvero mentre carica (ogni 30 s) */
+  if (ENT["sensor.easee_garage_session_energy"]) setInterval(() => { const ch = {};
+    for (const [p, s, f] of [["sensor.easee_garage_power", "sensor.easee_garage_session_energy", 1], ["sensor.goe_posto_auto_nrg_11", "sensor.goe_posto_auto_wh", 1000]]) {
+      const w = +ENT[p]?.s || 0, e = ENT[s]; if (!e || w <= 0) continue;
+      e.s = (f === 1 ? (+e.s + w * 30 / 3600).toFixed(2) : String(Math.round(+e.s + w * 30 / 3600))); ch[s] = { "+": { s: e.s } }; }
+    if (Object.keys(ch).length) window.mockStati?.({ c: ch }); }, 30000);
   function mockIrr(m) {
     const d = m.service_data || {}, ids = [].concat(m.target?.entity_id || d.entity_id || []), ch = {};
     const metti = (id, stato, a) => { const e = ENT[id]; if (!e) return; e.s = stato; if (a) e.a = { ...e.a, ...a }; e.lc = Date.now() / 1000; ch[id] = { "+": { s: e.s, a: e.a, lc: e.lc } }; };
@@ -1714,10 +1835,16 @@ export function casaFinta(O = {}) {
     await new Promise(r => setTimeout(r, +(localStorage.getItem("mockIARitardo") || 900)));
     const err = localStorage.getItem("mockIAErr");
     /* «✨ Cosa vede?» (0.8.2): con l'immagine di una telecamera allegata risponde con una descrizione inventata (con **grassetto**, che la plancia toglie) */
-    const cam = (D.attachments || []).map(a => String(a.media_content_id || "")).find(x => x.startsWith("media-source://camera/"));
+    const cam = (D.attachments || []).map(a => String(a.media_content_id || "")).find(x => x.startsWith("media-source://camera/") || x.startsWith("media-source://media_source/local/nduja/telecamere/"));
     if (cam && m.domain === "ai_task" && !err) {
       if (!(+ENT[D.entity_id]?.a.supported_features & 2)) throw { code: "home_assistant_error", message: "AI Task entity does not support attachments" };
       const c = cam.split("/").pop(), cancello = /cancello|garage/.test(c);
+      /* foto salvata da cam_foto (0.8.11): l'Arlo con la foto vecchia del movimento descrive la persona, con quella nuova il cancello vuoto */
+      const ff = window.mockCamFoto?.[c];
+      if (ff && !ff.nuova) return { response: { conversation_id: "ia" + Date.now(), data: !/in English/.test(msg)
+        ? "C'è **una persona** in piedi davanti al cancello chiuso, di giorno; vicino al pilastro di destra c'è un pacco." : "There's **a person** standing in front of the closed gate, in daylight; there's a parcel next to the right pillar." } };
+      if (ff && /arlo/.test(c)) return { response: { conversation_id: "ia" + Date.now(), data: !/in English/.test(msg)
+        ? "È sera: il cancello è chiuso e davanti **non c'è nessuno**. La luce del pilastro di sinistra è accesa e non noto niente di insolito." : "It's evening: the gate is closed and **nobody** is in front of it. The light on the left pillar is on and nothing looks unusual." } };
       return { response: { conversation_id: "ia" + Date.now(), data: !/in English/.test(msg)
         ? (cancello ? "Si vede il vialetto davanti al cancello, chiuso, con la luce notturna accesa. **Nessuna persona** né veicolo in movimento; c'è un pacco appoggiato vicino al pilastro di sinistra." : "Si vede la zona davanti alla porta, ben illuminata. Non ci sono persone né animali; la porta sembra chiusa e non noto niente di insolito.")
         : (cancello ? "The driveway in front of the gate is visible, the gate is closed and the night light is on. **No people** or moving vehicles; there's a parcel left next to the left pillar." : "The area in front of the door is visible and well lit. No people or animals; the door looks closed and nothing unusual.") } };
@@ -1923,6 +2050,28 @@ export function casaFinta(O = {}) {
            mockCodiceDemo = un codice di prova messo all'avvio (es. "1234"); mockNoCodice = Home Assistant non riavviato */
         case "nduja_dashboard/codice_stato": case "nduja_dashboard/codice_verifica": case "nduja_dashboard/codice_imposta":
         case "nduja_dashboard/codice_config": case "nduja_dashboard/codice_avviso_letto": return mockCodice(m);
+        /* foto di «Cosa vede?» (0.8.11, come telecamere.py): l'immagine di adesso della telecamera «salvata» in Media › nduja › telecamere
+           (window.mockCamFoto: nome → { cartella, cam, nuova }). mockNoCamFoto = Home Assistant non riavviato, mockNoMedia = niente cartella dei media */
+        case "nduja_dashboard/cam_foto": {
+          if (localStorage.getItem("mockNoCamFoto")) throw { code: "unknown_command", message: "Unknown command." };
+          if (localStorage.getItem("mockNoMedia")) throw { code: "no_media", message: "Home Assistant non ha una cartella dei media" };
+          const e = ENT[m.entity_id]; if (!e || !/^camera\.[a-z0-9_]+$/.test(m.entity_id)) throw { code: "not_found", message: m.entity_id };
+          /* come telecamere.py: una foto ogni 5 s per telecamera; «tieni sempre» e le ore li legge dal layout, non dalla richiesta */
+          const U = (window.mockCamFotoUltima = window.mockCamFotoUltima || {}); if (Date.now() - (U[m.entity_id] || 0) < 5000) throw { code: "too_soon", message: "una foto ogni 5 s" }; U[m.entity_id] = Date.now();
+          const TC = LAYOUT.telecamere || {}, tieni = TC.dopo === "tieni", ore = TC.pulisciOre ?? 24;
+          const pic = e.a.entity_picture || "", d = new Date(), z = n => String(n).padStart(2, "0");
+          const anteprima = await new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = 480; c.height = 270; c.getContext("2d").drawImage(im, 0, 0, 480, 270); ok(c.toDataURL("image/jpeg", .8)); }; im.onerror = () => ok(null); im.src = pic; });
+          const cartella = tieni ? "telecamere" : "da_decidere", base = m.entity_id.split(".")[1] + "_" + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
+          const F = window.mockCamFoto = window.mockCamFoto || {}; let file = base + ".jpg", n = 1; while (F[file]) file = base + "_" + ++n + ".jpg";
+          F[file] = { cartella, cam: m.entity_id, nuova: !/vecchia/.test(pic), pulisci_ore: ore };
+          console.log("CAMFOTO", JSON.stringify(m), "→", file);
+          return { file, cartella, media_content_id: "media-source://media_source/local/nduja/telecamere/" + (cartella === "da_decidere" ? "da_decidere/" : "") + file, mime: "image/jpeg", ora: d.toISOString(), anteprima, percorso: "nduja/telecamere" + (cartella === "da_decidere" ? "/da_decidere" : "") }; }
+        case "nduja_dashboard/cam_foto_scelta": {
+          if (!/^[a-z0-9_]{1,120}_\d{8}-\d{6}(_\d{1,3})?\.(jpg|png|webp)$/.test(m.file || "") || !["tieni", "butta"].includes(m.azione)) throw { code: "invalid_format", message: "file" };
+          const f = (window.mockCamFoto || {})[m.file]; if (!f || f.cartella === "buttata") throw { code: "not_found", message: m.file };
+          if (m.azione === "butta" && f.cartella === "telecamere" && localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "solo un amministratore butta le foto tenute" };
+          f.cartella = m.azione === "tieni" ? "telecamere" : "buttata"; console.log("CAMFOTO", m.azione, m.file);
+          return { file: m.file, azione: m.azione, media_content_id: m.azione === "tieni" ? "media-source://media_source/local/nduja/telecamere/" + m.file : null }; }
         case "nduja_dashboard/pausa": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };   // Python della 0.7.10.x (non riavviato)
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.pause || { rev: 0, dati: {} }, d = { ...x.dati };
@@ -1967,13 +2116,16 @@ export function casaFinta(O = {}) {
         case "lovelace/config/save": console.log("WS", JSON.stringify(m)); return null;
         /* mockPiani: due piani (prova delle stanze divise per piano) */
         case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }] : [];
-        case "recorder/statistic_during_period": if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
+        case "recorder/statistic_during_period": if (EN_AP[m.statistic_id] && PUNTI(EN_AP[m.statistic_id][0])) { const [pw, k] = EN_AP[m.statistic_id], d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1);
+            return { change: +(tratto(PUNTI(pw), d0.getTime(), Date.now()).wh / k).toFixed(4) }; }   // elettrodomestici (0.8.11): kWh di oggi dalla potenza finta
+          if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
           if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
           if (/^sensor\.ariston_(ch|dhw)_(electricity|gas)_consumption$/.test(m.statistic_id)) { const mese = m.calendar?.period === "month", hp = localStorage.getItem("mockIbrida") !== "gas", g = /gas/.test(m.statistic_id), acs = /dhw/.test(m.statistic_id);
             return { change: acs ? (mese ? (g ? 4.1 : 9.8) : (g ? 0.8 : 1.1)) : g ? (mese ? 21.5 : (localStorage.getItem("mockIbrida") === "hp" ? 0 : 9.4)) : (mese ? 96.4 : hp ? 6.2 : 0) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
         case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }) } }),
+          ...(localStorage.getItem("mockArloNoSvc") ? {} : { aarlo: { camera_request_snapshot: {}, camera_request_snapshot_to_file: {}, camera_start_stream: {}, camera_stop_activity: {} } }),   // hass-aarlo (0.8.11)
           ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
         case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || CASA_PRS || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
@@ -2008,9 +2160,12 @@ export function casaFinta(O = {}) {
               continue; }
             /* potenze ogni 5 minuti (0.7.52, salvaschermo «Consumi della casa»): sole a campana, casa con i picchi, batteria e rete di conseguenza */
             /* sanificazione (0.8.2): max, media e minimo ogni 5 minuti dai cicli di ELETTRO_P */
-            if (m.period === "5minute" && ELETTRO_P(id) && ENT[id]) { const P = ELETTRO_P(id), val = x => (P.filter(p => p.t <= x).pop() || P[0]).w;
-              for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= Date.now(); x += 3e5) { const V = [val(x), ...P.filter(p => p.t > x && p.t < x + 3e5).map(p => p.w)];
-                out[id].push({ start: x, max: Math.max(...V), min: Math.min(...V), mean: V.reduce((u, v) => u + v) / V.length }); } continue; }
+            /* 0.8.11: media pesata sul tempo, come Home Assistant (un picco di 40 secondi pesa poco nella media dei 5 minuti), fino a end_time */
+            if (m.period === "5minute" && PUNTI(id) && ENT[id]) { const P = PUNTI(id), fine = Math.min(Date.now(), m.end_time ? new Date(m.end_time).getTime() : Infinity);
+              for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= fine; x += 3e5) { const q = tratto(P, x, x + 3e5); out[id].push({ start: x, max: q.max, min: q.min, mean: +q.mean.toFixed(3) }); } continue; }
+            /* contatori di energia degli elettrodomestici (0.8.11): quanto è cresciuto ogni 5 minuti, dalla potenza finta */
+            if (m.period === "5minute" && EN_AP[id] && PUNTI(EN_AP[id][0]) && ENT[id]) { const [pw, k] = EN_AP[id], P = PUNTI(pw), fine = Math.min(Date.now(), m.end_time ? new Date(m.end_time).getTime() : Infinity);
+              for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= fine; x += 3e5) out[id].push({ start: x, change: +(tratto(P, x, x + 3e5).wh / k).toFixed(5) }); continue; }
             if (m.period === "5minute") { const kw = ENT[id]?.a?.unit_of_measurement === "kW" ? 1000 : 1, q = { inverter_pv1_power: .43, inverter_pv2_power: .34, inverter_pv3_power: .23 }[id.split(".")[1]];
               for (let x = Math.floor(st / 3e5) * 3e5, i = 0; x < Date.now(); x += 3e5, i++) { const h = new Date(x).getHours() + new Date(x).getMinutes() / 60;
                 const sol = Math.max(0, Math.sin((h - 7) / 11 * Math.PI)) * 5200, casa = 380 + 260 * Math.sin(i / 5) ** 2 + (h > 12 && h < 13.5 ? 1900 : 0) + (h > 19 && h < 21 ? 1400 : 0) + (i % 17 === 3 ? 1200 : 0);
@@ -2044,7 +2199,7 @@ export function casaFinta(O = {}) {
             const fine = m.end_time ? new Date(m.end_time).getTime() : Date.now(), da = t0 * 1000;
             if (id === "sensor.stufa_pellet_potenza" && ENT[id]) { const P = STUFA_W.map(([mi, w]) => ({ t: Date.now() - mi * 60e3, w })), prima = P.filter(x => x.t <= da).pop();
               out[id] = [...(prima ? [{ s: String(prima.w), lu: da / 1000 }] : []), ...P.filter(x => x.t > da && x.t <= fine).map(x => ({ s: String(x.w), lu: x.t / 1000 }))]; continue; }
-            const Q = ELETTRO_P(id); if (!Q || !ENT[id]) continue;
+            const Q = PUNTI(id); if (!Q || !ENT[id]) continue;
             const prima = Q.filter(x => x.t <= da).pop();
             out[id] = [...(prima ? [{ s: String(prima.w), lu: da / 1000 }] : []), ...Q.filter(x => x.t > da && x.t <= fine).map(x => ({ s: String(x.w), lu: x.t / 1000 }))];
           }
@@ -2060,6 +2215,7 @@ export function casaFinta(O = {}) {
         case "media_source/resolve_media": console.log("RESOLVE", JSON.stringify(m));
           if (JF && m.media_content_id.startsWith("media-source://jellyfin/")) { const id = m.media_content_id.split("/").pop();
             return { url: jfUrl(id), mime_type: { "1": "audio/mpeg", "2": "audio/flac", "3": "audio/mp4" }[id.slice(-1)] || "audio/mpeg" }; }
+          if (/\/nduja\/telecamere\//.test(m.media_content_id)) { const f = window.mockCamFoto?.[m.media_content_id.split("/").pop()]; if (!f || f.cartella === "buttata") throw { code: "resolve_media_failed", message: "Unknown" }; return { url: IMG + (f.nuova ? "cam-arlo-nuova.svg" : "cam-arlo-vecchia.svg"), mime_type: "image/jpeg" }; }   // foto di «Cosa vede?» (0.8.11)
           if (/\/Salvaschermo\//.test(m.media_content_id)) return { url: IMG + m.media_content_id.split("/").pop(), mime_type: "image/svg+xml" };
           return { url: brano(m.media_content_id), mime_type: "audio/wav" };
         case "auth/sign_path": return { path: /\/chat_foto\//.test(m.path) ? IMG + "cam-hd.svg?authSig=finto" : m.path + "?authSig=finto" };
@@ -2098,6 +2254,13 @@ export function casaFinta(O = {}) {
               wind_speed: 10 + i * 2, wind_bearing: [315, 300, 270, 200, 180, 160, 225, 340, 0, 45][i], uv_index: [1, 5, 6, 6, 5, 3, 2, 4, 5, 6][i] })) } } }; }
           /* riassunto della casa (0.7.67): l'IA finta risponde dopo un attimo; ogni richiesta resta in window.mockIA (per controllare i dati mandati).
              mockIAErr = "chiave" | "limite" | "vuoto": l'IA sbaglia come farebbe quella vera */
+          /* hass-aarlo finto (0.8.11, #17): camera_request_snapshot → «taking snapshot» e dopo 1,8 s la foto nuova (mockArloScatto = "no": la telecamera non risponde) */
+          if (m.domain === "aarlo") { const id = [].concat(m.target?.entity_id || m.service_data?.entity_id || [])[0], e = ENT[id];
+            if (m.service === "camera_request_snapshot" && e && localStorage.getItem("mockArloScatto") !== "no") {
+              setTimeout(() => arloStato("taking snapshot"), 200);
+              setTimeout(() => { e.s = "idle"; e.lc = Date.now() / 1000; e.a = { ...e.a, entity_picture: IMG + "cam-arlo-nuova.svg", image_source: "snapshot/" + new Date().toISOString() };
+                window.mockStati?.({ c: { [id]: { "+": { s: e.s, a: e.a, lc: e.lc } } } }); }, 1800); }
+            return { response: null }; }
           if ((m.domain === "ai_task" && m.service === "generate_data") || (m.domain === "conversation" && m.service === "process")) return iaFinta(m);
           if (m.domain === "nduja_dashboard" && m.service === "salva_riassunto") { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.riassunto || { rev: 0, dati: {} }, d = { ...x.dati }, ora = new Date().toISOString();
             if ((m.service_data?.testo || "").trim()) { Object.assign(d, { testo: m.service_data.testo.trim(), quando: ora, fonte: "auto" }); delete d.errore; } else d.errore = { msg: m.service_data?.errore || "vuoto", quando: ora };
@@ -2111,6 +2274,8 @@ export function casaFinta(O = {}) {
           /* irrigazione (0.7.31): Rain Bird, Hydrawise, valvole, script del timer e ritardo pioggia cambiano lo stato finto */
           /* acqua (0.7.44): con la valvola chiusa l'acqua si ferma */
           if (m.domain === "valve" && [].concat(m.target?.entity_id || []).includes("valve.acqua_principale") && ENT["sensor.portata_acqua"]) { const q = m.service === "close_valve" ? "0" : String(ACQUA_M[0]); ENT["sensor.portata_acqua"].s = q; ENT["sensor.portata_acqua"].lc = Date.now() / 1000; setTimeout(() => window.mockStati?.({ c: { "sensor.portata_acqua": { "+": { s: q, lc: Date.now() / 1000 } } } }), 300); }
+          /* wallbox (0.8.11): Easee e go-e finte */
+          if (mockWallbox(m)) { console.log("SVC", JSON.stringify(m)); return { response: {} }; }
           if (mockIrr(m)) { console.log("SVC", JSON.stringify(m)); return { response: {} }; }
           /* caldaia (0.7.37): acqua calda, modalità e circuito cambiano lo stato finto */
           /* Netatmo (0.8.10): programmi, preimpostazioni e «fino a» cambiano lo Smarther finto come farebbe l'integrazione */

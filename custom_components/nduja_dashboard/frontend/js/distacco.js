@@ -42,10 +42,11 @@ const app = id => { try { return VISTE.elettroPresa?.(id) || null; } catch { ret
 /** il misuratore della presa: quello dell'elettrodomestico, altrimenti un sensore di potenza dello stesso dispositivo */
 function misuratore(id) {
   const a = app(id); if (a?.power && S[a.power]) return a.power;
+  const wb = (() => { try { return VISTE.wallboxMisura?.(id) || null; } catch { return null; } })(); if (wb && S[wb]) return wb;   // la potenza della wallbox (wallbox.js, 0.8.11)
   const d = REG[id]?.device; if (!d) return null;
   return idsDispositivo(d).filter(misura).sort((x, y) => x.length - y.length)[0] || null;
 }
-const nomeDi = id => app(id)?.nome || nm(id);
+const nomeDi = id => app(id)?.nome || (() => { try { return VISTE.wallboxNome?.(id) || null; } catch { return null; } })() || nm(id);
 /** l'elenco in ordine di priorità, solo prese che esistono ancora */
 export const carichi = () => (Array.isArray(C().carichi) ? C().carichi : []).filter(c => c && S[c.id] && presa(c.id));
 const mai = () => (C().mai || []).filter(id => S[id]);
@@ -354,4 +355,5 @@ Object.assign(ACT, {
 });
 /** suggerite per l'elenco vuoto: cose che consumano tanto e non sono delicate */
 const NON_PRESA = /internet|wi-?fi|child|bambin|lock|blocco|(^|[^a-z])led([^a-z]|$)|update|firmware|eco.?mode|notif|sound|suono|display/i;
-const suggeriti = () => idsDi("switch").filter(id => !REG[id]?.hidden && REG[id]?.cat == null && SUGGERITI.test(id + " " + nomeDi(id)) && !NON_PRESA.test(id + " " + nmHA(id)) && !DELICATE.test(id + " " + nomeDi(id)) && !mai().includes(id) && !(LAYOUT.lightSwitches || []).includes(id));
+const suggeriti = () => { const wb = (() => { try { return VISTE.wallboxPrese?.() || []; } catch { return []; } })();   // le wallbox (0.8.11) per prime: sono il carico più grosso di casa
+  return [...wb.filter(id => S[id] && !REG[id]?.hidden && !mai().includes(id)), ...idsDi("switch").filter(id => !wb.includes(id) && !REG[id]?.hidden && REG[id]?.cat == null && SUGGERITI.test(id + " " + nomeDi(id)) && !NON_PRESA.test(id + " " + nmHA(id)) && !DELICATE.test(id + " " + nomeDi(id)) && !mai().includes(id) && !(LAYOUT.lightSwitches || []).includes(id))]; };

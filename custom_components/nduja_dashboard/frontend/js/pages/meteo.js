@@ -267,6 +267,7 @@ const nomeV = id => id + " " + nmHA(id);
 const KIND = () => [
   ["temp", "🌡️", t("Temperatura esterna", "Outdoor temperature")], ["hum", "💧", t("Umidità esterna", "Outdoor humidity")],
   ["percepita", "🤒", t("Temperatura percepita", "Feels-like temperature")], ["rugiada", "💦", t("Punto di rugiada", "Dew point")],
+  ["nubi", "☁️", t("Base delle nubi", "Cloud base")],
   ["pioggia", "🌧️", t("Pioggia di oggi (pluviometro)", "Rain today (rain gauge)")], ["intensita", "☔", t("Intensità della pioggia", "Rain rate")], ["piove", "🌂", t("Sensore di pioggia (sì/no)", "Rain sensor (yes/no)")],
   ["vento", "💨", t("Vento (anemometro)", "Wind (anemometer)")], ["raffica", "🌬️", t("Raffiche", "Gusts")], ["dir", "🧭", t("Direzione del vento", "Wind direction")],
   ["pressione", "⏱️", t("Pressione", "Pressure")], ["uv", "🕶️", t("Indice UV", "UV index")],
@@ -274,12 +275,16 @@ const KIND = () => [
 ];
 /* sensori delle piante (Mi Flora…): la loro luce è quella all'ombra della pianta, non del cielo */
 const PIANTA = /flower|plant|piant|flora|soil|terreno|suolo|xiaomi_ble|miflora/i;
+/* base delle nubi nel nome (0.8.11, #18) */
+const NUBI = /cloud.?base|base.?(delle.?)?nub|wolken.?(basis|untergrenze)|base.?(des.?)?nuages|base.?de.?(las.?)?nubes/i;
 /* trovati da soli: misure vere di casa */
 const AUTO = {
   temp: id => deviceClass(id) === "temperature" && esterno(id) && !NON_EST.test(nomeV(id)),
   hum: id => deviceClass(id) === "humidity" && esterno(id) && !NON_EST.test(nomeV(id)),
   percepita: id => deviceClass(id) === "temperature" && /feels|percepit|apparent|heat.?index|wind.?chill/i.test(nomeV(id)) && esterno(id),
   rugiada: id => deviceClass(id) === "temperature" && /dew|rugiada/i.test(nomeV(id)) && esterno(id),
+  /* base delle nubi misurata o data dalla stazione (0.8.11, #18): un'altezza (m, km, ft) con «cloud base» o «base nubi» nel nome */
+  nubi: id => NUBI.test(nomeV(id)) && (deviceClass(id) === "distance" || /^(m|km|ft|mi)$/i.test(unit(id))),
   lux: id => deviceClass(id) === "illuminance" && esterno(id) && !PIANTA.test(nomeV(id) + " " + (REG[id]?.platform || "")),
   rad: id => (deviceClass(id) === "irradiance" || /^w\/m(²|2)$/i.test(unit(id))) && esterno(id) && !PIANTA.test(nomeV(id) + " " + (REG[id]?.platform || "")),
   pioggia: id => deviceClass(id) === "precipitation" || (/^(mm|in)$/.test(unit(id)) && /rain|pioggia|piogg|precip/i.test(nomeV(id)) && !/rate|intens|\/h/i.test(nomeV(id))),
@@ -329,6 +334,7 @@ const FILTRO = {
   rad: id => id.startsWith("sensor.") && (deviceClass(id) === "irradiance" || /^w\/m(²|2)$/i.test(unit(id))),
 };
 FILTRO.percepita = FILTRO.rugiada = id => FILTRO.temp(id);
+FILTRO.nubi = id => id.startsWith("sensor.") && (deviceClass(id) === "distance" || /^(m|km|ft|mi)$/i.test(unit(id)) || NUBI.test(nomeV(id)));
 FILTRO.raffica = FILTRO.vento;
 const valTxt = id => !ok(id) ? t("non raggiungibile", "unavailable") : deviceClass(id) === "timestamp" && !isNaN(Date.parse(S[id].state)) ? esc(ago(new Date(Date.parse(S[id].state)).toISOString())) : id.startsWith("binary_sensor.") ? (S[id].state === "on" ? t("piove", "raining") : t("asciutto", "dry"))
   : isNaN(parseFloat(S[id].state)) ? esc(S[id].state) : fnum(parseFloat(S[id].state), Math.abs(parseFloat(S[id].state)) < 100 && parseFloat(S[id].state) % 1 ? 1 : 0) + (unit(id) ? " " + esc(unit(id)) : "");
@@ -360,7 +366,8 @@ function sensoriCard(w, D) {
    pioggia di oggi, 7 giorni (o settimana), mese e anno, vento con raffica massima di oggi, pressione con la tendenza delle ultime 3 ore,
    UV, luminosità e radiazione; grafici delle ultime 24 ore e 7 giorni; confronto con il meteo. Ecowitt, Netatmo, Davis/WeatherLink,
    Tempest, Ambient Weather, Fine Offset o sensori sparsi (un termometro esterno e un pluviometro Zigbee): li trovo da solo, si correggono in ⚙️.
-   Scelte della casa: LAYOUT.meteo.usaStazione (la temperatura della stazione nella Home e nel Colpo d'occhio).
+   Scelte della casa: LAYOUT.meteo.tempHome (prev | staz | tutte: la temperatura della stazione nella Home e nel Colpo d'occhio, 0.8.11;
+   la vecchia usaStazione = «staz»).
    Scelte di questo dispositivo: nduja_stG (temp | pioggia | vento | pressione), nduja_stP (24h | 7g). */
 const ORA = 3600e3;
 /** c'è una stazione (o almeno un sensore esterno)? Solo accanto al meteo di casa */
@@ -523,7 +530,13 @@ function avvisoFulmini() {
 
 /** la temperatura della stazione (per Home, Colpo d'occhio e salvaschermo) */
 export function tempStazione() { const id = sensore("temp"); return id ? num(S[id]?.state) : null; }
-VISTE.tempStazione = () => C().usaStazione && meteoPagina() ? tempStazione() : null;
+/** quale temperatura di fuori nella Home, nel Colpo d'occhio e in alto (0.8.11): «prev» solo quella delle previsioni, «staz» solo quella della stazione
+    (al suo posto, come la vecchia casella «usaStazione» della 0.7.66, che vale ancora), «tutte» le previsioni con accanto una riga piccola della stazione
+    (predefinito: con la stazione si vedono tutte e due). LAYOUT.meteo.tempHome */
+export const tempHome = () => { const v = C().tempHome; return ["prev", "staz", "tutte"].includes(v) ? v : C().usaStazione ? "staz" : "tutte"; };
+VISTE.tempStazione = () => tempHome() === "staz" && meteoPagina() ? tempStazione() : null;
+/* la temperatura della stazione da mettere accanto a quella delle previsioni (scheda Meteo della Home) */
+VISTE.tempStazioneAccanto = () => tempHome() === "tutte" && meteoPagina() ? tempStazione() : null;
 /** i dati della stazione per il salvaschermo «Meteo»: { t, min, max, hum, vento, ventoU, perc, piove } */
 export function datiStazione() {
   if (!haStazione()) return null;
@@ -536,6 +549,35 @@ export function datiStazione() {
 function percepitaDa(T, RH, v) { if (T == null || RH == null) return null; const e = RH / 100 * 6.105 * Math.exp(17.27 * T / (237.7 + T)); return T + .33 * e - .7 * ((v || 0) / 3.6) - 4; }
 /** punto di rugiada (Magnus) */
 const rugiadaDa = (T, RH) => { if (T == null || RH == null || RH <= 0) return null; const a = 17.62, b = 243.12, g = Math.log(RH / 100) + a * T / (b + T); return b * g / (a - g); };
+/* ☁️ base delle nubi (0.8.11, #18): quella di un sensore della stazione se c'è (anche scelto in ⚙️, LAYOUT.meteo.sensori.nubi), altrimenti la stima
+   «di Espy»: ≈ 125 m per ogni grado tra temperatura e punto di rugiada (quello del sensore della rugiada, altrimenti con Magnus da temperatura e umidità).
+   Arrotondata a 50 m sotto i 1000 m e poi a 100 m (in piedi, con i °F: 100 e 250). null = mancano i dati o il valore non ha senso.
+   NB_ULT: l'ultimo calcolo, per la spiegazione in ℹ️ */
+let NB_ULT = null;
+function baseNubi(T, tid, H) {
+  NB_ULT = null;
+  const sid = sensore("nubi");
+  if (sid && ok(sid)) { const v = num(S[sid].state), u = unit(sid); if (v != null && v >= 0) return NB_ULT = { sid, testo: fnum(v, v < 10 && v % 1 ? 1 : 0) + (u ? " " + esc(u) : "") }; }
+  if (T == null || !tid) return null;
+  const aC = (v, u) => v == null ? null : /F/.test(u || "") ? (v - 32) * 5 / 9 : v, F = /F/.test(unit(tid));
+  const tC = aC(T, unit(tid)), rid = sensore("rugiada"), dS = rid ? num(S[rid]?.state) : null, dC = dS != null ? aC(dS, unit(rid)) : rugiadaDa(tC, H);
+  if (dC == null || tC - dC < -1) return null;   // senza rugiada, o due sensori che non vanno d'accordo
+  const m = 125 * Math.max(0, tC - dC), x = F ? m * 3.281 : m, passo = F ? (x < 3000 ? 100 : 250) : (x < 1000 ? 50 : 100), v = Math.round(x / passo) * passo;
+  return NB_ULT = { testo: v ? "≈ " + fnum(v, 0) + (F ? " ft" : " m") : t("al suolo", "at ground level"), T, D: dS ?? (F ? dC * 9 / 5 + 32 : dC), rid: dS != null ? rid : null, H, m: v, F };
+}
+function infoNubi() {
+  const N = NB_ULT, g = v => fnum(v, 1) + "°";
+  const come = !N ? "" : N.sid ? `<p>${t("Adesso viene dal sensore", "Right now it comes from the sensor")} <b>${esc(nm(N.sid))}</b>: <b>${N.testo}</b>.</p>`
+    : `<p>${t("Adesso la calcolo dalla tua stazione", "Right now I work it out from your station")}: ${t("temperatura", "temperature")} <b>${g(N.T)}</b>, ${t("punto di rugiada", "dew point")} <b>${g(N.D)}</b>
+      ${N.rid ? `(${t("dal sensore", "from the sensor")} ${esc(nm(N.rid))})` : `(${t("calcolato dall'umidità", "worked out from the humidity")} ${Math.round(N.H)}% ${t("con la formula di Magnus", "with the Magnus formula")})`}: ${t("una differenza di", "a gap of")} ${fnum(Math.abs(N.T - N.D), 1)}° → <b>${N.testo}</b>.</p>`;
+  return `<div class="sh-head"><div><h3>ℹ️ ${t("Base delle nubi", "Cloud base")}</h3><div class="small muted">${t("A che altezza da terra cominciano le nuvole", "How high above the ground the clouds start")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <div class="stack mf1i">
+      <p>${t("L'aria che sale si raffredda di circa 1° ogni 100 m, mentre il suo punto di rugiada scende molto più piano. Dove i due si incontrano il vapore diventa nuvola: ogni grado di differenza tra temperatura e rugiada a terra vale circa 125 m di altezza.", "Rising air cools by about 1° every 100 m, while its dew point drops much more slowly. Where the two meet, the vapour turns into cloud: each degree between temperature and dew point at ground level is worth about 125 m of height.")}</p>
+      ${come}
+      <p>${t("È una <b>stima</b> e vale per le <b>nubi cumuliformi</b>, i «batuffoli» che nascono dall'aria scaldata dal suolo (bel tempo, rovesci, temporali). Non dice niente delle nubi alte o a strati che arrivano da lontano, e funziona male con la nebbia, di notte o d'inverno quando l'aria vicino a terra è ferma.", "It's an <b>estimate</b> and applies to <b>cumulus-type clouds</b>, the «puffs» that form from air warmed by the ground (fair weather, showers, thunderstorms). It says nothing about high or layered clouds coming from far away, and works poorly with fog, at night or in winter when the air near the ground is still.")}</p>
+      <p class="small muted">${t("Arrotondata a 50 m sotto i 1000 m, poi a 100 m: più precisa non sarebbe vera. «Al suolo» vuol dire aria satura: nebbia o nubi bassissime.", "Rounded to 50 m below 1000 m, then to 100 m: more precise wouldn't be true. «At ground level» means saturated air: fog or very low cloud.")}${isAdmin() ? " " + t("Se la tua stazione ha un sensore della base delle nubi lo uso io; si sceglie in ⚙️ → Sensori di casa.", "If your station has a cloud base sensor I use it; pick it in ⚙️ → Home sensors.") : ""}</p></div>`;
+}
+ACT.mtNubi = () => openSheet(infoNubi);
 /** i pezzi della stazione (0.8.6, #10): { riep (le scritte di riepilogo, senza il numero grande), conf (confronto col meteo), K (tessere), gr (grafici),
     copre (tessere del meteo con un dato che la stazione dà già: con la stazione non si ripetono), T, tid, P (percepita), sotto (modello e aggiornamento) } */
 function stazioneParti(w) {
@@ -549,8 +591,9 @@ function stazioneParti(w) {
   const Tw = w && S[w] ? inC(A(w, "temperature"), w) : null, conf = T != null && Tw != null ? `<div class="mt2cf">🌐 ${t("Il meteo dice", "The forecast says")} <b>${g(Tw)}</b>, ${t("la tua stazione", "your station")} <b>${g(T)}</b>${Math.abs(T - Tw) >= .5 ? ` <i>(${T > Tw ? "+" : "−"}${fnum(Math.abs(T - Tw), 1)}°)</i>` : ""}</div>` : "";
   const quando = p => p?.t ? hhmm(p.t) : "";
   const righe = [P?.v != null ? t("Percepita ", "Feels like ") + g(P.v) + (P.calc ? `<i> · ${t("calcolata", "estimated")}</i>` : "") : "", H != null ? "💧 " + Math.round(H) + "%" : "", R?.v != null ? t("rugiada ", "dew point ") + g(R.v) : ""].filter(Boolean).join(" · ");
-  const riep = tid ? `<div class="mt2x">${M == null ? `<span class="muted">${t("Carico la minima e la massima…", "Loading today's low and high…")}</span>` : M.min ? `<span class="mm"><b class="lo">↓ ${g(M.min.v)}</b> ${t("alle", "at")} ${quando(M.min)}</span><span class="mm"><b class="hi">↑ ${g(M.max.v)}</b> ${t("alle", "at")} ${quando(M.max)}</span>` : ""}
-        ${righe ? `<span>${righe}</span>` : ""}</div>` : "";
+  const NB = baseNubi(T, tid, H), nubi = NB ? `<span class="mt2nb">☁️ ${t("Base delle nubi", "Cloud base")} <b>${NB.testo}</b><button class="mt2nbi" data-act="mtNubi" title="${t("Come la calcolo", "How I work it out")}" aria-label="${t("Base delle nubi: come la calcolo", "Cloud base: how I work it out")}">ℹ️</button></span>` : "";
+  const riep = tid || nubi ? `<div class="mt2x">${!tid ? "" : M == null ? `<span class="muted">${t("Carico la minima e la massima…", "Loading today's low and high…")}</span>` : M.min ? `<span class="mm"><b class="lo">↓ ${g(M.min.v)}</b> ${t("alle", "at")} ${quando(M.min)}</span><span class="mm"><b class="hi">↑ ${g(M.max.v)}</b> ${t("alle", "at")} ${quando(M.max)}</span>` : ""}
+        ${righe ? `<span>${righe}</span>` : ""}${nubi}</div>` : "";
   const K = [], copre = new Set();
   if (P?.v != null) copre.add("pe");
   if (H != null) copre.add("um");
@@ -854,7 +897,9 @@ function impostazioni() {
     <div class="fl1">🏡 ${t("Sensori di casa", "Home sensors")}</div>
     <p class="small muted" style="margin:0 2px 8px">${t("Le misure della tua stazione meteo o dei sensori esterni, mostrate accanto alle previsioni. Li trovo da solo; se sbaglio, scegli tu.", "Readings from your weather station or outdoor sensors, shown next to the forecast. I find them myself; if I get it wrong, pick them.")}</p>
     <div class="stack">${KIND().map(rigaS).join("")}</div>
-    <label class="row" style="gap:8px;margin:10px 2px 0;font-size:13px;align-items:flex-start"><input type="checkbox" data-chg="mtUsaSt" ${c.usaStazione ? "checked" : ""} ${sensore("temp") ? "" : "disabled"}> <span>${t("Nella Home, nel Colpo d'occhio e in alto mostra la temperatura della tua stazione al posto di quella del meteo", "On Home, in Glance and at the top show your station's temperature instead of the forecast's")}${sensore("temp") ? "" : ` <i class="muted">(${t("serve la temperatura esterna", "needs the outdoor temperature")})</i>`}</span></label>
+    <div class="row between" style="gap:10px;flex-wrap:wrap;margin-top:12px"><span class="small"><b>🌡️ ${t("Temperatura nella Home", "Temperature on Home")}</b><br><span class="muted">${t("nella scheda Meteo, nel Colpo d'occhio e in alto", "in the Weather card, in Glance and at the top")}</span></span>
+      <div class="seg">${[["prev", "🌐 " + t("Solo previsioni", "Forecast only")], ["staz", "🏡 " + t("Solo stazione", "Station only")], ["tutte", t("Tutte e due", "Both")]].map(([v, n]) => `<button class="${tempHome() === v ? "act" : ""}" data-act="mtTempHome" data-v="${v}" ${sensore("temp") || v === "prev" ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
+    <p class="small muted" style="margin:6px 2px 0">${sensore("temp") ? t("«Tutte e due»: la temperatura delle previsioni grande e sotto, piccola, quella misurata dalla tua stazione («🏡 Stazione 17,4°»). «Solo stazione»: quella della stazione al posto delle previsioni, anche nel Colpo d'occhio e in alto.", "«Both»: the forecast temperature big and, small below it, the one measured by your station («🏡 Station 17.4°»). «Station only»: the station's instead of the forecast's, in Glance and at the top too.") : t("Serve la temperatura esterna di una stazione o di un sensore: finché manca, la Home mostra quella delle previsioni.", "Needs the outdoor temperature from a station or sensor: until then, Home shows the forecast's.")}</p>
     ${sezioneFulmini(rigaS)}
     ${haAstro() ? `<div class="fl1">🔭 ${t("Cielo stellato (AstroWeather)", "Starry sky (AstroWeather)")}</div>
     <label class="fld1"><span>${t("Un'ora è buona per osservare da (condizione)", "An hour is good for observing from (condition)")}</span><select data-chg="mtAsSoglia">${SOGLIE_ASTRO.map(v => `<option value="${v}" ${sogliaAstro() === v ? "selected" : ""}>${v}%</option>`).join("")}</select></label>
@@ -901,7 +946,9 @@ CHG.mtFu = el => { const k = el.dataset.k, v = +el.value; salvaFu(f => { if ((k 
 ACT.mtFuAv = () => { const on = !fuCfg().avviso; salvaFu(f => { if (on) delete f.avviso; else f.avviso = false; }, on ? "🔔 " + t("Avviso fulmini acceso", "Lightning alert on") : "🔕 " + t("Avviso fulmini spento", "Lightning alert off")).then(riapri); };
 CHG.mtAsSoglia = el => { const v = +el.value; salvaMeteo(m => { if (v === 60) delete m.astroSoglia; else m.astroSoglia = v; }, "🔭 " + t("Ore buone da ", "Good hours from ") + v + "%").then(riapri); };
 CHG.mtAsColpo = el => salvaMeteo(m => { if (el.checked) delete m.astroColpo; else m.astroColpo = false; }, "🔭 " + (el.checked ? t("In Colpo d'occhio", "In At a glance") : t("Non in Colpo d'occhio", "Not in At a glance"))).then(riapri);
-CHG.mtUsaSt = el => salvaMeteo(m => { if (el.checked) m.usaStazione = true; else delete m.usaStazione; }, el.checked ? "🏡 " + t("Temperatura della stazione", "Station temperature") : "🌐 " + t("Temperatura del meteo", "Forecast temperature")).then(riapri);
+/* temperatura nella Home (0.8.11): «Solo stazione» tiene anche usaStazione, così una plancia più vecchia la capisce ancora */
+ACT.mtTempHome = el => { const v = el.dataset.v; salvaMeteo(m => { if (v === "tutte") delete m.tempHome; else m.tempHome = v; if (v === "staz") m.usaStazione = true; else delete m.usaStazione; },
+  v === "staz" ? "🏡 " + t("Temperatura della stazione", "Station temperature") : v === "prev" ? "🌐 " + t("Temperatura delle previsioni", "Forecast temperature") : "🌐🏡 " + t("Previsioni e stazione", "Forecast and station")).then(riapri); };
 CHG.mtPioggiaPr = el => { const v = +el.value; cambia(l => { const m = { ...(l.meteo || {}) }; if (v === 50) delete m.pioggiaPr; else m.pioggiaPr = v; if (Object.keys(m).length) l.meteo = m; else delete l.meteo; }, "🌂 " + t("Pioggia probabile da ", "Rain likely from ") + v + "%"); };
 Object.assign(ACT, {
   mtCfg: () => riapri(),
