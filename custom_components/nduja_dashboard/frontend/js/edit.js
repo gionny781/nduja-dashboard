@@ -75,6 +75,7 @@ function scheda(id, pid) {
     <label class="fld1"><span>${t("Stanza", "Room")}</span><select id="ed1r"><option value="">${haArea && AREAS[haArea] ? t("Come in Home Assistant", "As in Home Assistant") + ` (${esc(AREAS[haArea].name)})` : t("Nessuna stanza", "No room")}</option>
       ${areasSorted(true).map(a => `<option value="${a}" ${r === a ? "selected" : ""}>${esc(AREAS[a].name)}${FLOORS[AREAS[a].floor] ? " · " + esc(FLOORS[AREAS[a].floor].name) : ""}</option>`).join("")}</select></label>
     ${domain(id) === "climate" && VISTE.climaRiga ? `<div class="stack" style="margin-top:12px">${VISTE.climaRiga(id)}</div>` : ""}
+    ${domain(id) === "climate" && VISTE.climaPot ? VISTE.climaPot(id) : ""}
     ${domain(id) === "switch" ? rigaLuce(id) : ""}
     ${(domain(id) === "light" || (LAYOUT.lightSwitches || []).includes(id)) && VISTE.luceRiga ? VISTE.luceRiga(id) : ""}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="edSave" data-id="${id}">💾 ${t("Salva", "Save")}</button>

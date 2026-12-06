@@ -77,6 +77,9 @@ export const ok = id => !!S[id] && !["unavailable", "unknown", ""].includes(S[id
     a infrarossi) basta che non sia spento. */
 const CLIMA_LAVORA = ["heating", "cooling", "drying", "fan", "preheating", "defrosting"];
 export const climaLavora = id => {
+  /* potenza collegata con la soglia scelta dall'utente (0.8.11.2): comanda lei, anche se lo accendi o spegni col telecomando */
+  const P = LAYOUT.climaPot?.[id], ps = P && P.w != null && P.w !== "" ? potenzaClima(id) : null;
+  if (ps && ok(ps) && !isNaN(+S[ps].state)) return +S[ps].state > +P.w;
   if (!ok(id) || S[id].state === "off") return false;
   const a = S[id].attributes?.hvac_action;
   return a == null ? true : CLIMA_LAVORA.includes(a);
@@ -385,13 +388,33 @@ export function lightTile(id, label) {
 /** disegni registrati da altri moduli (climadisegni.js: VISTE.clima(id) = l'aspetto del clima, animato o con le tue immagini;
     crono.js: VISTE.climaProg(id) = la riga «📅» del programma, 0.8.10) */
 export const VISTE = {};
+/** sensore di potenza (W) di un clima: quello scelto in ✏️ (LAYOUT.climaPot[id].s), altrimenti il più adatto trovato da solo
+    (stesso dispositivo, poi stessa stanza o nome simile: «Toshiba Salotto» ↔ «Condizionatore Salotto Power»), 0.8.11.2 */
+export function potenzaClima(id) {
+  const P = LAYOUT.climaPot?.[id]; if (P?.s === "none") return null; if (P?.s && S[P.s]) return P.s;
+  const parole = x => String(x || "").toLowerCase().split(/[^a-zà-ù0-9]+/).filter(w => w.length > 3 && !["power", "potenza", "consumo", "sensor", "condizionatore", "climatizzatore"].includes(w));
+  const mie = new Set([...parole(nm(id)), ...parole(id.split(".")[1])]), dev = REG[id]?.device, ar = areaOf(id);
+  let best = null, top = 0;
+  for (const s of Object.keys(S)) {
+    if (!s.startsWith("sensor.") || S[s].attributes.device_class !== "power") continue;
+    let p = 0; const dv = REG[s]?.device;
+    if (dev && dv === dev) p += 10;
+    if (ar && areaOf(s) === ar) p += 4;
+    const nomeS = nm(s) + " " + s;
+    if (parole(nomeS).some(w => mie.has(w))) p += 3;
+    if (/condizion|climatizz|clima|split|\bac\b|aircon/i.test(nomeS)) p += 3;
+    if (p > top) { top = p; best = s; }
+  }
+  return top >= 6 ? best : null;
+}
 export function climateCard(id, label) {
   const c = S[id]; if (!c) return "";
-  const a = c.attributes, m = c.state, active = m !== "off" && ok(id), H = HVAC(), A = ACTION();
+  const a = c.attributes, m = c.state, H = HVAC(), A = ACTION(), pw = potenzaClima(id), W = pw && ok(pw) ? +S[pw].state : null;
+  const active = LAYOUT.climaPot?.[id]?.w != null && LAYOUT.climaPot[id].w !== "" && W != null ? climaLavora(id) : m !== "off" && ok(id);
   const modes = (a.hvac_modes || []).filter(x => x !== "heat_cool" || !a.hvac_modes.includes("auto"));
   const step = a.target_temp_step || (unit(id) === "°F" ? 1 : 0.5);
   return `<div class="clim ${active ? (m === "cool" || m === "dry" ? "cool" : "heat") : ""}">
-    <div class="row between"><div class="row clh1">${VISTE.clima ? VISTE.clima(id) : ""}<div class="clt1"><b style="font-size:15px">${esc(label || shortName(id))}</b><div class="small muted">${H[m] || m}${a.current_temperature != null ? t(" · in stanza ", " · room ") + fnum(a.current_temperature) + "°" : ""}${a.hvac_action ? " · " + (A[a.hvac_action] || a.hvac_action) : ""}</div></div></div>
+    <div class="row between"><div class="row clh1">${VISTE.clima ? VISTE.clima(id) : ""}<div class="clt1"><b style="font-size:15px">${esc(label || shortName(id))}</b><div class="small muted">${H[m] || m}${a.current_temperature != null ? t(" · in stanza ", " · room ") + fnum(a.current_temperature) + "°" : ""}${a.hvac_action ? " · " + (A[a.hvac_action] || a.hvac_action) : ""}${W != null && !isNaN(W) ? ` · ⚡ ${fnum(W, 0)} W` : ""}</div></div></div>
     ${modes.includes("off") ? `<button class="btn sm ${active ? "bad" : "warm"}" data-act="cpower" data-id="${id}">${active ? t("⏻ Spegni", "⏻ Off") : t("⏻ Accendi", "⏻ On")}</button>` : ""}</div>
     ${a.temperature != null ? `<div class="row" style="justify-content:center;gap:18px;margin:12px 0">
       <button class="step" data-act="cstep" data-id="${id}" data-d="-1" aria-label="−">−</button><span class="tgt">${fnum(a.temperature, step >= 1 ? 0 : 1)}°</span>

@@ -1,8 +1,8 @@
 /* Clima: termostati e condizionatori per stanza (animati o con le tue immagini, vedi climadisegni.js), più temperatura e umidità di ogni stanza.
    Programmi per giorni e ore (Netatmo e quello settimanale di 'Nduja): crono.js (0.8.10, #1).
    Purificatori, deumidificatori e umidificatori stanno nella pagina Aria, se c'è. */
-import { climaLavora, S, AREAS, UI, VISTE, ACT, t, esc, fnum, ok, attr, unit, ents, areaOf, areasSorted, roomTemp, roomHum, climateCard, entityRow, card, empty, page, isAdmin, myHA, ordina, nm, svc, toast, ws, cached, HVAC, ACTION } from "../core.js";
-import { item, addBtn } from "../edit.js";
+import { climaLavora, potenzaClima, LAYOUT, CHG, S, AREAS, UI, VISTE, ACT, t, esc, fnum, ok, attr, unit, ents, areaOf, areasSorted, roomTemp, roomHum, climateCard, entityRow, card, empty, page, isAdmin, myHA, ordina, nm, svc, toast, ws, cached, HVAC, ACTION } from "../core.js";
+import { item, addBtn, scegli, cambia } from "../edit.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
 import { registra, quadrante, em, fraPoco } from "../oggetti.js";
 import { vistaClima, momentoClima } from "../climadisegni.js";
@@ -130,3 +130,26 @@ const RICHIEDE = {
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca la marca o il sistema del dispositivo e segui i passi.", "Settings → Devices & services → ＋ Add integration: search for the device's brand or system and follow the steps."), t("Ventilatori e umidificatori: Clima → ✏️ Modifica → ＋.", "Fans and humidifiers: Climate → ✏️ Edit → ＋.")],
   link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]] };
 page("clima", { richiede: RICHIEDE, title: t("Clima", "Climate"), short: t("Clima", "Climate"), icon: "🌡️", order: 20, editable: true, show: () => isAdmin() || ents("climate").length > 0 || stufe().length > 0 || ents("sensor", id => S[id].attributes.device_class === "temperature").length > 0, badge: () => attivi() > 0, render: pagina });
+
+/* ---------- ⚡ acceso davvero dalla potenza (0.8.11.2): nella ✏️ del climatizzatore ----------
+   Per i condizionatori che non dicono cosa stanno facendo (a infrarossi): si collega il sensore di potenza (W) e si sceglie la soglia.
+   Nessuna soglia di partenza: finché l'utente non la scrive, conta come prima (acceso se non è spento). */
+VISTE.climaPot = id => {
+  const P = LAYOUT.climaPot?.[id] || {}, s = potenzaClima(id), W = s && ok(s) ? +S[s].state : null;
+  return `<div class="card" style="margin-top:12px;padding:12px"><b>⚡ ${t("Acceso davvero, dalla potenza", "Really on, from power")}</b>
+    <div class="small muted" style="margin:4px 0 8px">${t("Utile se lo accendi anche col telecomando: sopra la soglia che scegli lo considero acceso.", "Useful if you also turn it on with the remote: above the threshold you choose I treat it as on.")}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn sm" data-act="cpSensore" data-id="${id}">🔌 ${s ? esc(nm(s)) + (W != null && !isNaN(W) ? ` · ${fnum(W, 0)} W` : "") : t("Scegli il sensore di potenza", "Pick the power sensor")}</button>
+      ${s && !P.s ? `<span class="small muted">✨ ${t("trovato da solo", "found automatically")}</span>` : ""}
+    </div>
+    ${s ? `<label class="fld1" style="margin-top:8px"><span>${t("Soglia (W): sopra questa è acceso", "Threshold (W): above this it's on")}</span>
+      <input type="number" min="0" step="1" inputmode="numeric" data-chg="cpSoglia" data-id="${id}" value="${P.w ?? ""}" placeholder="${W != null && !isNaN(W) ? t("adesso consuma ", "now using ") + fnum(W, 0) + " W" : "W"}"></label>
+      <div class="small muted">${P.w != null && P.w !== "" ? t("Attivo: ", "Active: ") + (climaLavora(id) ? t("adesso è acceso", "it's on now") : t("adesso è spento", "it's off now")) : t("Lascia vuoto per non usarla.", "Leave empty not to use it.")}</div>` : ""}
+  </div>`;
+};
+ACT.cpSensore = el => { const id = el.dataset.id; scegli({ titolo: "⚡ " + t("Sensore di potenza", "Power sensor"), sotto: esc(nm(id)), area: areaOf(id),
+  filtro: x => x.startsWith("sensor.") && (S[x].attributes.device_class === "power" || /^(W|kW)$/.test(S[x].attributes.unit_of_measurement || "")),
+  attuale: LAYOUT.climaPot?.[id]?.s || "", auto: potenzaClima(id), nessuno: true,
+  onPick: v => cambia(l => { const C = l.climaPot = l.climaPot || {}; const P = C[id] = C[id] || {}; if (v) P.s = v; else delete P.s; if (!Object.keys(P).length) delete C[id]; }) }); };
+CHG.cpSoglia = el => { const id = el.dataset.id, v = el.value.trim(); cambia(l => { const C = l.climaPot = l.climaPot || {}; const P = C[id] = C[id] || {};
+  if (v === "" || isNaN(+v)) delete P.w; else P.w = Math.max(0, +v); if (!Object.keys(P).length) delete C[id]; }, v === "" ? "⚡ " + t("Soglia tolta", "Threshold removed") : "⚡ " + t("Soglia salvata: ", "Threshold saved: ") + v + " W"); };
