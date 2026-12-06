@@ -122,6 +122,10 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.13 | mar 8 dic | ⛽ Carburante: prezzi dei distributori vicino a casa (Fuel Prices Italy), i 5 più economici, tendenza, costo del pieno, avviso sotto soglia |
 | 0.8.14 | mer 9 dic | ✨ «Ti manca questo»: per ogni funzione 'Nduja dice quale integrazione installare (squadra, F1, Alexa, AstroWeather, carburante…), dentro le pagine e nella Home |
 | 0.8.15 | gio 10 dic | 🧺❄️ Elettrodomestici e condizionatori «vivi»: cosa sta facendo il clima, avvicinamento alla temperatura, consumi e costo; fase del lavaggio (anche Samsung SmartThings), anello di avanzamento, ora di fine, kWh e costo del ciclo, contatore dei cicli, animazioni per fase |
+| 0.8.16 | ven 11 dic | 🧪 Lavori su una novità in arrivo (parte 1 di 4, nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
+| 0.8.17 | sab 12 dic | 🧪 Novità in arrivo (parte 2 di 4, nascosta) |
+| 0.8.18 | dom 13 dic | 🧪 Novità in arrivo (parte 3 di 4, nascosta) |
+| 0.8.19 | lun 14 dic | 🧪 Novità in arrivo (parte 4 di 4, nascosta) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
