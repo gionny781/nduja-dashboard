@@ -72,6 +72,15 @@ export const t = (it, en) => IT ? it : en;
 
 /* ================= helper valori ================= */
 export const ok = id => !!S[id] && !["unavailable", "unknown", ""].includes(S[id].state);
+/** un clima che sta lavorando davvero (0.8.11.1): se dice cosa sta facendo (hvac_action) conta solo quando scalda, raffredda,
+    deumidifica o ventila; un termostato in automatico/programma che aspetta («idle») non è «acceso». Senza hvac_action (condizionatori
+    a infrarossi) basta che non sia spento. */
+const CLIMA_LAVORA = ["heating", "cooling", "drying", "fan", "preheating", "defrosting"];
+export const climaLavora = id => {
+  if (!ok(id) || S[id].state === "off") return false;
+  const a = S[id].attributes?.hvac_action;
+  return a == null ? true : CLIMA_LAVORA.includes(a);
+};
 export const isOn = id => ["on", "open", "opening", "playing", "home", "unlocked"].includes(S[id]?.state);
 export const fnum = (v, d = 1) => (v == null || v === "" || isNaN(+v)) ? "—" : (+v).toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 export const val = id => ok(id) && !isNaN(+S[id].state) ? +S[id].state : null;

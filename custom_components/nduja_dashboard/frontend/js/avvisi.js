@@ -14,7 +14,7 @@
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
    e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi). */
-import { S, ACT, CHG, LAYOUT, PAGES, VISTE, utenteCfg, t, esc, nm, ok, val, W, attr, ents, allEnts, isOn, ago, deviceClass, areaOf, openings, shortName, card, render, sGet, sSet, weatherEnt, forecast,
+import { climaLavora, S, ACT, CHG, LAYOUT, PAGES, VISTE, utenteCfg, t, esc, nm, ok, val, W, attr, ents, allEnts, isOn, ago, deviceClass, areaOf, openings, shortName, card, render, sGet, sSet, weatherEnt, forecast,
   ws, cached, api, toast, openSheet, closeSheet, isAdmin, etichettaNduja, idsDi } from "./core.js";
 import { cambia } from "./edit.js";
 import { ritiri, chip, haRaccolta } from "./raccolta.js";
@@ -133,7 +133,7 @@ export function avvisi() {
   try { A.push(...(VISTE.meteoAvvisi?.() || [])); } catch {}   // allerte meteo da arancione in su (pages/meteo.js)
   try { A.push(...(VISTE.ariaAvvisi?.() || [])); } catch {}   // aria scarsa da più di 30 minuti, o dei minuti scelti (pages/aria.js)
   try { A.push(...(VISTE.acquaAvvisi?.() || [])); } catch {}   // possibile perdita d'acqua dal sensore di portata (pages/acqua.js)
-  const clima = ents("climate", id => ok(id) && S[id].state !== "off");
+  const clima = ents("climate", climaLavora);
   for (const o of aperte) {
     const conClima = clima.find(c => areaOf(c) && areaOf(c) === areaOf(o));
     const porta = ["door", "garage_door"].includes(deviceClass(o));

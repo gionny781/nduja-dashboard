@@ -3,7 +3,7 @@
    🧱 Stanze (sposti e ridimensioni le stanze, la piantina sotto), 🚪 Porte e finestre (tocchi un muro), 💡 Dispositivi (li trascini
    al loro posto), 🛋️ Arredo (mobili da aggiungere, trascinare e ruotare); «🏠 Tetto e piani» sceglie tetto, altezze e pavimenti.
    In 3D (casa3d.js) la stessa pianta diventa la casa intera. La pianta in comune sta in pianta.js. */
-import { S, AREAS, ACT, CHG, LAYOUT, UI, t, esc, fnum, ok, isOn, inArea, areaOf, roomTemp, roomHum, lightsOn, luciContate, luciComando,
+import { climaLavora, S, AREAS, ACT, CHG, LAYOUT, UI, t, esc, fnum, ok, isOn, inArea, areaOf, roomTemp, roomHum, lightsOn, luciContate, luciComando,
   deviceClass, svc, toast, card, empty, page, sGet, sSet, render, isAdmin, openSheet, closeSheet, nm, moreInfo, myHA, manca, linkBtn, comeFare, leggera, menoMoto, roomPresence } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { COL, mp, custom, nomeStanza, piani, posizioni, pezzi, righeDi, muri, proprietari, bordi, chiaveMuro, aperture, unita, mappaAperture, statoAp, usateAperture, propostePer, posCover,
@@ -48,7 +48,7 @@ function stanza(a, p, f, spostati, tool) {
   const T = vedo("temp") ? roomTemp(a) : null, H = vedo("temp") ? roomHum(a) : null, L = lightsOn(a).length, nL = luciContate(a).length;
   const O = vedo("open") ? inArea(a, "binary_sensor", id => ["door", "window", "opening", "garage_door"].includes(deviceClass(id)) && isOn(id)).length : 0;
   const pr = vedo("mov") ? roomPresence(a) : null, mov = pr?.on.length || 0;   // presenza: anche mmWave senza tipo e radar con lo stato (0.8.6, #10)
-  const C = vedo("clima") ? inArea(a, "climate").find(id => ok(id) && S[id].state !== "off") : null, freddo = C && ["cool", "dry"].includes(S[C].state);
+  const C = vedo("clima") ? inArea(a, "climate").find(climaLavora) : null, freddo = C && ["cool", "dry"].includes(S[C].state);
   /* pericoli: per tipo, corretti dalle scelte della pagina Sicurezza (LAYOUT.sicurezza: noPericoli tolti, pericoli aggiunti) */
   const noP = new Set(LAYOUT.sicurezza?.noPericoli || []);
   const pericolo = new Set([...inArea(a, "binary_sensor", id => ["smoke", "gas", "moisture", "carbon_monoxide"].includes(deviceClass(id))),

@@ -1,7 +1,7 @@
 /* Clima: termostati e condizionatori per stanza (animati o con le tue immagini, vedi climadisegni.js), più temperatura e umidità di ogni stanza.
    Programmi per giorni e ore (Netatmo e quello settimanale di 'Nduja): crono.js (0.8.10, #1).
    Purificatori, deumidificatori e umidificatori stanno nella pagina Aria, se c'è. */
-import { S, AREAS, UI, VISTE, ACT, t, esc, fnum, ok, attr, unit, ents, areaOf, areasSorted, roomTemp, roomHum, climateCard, entityRow, card, empty, page, isAdmin, myHA, ordina, nm, svc, toast, ws, cached, HVAC, ACTION } from "../core.js";
+import { climaLavora, S, AREAS, UI, VISTE, ACT, t, esc, fnum, ok, attr, unit, ents, areaOf, areasSorted, roomTemp, roomHum, climateCard, entityRow, card, empty, page, isAdmin, myHA, ordina, nm, svc, toast, ws, cached, HVAC, ACTION } from "../core.js";
 import { item, addBtn } from "../edit.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
 import { registra, quadrante, em, fraPoco } from "../oggetti.js";
@@ -122,7 +122,7 @@ Object.assign(ACT, {
   ogClFan: el => svc("climate", "set_fan_mode", { fan_mode: el.dataset.v }, { entity_id: el.dataset.id }),
 });
 
-const attivi = () => ents("climate", id => ok(id) && S[id].state !== "off").length;
+const attivi = () => ents("climate", climaLavora).length;
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */
 const RICHIEDE = {
   cosa: t("Termostati e condizionatori con la temperatura di ogni stanza, animati o con le tue immagini.", "Thermostats and air conditioners with each room's temperature, animated or with your own images."),

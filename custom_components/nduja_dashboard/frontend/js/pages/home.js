@@ -1,6 +1,6 @@
 /* Home: saluto e riepilogo, meteo, stanze (per piano), persone, scene, cose da sistemare.
    Tutto viene dalle aree e dai dispositivi di Home Assistant: niente da configurare. */
-import { idsArea, S, HOME_EXTRA, PAGES, AREAS, FLOORS, UI, ACT, CHG, t, LOC, esc, fnum, attr, ok, val, nm, ents, inArea, areaOf, areasSorted, roomTemp, roomHum, roomPresence, roomTempSrc, roomHumSrc, sensoriPresenza, isPresenza, presente,
+import { climaLavora, idsArea, S, HOME_EXTRA, PAGES, AREAS, FLOORS, UI, ACT, CHG, t, LOC, esc, fnum, attr, ok, val, nm, ents, inArea, areaOf, areasSorted, roomTemp, roomHum, roomPresence, roomTempSrc, roomHumSrc, sensoriPresenza, isPresenza, presente,
   openings, lightsOn, luci, isLightSwitch, isOn, card, empty, lightTile, climateCard, entityRow, openSheet, closeSheet, page, WX, HVAC, forecast, deviceClass, shortName, svc, toast, ago, weatherEnt, LAYOUT, isAdmin, saveLayout, utenteCfg, VISTE, manca, linkBtn, myHA, ordina, ESEMPIO, tempFuori, daStazione } from "../core.js";
 import { item, addBtn, scegli, isTemp, isHum, cambia } from "../edit.js";
 import { personeCard } from "../people.js";
@@ -18,7 +18,7 @@ import "../oggetti.js";
 import { unisci, elimina, similiA, avvisoDoppie } from "../stanze.js";   // la scheda «Oggetti in primo piano» (HOME_EXTRA.oggetti) e le schede grandi degli oggetti
 
 const saluto = () => { const h = new Date().getHours(); return h < 6 ? t("Buonanotte", "Good night") : h < 13 ? t("Buongiorno", "Good morning") : h < 18 ? t("Buon pomeriggio", "Good afternoon") : t("Buonasera", "Good evening"); };
-const climaAttivi = () => ents("climate", id => ok(id) && S[id].state !== "off");
+const climaAttivi = () => ents("climate", climaLavora);
 /* scelte della Home (⚙️ delle schede in ✏️ Modifica, solo amministratori): se non scegli valgono quelle di sempre */
 /** quante scene nel saluto: 6, o quelle scelte (0 = nessuna) */
 const nScene = () => { const v = LAYOUT.home?.scene; return v != null && +v >= 0 && +v <= 12 ? +v : 6; };
@@ -62,7 +62,7 @@ function meteo() {
 
 function stanza(a) {
   const T = roomTemp(a), H = roomHum(a), L = lightsOn(a).length, O = inArea(a, "binary_sensor", id => ["door", "window", "opening", "garage_door"].includes(deviceClass(id)) && isOn(id)).length;
-  const C = inArea(a, "climate").find(id => ok(id) && S[id].state !== "off"), mc = C ? momentoClima(C).k : null;
+  const C = inArea(a, "climate").find(climaLavora), mc = C ? momentoClima(C).k : null;
   const nLuci = luci(a).length, P = roomPresence(a);
   return `<button class="rm1 ${L ? "lit" : ""} ${O ? "open" : ""} ${(LAYOUT.hiddenAreas || []).includes(a) ? "off1" : ""}" data-act="room" data-id="${a}">
     <span class="rn">${esc(AREAS[a].name)}</span>
