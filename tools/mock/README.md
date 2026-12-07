@@ -576,3 +576,11 @@ LS='{"mockSenzaFacoltative":"1","mockNoCarburante":"1","mockBackup":"core"}' nod
 LS='{"mockLavFase":"spin","mockLavPct":"81"}' node tools/mock/shot.mjs elettrodomestici 1280 1500 fase.png
 node tools/mock/shot.mjs clima 820 1180 split.png '[data-k="clima:climate.cucina"]'
 ```
+
+**🎬 Film e TV** (0.8.16): Jellyfin finto in `custom_components/nduja_dashboard/frontend/esempio/jellyfin.js` (16 film, 3 serie con episodi, 6 canali, locandine SVG disegnate al volo,
+i lettori Jellyfin «Samsung Smart TV» (chiuso, si apre quando la TV soggiorno passa alla sorgente «Jellyfin»), «Telefono di Anna» e «Chrome» (sessione fantasma), qBittorrent).
+Scelte: `mockNoJF`, `mockNoJfTv`, `mockNoQb`, `mockJfGioca` (episodio già in riproduzione), `mockJfErr` = `spento` | `token`, `mockJfLento` = ms, `mockJfApre` = ms prima che Jellyfin si apra sulla TV.
+```bash
+node tools/mock/film.mjs /tmp 1280          # serie → «Sulla TV», in riproduzione, Home, TV in diretta, Download, ✏️, errori, senza Jellyfin
+/tmp/hav/bin/python tools/mock/jellyfin_ha.py   # il backend (jellyfin.py) con il Home Assistant vero e un finto server Jellyfin
+```

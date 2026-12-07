@@ -6,7 +6,7 @@
    Le TV escono dalla pagina Musica (vedi tvInMedia in core.js).
    Scelte della casa (solo amministratori, con ✏️): mdTasti { schermo: { tasto: comando } }, mdTv { media_player: true|false } (TV o cassa,
    solo quando è diverso dal riconoscimento automatico), mdApp { schermo: [nomi delle app tolte] }. */
-import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, t, esc, nm, ok, attr, ents, areaOf, AREAS, card, empty, page, svc, sGet, sSet,
+import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, esc, nm, ok, attr, ents, areaOf, AREAS, card, empty, page, svc, sGet, sSet,
   toast, render, go, isAdmin, openSheet, closeSheet, isTV, tvAuto, excluded, remotoDi, lettoreDi, myHA } from "../core.js";
 import { item, addBtn, cambia, scegli, mostra } from "../edit.js";
 import { registra, tocca, schedeGrandi, apriOggetto, paginaVisibile, em, coloreDi, tintaDi } from "../oggetti.js";
@@ -17,7 +17,8 @@ const acceso = id => !!id && ok(id) && !["off", "standby", "unavailable", "unkno
 const vibra = () => { try { navigator.vibrate?.(8); } catch {} };
 
 /* ================= schermi e telecomandi ================= */
-const schermi = () => ents("media_player", isTV).sort((a, b) => nm(a).localeCompare(nm(b)));
+/* i lettori di Jellyfin abbinati a una TV (pagina Film e TV, 0.8.16) non sono uno schermo in più: sono l'app Jellyfin di quella TV */
+const schermi = () => ents("media_player", id => isTV(id) && !VISTE.jfAbbinato?.(id)).sort((a, b) => nm(a).localeCompare(nm(b)));
 /** telecomandi senza un lettore (Harmony, Broadlink…) */
 const remotiSoli = () => ents("remote", id => !lettoreDi(id)).sort((a, b) => nm(a).localeCompare(nm(b)));
 const chiavi = () => [...schermi(), ...remotiSoli()];
@@ -176,6 +177,27 @@ async function apri(c, x) {
   } catch { /* svc ha già detto cosa non va */ }
 }
 
+/** apre un'app sullo schermo k (0.8.16, «Guarda su» di Film e TV): la cerca tra le app e le sorgenti dello schermo (re: il nome),
+    altrimenti, se c'è, il pacchetto Android (pacchetto) con Android TV Remote o con ADB. Accende lo schermo se è spento.
+    Restituisce true se ha mandato il comando, false se non sa come aprirla. */
+export async function apriApp(k, re, pacchetto) {
+  const c = ctx(k), x = apps(c).find(a => re.test(a.nome) || re.test(String(a.v)));
+  if (x) { await apri(c, x); return true; }
+  if (!pacchetto) return false;
+  if (c.plat === "androidtv_remote" && c.rm) { await svc("remote", "turn_on", { activity: "market://launch?id=" + pacchetto }, { entity_id: c.rm }); return true; }
+  if ((c.plat === "androidtv" || c.plat === "firetv") && c.mp) { await svc("androidtv", "adb_command", { command: `monkey -p ${pacchetto} -c android.intent.category.LEANBACK_LAUNCHER 1` }, { entity_id: c.mp }); return true; }
+  return false;
+}
+/** accende lo schermo k (lettore o telecomando): true se ha mandato il comando */
+export async function accendi(k) {
+  const c = ctx(k);
+  if (c.mp && acceso(c.mp)) return true;
+  if (c.mp && ha(c.mp, F.ON)) { await svc("media_player", "turn_on", {}, { entity_id: c.mp }); return true; }
+  if (c.rm) { await svc("remote", "turn_on", {}, { entity_id: c.rm }); return true; }
+  return false;
+}
+export { acceso as schermoAcceso };
+
 /* ================= disegni ================= */
 const ora = c => {
   const mp = c.mp; if (!mp || !acceso(mp)) return null;
@@ -294,14 +316,16 @@ function pagina() {
 }
 
 /* ---------- scheda della Home: la TV accesa ---------- */
+/* la TV che sta mostrando un film di Jellyfin la mostra già la scheda «In riproduzione» di Film e TV (0.8.16): qui non la ripeto */
+const tvHome = () => schermi().filter(id => acceso(id) && !VISTE.jfCopre?.(id));
 function homeCard() {
-  const L = schermi().filter(acceso); if (!L.length) return "";
+  const L = tvHome(); if (!L.length) return "";
   return card("📺 " + t("Media", "Media"), `<div class="stack">${L.slice(0, 3).map(mp => { const c = ctx(mp), o = ora(c), su = azione(c, "volsu"), giu = azione(c, "volgiu");
     return `<div class="md1h">${`<button class="md1hb" ${schedeGrandi() ? `data-act="ogApri" data-k="tv:${esc(mp)}"` : `data-act="mdVai" data-id="${mp}"`}>${schermo(c, "sm")}<span class="tx"><b>${esc(nm(mp))}</b><small>${esc(o?.titolo || o?.sorgente || STATO()[S[mp].state] || "")}</small></span></button>`}
       ${giu ? `<button class="mpc1" data-act="mdK" data-k="volgiu" data-id="${mp}" aria-label="${t("Volume −", "Volume −")}">−</button>` : ""}${su ? `<button class="mpc1" data-act="mdK" data-k="volsu" data-id="${mp}" aria-label="${t("Volume +", "Volume +")}">+</button>` : ""}
       ${azione(c, "power") ? `<button class="md1pw on sm" data-act="mdK" data-k="power" data-id="${mp}" aria-label="${t("Spegni", "Turn off")}">⏻</button>` : ""}</div>`; }).join("")}</div>`, { link: ["Media", "media"] });
 }
-HOME_EXTRA.media = { title: () => t("Media", "Media"), render: homeCard, show: () => schermi().some(acceso) };
+HOME_EXTRA.media = { title: () => t("Media", "Media"), render: homeCard, show: () => tvHome().length > 0 };
 
 /* ================= scheda oggetto (oggetti.js): la TV disegnata con quello che è in onda (il colore della copertina sulla parete),
    il telecomando disegnato che pilota quello vero, le app preferite (scelte in ✏️ per tutta la casa: LAYOUT.mdPref { schermo: [nomi] }) ================= */

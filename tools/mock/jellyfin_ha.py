@@ -1,0 +1,218 @@
+"""Prova del backend di «🎬 Film e TV» (0.8.16) con il Home Assistant vero (il pacchetto Python): jellyfin.py.
+
+Un finto server Jellyfin (aiohttp, dati inventati) e la connessione VERA dell'integrazione Jellyfin di Home Assistant:
+client di jellyfin_apiclient_python creato con create_client di Home Assistant, coordinator JellyfinDataUpdateCoordinator vero,
+in entry.runtime_data come fa l'integrazione. Così se Home Assistant cambia nomi (api_client, user_id, config.data…) la prova se ne accorge.
+
+Controlla, via websocket con un utente normale:
+  - senza Jellyfin: jf_info dice server null (non è un errore);
+  - jf_info: librerie, TV in diretta, nessuna chiave nella risposta;
+  - jf_items: conteggi, generi, pagine, filtro tipo, ricerca, «continua a guardare» (anche quando Jellyfin ha l'indirizzo nuovo), «aggiunti di recente»;
+  - immagini: indirizzi firmati da Home Assistant che restituiscono l'immagine con cache lunga; senza firma 401; la firma si riusa (stesso indirizzo);
+  - jf_item, jf_episodi (stagioni e prossimo da vedere), jf_tv (canali con programma in onda);
+  - errori chiari: token scaduto (401) → jf_token, Jellyfin spento → jf_spento, integrazione cambiata → jf_cambiato, id non valido rifiutato.
+Serve il pacchetto homeassistant e jellyfin-apiclient-python:
+  python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant jellyfin-apiclient-python==1.11.0
+Uso (dalla radice del repo): /tmp/hav/bin/python tools/mock/jellyfin_ha.py
+"""
+import asyncio, json, socket, sys, tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import aiohttp
+from aiohttp import web
+from homeassistant import loader
+from homeassistant.auth import auth_manager_from_config
+from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN
+from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+
+RADICE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RADICE))
+from custom_components.nduja_dashboard import jellyfin as J
+
+falliti = 0
+def ok(c, m):
+    global falliti
+    falliti += (not c); print(("✓ " if c else "✗ ") + m)
+
+def porta_libera():
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+
+UID, TOKEN = "u" * 32, "finto-token-segreto"
+hx = lambda n: f"{n:032x}"
+FILM = [{"Id": hx(i + 1), "Name": f"Film di prova {i + 1}", "Type": "Movie", "ProductionYear": 2000 + i, "Genres": ["Avventura" if i % 2 else "Commedia"],
+         "CommunityRating": 6 + i / 10, "RunTimeTicks": (90 + i) * 600_000_000, "ImageTags": {"Primary": f"tag{i}"}, "BackdropImageTags": [f"bd{i}"],
+         "UserData": {"Played": i == 0, "PlayedPercentage": 40.0 if i == 1 else None}} for i in range(14)]
+SERIE = [{"Id": hx(100 + i), "Name": f"Serie di prova {i + 1}", "Type": "Series", "ProductionYear": 2019 + i, "Genres": ["Giallo"], "ImageTags": {"Primary": f"ts{i}"},
+          "UserData": {"UnplayedItemCount": 3}} for i in range(3)]
+EPISODI = [{"Id": hx(200 + s * 10 + e), "Name": f"Episodio {e}", "Type": "Episode", "SeriesId": hx(100), "SeriesName": "Serie di prova 1", "ParentIndexNumber": s,
+            "IndexNumber": e, "SeasonName": f"Stagione {s}", "ImageTags": {"Primary": f"te{s}{e}"}, "UserData": {"Played": s == 1 and e < 3}, "Overview": "Trama inventata."}
+           for s in (1, 2) for e in (1, 2, 3)]
+CANALI = [{"Id": hx(300 + i), "Name": f"Canale {i + 1}", "ChannelNumber": str(i + 1), "ImageTags": {"Primary": f"lg{i}"},
+           "CurrentProgram": {"Name": f"Programma {i + 1}", "StartDate": "2026-12-07T19:00:00Z", "EndDate": "2026-12-07T20:30:00Z"}} for i in range(6)]
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000") + b"\x1f\x15\xc4\x89" + b"\x00" * 30
+
+class Finto:
+    """Il finto Jellyfin: modo «» normale, «token» risponde 401."""
+    modo = ""
+    visti: list = []
+
+    def __init__(self):
+        a = web.Application(middlewares=[self.controllo])
+        r = a.router
+        r.add_get(f"/Users/{UID}/Views", lambda q: web.json_response({"Items": [{"Id": hx(900), "Name": "Film", "CollectionType": "movies"}, {"Id": hx(901), "Name": "Serie TV", "CollectionType": "tvshows"},
+                                                                                {"Id": hx(902), "Name": "Musica", "CollectionType": "music"}, {"Id": hx(903), "Name": "Diretta TV", "CollectionType": "livetv"}]}))
+        r.add_get("/LiveTv/Channels", lambda q: web.json_response({"Items": [] if q.query.get("Limit") == "0" else CANALI, "TotalRecordCount": len(CANALI)}))
+        r.add_get(f"/Users/{UID}/Items/Resume", lambda q: web.Response(status=404))   # Jellyfin nuovo: solo /UserItems/Resume
+        r.add_get("/UserItems/Resume", lambda q: web.json_response({"Items": [FILM[1], EPISODI[2]]}))
+        r.add_get(f"/Users/{UID}/Items/Latest", lambda q: web.json_response(list(reversed(FILM[-5:])) + [SERIE[2]]))
+        r.add_get(f"/Users/{UID}/Items", self.items)
+        r.add_get(f"/Users/{UID}/Items/{{id}}", self.item)
+        r.add_get("/Genres", lambda q: web.json_response({"Items": [{"Name": "Avventura"}, {"Name": "Commedia"}, {"Name": "Giallo"}]}))
+        r.add_get("/Shows/{id}/Episodes", lambda q: web.json_response({"Items": EPISODI if q.match_info["id"] == hx(100) else []}))
+        r.add_get("/Shows/NextUp", lambda q: web.json_response({"Items": [EPISODI[2]]}))
+        r.add_get("/Items/{id}/Images/{tipo}", lambda q: web.Response(body=PNG, content_type="image/png"))
+        self.app = a
+
+    @web.middleware
+    async def controllo(self, req, handler):
+        self.visti.append(req.path_qs)
+        if self.modo == "token" or 'Token="' + TOKEN + '"' not in req.headers.get("Authorization", ""):
+            return web.Response(status=401)
+        return await handler(req)
+
+    async def items(self, q):
+        t = q.query.get("IncludeItemTypes", "")
+        L = (FILM if "Movie" in t else []) + (SERIE if "Series" in t else [])
+        if q.query.get("SearchTerm"):
+            L = [x for x in L if q.query["SearchTerm"].lower() in x["Name"].lower()]
+        if q.query.get("Genres"):
+            L = [x for x in L if q.query["Genres"] in x.get("Genres", [])]
+        a, n = int(q.query.get("StartIndex", 0)), int(q.query.get("Limit", 100))
+        return web.json_response({"Items": L[a:a + n], "TotalRecordCount": len(L)})
+
+    async def item(self, q):
+        x = next((i for i in FILM + SERIE + EPISODI if i["Id"] == q.match_info["id"]), None)
+        return web.json_response({**x, "Overview": "Una trama inventata per la prova.", "People": [{"Name": "Attore Finto", "Type": "Actor"}]}) if x else web.Response(status=404)
+
+
+async def main():
+    cfg = tempfile.mkdtemp()
+    hass = HomeAssistant(cfg)
+    await hass.async_start(); loader.async_setup(hass)
+    from homeassistant.helpers import entity_registry as er, device_registry as dr, area_registry as ar, floor_registry as fr, label_registry as lr, category_registry as cr
+    for m in (lr, fr, ar, dr, er, cr):
+        await m.async_load(hass)
+    hass.config_entries = ConfigEntries(hass, {}); await hass.config_entries.async_initialize()
+    hass.auth = await auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
+    porta, pjf = porta_libera(), porta_libera()
+    assert await async_setup_component(hass, "http", {"http": {"server_host": "127.0.0.1", "server_port": porta}})
+    assert await async_setup_component(hass, "websocket_api", {})
+    await hass.http.start()
+    J.async_setup_jellyfin(hass); J.async_setup_jellyfin(hass)   # due volte: niente doppioni
+
+    # finto Jellyfin
+    F = Finto(); run = web.AppRunner(F.app); await run.setup(); sito = web.TCPSite(run, "127.0.0.1", pjf); await sito.start()
+
+    # la connessione VERA dell'integrazione Jellyfin di Home Assistant
+    from homeassistant.components.jellyfin.client_wrapper import create_client
+    from homeassistant.components.jellyfin.coordinator import JellyfinDataUpdateCoordinator
+    entry = ConfigEntry(data={"url": f"http://127.0.0.1:{pjf}", "username": "u", "password": "p", "client_device_id": "dev-ha"}, discovery_keys={}, domain="jellyfin",
+                        minor_version=1, options={}, source="user", subentries_data=None, title="Jellyfin di prova", unique_id="srv", version=1)
+    client = create_client(device_id="dev-ha", device_name="Casa")
+    client.config.data.update({"auth.server": f"http://127.0.0.1:{pjf}", "auth.token": TOKEN, "auth.user_id": UID, "auth.ssl": False})
+    entry.runtime_data = JellyfinDataUpdateCoordinator(hass, entry, client, {"Id": "srv-id", "Name": "Server finto", "Version": "10.10"}, UID)
+    entry._async_set_state(hass, ConfigEntryState.LOADED, None) if hasattr(entry, "_async_set_state") else setattr(entry, "state", ConfigEntryState.LOADED)
+    vere_voci = J.voci
+    ok(vere_voci(hass) == [], "voci(): nessuna voce Jellyfin nel Home Assistant di prova → elenco vuoto")
+
+    anna = await hass.auth.async_create_user("Anna", group_ids=["system-users"])
+    rt = await hass.auth.async_create_refresh_token(anna, client_name="prova", token_type=TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN)
+    tok = hass.auth.async_create_access_token(rt)
+    B = f"http://127.0.0.1:{porta}"
+    async with aiohttp.ClientSession() as sess:
+        w = await sess.ws_connect(f"{B}/api/websocket")
+        await w.receive_json(); await w.send_json({"type": "auth", "access_token": tok}); assert (await w.receive_json())["type"] == "auth_ok"
+        n = [0]
+        async def cmd(**m):
+            n[0] += 1; await w.send_json({"id": n[0], **m})
+            while True:
+                r = await w.receive_json()
+                if r.get("id") == n[0]: return r
+
+        r = await cmd(type="nduja_dashboard/jf_info")
+        ok(r["success"] and r["result"]["server"] is None, "senza Jellyfin: jf_info → server null, niente errore")
+
+        J.voci = lambda h: [entry]
+        r = await cmd(type="nduja_dashboard/jf_info"); I = r.get("result") or {}
+        ok(r["success"] and I["film"] and I["serie"] and I["musica"] and I["tv"] == 6, f"jf_info: librerie e 6 canali ({r.get('error')})")
+        ok(I.get("server", {}).get("web") == f"http://127.0.0.1:{pjf}" and I["server"]["id"] == "srv-id", "jf_info: indirizzo web e id del server")
+        ok(TOKEN not in json.dumps(r), "jf_info: la chiave di Jellyfin non arriva al browser")
+
+        r = await cmd(type="nduja_dashboard/jf_items", conteggi=True, quanti=8); X = r.get("result") or {}
+        ok(r["success"] and X["conteggi"] == {"film": 14, "serie": 3} and X["generi"] == ["Avventura", "Commedia", "Giallo"], f"jf_items: conteggi e generi ({r.get('error')})")
+        ok(len(X["items"]) == 8 and X["totale"] == 17, "jf_items: prima pagina di 8 su 17")
+        f0 = X["items"][0]
+        ok(f0["tipo"] == "film" and f0["min"] == 90 and f0["voto"] == 6.0 and f0["visto"] is True, "jf_items: durata, voto e «visto»")
+        ok(TOKEN not in json.dumps(r), "jf_items: niente chiave nelle risposte")
+        r2 = await cmd(type="nduja_dashboard/jf_items", inizio=8, quanti=8)
+        ok(r2["success"] and r2["result"]["items"][0]["nome"] == "Film di prova 9", "jf_items: seconda pagina")
+        r3 = await cmd(type="nduja_dashboard/jf_items", tipo="serie")
+        ok(r3["success"] and [x["tipo"] for x in r3["result"]["items"]] == ["serie"] * 3, "jf_items: solo serie")
+        r3 = await cmd(type="nduja_dashboard/jf_items", cerca="di prova 1", genere="Commedia")
+        ok(r3["success"] and r3["result"]["totale"] == 3, "jf_items: ricerca e genere arrivano a Jellyfin")
+        r3 = await cmd(type="nduja_dashboard/jf_items", lista="continua")
+        ok(r3["success"] and [x["tipo"] for x in r3["result"]["items"]] == ["film", "episodio"] and r3["result"]["items"][1]["serie"]["id"] == hx(100),
+           "«continua a guardare»: con l'indirizzo nuovo di Jellyfin (/UserItems/Resume) e l'episodio con la sua serie")
+        r3 = await cmd(type="nduja_dashboard/jf_items", lista="recenti")
+        ok(r3["success"] and len(r3["result"]["items"]) == 6, "«aggiunti di recente»")
+
+        # immagini firmate
+        u = f0["locandina"]
+        ok(u.startswith("/api/nduja_dashboard/jf_img/" + hx(1) + "/Primary?") and "authSig=" in u and "tag=tag0" in u, "locandina: indirizzo firmato con il tag")
+        async with sess.get(B + u) as h:
+            ok(h.status == 200 and await h.read() == PNG and "max-age=2592000" in h.headers.get("Cache-Control", ""), f"immagine firmata: arriva con cache lunga ({h.status})")
+        async with sess.get(B + u.split("&authSig=")[0]) as h:
+            ok(h.status == 401, "senza firma: 401")
+        async with sess.get(B + u.replace("tag=tag0", "tag=altro")) as h:
+            ok(h.status == 401, "firma di un'altra immagine: 401")
+        r4 = await cmd(type="nduja_dashboard/jf_items", quanti=1)
+        ok(r4["result"]["items"][0]["locandina"] == u, "la firma si riusa: stesso indirizzo, la cache del browser funziona")
+        ok(not any(TOKEN in v for v in F.visti) and all("api_key" not in v for v in F.visti), "a Jellyfin la chiave va nell'intestazione, mai nell'indirizzo")
+
+        r = await cmd(type="nduja_dashboard/jf_item", item=hx(3))
+        ok(r["success"] and r["result"]["trama"].startswith("Una trama") and r["result"]["attori"] == ["Attore Finto"], "jf_item: trama e attori")
+        r = await cmd(type="nduja_dashboard/jf_item", item="../../etc")
+        ok(not r["success"] and r["error"]["code"] == "invalid_format", "jf_item: id non valido rifiutato")
+        r = await cmd(type="nduja_dashboard/jf_item", item=hx(999))
+        ok(not r["success"] and r["error"]["code"] == "jf_non_trovato", "jf_item: titolo che non c'è → jf_non_trovato")
+
+        r = await cmd(type="nduja_dashboard/jf_episodi", serie=hx(100)); E = r.get("result") or {}
+        ok(r["success"] and [s["num"] for s in E["stagioni"]] == [1, 2] and len(E["stagioni"][0]["episodi"]) == 3, "jf_episodi: due stagioni da tre episodi")
+        ok(E.get("prossimo") == hx(213), "jf_episodi: il prossimo da vedere (da Jellyfin)")
+
+        r = await cmd(type="nduja_dashboard/jf_tv"); C = (r.get("result") or {}).get("canali") or []
+        ok(r["success"] and len(C) == 6 and C[0]["programma"]["nome"] == "Programma 1" and C[0]["logo"] and "authSig=" in C[0]["logo"], "jf_tv: canali con logo firmato e programma in onda")
+
+        F.modo = "token"
+        r = await cmd(type="nduja_dashboard/jf_items")
+        ok(not r["success"] and r["error"]["code"] == "jf_token", "token scaduto → jf_token")
+        F.modo = ""
+        await run.cleanup()
+        r = await cmd(type="nduja_dashboard/jf_info")
+        ok(not r["success"] and r["error"]["code"] == "jf_spento", "Jellyfin spento → jf_spento")
+        async with sess.get(B + u) as h:
+            ok(h.status == 504, "immagine con Jellyfin spento: 504, niente eccezioni")
+        rotta = SimpleNamespace(entry_id="x", title="Jellyfin", runtime_data=SimpleNamespace(coordinatore=1))
+        J.voci = lambda h: [rotta]
+        r = await cmd(type="nduja_dashboard/jf_info")
+        ok(not r["success"] and r["error"]["code"] == "jf_cambiato", "integrazione Jellyfin cambiata → jf_cambiato (messaggio chiaro)")
+    J.voci = vere_voci
+    await hass.http.stop() if hasattr(hass.http, "stop") else None
+    await hass.async_stop(force=True)
+    print("✗ %d problemi" % falliti if falliti else "✓ tutto bene")
+    sys.exit(1 if falliti else 0)
+
+asyncio.run(main())

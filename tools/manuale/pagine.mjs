@@ -891,6 +891,37 @@ export const PAGINE = [
     },
   },
   {
+    id: "film", scatto: { p: "film" },
+    it: {
+      sotto: "Film, serie e TV in diretta da Jellyfin, da far partire sulla TV.",
+      serve: "La tua libreria **Jellyfin** con le locandine: **Continua a guardare**, **Aggiunti di recente** e tutti i titoli, con filtri Film / Serie TV, generi, ordine e ricerca. Se Jellyfin ha la **TV in diretta**, i canali con il programma in onda. Con **qBittorrent** anche i **⬇️ Download**.",
+      tocchi: [
+        "**Tocco su una locandina**: la scheda con trama, durata, voto e, per le serie, gli episodi con **il prossimo da vedere già scelto**.",
+        "**Dove vuoi guardarlo?** La **TV** (si accende da sola, apre Jellyfin e parte), un altro lettore Jellyfin aperto o **questo dispositivo** (Jellyfin nel browser).",
+        "**In riproduzione**: in cima alla pagina e nella Home, con la barra, «mancano…» e ⏯ ⏹.",
+      ],
+      sola: "Compare con l'integrazione ufficiale **Jellyfin** di Home Assistant: niente indirizzi, chiavi o script da scrivere. Le immagini passano da Home Assistant, anche fuori casa.",
+      consigli: [
+        "In **✏️ Modifica** abbini ogni TV al suo lettore Jellyfin (lo propone da solo per stanza, nome o marca) e scegli il sensore dello spazio libero del disco.",
+        "Il lettore Jellyfin della TV compare in Home Assistant la prima volta che apri l'app Jellyfin sulla TV.",
+      ],
+    },
+    en: {
+      sotto: "Movies, series and live TV from Jellyfin, to start on the TV.",
+      serve: "Your **Jellyfin** library with posters: **Continue watching**, **Recently added** and every title, with Movies / TV series filters, genres, order and search. If Jellyfin has **live TV**, the channels with what's on now. With **qBittorrent** also **⬇️ Downloads**.",
+      tocchi: [
+        "**Tap a poster**: the card with plot, length, rating and, for series, the episodes with **the next one to watch already picked**.",
+        "**Where do you want to watch it?** The **TV** (turns on by itself, opens Jellyfin and starts), another open Jellyfin player or **this device** (Jellyfin in the browser).",
+        "**Now playing**: at the top of the page and on Home, with the bar, «… left» and ⏯ ⏹.",
+      ],
+      sola: "It appears with Home Assistant's official **Jellyfin** integration: no addresses, keys or scripts to write. Images go through Home Assistant, also away from home.",
+      consigli: [
+        "In **✏️ Edit** pair each TV with its Jellyfin player (it suggests one by room, name or brand) and pick the free-space sensor of the disk.",
+        "The TV's Jellyfin player shows up in Home Assistant the first time you open the Jellyfin app on the TV.",
+      ],
+    },
+  },
+  {
     id: "robot", scatto: { p: "robot" },
     it: {
       sotto: "Il robot aspirapolvere: stato, mappa, stanze, ricambi.",
