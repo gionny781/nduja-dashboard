@@ -4,6 +4,7 @@
      - ogni elemento che si sposta ha data-tri="id"; data-trfine segna un pulsante che resta in fondo (＋, «Altro»);
      - TRASCINA[tipo] = { attivo(), salva(info), maniglia?, gruppo?, puo?(da, a), nome?(id) }.
    Col mouse basta trascinare; col dito (o la penna) si prende con una pressione lunga, così la pagina scorre come sempre.
+   Nelle griglie va anche di lato (0.8.12): conta l'elemento più vicino al dito.
    Al rilascio salva subito e compare «Annulla». Esc, o lasciarlo fuori posto, annulla. Mentre si trascina quell'elenco
    non viene ridisegnato (data-drag, vedi morph in core.js). ▲▼ e ◀▶ restano per la tastiera. */
 import { LAYOUT, UI, PAGES, t, toast, render, isAdmin, leggera, ordineNav, visible, menoMoto } from "./core.js";
@@ -194,20 +195,33 @@ function cerca() {
   /* aspetto che il dito si sposti un po' dopo ogni cambio: con elementi di misure diverse non salta avanti e indietro */
   if (performance.now() - D.ultimo < 110 && Math.hypot(x - D.lx, y - D.ly) < 12) return;
   const L = elementi(box), riga = inRiga(box);
+  /* sopra il segnaposto: è già al suo posto */
+  if (D.ph.parentElement === box && dentro(D.ph.getBoundingClientRect(), x, y)) return;
   let k = null;
-  for (let i = 0; i < L.length; i++) {
-    const r = L[i].getBoundingClientRect(); if (!dentro(r, x, y)) continue;
-    k = (riga ? x > r.left + r.width / 2 : y > r.top + r.height / 2) ? i + 1 : i; break;
-  }
-  if (k == null) {
-    if (!L.length) k = 0;
-    else {
+  if (!L.length) k = 0;
+  else if (riga) {
+    /* griglie e barre (0.8.12): l'elemento più vicino al dito, anche nelle righe con schede di misure diverse o con spazio vuoto;
+       prima o dopo secondo il lato: sopra/sotto se il dito è fuori dalla sua riga o se l'elemento è largo quasi tutta la riga, altrimenti sinistra/destra */
+    const bw = box.getBoundingClientRect().width;
+    let i0 = 0, r0 = null, d0 = Infinity;
+    L.forEach((e, i) => { const r = e.getBoundingClientRect(), dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = dx * dx + 4 * dy * dy;
+      if (d < d0) { d0 = d; i0 = i; r0 = r; } });
+    const dopo = y > r0.bottom ? true : y < r0.top ? false : r0.width > bw * .6 ? y > r0.top + r0.height / 2 : x > r0.left + r0.width / 2;
+    k = dopo ? i0 + 1 : i0;
+  } else {
+    for (let i = 0; i < L.length; i++) {
+      const r = L[i].getBoundingClientRect(); if (!dentro(r, x, y)) continue;
+      k = y > r.top + r.height / 2 ? i + 1 : i; break;
+    }
+    if (k == null) {
       const f = L[0].getBoundingClientRect(), u = L[L.length - 1].getBoundingClientRect();
-      if (y < f.top || (riga && y < f.bottom && x < f.left)) k = 0;
-      else if (y > u.bottom || (riga && y > u.top && x > u.right)) k = L.length;
+      if (y < f.top) k = 0; else if (y > u.bottom) k = L.length;
     }
   }
   if (k == null || (D.ph.parentElement === box && postoOra(L) === k)) return;
+  /* niente ping-pong: se il posto nuovo è quello appena lasciato (le schede si sono risistemate sotto il dito), aspetto che il dito si sposti davvero */
+  const I = D.indietro;
+  if (I && I.box === box && I.k === k && Math.hypot(x - I.x, y - I.y) < 28) return;
   sposta(box, k, L);
 }
 /** mette il segnaposto al posto k (0 = primo) di un contenitore, con gli altri che si fanno da parte */
@@ -217,6 +231,8 @@ function metti(box, k, L) {
   else box.insertBefore(D.ph, box.querySelector(":scope > [data-trfine], :scope > .add1") || null);
 }
 function sposta(box, k, L) {
+  const pb = D.ph.parentElement;
+  D.indietro = pb ? { box: pb, k: postoOra(elementi(pb)), x: D.x, y: D.y } : null;
   const prima = fermo() ? null : new Map(D.C.flatMap(elementi).map(e => [e, e.getBoundingClientRect()]));
   if (box !== D.ph.parentElement) {
     /* in un altro contenitore (per esempio dalla barra in basso al menu «Altro»): prendo la misura dei suoi elementi */

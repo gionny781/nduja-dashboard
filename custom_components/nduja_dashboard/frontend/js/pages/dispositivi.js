@@ -2,6 +2,7 @@
 import { AREAS, PAGES, LAYOUT, VISTE, ACT, t, esc, ents, isLightSwitch, areaOf, areasSorted, entityRow, card, empty, page, UI, isAdmin, utenteCfg, myHA, ordina, nm, nmHA } from "../core.js";
 import { item, addBtn, presaLuce, cambia } from "../edit.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
+import { schede, attrSchede, scelteSchede, rqVoce, rqGriglia } from "../misure.js";
 
 const DOM = ["switch", "cover", "fan", "lock", "humidifier", "valve", "siren", "input_boolean"];
 /* le zone dell'irrigazione (e gli switch delle sue integrazioni) stanno nella pagina Irrigazione, se c'è e non è spenta */
@@ -33,10 +34,16 @@ function pagina() {
   const L = tutti(), g = {};
   L.forEach(id => (g[areaOf(id) && AREAS[areaOf(id)] ? areaOf(id) : "_"] = g[areaOf(id) && AREAS[areaOf(id)] ? areaOf(id) : "_"] || []).push(id));
   const zone = [...areasSorted().filter(a => g[a]), ...(g._ ? ["_"] : [])];
-  return `<div class="g g3">
+  /* 0.8.12: ogni stanza è una scheda (si sposta, si allarga, si nasconde) e ogni presa ha la sua misura: grande di partenza (la riga di sempre),
+     media su due colonne, piccola come tessera (comando in alto, nome sotto) */
+  const nomeZona = a => a === "_" ? t("Senza stanza", "No room") : AREAS[a].name;
+  const S1 = zone.map(a => ["z:" + a, "🔌 " + nomeZona(a), card(esc(nomeZona(a)), rqGriglia("dispositivi", g[a].map(id => rqVoce("dispositivi", id, entityRow(id), "l", nm(id)) + suggerimento(id)).join("") + addBtn(DOM, { area: a === "_" ? "" : a })))]);
+  return `<div class="g g3"${attrSchede("dispositivi")}>
     ${!L.length ? card("🔌 " + t("Prese e dispositivi", "Plugs and devices"), empty(UI.edit ? t("Premi ＋ per aggiungere il primo.", "Press ＋ to add the first one.") : t("Nessun dispositivo: premi ✏️ Modifica in alto per aggiungerne.", "No devices: press ✏️ Edit at the top to add some.")), { cls: "span3" }) : ""}
-    ${zone.map(a => card(esc(a === "_" ? t("Senza stanza", "No room") : AREAS[a].name), `<div class="stack" ${UI.edit ? `data-tr="dispositivi"` : ""}>${g[a].map(id => item(id, entityRow(id)) + suggerimento(id)).join("")}${addBtn(DOM, { area: a === "_" ? "" : a })}</div>`)).join("")}
-    ${UI.edit ? `<section class="card span3">${addBtn(DOM, { big: true, label: t("Aggiungi presa o dispositivo", "Add plug or device") })}</section>` : ""}
+    ${schede("dispositivi", S1)}
+    ${UI.edit ? `<section class="card span3">${addBtn(DOM, { big: true, label: t("Aggiungi presa o dispositivo", "Add plug or device") })}
+      <p class="small muted" style="margin:10px 0 0;line-height:1.45">📐 ${t("Su ogni dispositivo P, M, G cambia la misura (piccolo: si affiancano). Le stanze si allargano con ↔, si abbassano con ↕ e si trascinano dalla barra arancione.", "On each device S, M, L changes the size (small: they sit side by side). Rooms widen with ↔, shrink with ↕ and are dragged by their orange bar.")}</p>
+      ${scelteSchede("dispositivi") || LAYOUT.riquadri?.dispositivi ? `<button class="btn sm" data-act="skReset" data-p="dispositivi" data-t="dispositivi" style="margin-top:10px">↺ ${t("Ordine, schede e misure di partenza", "Default order, cards and sizes")}</button>` : ""}</section>` : ""}
   </div>`;
 }
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */

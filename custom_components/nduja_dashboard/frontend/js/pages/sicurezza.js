@@ -5,6 +5,7 @@ import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, LOC, esc, fnum, nm,
   deviceClass, openings, shortName, areaOf, AREAS, isAdmin, domain, sicuro, PAGES, excluded, myHA, ordina, COLPO, idsDispositivo } from "../core.js";
 import { item, addBtn, scegli, cambia } from "../edit.js";
 import { TRASCINA, riordina, salvaOrdine } from "../trascina.js";
+import { rqBtn, rqCls, rqAvvolgi } from "../misure.js";
 import { anteprima, telecamere, gruppiCam, gruppoDi } from "../video.js";
 import { registra, tocca, schedeGrandi, quanto, em, frase } from "../oggetti.js";
 import { disegnoCancello, disegnoPorta } from "../disegni.js";
@@ -156,14 +157,14 @@ function accesso(a, i, n) {
   const html = `<div class="ac1 st-${st.k || "na"} ${raggiungibile(a.id) ? "" : "dis"}">
     <div class="ac1h">${disegnoTocca(a, st)}<div class="tx"><b>${esc(nomeDi(a))}</b><span>${riassunto(a, st)}</span></div></div>
     <div class="acb1 ${P.length > 1 ? "tre" : ""}">${P.map(p => bottone(a, p)).join("")}</div></div>`;
-  if (!UI.edit) return html;
-  return `<div class="ed1" data-tri="${a.id}">${html}<div class="edb"><button data-act="acMove" data-id="${a.id}" data-v="-1" ${i ? "" : "disabled"} aria-label="${t("Sposta prima", "Move earlier")}">◀</button><button data-act="acMove" data-id="${a.id}" data-v="1" ${i < n - 1 ? "" : "disabled"} aria-label="${t("Sposta dopo", "Move later")}">▶</button>
+  if (!UI.edit) return rqAvvolgi("accessi", a.id, html);   // misura scelta in ✏️ (0.8.12, misure.js)
+  return `<div class="ed1 ${rqCls("accessi", a.id)}" data-tri="${a.id}">${html}<div class="edb">${rqBtn("accessi", a.id, "s", nomeDi(a))}<button data-act="acMove" data-id="${a.id}" data-v="-1" ${i ? "" : "disabled"} aria-label="${t("Sposta prima", "Move earlier")}">◀</button><button data-act="acMove" data-id="${a.id}" data-v="1" ${i < n - 1 ? "" : "disabled"} aria-label="${t("Sposta dopo", "Move later")}">▶</button>
     <button data-act="acEdit" data-id="${a.id}" aria-label="${t("Modifica", "Edit")}">✏️</button><button data-act="acDel" data-id="${a.id}" aria-label="${t("Togli", "Remove")}">✕</button></div></div>`;
 }
 function accessiCard() {
   const L = accessi(); if (!L.length && !UI.edit) return "";
-  return card("🚪 " + t("Accessi", "Access"), `<div class="acg1" ${UI.edit ? `data-tr="accessi"` : ""}>${L.map((a, i) => accesso(a, i, L.length)).join("")}
-    ${UI.edit ? `<button class="add1" data-act="acAdd"><span>＋</span>${t("Aggiungi accesso", "Add access")}</button>` : ""}</div>
+  return card("🚪 " + t("Accessi", "Access"), `<div class="rqc"><div class="acg1" ${UI.edit ? `data-tr="accessi"` : ""}>${L.map((a, i) => accesso(a, i, L.length)).join("")}
+    ${UI.edit ? `<button class="add1" data-act="acAdd"><span>＋</span>${t("Aggiungi accesso", "Add access")}</button>` : ""}</div></div>
     ${UI.edit && !L.length ? `<p class="small muted" style="margin-top:10px">${t("Cancello, cancelletto, porta del garage, portone: qualsiasi serratura, cover, interruttore, pulsante o script.", "Gate, pedestrian gate, garage door, main door: any lock, cover, switch, button or script.")}</p>` : ""}`, { cls: "span3", right: L.length && isAdmin() ? `<button class="btn sm" data-act="kcCfg" title="${t("Codice per aprire", "Code to open")}" aria-label="${t("Impostazioni degli accessi", "Access settings")}">⚙️</button>` : "" });
 }
 

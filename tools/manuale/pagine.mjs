@@ -34,7 +34,7 @@ export const PAGINE = [
       ],
       sola: "Stanze e piani arrivano dalle aree di Home Assistant; temperatura e umidità di ogni stanza dal sensore più adatto. Quando compaiono dispositivi nuovi, un amministratore vede «N dispositivi nuovi trovati».",
       consigli: [
-        "Con **✏️ Modifica** scegli quali schede vedere, la loro larghezza e l'ordine (trascinandole dalla barra arancione).",
+        "Con **✏️ Modifica** scegli quali schede vedere, la misura (↔ ↕) e l'ordine, trascinandole anche di lato.",
         "Se una stanza mostra la temperatura, l'umidità o la presenza (👤) sbagliata: ✏️ Modifica → ✏️ sulla stanza: vedi da quale sensore viene ogni badge e scegli quello giusto.",
       ],
     },
@@ -49,7 +49,7 @@ export const PAGINE = [
       ],
       sola: "Rooms and floors come from your Home Assistant areas; each room's temperature and humidity from the most suitable sensor. When new devices show up, an admin sees «N new devices found».",
       consigli: [
-        "With **✏️ Edit** you choose which cards to see, how wide they are and their order (drag them by the orange bar).",
+        "With **✏️ Edit** you choose which cards to see, their size (↔ ↕) and order, dragging them sideways too; the greeting's ⚙️ makes it Small, Medium or Large.",
         "If a room shows the wrong temperature, humidity or presence (👤): ✏️ Edit → ✏️ on the room: see which sensor each badge uses and pick the right one.",
       ],
     },

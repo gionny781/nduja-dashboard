@@ -545,3 +545,9 @@ node tools/mock/telecamere.mjs /tmp/schermate        # comandi, «Cosa vede?» c
 LS='{"mockArloScatto":"no"}' node tools/mock/shot.mjs telecamere 1280 1100 vecchia.png '[data-act="camLive"][data-id="camera.arlo_cancello"]|[data-act="camVede"]'
 /tmp/hav/bin/python tools/mock/telecamere_ha.py     # telecamere.py nel Home Assistant vero: nomi, path traversal, tieni/butta, pulizia, media_source
 ```
+
+**Misure di schede e riquadri** (0.8.12): `tools/mock/misure.mjs` apre una pagina, entra in ✏️ Modifica, tocca, trascina (mouse o dito, anche di lato) e stampa le scelte salvate.
+```bash
+node tools/mock/misure.mjs clima 1280 1000 'edit|click:.rqb1|layout|shot:clima.png'
+node tools/mock/misure.mjs home 1280 900 'edit|dito:[data-tri="persone"]>.hct1~>[data-tri="avvisi"]>.hct1@prima|layout'
+```

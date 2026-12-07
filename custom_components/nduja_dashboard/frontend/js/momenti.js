@@ -38,6 +38,8 @@ CHG.moF = el => { M[el.dataset.k] = el.value; };
 /* in ✏️ Modifica i momenti si trascinano per cambiarne l'ordine (vale per tutta la casa) */
 TRASCINA.momenti = { nome: id => elenco().find(m => m.id === id)?.nome || "",
   salva: ({ ids }) => cambia(l => { l.momenti = (l.momenti || []).map((m, i) => [m, ids.indexOf(m?.id), i]).sort((a, b) => (a[1] < 0 ? 1e6 : a[1]) - (b[1] < 0 ? 1e6 : b[1]) || a[2] - b[2]).map(x => x[0]); }) };
+/** i momenti come pulsanti piccoli, dentro il saluto della Home (0.8.12: ⚙️ del saluto → «Momenti») */
+export const momentiBottoni = () => elenco().map((m, i) => `<button class="btn sm ${S[scriptId(m)]?.state === "on" ? "on" : ""}" data-act="moRun" data-i="${i}">${esc(m.icona || "✨")} ${esc(m.nome)}</button>`).join("");
 export function momentiCard() {
   const L = elenco();
   if (!L.length && !isAdmin()) return "";

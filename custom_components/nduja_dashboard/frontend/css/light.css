@@ -520,6 +520,7 @@ body.light .wb1st{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0
 body.light .wb1au{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .wb1ai.none,body.light span.wb1ai{background:rgba(0,0,0,0.030)!important}
 body.light .wb1hb{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .clp1p{background:rgba(0,0,0,0.050)!important;border:1px solid rgba(0,0,0,0.084)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -770,6 +771,8 @@ body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .cv1a{color:#925800}
 :where(body.light) .cv1ok{color:#1a7631}
 :where(body.light) .wb1sol{color:#756200}
+:where(body.light) .clp1p.on{color:#8f5700}
+:where(body.light) .clim.cool .clp1p.on{color:#006b97}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -1114,4 +1117,6 @@ body.light .cr1l.act.l-c{background:rgba(255,159,10,.15)!important;border-color:
 body.light .cr1l.act.l-e{background:rgba(48,209,88,.14)!important;border-color:#25a244!important}
 body.light .cr1l.act.l-n{background:rgba(94,92,230,.13)!important;border-color:#5e5ce6!important}
 body.light .cr1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+/* 0.8.12: barra della scheda compatta (resta in cima mentre il contenuto scorre) */
+body.light .card.mhc>.hct1{background:linear-gradient(rgba(255,159,10,.16),rgba(255,159,10,.16)),rgba(250,248,245,.96)}
 

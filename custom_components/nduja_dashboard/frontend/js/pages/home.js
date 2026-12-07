@@ -1,13 +1,14 @@
 /* Home: saluto e riepilogo, meteo, stanze (per piano), persone, scene, cose da sistemare.
    Tutto viene dalle aree e dai dispositivi di Home Assistant: niente da configurare. */
 import { climaLavora, idsArea, S, HOME_EXTRA, PAGES, AREAS, FLOORS, UI, ACT, CHG, t, LOC, esc, fnum, attr, ok, val, nm, ents, inArea, areaOf, areasSorted, roomTemp, roomHum, roomPresence, roomTempSrc, roomHumSrc, sensoriPresenza, isPresenza, presente,
-  openings, lightsOn, luci, isLightSwitch, isOn, card, empty, lightTile, climateCard, entityRow, openSheet, closeSheet, page, WX, HVAC, forecast, deviceClass, shortName, svc, toast, ago, weatherEnt, LAYOUT, isAdmin, saveLayout, utenteCfg, VISTE, manca, linkBtn, myHA, ordina, ESEMPIO, tempFuori, daStazione } from "../core.js";
+  openings, lightsOn, luci, isLightSwitch, isOn, card, empty, lightTile, climateCard, entityRow, openSheet, closeSheet, page, WX, HVAC, forecast, deviceClass, shortName, svc, toast, ago, weatherEnt, LAYOUT, isAdmin, saveLayout, utenteCfg, VISTE, manca, linkBtn, myHA, ordina, ESEMPIO, tempFuori, daStazione, sGet, sSet, sDel, render } from "../core.js";
 import { item, addBtn, scegli, isTemp, isHum, cambia } from "../edit.js";
 import { personeCard } from "../people.js";
 import { avvisiCard } from "../avvisi.js";
 import { raccoltaCard } from "../raccolta.js";
 import { agendaCard } from "./calendario.js";
-import { momentiCard } from "../momenti.js";
+import { momentiCard, momentiBottoni } from "../momenti.js";
+import { conMisura, larghezzaDi, misuraDi, misuraSet, pulsantiMisura, sceltePagina } from "../misure.js";
 import { musicaCard } from "./musica.js";
 import { novitaHome } from "../novita.js";
 import { aggiungiHome } from "../aggiungi.js";
@@ -27,23 +28,57 @@ const giorniMeteo = () => { const v = +LAYOUT.home?.meteoGiorni; return v >= 1 &
 /** salva una scelta in LAYOUT.home; il valore predefinito toglie la chiave (chi non tocca niente resta com'era) */
 const homeSet = (k, v, def, msg) => cambia(l => { l.home = { ...(l.home || {}) }; if (v === def) delete l.home[k]; else l.home[k] = v; if (!Object.keys(l.home).length) delete l.home; }, msg);
 
-function riepilogo() {
-  const nome = (UI.user?.name || "").split(" ")[0];
+/* ---------- 👋 saluto su misura (0.8.12) ----------
+   LAYOUT.home.saluto = { misura: "p" | "m" | "g", via: [pezzi spenti], momenti: true } (vale per la casa; senza scelte: Medio, tutto acceso, niente Momenti);
+   su questo dispositivo sGet("salMis") sceglie una misura diversa («Usa la scelta della casa» la toglie). La larghezza è quella delle schede (misure.js). */
+const PEZZI = () => [["orologio", "🕒", t("Orologio", "Clock")], ["data", "📅", t("Data", "Date")], ["saluto", "👋", t("Saluto", "Greeting")], ["nome", "🙂", t("Il tuo nome", "Your name")],
+  ["persone", "👥", t("Chi è in casa", "Who's home")], ["luci", "💡", t("Luci accese", "Lights on")], ["aperture", "🪟", t("Porte e finestre aperte", "Open doors and windows")],
+  ["clima", "🌡️", t("Clima acceso", "Climate on")], ["spegni", "⏻", t("«Spegni tutte le luci»", "«Turn off all lights»")], ["momenti", "✨", t("Momenti", "Moments")]];
+const MIS = () => ({ p: t("Piccolo", "Small"), m: t("Medio", "Medium"), g: t("Grande", "Large") });
+const salCfg = () => LAYOUT.home?.saluto || {};
+const misuraCasa = () => ["p", "m", "g"].includes(salCfg().misura) ? salCfg().misura : "m";
+const misuraQui = () => ["p", "m", "g"].includes(sGet("salMis")) ? sGet("salMis") : "";
+const misuraSaluto = () => misuraQui() || misuraCasa();
+/** larghezza di partenza del saluto: tutta la riga se è Piccolo, altrimenti 2 colonne */
+const larghezzaSaluto = () => misuraSaluto() === "p" ? 3 : 2;
+/** un pezzo del saluto si vede? (i Momenti dentro il saluto sono spenti di partenza) */
+const vedo = k => k === "momenti" ? salCfg().momenti === true : !(salCfg().via || []).includes(k);
+/** cambia le scelte del saluto; senza scelte la chiave sparisce */
+const salSet = (fn, msg) => cambia(l => { l.home = { ...(l.home || {}) }; const c = l.home.saluto = JSON.parse(JSON.stringify(l.home.saluto || {})); fn(c);
+  if (!(c.via || []).length) delete c.via; if (!Object.keys(c).length) delete l.home.saluto; if (!Object.keys(l.home).length) delete l.home; }, msg);
+
+/** il saluto della Home. prova = anteprima nella finestra ⚙️ (senza ✏️ e senza trascinare) */
+function riepilogo(prova = false) {
+  const ed = UI.edit && !prova, mis = misuraSaluto(), piccolo = mis === "p";
+  const nome = vedo("nome") ? (UI.user?.name || "").split(" ")[0] : "";
   const L = lightsOn().length, O = openings().filter(isOn), C = climaAttivi(), P = ents("person"), home = P.filter(p => S[p].state === "home");
-  const frasi = [];
-  if (P.length) frasi.push(home.length ? t(`In casa: ${home.map(p => esc(nm(p))).join(", ")}.`, `Home: ${home.map(p => esc(nm(p))).join(", ")}.`) : t("Non c'è nessuno in casa.", "Nobody is home."));
-  frasi.push(L ? t(`${L} luc${L === 1 ? "e accesa" : "i accese"}`, `${L} light${L === 1 ? "" : "s"} on`) : t("Luci tutte spente", "All lights off"));
-  if (O.length) frasi.push(`<span style="color:var(--orange)">${t(`${O.length} apert${O.length === 1 ? "a" : "e"}: `, `${O.length} open: `)}${O.slice(0, 3).map(o => esc(shortName(o))).join(", ")}</span>`);
-  if (C.length) frasi.push(t(`clima acceso in ${C.length} zon${C.length === 1 ? "a" : "e"}`, `climate on in ${C.length} zone${C.length === 1 ? "" : "s"}`));
-  return `<section class="card span2 hero1">
-    <div class="clk1">${new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })}</div>
-    <div class="small muted dt1">${new Date().toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })}</div>
-    <h2 class="hi1">${saluto()}${nome ? ", " + esc(nome) : ""}</h2>
-    <p class="hs1">${frasi.join(" · ")}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px" ${UI.edit ? `data-tr="scene"` : ""}>
-      ${L ? `<button class="btn sm" data-act="lightsOff">💡 ${t("Spegni tutte le luci", "Turn off all lights")}</button>` : ""}
-      ${scene().slice(0, UI.edit ? 99 : nScene()).map(id => item(id, `<button class="btn sm" data-act="toggle" data-id="${id}">🎬 ${esc(nm(id))}</button>`)).join("")}${addBtn(["scene"])}
-    </div></section>`;
+  const ora = new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+  const data = new Date().toLocaleDateString(LOC, piccolo ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "long", day: "numeric", month: "long" });
+  const ciao = vedo("saluto") ? saluto() + (nome ? ", " + esc(nome) : "") : nome ? esc(nome) : "";
+  const arancio = x => `<span style="color:var(--orange)">${x}</span>`, frasi = [];
+  if (piccolo) {
+    if (vedo("persone") && P.length) frasi.push(home.length ? t(`${home.length} in casa`, `${home.length} home`) : t("nessuno in casa", "nobody home"));
+    if (vedo("luci")) frasi.push(L ? t(`${L} luc${L === 1 ? "e" : "i"}`, `${L} light${L === 1 ? "" : "s"}`) : t("luci spente", "lights off"));
+    if (vedo("aperture") && O.length) frasi.push(arancio(t(`${O.length} apert${O.length === 1 ? "a" : "e"}`, `${O.length} open`)));
+    if (vedo("clima") && C.length) frasi.push(t(`clima in ${C.length} zon${C.length === 1 ? "a" : "e"}`, `climate in ${C.length} zone${C.length === 1 ? "" : "s"}`));
+  } else {
+    if (vedo("persone") && P.length) frasi.push(home.length ? t(`In casa: ${home.map(p => esc(nm(p))).join(", ")}.`, `Home: ${home.map(p => esc(nm(p))).join(", ")}.`) : t("Non c'è nessuno in casa.", "Nobody is home."));
+    if (vedo("luci")) frasi.push(L ? t(`${L} luc${L === 1 ? "e accesa" : "i accese"}`, `${L} light${L === 1 ? "" : "s"} on`) : t("Luci tutte spente", "All lights off"));
+    if (vedo("aperture") && O.length) frasi.push(arancio(`${t(`${O.length} apert${O.length === 1 ? "a" : "e"}: `, `${O.length} open: `)}${O.slice(0, 3).map(o => esc(shortName(o))).join(", ")}`));
+    if (vedo("clima") && C.length) frasi.push(t(`clima acceso in ${C.length} zon${C.length === 1 ? "a" : "e"}`, `climate on in ${C.length} zone${C.length === 1 ? "" : "s"}`));
+  }
+  const scn = scene().slice(0, ed ? 99 : nScene()).map(id => { const b = `<button class="btn sm" data-act="toggle" data-id="${id}">🎬 ${esc(nm(id))}</button>`; return ed ? item(id, b) : b; }).join("");
+  const bottoni = (L && vedo("spegni") ? `<button class="btn sm" data-act="lightsOff">💡 ${t("Spegni tutte le luci", "Turn off all lights")}</button>` : "")
+    + (vedo("momenti") ? momentiBottoni() : "") + scn + (ed ? addBtn(["scene"]) : "");
+  const riga = bottoni ? `<div class="row sl1b" ${ed ? `data-tr="scene"` : ""}>${bottoni}</div>` : "";
+  const clk = vedo("orologio") ? `<div class="clk1">${ora}</div>` : "", dt = vedo("data") ? `<div class="small muted dt1">${data}</div>` : "";
+  const corpo = piccolo
+    ? `<div class="sl1p"><span class="sl1l">${[ciao ? `<b>${ciao}</b>` : "", vedo("orologio") ? `<span class="sl1o">${ora}</span>` : "", vedo("data") ? esc(data) : "", ...frasi].filter(Boolean).map(x => `<span class="sl1x">${x}</span>`).join(" · ")}</span>${riga}</div>`
+    : mis === "m"
+      ? `<div class="sl1h"><div class="sl1t">${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${dt}</div>${clk}</div>${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`
+      : `${clk}${dt}${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`;
+  /* di partenza il Piccolo prende tutta la riga (una riga sola accanto a un'altra scheda lascerebbe un buco), gli altri due colonne */
+  return `<section class="card ${piccolo ? "span3" : "span2"} hero1 sl-${mis}">${corpo}</section>`;
 }
 /** scene del saluto: nell'ordine scelto trascinandole in ✏️ Modifica (LAYOUT.ordine.scene), le nuove per nome */
 const scene = () => ordina(ents("scene").sort((a, b) => nm(a).localeCompare(nm(b), LOC)), "scene");
@@ -91,12 +126,36 @@ function sceltaMeteo() {
 ACT.wxEdit = () => openSheet(sceltaMeteo);
 CHG.wxGiorni = el => homeSet("meteoGiorni", +el.value, 5, "🌤️ " + t("Previsione: ", "Forecast: ") + el.value + t(" giorni", " days"));
 
-/* ⚙️ saluto e orologio: quante scene sotto il saluto */
-const cfgSaluto = () => `<div class="sh-head"><div><h3>⚙️ ${t("Saluto e orologio", "Greeting and clock")}</h3><div class="small muted">${t("Vale per tutta la casa.", "It applies to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+/* ⚙️ saluto: misura, larghezza, cosa mostrare, scene; sotto la scelta solo per questo dispositivo. In cima l'anteprima dal vivo */
+const seg = (act, cur, opts) => `<div class="seg">${opts.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${n}</button>`).join("")}</div>`;
+const cfgSaluto = () => {
+  const w = misuraDi("home", "riepilogo").w || larghezzaSaluto(), qui = misuraQui();
+  return `<div class="sh-head"><div><h3>👋 ${t("Saluto della Home", "Home greeting")}</h3><div class="small muted">${t("Le scelte valgono per tutta la casa; in fondo puoi sceglierne una diversa solo per questo dispositivo.", "These choices apply to the whole home; at the bottom you can pick a different one for this device only.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <div class="sl1pv" aria-label="${t("Anteprima", "Preview")}"><span class="small muted">👀 ${t("Anteprima", "Preview")}${qui ? " · " + t("questo dispositivo", "this device") : ""}</span>${riepilogo(true)}</div>
+    <div class="fl1">📏 ${t("Misura", "Size")}</div>${seg("salMis", misuraCasa(), [["p", MIS().p], ["m", MIS().m], ["g", MIS().g]])}
+    <p class="small muted sl1n">${t("Piccolo: una riga sola. Medio: saluto e ora affiancati, più basso. Grande: l'orologio in grande, com'era prima della 0.8.12.", "Small: a single line. Medium: greeting and time side by side, shorter. Large: the big clock, as before 0.8.12.")}</p>
+    <div class="fl1">↔ ${t("Larghezza", "Width")}</div>${seg("salW", String(w), [["1", t("1 colonna", "1 column")], ["2", t("2 colonne", "2 columns")], ["3", t("Tutta la riga", "Full row")]])}
+    <p class="small muted sl1n">${t("Con 1 colonna accanto ci stanno altre schede. Sul telefono il saluto prende sempre tutta la larghezza.", "With 1 column other cards fit beside it. On the phone the greeting always takes the full width.")}</p>
+    <div class="fl1">👁 ${t("Cosa mostrare", "What to show")}</div>
+    <div class="vr1">${PEZZI().map(([k, ic, n]) => `<button class="${vedo(k) ? "on" : ""}" data-act="salPezzo" data-k="${k}" aria-pressed="${vedo(k)}">${ic} ${n}</button>`).join("")}</div>
+    <p class="small muted sl1n">${t("Tocca per accendere o spegnere. «Momenti» mette i pulsanti della scheda Momenti dentro il saluto (la scheda la nascondi con 🙈).", "Tap to turn on or off. «Moments» puts the Moments card buttons inside the greeting (hide the card with 🙈).")}</p>
     <label class="fld1"><span>${t("Scene sotto il saluto", "Scenes under the greeting")}</span><select data-chg="hmScene">${[0, 2, 3, 4, 6, 8, 10, 12].map(n => `<option value="${n}" ${nScene() === n ? "selected" : ""}>${n === 0 ? t("Nessuna", "None") : n}</option>`).join("")}</select></label>
-    <p class="small muted" style="margin:6px 0 0">${t("Le prime nell'ordine che scegli: in ✏️ Modifica trascina i pulsanti delle scene", "The first ones in the order you choose: in ✏️ Edit drag the scene buttons")}${scene().length ? ` (${t("ne hai", "you have")} ${scene().length})` : ""}. ${t("Per togliere una scena usa ✕ sul suo pulsante in ✏️ Modifica, per rimetterla ＋.", "To remove a scene use ✕ on its button in ✏️ Edit, ＋ to bring it back.")}</p>`;
+    <p class="small muted sl1n">${t("Le prime nell'ordine che scegli: in ✏️ Modifica trascina i pulsanti delle scene", "The first ones in the order you choose: in ✏️ Edit drag the scene buttons")}${scene().length ? ` (${t("ne hai", "you have")} ${scene().length})` : ""}. ${t("Per togliere una scena usa ✕ sul suo pulsante in ✏️ Modifica, per rimetterla ＋.", "To remove a scene use ✕ on its button in ✏️ Edit, ＋ to bring it back.")}</p>
+    <div class="fl1">📱 ${t("Solo su questo dispositivo", "Only on this device")}</div>${seg("salQui", qui, [["", "🏠 " + t("Usa la scelta della casa", "Use the home's choice")], ["p", MIS().p], ["m", MIS().m], ["g", MIS().g]])}
+    <p class="small muted sl1n">${t("Per esempio Grande sul tablet a muro e Piccolo sul telefono. Si cambia anche da ⚙️ Impostazioni → Questo dispositivo, senza essere amministratori.", "For example Large on the wall tablet and Small on the phone. You can also change it in ⚙️ Settings → This device, without being an administrator.")}</p>`;
+};
 ACT.hmCfg = () => openSheet(cfgSaluto);
 CHG.hmScene = el => homeSet("scene", +el.value, 6, "🎬 " + t("Scene nel saluto: ", "Scenes in the greeting: ") + el.value);
+Object.assign(ACT, {
+  salMis: el => { const v = el.dataset.v; salSet(c => { if (v === "m") delete c.misura; else c.misura = v; }, "👋 " + t("Saluto: ", "Greeting: ") + MIS()[v].toLowerCase()); },
+  salGiro: () => ACT.salMis({ dataset: { v: { p: "m", m: "g", g: "p" }[misuraCasa()] } }),
+  salW: el => { const w = +el.dataset.v; misuraSet("home", "riepilogo", c => { if (w === larghezzaSaluto()) delete c.w; else c.w = w; }, "↔ " + t("Saluto: ", "Greeting: ") + el.textContent.trim().toLowerCase()); },
+  salPezzo: el => { const k = el.dataset.k, on = !vedo(k);
+    salSet(c => { if (k === "momenti") { if (on) c.momenti = true; else delete c.momenti; } else c.via = on ? (c.via || []).filter(x => x !== k) : [...new Set([...(c.via || []), k])]; },
+      (on ? "👁 " : "🙈 ") + (PEZZI().find(x => x[0] === k)?.[2] || k)); },
+  /* questo dispositivo: non serve essere amministratori (anche da ⚙️ Impostazioni → Questo dispositivo) */
+  salQui: el => { const v = el.dataset.v; if (v) sSet("salMis", v); else sDel("salMis"); render(true); toast("📱 " + t("Saluto qui: ", "Greeting here: ") + (v ? MIS()[v].toLowerCase() : t("come la casa", "like the home"))); },
+});
 ACT.wxSet = async el => {
   const l = JSON.parse(JSON.stringify(LAYOUT)); if (el.dataset.id) l.weather = el.dataset.id; else delete l.weather;
   try { await saveLayout(l); closeSheet(); toast("🌤️ " + nm(weatherEnt())); } catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e.message || e.code), true); }
@@ -276,11 +335,14 @@ export const schedeHome = () => Object.entries(SCHEDE()).map(([k, v]) => [k, v[0
 /** schede della Home come blocchi pronti di 👁️ Colpo d'occhio: [chiave, titolo, disegno] */
 export const blocchiHome = () => Object.entries(SCHEDE()).map(([k, v]) => [k, v[0], v[1]]);
 function attrezzi(k, html, i, n) {
-  const off = nascoste().includes(k), cfg = SCHEDE()[k][2];
-  const bar = `<div class="hct1"><b>${esc(SCHEDE()[k][0])}</b><span class="grow"></span>${cfg ? `<button data-act="${cfg}" title="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}
+  const off = nascoste().includes(k), cfg = SCHEDE()[k][2], nome = SCHEDE()[k][0];
+  /* ↔ larghezza e ↕ altezza (0.8.12, misure.js); per il saluto ↕ cambia la sua misura (Piccolo, Medio, Grande) */
+  const mis = pulsantiMisura("home", k, html ? larghezzaDi(html) : 1, nome, k === "riepilogo" ? { alto: MIS()[misuraCasa()], altoAct: "salGiro" } : {});
+  const bar = `<div class="hct1"><b>${esc(nome)}</b><span class="grow"></span>${cfg ? `<button data-act="${cfg}" title="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}${mis}
     <button data-act="hcMove" data-id="${k}" data-v="-1" ${i === 0 ? "disabled" : ""}>▲</button><button data-act="hcMove" data-id="${k}" data-v="1" ${i === n - 1 ? "disabled" : ""}>▼</button>
     <button data-act="hcHide" data-id="${k}">${off ? "👁 " + t("Mostra", "Show") : "🙈 " + t("Nascondi", "Hide")}</button></div>`;
   if (!html) html = card("", `<div class="small muted">${t("Niente da mostrare per ora.", "Nothing to show right now.")}</div>`);
+  html = conMisura("home", k, html);
   return html.replace(/<section class="card([^"]*)"/, `<section class="card$1 hc1 ${off ? "off" : ""}" data-tri="${k}"`).replace(/(<section[^>]*>)/, `$1${bar}`);
 }
 Object.assign(ACT, {
@@ -289,9 +351,11 @@ Object.assign(ACT, {
 });
 function pagina() {
   const S1 = SCHEDE(), o = ordine();
-  const corpo = UI.edit ? o.map((k, i) => attrezzi(k, S1[k][1](), i, o.length)).join("") : o.filter(k => !nascoste().includes(k)).map(k => S1[k][1]()).join("");
+  const corpo = UI.edit ? o.map((k, i) => attrezzi(k, S1[k][1](), i, o.length)).join("") : o.filter(k => !nascoste().includes(k)).map(k => conMisura("home", k, S1[k][1]())).join("");
   return `<div class="g g3" ${UI.edit ? `data-tr="home"` : ""}>${benvenuto()}${novitaHome()}${corpo}${UI.edit && isAdmin() ? `<section class="card span3">${`<button class="add1 wide1" data-act="hlNew"><span>＋</span>${t("Nuova scheda con i dispositivi che vuoi", "New card with any devices")}</button>`}
-      <p class="small muted" style="margin:10px 0 0;line-height:1.45">✋ ${t("Per cambiare l'ordine trascina: le schede dalla loro barra arancione, le stanze, le scene, le persone e le pagine del menu (anche sul telefono, tra la barra in basso e «Altro»). Col dito tieni premuto un attimo, poi sposta. Dopo ogni spostamento puoi toccare «Annulla».", "To change the order, drag: cards by their orange bar, rooms, scenes, people and the menu pages (on the phone too, between the bottom bar and «More»). With a finger, press and hold for a moment, then move. After each move you can tap «Undo».")}</p></section>` : ""}${aggiungiHome()}</div>`;
+      <p class="small muted" style="margin:10px 0 0;line-height:1.45">✋ ${t("Per cambiare l'ordine trascina: le schede dalla loro barra arancione, le stanze, le scene, le persone e le pagine del menu (anche sul telefono, tra la barra in basso e «Altro»). Col dito tieni premuto un attimo, poi sposta. Dopo ogni spostamento puoi toccare «Annulla».", "To change the order, drag: cards by their orange bar, rooms, scenes, people and the menu pages (on the phone too, between the bottom bar and «More»). With a finger, press and hold for a moment, then move. After each move you can tap «Undo».")}</p>
+      <p class="small muted" style="margin:8px 0 0;line-height:1.45">📐 ${t("Sulla barra di ogni scheda ↔ cambia la larghezza (Stretta, Media, Larga: le strette si mettono una accanto all'altra) e ↕ l'altezza (Compatta: più bassa, il resto scorre dentro). Si trascinano anche di lato.", "On each card's bar ↔ changes the width (Narrow, Medium, Wide: narrow cards sit side by side) and ↕ the height (Compact: shorter, the rest scrolls inside). They can be dragged sideways too.")}</p>
+      ${sceltePagina("home") ? `<button class="btn sm" data-act="msReset" data-p="home" style="margin-top:10px">↺ ${t("Torna alle misure di partenza", "Back to the default sizes")}</button>` : ""}</section>` : ""}${aggiungiHome()}</div>`;
 }
 
 page("home", { title: "Home", short: "Home", icon: "🏠", order: 0, editable: true, render: pagina });

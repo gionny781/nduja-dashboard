@@ -7,6 +7,7 @@
 import { S, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, UI, VISTE, HOME_EXTRA, HOOKS, t, LOC, esc, nm, nmHA, ok, attr, ents, allEnts, areaOf, areasSorted,
   deviceClass, card, page, svc, toast, openSheet, closeSheet, render, isAdmin, api, etichettaNduja, sGet, sSet, go, weatherEnt, unit, fnum, pronto, myHA, VERS, memoGen, idsDi } from "../core.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
+import { rqBtn, rqCls, rqAvvolgi } from "../misure.js";
 import { cambia, scegli } from "../edit.js";
 import { accessi } from "./sicurezza.js";
 import { sensore } from "./meteo.js";
@@ -232,8 +233,8 @@ function tessera(id) {
     ${un ? "" : pulsanti(id)}
     ${tl != null && !un ? `<label class="tp1tl"><span>${t("Lamelle", "Slats")}</span><input type="range" min="0" max="100" step="5" value="${tl}" data-chg="tpTilt" data-id="${id}" aria-label="${t("Lamelle", "Slats")} · ${esc(nm(id))}"><em>${tl}%</em></label>` : ""}
   </div>`;
-  if (!UI.edit || !isAdmin()) return corpo;
-  return `<div class="ed1" data-tri="${id}">${corpo}<div class="edb"><button data-act="tpEd" data-id="${id}" aria-label="${t("Modifica", "Edit")}">✏️</button><button data-act="tpTogli" data-id="${id}" aria-label="${t("Togli", "Remove")}">✕</button></div></div>`;
+  if (!UI.edit || !isAdmin()) return rqAvvolgi("tapparelle", id, corpo);   // misura scelta in ✏️ (0.8.12, misure.js)
+  return `<div class="ed1 ${rqCls("tapparelle", id)}" data-tri="${id}">${corpo}<div class="edb">${rqBtn("tapparelle", id, "s", nm(id))}<button data-act="tpEd" data-id="${id}" aria-label="${t("Modifica", "Edit")}">✏️</button><button data-act="tpTogli" data-id="${id}" aria-label="${t("Togli", "Remove")}">✕</button></div></div>`;
 }
 const rapidi = (dove, piccoli) => { const n = esc(nomeDove(dove)), b = (v, ic, testo, aria) => `<button data-act="tpGr" data-dove="${esc(dove)}" data-v="${v}" aria-label="${aria} · ${n}" title="${aria}">${ic}${piccoli || !testo ? "" : `<span>${testo}</span>`}</button>`;
   return `<div class="tp1q ${piccoli ? "sm" : ""}" role="group" aria-label="${n}">${b("su", ICO.su, t("Tutte su", "All up"), t("Tutte su", "All up"))}${b("meta", ICO.meta, t("Metà", "Half"), t("Tutte a metà", "All halfway"))}${b("giu", ICO.giu, t("Tutte giù", "All down"), t("Tutte giù", "All down"))}${piccoli ? "" : b("stop", ICO.stop, "", t("Ferma tutte", "Stop all"))}</div>`; };
@@ -268,7 +269,7 @@ function stanze() {
   return K.map(a => {
     const f = AREAS[a]?.floor || "_", tit = piani.length > 1 && f !== fp ? `<h3 class="tp1fl spanall">${esc(FLOORS[f]?.name || t("Altre stanze", "Other rooms"))}</h3>` : ""; fp = f;
     const I = per[a], n = conta(I);
-    return tit + card(`${esc(nomeDove("stanza:" + a))} <small class="tp1c">${esc(breve(n))}</small>`, `<div class="tp1g" ${UI.edit && isAdmin() ? `data-tr="tapparelle"` : ""}>${I.map(tessera).join("")}</div>`,
+    return tit + card(`${esc(nomeDove("stanza:" + a))} <small class="tp1c">${esc(breve(n))}</small>`, `<div class="rqc"><div class="tp1g" ${UI.edit && isAdmin() ? `data-tr="tapparelle"` : ""}>${I.map(tessera).join("")}</div></div>`,
       { cls: I.length >= 5 ? "span3" : I.length >= 3 ? "span2" : "", right: I.length > 1 ? rapidi("stanza:" + a, true) : "" });
   }).join("");
 }

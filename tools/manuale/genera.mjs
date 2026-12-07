@@ -2,7 +2,7 @@
 // Uso, dalla radice del repo (una volta: npm i --no-save playwright-core):
 //   node tools/manuale/genera.mjs            i due manuali
 //   node tools/manuale/genera.mjs it         solo l'italiano
-// Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
+// Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 45 dalla 0.8.12, prima 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
 //   HTML=1 lascia in tools/manuale/out/ anche l'HTML di stampa e le pagine del PDF in PNG (per controllarle).
 // Cosa fa: avvia da solo un piccolo server per il finto Home Assistant, legge l'ordine del menu, fa le schermate (tablet in tema scuro,
 // qualcuna chiara), riempie il modello di stampa (modello.css), stampa il PDF due volte (la prima per sapere su che pagina cade ogni
@@ -21,7 +21,7 @@ import { TESTI } from "./testi.mjs";
 const QUI = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(QUI, "../..");
 const DEST = join(ROOT, "custom_components/nduja_dashboard/frontend/manuale");
 const OUT = join(QUI, "out");
-const MAX = 6e6, Q = +(process.env.Q || 48);   // 6 MB = 6 milioni di byte
+const MAX = 6e6, Q = +(process.env.Q || 45);   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
 const ORA = "2026-11-25T11:00";            // stessa ora della galleria: un mercoledì mattina col sole
 const LINGUE = process.argv.slice(2).filter(l => ["it", "en"].includes(l));
 const versione = JSON.parse(readFileSync(join(ROOT, "custom_components/nduja_dashboard/manifest.json"), "utf8")).version;
@@ -205,6 +205,10 @@ for (const lang of LINGUE.length ? LINGUE : ["it", "en"]) {
   img.telefono = await scatto(lang, { p: "home", chiaro: true, clic: '#tabbar [data-act="more"]' }, 390, 844);
   img.benvenuto = await scatto(lang, { p: "benvenuto", lay: '{"configured":false}' });
   img.modifica = await scatto(lang, { p: "home", clic: '[data-act="edToggle"]' });
+  /* 0.8.12: Clima con quattro termostati piccoli in griglia 2×2, in ✏️ Modifica (P/M/G sui riquadri, ↔ ↕ sulle schede) */
+  img.misure = await scatto(lang, { p: "clima", clic: '[data-act="edToggle"]', scorri: '[data-tri="z:soggiorno"]', lay: JSON.stringify({ configured: true, mode: "auto",
+    rooms: { "climate.cucina": "soggiorno", "climate.termostato_corridoio": "soggiorno", "climate.radiatore_lavanderia": "soggiorno" },
+    riquadri: { clima: { "climate.soggiorno": "s", "climate.cucina": "s", "climate.termostato_corridoio": "s", "climate.radiatore_lavanderia": "s" } } }) });
   img.aggiungi = await scatto(lang, { p: "impostazioni", ls: { mockNoCar: "1", mockVia: "^(sensor|binary_sensor|calendar)\\.f1_|rain_bird|prato_dietro|orto_gocciolatore|zona_siepe" }, scorri: "#ag1" });
   img.salvaschermo = await scatto(lang, { p: "impostazioni", ls: { nduja_ssMin: "5", nduja_ssStile: "solare" }, clic: '[data-act="ssProva"] >> nth=0' });
   img.errore = await scatto(lang, { p: "home", ls: { mockNoData: "1" }, attesa: 16000 });

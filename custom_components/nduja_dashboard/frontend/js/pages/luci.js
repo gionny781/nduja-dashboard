@@ -5,6 +5,7 @@ import { S, AREAS, FLOORS, ACT, LAYOUT, UI, t, LOC, esc, nm, nmHA, ok, attr, ent
 import { cambia, mostra, scegli } from "../edit.js";
 import { luciPerStanza, iconaPiccola, svgLuce, iconaAuto, coloreDi } from "../luce.js";
 import { TRASCINA } from "../trascina.js";
+import { rqBtn, rqCls, rqAvvolgi } from "../misure.js";
 
 const nomeStanza = a => a === "_" ? t("Senza stanza", "No room") : AREAS[a]?.name || a;
 
@@ -54,8 +55,8 @@ function sceneEd(SC) {
 /* ---------- tessere, con i comandi di modifica ---------- */
 function tesseraEd(id, L, i) {
   const html = lightTile(id);
-  if (!UI.edit) return html;
-  return `<div class="ed1" data-tri="${id}">${html}<div class="edb">
+  if (!UI.edit) return rqAvvolgi("luci", id, html);   // misura scelta in ✏️ (0.8.12, misure.js): piccola di partenza
+  return `<div class="ed1 ${rqCls("luci", id)}" data-tri="${id}">${html}<div class="edb">${rqBtn("luci", id, "s", nm(id))}
     <button data-act="luMove" data-id="${id}" data-v="-1" ${i > 0 ? "" : "disabled"} aria-label="${t("Sposta prima", "Move earlier")}">◀</button><button data-act="luMove" data-id="${id}" data-v="1" ${i < L.length - 1 ? "" : "disabled"} aria-label="${t("Sposta dopo", "Move later")}">▶</button>
     <button data-act="edItem" data-id="${id}" data-page="${isLightSwitch(id) ? "lu:sw" : ""}" aria-label="${t("Modifica", "Edit")}">✏️</button><button data-act="edDel" data-id="${id}" data-page="${isLightSwitch(id) ? "lu:sw" : ""}" aria-label="${t("Togli", "Remove")}">✕</button></div></div>`;
 }
@@ -66,7 +67,7 @@ function stanza(a, L) {
     + (UI.edit ? "" : on ? `<button class="btn sm" data-act="luStanza" data-id="${a}" data-v="0">${t("Spegni", "Turn off")}</button>`
       : L.some(id => ok(id)) ? `<button class="btn sm" data-act="luStanza" data-id="${a}" data-v="1">${t("Accendi", "Turn on")}</button>` : "");
   return `<section class="card lu2 ${L.length > 4 ? "span2" : ""}" id="lu-${esc(a)}"><div class="ch"><h2>${a === "#g" ? "▦ " + t("Gruppi", "Groups") : esc(nomeStanza(a))} ${on ? `<span class="tag warn">${on}</span>` : ""}</h2>${destra}</div>
-    <div class="lts2" ${UI.edit ? `data-tr="luci" data-trc="${esc(a)}"` : ""}>${L.map((id, i) => tesseraEd(id, L, i)).join("")}${a !== "#g" ? aggiungi(a) : ""}</div></section>`;
+    <div class="rqc"><div class="lts2" ${UI.edit ? `data-tr="luci" data-trc="${esc(a)}"` : ""}>${L.map((id, i) => tesseraEd(id, L, i)).join("")}${a !== "#g" ? aggiungi(a) : ""}</div></div></section>`;
 }
 
 function pagina() {

@@ -194,13 +194,16 @@ function schedaStufa(s, i) {
         <button class="btn sm ${presa.state === "on" ? "" : "warm"}" data-act="stPresa" data-i="${i}">${presa.state === "on" ? "🔌 " + t("Togli corrente", "Cut power") : "🔌 " + t("Dai corrente", "Power on")}</button></div>` : ""}
   </section>`;
 }
-/** schede della pagina Clima: le stufe, e per l'amministratore in ✏️ «＋ Aggiungi una stufa» */
+/** schede della pagina Clima: le stufe, e per l'amministratore in ✏️ «＋ Aggiungi una stufa».
+    0.8.12: una scheda per stufa, [chiave, titolo, html], così ognuna si sposta, si allarga e si nasconde (misure.js) */
+VISTE.stufeSchede = () => stufe().map((s, i) => ["st:" + (s.id || i), "🔥 " + s.nome, schedaStufa(s, i)]);
 VISTE.stufeCards = () => {
   const L = stufe();
-  return L.map(schedaStufa).join("") + (UI.edit && isAdmin() ? `<section class="card st1e"><button class="add1" data-act="stNew"><span>＋</span>${t("Aggiungi una stufa a pellet", "Add a pellet stove")}</button>
+  return L.map(schedaStufa).join("") + VISTE.stufeAggiungi();
+};
+VISTE.stufeAggiungi = () => (UI.edit && isAdmin() ? `<section class="card st1e"><button class="add1" data-act="stNew"><span>＋</span>${t("Aggiungi una stufa a pellet", "Add a pellet stove")}</button>
     <p class="small muted" style="margin:8px 0 0;line-height:1.45">${t("Su una presa con misuratore di consumi o già integrata in Home Assistant (WiFi). Le trovo da sole se si chiamano «stufa» o «pellet».", "On a plug with power metering, or already integrated in Home Assistant (WiFi). I find them by myself if they're named «stove» or «pellet».")}
     ${Array.isArray(LAYOUT.stufe) ? `<br><button class="btn sm" data-act="stAuto" style="margin-top:8px">✨ ${t("Torna a quelle trovate da sole", "Back to auto-detected")}</button>` : ""}</p></section>` : "");
-};
 /* Home: solo quando una stufa è accesa o il pellet sta finendo */
 function homeCard() {
   const L = stufe().map((s, i) => ({ s, i, f: fase(s), p: pellet(s) })).filter(x => accesa(x.f) || basso(x.s, x.p) || x.f.k === "errore");

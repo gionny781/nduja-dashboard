@@ -342,3 +342,5 @@ body.light .cr1l.act.l-c{background:rgba(255,159,10,.15)!important;border-color:
 body.light .cr1l.act.l-e{background:rgba(48,209,88,.14)!important;border-color:#25a244!important}
 body.light .cr1l.act.l-n{background:rgba(94,92,230,.13)!important;border-color:#5e5ce6!important}
 body.light .cr1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+/* 0.8.12: barra della scheda compatta (resta in cima mentre il contenuto scorre) */
+body.light .card.mhc>.hct1{background:linear-gradient(rgba(255,159,10,.16),rgba(255,159,10,.16)),rgba(250,248,245,.96)}
