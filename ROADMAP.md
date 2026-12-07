@@ -129,8 +129,9 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.19 | gio 10 dic | 🧪 Novità in arrivo (parte 3 di 4, nascosta) |
 | 0.8.20 | ven 11 dic | 🧪 Novità in arrivo (parte 4 di 4, nascosta) |
 | 0.8.21 | sab 12 dic | 🍳 Cucina con Mealie: menu di oggi e della settimana, ricettario, ricetta a caso, ingredienti nella spesa |
-| 0.8.22 | dom 13 dic | 🔔 Citofono che apre il video · 🅿 garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |
-| 0.8.23 | lun 14 dic | 🐝 Rete Zigbee · 👣 la giornata delle persone · 🤖 robot: ultime pulizie e mocio · 🧭 cambia plancia |
+| 0.8.22 | dom 13 dic | 🔔 Citofono completo: diretta e ultima istantanea, apri cancello e cancelletto, stato, cosa è successo oggi (squilli, movimenti, aperture e con cosa), impostazioni, video che si apre quando suonano — per tutti i citofoni |
+| 0.8.23 | lun 14 dic | 🅿 Garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |
+| 0.8.24 | mar 15 dic | 🐝 Rete Zigbee · 👣 la giornata delle persone · 🤖 robot: ultime pulizie e mocio · 🧭 cambia plancia |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
