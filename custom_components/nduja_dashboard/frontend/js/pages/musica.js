@@ -9,6 +9,7 @@ import { item, addBtn, cambia } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
 import { registra, tocca, quadrante, em, coloreDi, allArticolo, elencoParole } from "../oggetti.js";
 import { disegnoCassa } from "../disegni.js";
+import { funzione, rigaFunzione } from "../integrazioni.js";
 
 const F = { PAUSE: 1, SEEK: 2, VOL: 4, MUTE: 8, PREV: 16, NEXT: 32, ON: 128, OFF: 256, PLAY_MEDIA: 512, SOURCE: 2048, STOP: 4096, PLAY: 16384, SHUFFLE: 32768,
   SOUND: 65536, BROWSE: 131072, REPEAT: 262144, ENQUEUE: 2097152 };
@@ -69,8 +70,7 @@ function scelta() {
   /* prima questo dispositivo, poi le casse, poi i gruppi (👥), separati da una lineetta */
   const sep = `<span class="mu1sep" aria-hidden="true"></span>`, ch = L => L.map(id => chip(id, isGruppo(id) ? "👥" : tipo(id), nm(id), sottoCassa(id), suona(id))).join("");
   /* senza Music Assistant: una riga discreta per chi può installarla */
-  const consiglio = !haMA() && isAdmin() && !MC().noMA ? `<div class="ma1h">🎶 ${t("Per cercare e ascoltare da Spotify, Apple Music, radio… installa Music Assistant.", "To search and listen from Spotify, Apple Music, radio… install Music Assistant.")}
-    <a href="https://www.home-assistant.io/integrations/music_assistant/" target="_blank" rel="noopener noreferrer">${t("Come si fa", "How to")} ↗</a></div>` : "";
+  const consiglio = !haMA() && !MC().noMA ? rigaFunzione("musicaMA") : "";
   const cfg = isAdmin() ? `<button class="btn sm" data-act="mu1cfg" title="${t("Impostazioni", "Settings")}" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : "";
   return card("🎧 " + t("Dove ascolti", "Where to listen"), `<div class="mu1cs">${[qui, ch(K), ch(G)].filter(Boolean).join(sep)}</div>${consiglio}`, { cls: "span3 mu1s", right: cfg });
 }
@@ -85,7 +85,7 @@ function cfgMusica() {
     <div class="fl1">🏠 ${t("Scheda «In riproduzione» della Home", "«Now playing» Home card")}</div>
     <label class="fld1" style="margin-top:0"><span>${t("Quanti lettori al massimo", "How many players at most")}</span><select data-chg="mu1cfgH">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${inHome() === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
     <p class="small muted" style="margin:6px 2px 0">${t("Compaiono solo quelli che stanno suonando (anche questo dispositivo); gli altri restano qui nella pagina Musica.", "Only those playing show up (this device too); the others stay here on the Music page.")}</p>
-    ${!haMA() ? `<div class="fl1">🎶 Music Assistant</div>${sw(!MC().noMA, "mu1cfgMA", t("Consiglia di installare Music Assistant", "Suggest installing Music Assistant"), t("La riga sotto «Dove ascolti», solo per gli amministratori.", "The line under «Where to listen», only for admins."))}` : ""}`;
+    ${!haMA() ? `<div class="fl1">🎶 Music Assistant</div>${sw(!MC().noMA && !(LAYOUT.aggiungi?.via || []).includes("altro:musicaMA"), "mu1cfgMA", t("Consiglia di installare Music Assistant", "Suggest installing Music Assistant"), t("La riga sotto «Dove ascolti», solo per gli amministratori.", "The line under «Where to listen», only for admins."))}` : ""}`;
 }
 /** salva LAYOUT.musica: fn(copia); se resta vuota la tolgo (chi non tocca niente non ha la chiave) */
 const salvaM = (fn, msg) => cambia(l => { l.musica = { ...(l.musica || {}) }; fn(l.musica); if (!l.musica.noDove?.length) delete l.musica.noDove; if (!Object.keys(l.musica).length) delete l.musica; }, msg);
@@ -869,7 +869,10 @@ Object.assign(ACT, {
   mu1dove: el => { sSet("mu_dove", el.dataset.id); render(true); },
   mu1cfg: () => openSheet(cfgMusica),
   mu1cfgC: el => { const id = el.dataset.id, via = !tolta(id); salvaM(m => { const L = new Set(m.noDove || []); if (via) L.add(id); else L.delete(id); m.noDove = [...L]; }, (via ? "🙈 " : "👁 ") + nm(id)); },
-  mu1cfgMA: () => { const via = !MC().noMA; salvaM(m => { if (via) m.noMA = true; else delete m.noMA; }); },
+  /* il consiglio si spegne anche con «🙈 Non mi interessa» della riga (LAYOUT.aggiungi.via): riaccendendolo qui tolgo tutte e due */
+  mu1cfgMA: () => { const via = !MC().noMA && !(LAYOUT.aggiungi?.via || []).includes("altro:musicaMA");
+    cambia(l => { l.musica = { ...(l.musica || {}) }; if (via) l.musica.noMA = true; else { delete l.musica.noMA; if (l.aggiungi?.via) { l.aggiungi = { ...l.aggiungi, via: l.aggiungi.via.filter(k => k !== "altro:musicaMA") }; if (!l.aggiungi.via.length) delete l.aggiungi.via; } }
+      if (!Object.keys(l.musica).length) delete l.musica; }); },
   /* sfoglia */
   mu1apri: el => { const c = VISTI[+el.dataset.i]; if (!c) return; BR.pila.push({ id: c.media_content_id, type: c.media_content_type, title: pulisci(c.title) }); BR.quanti = 120; render(true); },
   mu1cr: el => { BR.pila.length = +el.dataset.i; BR.quanti = 120; render(true); },
@@ -942,6 +945,12 @@ const RICHIEDE = {
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca la marca o il sistema del dispositivo e segui i passi.", "Settings → Devices & services → ＋ Add integration: search for the device's brand or system and follow the steps.")], link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]] };
 page("musica", { richiede: RICHIEDE, title: t("Musica e TV", "Music and TV"), short: t("Musica", "Music"), icon: "🎵", order: 33, editable: true,
   show: () => tutti().length > 0 || !!brano() || fonti(), badge: () => tutti().some(suona) || QUI.stato === "play", render: pagina });
+/* ✨ Music Assistant (0.8.14): «Cosa puoi aggiungere» e la riga sotto «Dove ascolti» (spegnibile anche in ⚙️) */
+funzione("musicaMA", { pagina: "musica", paginaNome: () => titolo(), icona: "🎶", ord: 33.1, integ: ["music_assistant"],
+  titolo: () => t("Cerca e ascolta con Music Assistant", "Search and play with Music Assistant"),
+  cosa: () => t("Cerca e ascolta Spotify, Apple Music, radio e la tua musica su tutte le casse, con la coda e «Sposta su…».", "Search and play Spotify, Apple Music, radio and your music on every speaker, with the queue and «Move to…»."),
+  testo: () => t("🎶 Per cercare e ascoltare da Spotify, Apple Music, radio… su tutte le casse.", "🎶 To search and listen from Spotify, Apple Music, radio… on every speaker."),
+  manca: () => !MC().noMA && (() => { try { return PAGES.musica.show(); } catch { return false; } })() });
 /* con la pagina Media le TV sono là: il titolo diventa «Musica» */
 const titolo = () => tvInMedia() ? t("Musica", "Music") : t("Musica e TV", "Music and TV");
 Object.defineProperty(PAGES.musica, "title", { get: titolo, configurable: true });

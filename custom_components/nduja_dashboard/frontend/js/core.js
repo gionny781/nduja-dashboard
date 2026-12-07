@@ -775,10 +775,13 @@ function renderNav() {
     + (Array.isArray(LAYOUT.navOrder) ? `<button class="nav nw1" data-act="navAuto" title="${t("Torna all'ordine di partenza delle pagine", "Back to the default page order")}"><span class="i">↺</span>${t("Ordine automatico", "Default order")}</button>` : "") + nascoste : "";
   /* ✏️ Modifica nel menu (0.8.3): in fondo alla barra laterale e al pannello «Altro» del telefono */
   const ed = edPos() === "menu" && puoModificare() ? `<button class="nav edm1 ${UI.edit ? "act" : ""}" data-act="edToggle" data-trfine><span class="i">${UI.edit ? "✓" : "✏️"}</span>${UI.edit ? t("Fatto", "Done") : t("Modifica", "Edit")}</button>` : "";
-  patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div>` + versione() + v.map(nav).join("") + nuova + ed);
+  /* ✨ Aggiungi (0.8.14): in fondo al menu, solo per gli amministratori e solo se c'è qualcosa da aggiungere (aggiungi.js) */
+  const nAg = isAdmin() && !UI.edit ? (() => { try { return VISTE.aggiungiN?.() || 0; } catch { return 0; } })() : 0;
+  const agg = nAg ? `<button class="nav agm1 ${UI.page === "aggiungi" ? "act" : ""}" data-act="go" data-id="aggiungi" data-trfine title="${esc(t("Cosa puoi aggiungere a 'Nduja", "What you can add to 'Nduja"))}"><span class="i">✨</span>${t("Aggiungi", "Add")}<span class="agm1n">${nAg}</span></button>` : "";
+  patch($("#rail"), `<div class="logo" title="'Nduja ${esc(UI.version)}">🌶️</div>` + versione() + v.map(nav).join("") + nuova + agg + ed);
   const main = v.slice(0, 4);
-  patch($("#tabbar"), main.map(nav).join("") + (v.length > 4 || ed ? `<button class="nav ${main.includes(UI.page) ? "" : "act"}" data-act="more" data-trfine><span class="i">☰</span>${t("Altro", "More")}</button>` : ""));
-  patch($("#more"), v.slice(4).map(nav).join("") + nuova + ed + versione());
+  patch($("#tabbar"), main.map(nav).join("") + (v.length > 4 || ed || agg ? `<button class="nav ${main.includes(UI.page) ? "" : "act"}" data-act="more" data-trfine><span class="i">☰</span>${t("Altro", "More")}</button>` : ""));
+  patch($("#more"), v.slice(4).map(nav).join("") + nuova + agg + ed + versione());
   if (!$("#navh")) document.body.insertAdjacentHTML("beforeend", `<button id="navh" class="navh1" data-act="navPeek" aria-label="${t("Mostra il menu", "Show menu")}"></button>`);
 }
 /** elementi fissi fuori dalla pagina, che restano quando si cambia pagina (il mini lettore della musica):

@@ -10,6 +10,7 @@ import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, LOC, esc, 
 import { cambia, scegli } from "../edit.js";
 import { statistiche, linea } from "../grafici.js";
 import { qrSvg, wifiQR } from "../qr.js";
+import { pulsante } from "../integrazioni.js";
 
 /* ---------- integrazioni ---------- */
 const ROUTER = /^(fritz|unifi|tplink_omada|omada|tplink_deco|tplink_router|mikrotik|luci|openwrt|ubus|netgear|asuswrt|huawei_lte|vodafone_station|sfr_box|keenetic_ndms2|sky_hub|skyhub|bt_smarthub|freebox|upnp|eero|google_wifi|linksys_smart_wifi|zyxel|starlink|airos|ruckus_unleashed|aruba|ddwrt|opnsense|pfsense|zte_router|technicolor|tim_hub)$/;
@@ -414,7 +415,7 @@ function pagina() {
   const altro = [cardCollegati(I), cardOspiti(I), ...U.map(cardUps)].filter(Boolean).join("");
   return `<div class="g g3 rt1">
     ${haInternet ? cardInternet(I) + (cardSpeedtest(I) || `<section class="card rt1st">${empty(t("Nessuno speedtest: aggiungi l'integrazione Speedtest.net in Home Assistant per misurare la linea.", "No speedtest: add the Speedtest.net integration in Home Assistant to measure your line."))}
-      ${isAdmin() ? manca(t("Se hai già un sensore della velocità, sceglilo tu.", "If you already have a speed sensor, pick it yourself."), linkBtn(t("Aggiungi Speedtest.net", "Add Speedtest.net"), linkIntegrazione("speedtestdotnet"), "pri") + `<button class="btn sm" data-act="rtInet">🔎 ${t("Scegli il sensore", "Pick the sensor")}</button>`) : ""}</section>`) : ""}
+      ${isAdmin() ? manca(t("Se hai già un sensore della velocità, sceglilo tu.", "If you already have a speed sensor, pick it yourself."), pulsante("speedtestdotnet", "pri", true) + `<button class="btn sm" data-act="rtInet">🔎 ${t("Scegli il sensore", "Pick the sensor")}</button>`) : ""}</section>`) : ""}
     ${vuoto}
     ${altro}
     ${sezione(`🖥️ ${t("Dispositivi e server", "Devices and servers")}`, D.map(cardDispositivo).join(""))}
@@ -594,7 +595,7 @@ const RICHIEDE = {
   cosa: t("Internet, modem, server, NAS e gruppo di continuità: se sono accesi, la velocità della linea e il Wi-Fi ospiti.", "Internet, modem, servers, NAS and UPS: whether they're on, line speed and guest Wi-Fi."),
   serve: t("L'integrazione del modem o router (FRITZ!Box, UniFi…), Speedtest.net, System Monitor, un NAS Synology o un UPS (NUT).", "Your modem or router integration (FRITZ!Box, UniFi…), Speedtest.net, System Monitor, a Synology NAS or a UPS (NUT)."),
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca la marca o il sistema del dispositivo e segui i passi.", "Settings → Devices & services → ＋ Add integration: search for the device's brand or system and follow the steps."), t("Per la velocità della linea basta Speedtest.net.", "For line speed, Speedtest.net is enough.")],
-  link: [[t("Aggiungi Speedtest.net", "Add Speedtest.net"), linkIntegrazione("speedtestdotnet")], [t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]],
+  integ: ["speedtestdotnet"], link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]],
   scegli: ["rtAggiungi", t("Ce l'ho già: scegli il dispositivo", "I have one: pick the device")] };
 page("rete", { richiede: RICHIEDE, title: t("Rete e server", "Network and servers"), short: t("Rete", "Network"), icon: "🌐", order: 85, editable: true,
   show: () => haRete() || (conf().extra || []).length > 0, badge: () => internet().collegato === false || dispositivi().some(d => d.on === false && avvisa(d)), render: pagina });

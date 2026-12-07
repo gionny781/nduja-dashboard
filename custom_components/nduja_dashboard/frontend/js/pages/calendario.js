@@ -2,6 +2,7 @@
 import { S, ACT, CHG, LAYOUT, UI, t, LOC, esc, nm, ents, card, empty, page, svc, toast, openSheet, closeSheet, saveLayout, uncache, isAdmin, render, sGet, sSet, linkIntegrazione, manca, linkBtn } from "../core.js";
 import { calendari, colore, COLORI, puoScrivere, eventi, nelGiorno, ora, nomeGiorno, allDay, inizio, calNomeRifiuti, perAgenda } from "../agenda.js";
 import { calRaccolta, eCalRaccolta } from "../raccolta.js";
+import { pulsante } from "../integrazioni.js";
 
 /* giorni mostrati: scelta di questo dispositivo (oggi, settimana, mese) */
 const V = { giorni: [1, 7, 30].includes(+sGet("calGiorni")) ? +sGet("calGiorni") : 7 };
@@ -41,14 +42,19 @@ export function agendaCard() {
 /* ---------- ＋ Evento ---------- */
 let F = null;
 const oggiISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+/* 0.8.14 (#24): i calendari della raccolta (stessa regola di raccolta.js: quelli usati per i ritiri o con un nome da rifiuti) vanno per ultimi
+   e non si scelgono da soli: un evento nuovo non deve finire tra i ritiri. Se ci sono solo loro, il calendario si sceglie apposta. */
+const diRaccolta = id => eCalRaccolta(id) || id === LAYOUT.raccolta?.cal || (!Array.isArray(LAYOUT.waste?.calendars) && calNomeRifiuti(id));   // con le fonti scelte a mano vale la scelta («Non è la raccolta»)
 function nuovo() {
-  const W = ents("calendar").filter(puoScrivere);
-  F = F || { cal: W.find(id => calendari().includes(id)) || W[0], titolo: "", data: oggiISO(), da: "09:00", a: "10:00", tutto: false, dove: "" };
+  const W0 = ents("calendar").filter(puoScrivere), W = [...W0.filter(id => !diRaccolta(id)), ...W0.filter(diRaccolta)], solo = W.length > 0 && W.every(diRaccolta);
+  F = F || { cal: solo ? "" : W.find(id => !diRaccolta(id) && calendari().includes(id)) || W.find(id => !diRaccolta(id)), titolo: "", data: oggiISO(), da: "09:00", a: "10:00", tutto: false, dove: "" };
   if (!W.length) return `<div class="sh-head"><h3>＋ ${t("Evento", "Event")}</h3><button class="x" data-act="sheetClose">×</button></div>${empty(t("Nessun calendario permette di aggiungere eventi (per esempio il calendario locale di Home Assistant o Google).", "No calendar accepts new events (e.g. Home Assistant's Local calendar or Google)."))}
     ${isAdmin() ? manca(t("Crea un Calendario locale in Home Assistant: compare qui e ci puoi scrivere.", "Create a Local Calendar in Home Assistant: it shows up here and you can write to it."), linkBtn(t("Crea un Calendario locale", "Create a Local Calendar"), linkIntegrazione("local_calendar"), "pri")) : ""}`;
   return `<div class="sh-head"><h3>＋ ${t("Nuovo evento", "New event")}</h3><button class="x" data-act="sheetClose">×</button></div>
+    ${solo && isAdmin() ? manca(t("Gli eventi finirebbero nel calendario della raccolta: crea un Calendario locale tuo (es. «Casa»).", "Events would end up in the waste collection calendar: create a Local Calendar of your own (e.g. «Home»)."), pulsante("local_calendar", "pri", true)) : ""}
     <label class="fld1"><span>${t("Titolo", "Title")}</span><input type="text" data-chg="evF" data-k="titolo" value="${esc(F.titolo)}" placeholder="${t("Dentista, cena da Caterina…", "Dentist, dinner…")}"></label>
-    <label class="fld1"><span>${t("Calendario", "Calendar")}</span><select data-chg="evF" data-k="cal">${W.map(id => `<option value="${id}" ${F.cal === id ? "selected" : ""}>${esc(nm(id))}</option>`).join("")}</select></label>
+    <label class="fld1"><span>${t("Calendario", "Calendar")}</span><select data-chg="evF" data-k="cal">${solo ? `<option value="" ${F.cal ? "" : "selected"} disabled>${t("Scegli il calendario…", "Choose the calendar…")}</option>` : ""}${W.map(id => `<option value="${id}" ${F.cal === id ? "selected" : ""}>${esc(nm(id))}${diRaccolta(id) ? " · ♻️ " + t("raccolta", "collection") : ""}</option>`).join("")}</select></label>
+    ${solo ? `<p class="small muted" style="margin:4px 2px 0">${t("Si può aggiungere anche lì, se lo scegli apposta: comparirà tra i ritiri solo se il titolo è un rifiuto.", "You can still add it there if you choose it on purpose: it shows among the pickups only if the title is a type of waste.")}</p>` : ""}
     <label class="fld1"><span>${t("Giorno", "Day")}</span><input type="date" data-chg="evF" data-k="data" value="${F.data}"></label>
     <label class="row" style="gap:8px;margin:10px 0"><input type="checkbox" data-chg="evAll" ${F.tutto ? "checked" : ""}> ${t("Tutto il giorno", "All day")}</label>
     ${F.tutto ? "" : `<div class="row" style="gap:10px"><label class="fld1" style="flex:1"><span>${t("Dalle", "From")}</span><input type="time" data-chg="evF" data-k="da" value="${F.da}"></label><label class="fld1" style="flex:1"><span>${t("Alle", "To")}</span><input type="time" data-chg="evF" data-k="a" value="${F.a}"></label></div>`}
@@ -96,6 +102,7 @@ Object.assign(ACT, {
   evNew: () => { F = null; openSheet(nuovo); },
   evSave: async () => {
     if (!F.titolo.trim()) return toast(t("Scrivi un titolo", "Write a title"), true);
+    if (!F.cal) return toast(t("Scegli il calendario", "Choose the calendar"), true);
     const d = { summary: F.titolo.trim() };
     if (F.dove) d.location = F.dove;
     if (F.tutto) { d.start_date = F.data; d.end_date = new Date(new Date(F.data + "T12:00:00").getTime() + 864e5).toISOString().slice(0, 10); }
@@ -116,8 +123,8 @@ Object.assign(ACT, {
 const RICHIEDE = {
   cosa: t("Gli impegni di casa di oggi, della settimana o del mese, e un evento nuovo in due tocchi.", "Your home's events today, this week or this month, and a new event in two taps."),
   serve: t("Un calendario in Home Assistant (Calendario locale, Google Calendar…).", "A calendar in Home Assistant (Local Calendar, Google Calendar…)."),
-  passi: [t("Per cominciare basta un Calendario locale: Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Calendario locale».", "A Local Calendar is enough to start: Settings → Devices & services → ＋ Add integration → «Local Calendar».")],
-  link: [[t("Crea un Calendario locale", "Create a Local Calendar"), linkIntegrazione("local_calendar")], [t("Collega Google Calendar", "Connect Google Calendar"), linkIntegrazione("google")]],
+  integ: ["local_calendar", "google"],
+  passi: [t("Per cominciare basta un Calendario locale: dagli un nome tuo, per esempio «Casa».", "A Local Calendar is enough to start: give it a name of your own, for example «Home».")],
   anteprima: [["📅", t("Dentista", "Dentist"), t("domani alle 10:00", "tomorrow at 10:00")], ["🎂", t("Compleanno della nonna", "Grandma's birthday"), t("sabato", "Saturday")]] };
 page("calendario", { richiede: RICHIEDE, title: t("Calendario", "Calendar"), short: t("Agenda", "Agenda"), icon: "📅", order: 40,
   show: () => ents("calendar").length > 0,

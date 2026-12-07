@@ -367,9 +367,8 @@ AGGIUNGI.raccolta = { title: () => t("Raccolta differenziata", "Waste collection
   richiede: {
     cosa: t("Cosa esporre stasera e i prossimi ritiri, in Home, sul salvaschermo e negli Avvisi, con il promemoria della sera prima.", "What to put out tonight and the next pickups, on Home, the screensaver and the alerts, with an evening-before reminder."),
     serve: t("Un calendario della raccolta: la plancia lo crea per te in pochi tocchi (cosa passa ogni giorno, ogni quanto).", "A collection calendar: the dashboard creates it for you in a few taps (what's collected each day, how often)."),
-    passi: [t("Premi «Imposta la raccolta» e tocca cosa passa ogni giorno della settimana.", "Press «Set up collection» and tap what's collected each day of the week."),
-      t("Oppure, se il tuo comune c'è, installa Waste Collection Schedule: le date arrivano da sole.", "Or, if your town is supported, install Waste Collection Schedule: the dates arrive by themselves.")],
-    link: [["Waste Collection Schedule", linkHacs("mampfes", "hacs_waste_collection_schedule")]],
+    passi: [t("Premi «Imposta la raccolta» e tocca cosa passa ogni giorno della settimana.", "Press «Set up collection» and tap what's collected each day of the week.")],
+    integ: ["waste_collection_schedule"], integDopo: true,
     scegli: ["rfImposta", t("Imposta la raccolta", "Set up collection")],
     anteprima: [["🧴", t("Stasera esponi", "Put out tonight"), t("Plastica e metalli", "Plastic and cans")], ["📦", t("Giovedì", "Thursday"), t("Carta", "Paper")]],
     quando: t("Appena salvi, la scheda «Raccolta differenziata» compare nella Home.", "As soon as you save, the «Waste collection» card shows up on Home."),

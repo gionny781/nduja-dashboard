@@ -114,6 +114,11 @@ export const TESTI = {
           { h: "✨ Cosa puoi aggiungere" },
           { img: "aggiungi", larga: true, cap: "⚙️ Impostazioni → ✨ Cosa puoi aggiungere." },
           { p: "Le pagine che compaiono solo con certi dispositivi non spariscono nel nulla: qui (⚙️ Impostazioni, amministratori; anche in fondo alla Home in ✏️ Modifica) trovi quelle che non hai ancora, **cosa fanno, cosa serve** e **📋 Come fare** con i link diretti di Home Assistant. Se il dispositivo c'è già ma la plancia non l'ha riconosciuto, con **🔎** lo scegli tu e la pagina compare subito. **🙈 Non mi interessa** nasconde una voce." },
+          { ul: [
+            "**L'integrazione giusta**: per ogni pagina o funzione la plancia dice quale integrazione serve, se è **🏠 ufficiale** di Home Assistant o **📦 da HACS** (dalla Home Assistant 2026.11 si chiama **Marketplace**, in Impostazioni → Marketplace), e ha il pulsante diretto: **Aggiungi l'integrazione** o **Installa da HACS**. 'Nduja non installa mai niente da sola.",
+            "**Dentro le pagine**: dove una funzione non può funzionare compare una riga **＋** solo per gli amministratori: il Meteo senza AstroWeather (cielo stellato) o senza allerte, il Robot senza mappa, il Backup senza un posto fuori casa, «Cosa vede?» senza un'IA, la Musica senza Music Assistant. **🙈 Non mi interessa** la toglie per tutta la casa.",
+            "**Quando c'è qualcosa di nuovo**: in cima alla Home «✨ Puoi aggiungere 3 cose a 'Nduja» con **Guarda** e **Ho visto** (si spegne in Avvisi → ⚙️), e in fondo al menu la voce **✨ Aggiungi** col numero. Nelle **Novità** di un aggiornamento di 'Nduja (pagina Aggiornamenti) ci sono i pulsanti per le integrazioni delle funzioni nuove che ti mancano.",
+          ] },
           { h: "Sfondi e salvaschermi" },
           { img: "salvaschermo", larga: true, cap: "Il salvaschermo «Fotovoltaico in tempo reale»." },
           { ul: [
@@ -353,6 +358,11 @@ export const TESTI = {
           { h: "✨ What you can add" },
           { img: "aggiungi", larga: true, cap: "⚙️ Settings → ✨ What you can add." },
           { p: "Pages that appear only with certain devices don't vanish into thin air: here (⚙️ Settings, admins; also at the bottom of Home in ✏️ Edit) you find the ones you don't have yet, **what they do, what they need** and **📋 How to** with direct links into Home Assistant. If the device is already there but wasn't recognised, with **🔎** you pick it yourself and the page shows up right away. **🙈 Not interested** hides an item." },
+          { ul: [
+            "**The right integration**: for every page or feature the dashboard tells you which integration it needs, whether it's **🏠 official** in Home Assistant or **📦 from HACS** (from Home Assistant 2026.11 it's called **Marketplace**, in Settings → Marketplace), with a direct button: **Add the integration** or **Install from HACS**. 'Nduja never installs anything by itself.",
+            "**Inside the pages**: where a feature can't work a **＋** line shows up, for admins only: Weather without AstroWeather (starry sky) or without warnings, Vacuum without a map, Backups without an off-site place, «What does it see?» without an AI, Music without Music Assistant. **🙈 Not interested** removes it for the whole home.",
+            "**When there's something new**: at the top of Home «✨ There are 3 things you can add to 'Nduja» with **Show me** and **Got it** (turned off in Alerts → ⚙️), and at the bottom of the menu the **✨ Add** entry with the count. In the **Notes** of a 'Nduja update (Updates page) there are buttons for the integrations that the new features need and you're missing.",
+          ] },
           { h: "Backgrounds and screensavers" },
           { img: "salvaschermo", larga: true, cap: "The «Live solar» screensaver." },
           { ul: [

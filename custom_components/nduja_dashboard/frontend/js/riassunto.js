@@ -21,6 +21,7 @@ import { cambia, scegli } from "./edit.js";
 import { calendari, eventi, inizio, allDay, nelGiorno, perAgenda } from "./agenda.js";
 import { avvisi } from "./avvisi.js";
 import { batterie, nomeBreve } from "./batterie.js";
+import { IA, pulsante, pulsanti } from "./integrazioni.js";
 
 const SEZ = "riassunto", AUT = "nduja_riassunto", BLOCCO_MS = 60e3, AUTO_MIN = 30, TIMEOUT_MS = 90e3, MAX_TESTO = 1500;
 const C = () => LAYOUT.riassunto || {};
@@ -526,7 +527,7 @@ export function scheda() {
     if (!adm) return "";
     corpo = `<p class="rz1v">${t("Per scrivere il riassunto serve un'intelligenza artificiale in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…): aggiungila da Impostazioni → Dispositivi e servizi.", "To write the summary you need an AI in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…): add one from Settings → Devices & services.")}
       ${t("Oppure mostra qui un testo che hai già, scritto da una tua automazione.", "Or show here a text you already have, written by one of your automations.")}</p>
-      <div class="rz1b">${linkBtn(t("Aggiungi un'IA", "Add an AI"), myHA("integrations"), "pri")}<button class="btn sm" data-act="rsEnt">📝 ${t("Ho già un testo", "I already have a text")}</button></div>`;
+      <div class="rz1b">${pulsante(IA[0], "pri", true)}<button class="btn sm" data-act="agPassi" data-id="home:riassunto">📋 ${t("Altre IA", "Other AIs")}</button><button class="btn sm" data-act="rsEnt">📝 ${t("Ho già un testo", "I already have a text")}</button></div>`;
     return `<section class="card rz1 vuota">${testa}${corpo}</section>`;
   }
   if (c.stato === "manca") {
@@ -573,7 +574,7 @@ function foglio() {
     carburante: !!prova(() => modulo("carburante").principale(), null) };
   const nessuna = t("non c'è in casa", "not in your home");
   const corpoIA = !I.length ? `<div class="note1">${t("In Home Assistant non c'è ancora un'IA. Aggiungine una (Google Gemini ha un piano gratuito; anche OpenAI, Anthropic o Ollama sul tuo computer) da Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione. Poi torna qui.", "There's no AI in Home Assistant yet. Add one (Google Gemini has a free tier; also OpenAI, Anthropic or Ollama on your own computer) from Settings → Devices & services → ＋ Add integration. Then come back here.")}
-      <div class="rz1b" style="margin-top:8px">${linkBtn(t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations"), "pri")}</div></div>`
+      <div class="rz1b" style="margin-top:8px">${pulsanti(IA)}</div></div>`
     : `<div class="fl1">🤖 ${t("Quale IA", "Which AI")}</div><div class="stack">${I.map(id => `<button class="li ${id === ia ? "sel1" : ""}" data-act="rsIA" data-id="${esc(id)}"><span class="ic">${id.startsWith("ai_task.") ? "✨" : "💬"}</span><div class="tx"><b>${esc(nomeIA(id))}</b><span>${id.startsWith("ai_task.") ? t("Compito IA (ai_task.generate_data)", "AI task (ai_task.generate_data)") : t("Agente di conversazione (conversation.process)", "Conversation agent (conversation.process)")} · ${esc(id)}</span></div>${id === ia ? `<span class="st">✓</span>` : ""}</button>`).join("")}</div>
     <div class="fl1">🗣️ ${t("Tono", "Tone")}</div>${seg(TONI(), tono(), "rsTono")}
     <div class="fl1">📏 ${t("Lunghezza", "Length")}</div>${seg(LUNG(), lung(), "rsLung")}
@@ -711,7 +712,7 @@ HOME_EXTRA.riassunto = { title: () => t("Riassunto della casa", "Home summary"),
   richiede: { icona: "✨", manca: () => isAdmin() && C().on !== false && !iaDisponibili().length && !(C().ent && S[C().ent]),
     cosa: t("Poche righe su com'è la casa adesso, scritte dalla tua intelligenza artificiale: meteo, aria delle stanze, porte e finestre, energia e avvisi, con un consiglio pratico. Anche letto ad alta voce.", "A few lines on how your home is doing, written by your AI: weather, room air, doors and windows, energy and alerts, with practical advice. It can be read aloud too."),
     serve: t("Un'IA in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), oppure un testo che una tua automazione scrive già in un input_text o in un sensore.", "An AI in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), or a text one of your automations already writes to an input_text or a sensor."),
-    passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca «Google Gemini» (ha un piano gratuito), «OpenAI», «Anthropic» o «Ollama» e segui i passi.", "Settings → Devices & services → ＋ Add integration: search «Google Gemini» (it has a free tier), «OpenAI», «Anthropic» or «Ollama» and follow the steps."),
-      t("Torna nella Home: la scheda ✨ compare da sola. Tocca «Aggiorna».", "Back on Home the ✨ card shows up by itself. Tap «Update».")],
-    link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]], scegli: ["rsEnt", t("Ho già un testo: sceglilo", "I already have a text: pick it")],
+    integ: IA,
+    passi: [t("Torna nella Home: la scheda ✨ compare da sola. Tocca «Aggiorna».", "Back on Home the ✨ card shows up by itself. Tap «Update».")],
+    scegli: ["rsEnt", t("Ho già un testo: sceglilo", "I already have a text: pick it")],
     anteprima: [["☀️", t("Oggi nuvoloso, minima 2° e massima 7°", "Cloudy today, low 2° and high 7°"), "", "", 0], ["🏠", t("CO2 alta in soggiorno: arieggia", "High CO2 in the living room: air it"), "", "", 0]] } };

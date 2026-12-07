@@ -344,3 +344,11 @@ body.light .cr1l.act.l-n{background:rgba(94,92,230,.13)!important;border-color:#
 body.light .cr1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 /* 0.8.12: barra della scheda compatta (resta in cima mentre il contenuto scorre) */
 body.light .card.mhc>.hct1{background:linear-gradient(rgba(255,159,10,.16),rgba(255,159,10,.16)),rgba(250,248,245,.96)}
+/* 0.8.14: integrazioni consigliate (tipo ufficiale / HACS, voce «✨ Aggiungi» del menu, novità) */
+body.light .in1t.uf{background:rgba(48,209,88,.15)!important;color:#1d7a35!important}
+body.light .in1t.hc{background:rgba(255,159,10,.16)!important;color:#9a5200!important}
+body.light .nav.agm1,body.light .up69 .in1up,body.light .in1ok{color:#8a6100}
+body.light .in1ok{color:#1d7a35}
+body.light .agm1n{background:rgba(255,190,0,.22)!important;color:#7a5400}
+body.light .in1nv{border-color:rgba(200,150,0,.35)!important;background:linear-gradient(135deg,rgba(255,214,10,.14),rgba(191,90,242,.06))!important}
+body.light .av3.ag1av .ic{background:rgba(255,190,0,.18)!important}

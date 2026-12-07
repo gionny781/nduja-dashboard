@@ -3769,6 +3769,35 @@ body.lite .pi1s .fo{animation:none!important}
 .ag1mci{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;background:rgba(10,132,255,.2);color:#5eb0ff}
 .ag1mc .tx{flex:1;min-width:180px;font-size:13px;line-height:1.45;color:var(--tx2)}
 .ag1mcb{display:flex;flex-wrap:wrap;gap:6px}
+/* ===== ✨ integrazioni consigliate (0.8.14, integrazioni.js) ===== */
+.in1t{display:inline-block;padding:1px 7px;border-radius:7px;font-size:10px;font-weight:800;letter-spacing:.04em;vertical-align:1px;white-space:nowrap}
+.in1t.uf{background:rgba(48,209,88,.16);color:#5fdc80}
+.in1t.hc{background:rgba(255,159,10,.16);color:#ffb340}
+.in1c{display:flex;flex-wrap:wrap;gap:6px}
+.in1n{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.in1l{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.in1b{padding:12px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.in1b .ag1st{margin:10px 0 0}
+.in1b .ag1vb{margin-top:10px}
+.in1h{display:flex;align-items:center;gap:10px;min-width:0}
+.in1h .tx{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.in1h b{font-size:15px}.in1h small{font-size:12px;color:var(--tx3)}
+.in1i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:19px;flex:none;background:rgba(255,255,255,.08)}
+.in1ok{font-size:12px;font-weight:700;color:var(--green);white-space:nowrap}
+.in1u{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--tx2)}
+.in1h2{margin:10px 2px 0;line-height:1.45}
+.in1s{color:var(--tx)}.in1s small{color:var(--tx3)}
+.in1sz{padding:14px 16px}.in1sz .ag1mc{margin:0;padding:0;border:0;background:none}.in1sz .ag1mc .tx{min-width:240px}
+.in1nv{margin:4px 0 14px;padding:12px;border-radius:16px;border:1px solid rgba(255,214,10,.3);background:linear-gradient(135deg,rgba(255,214,10,.1),rgba(191,90,242,.07))}
+.in1nv>b{font-size:14px}.in1nv>p{margin:4px 0 8px}
+.in1nr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.in1nr>span{font-size:20px}.in1nr .tx{flex:1;min-width:160px;display:flex;flex-direction:column;gap:2px}.in1nr .tx small{font-size:12px;color:var(--tx2)}
+.up69 .in1up{color:var(--yellow)}
+/* ✨ Aggiungi in fondo al menu (solo amministratori) */
+.nav.agm1{color:var(--yellow)}
+.rail .agm1{margin-top:8px}
+.agm1n{position:absolute;top:3px;right:9px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:800;line-height:1;background:rgba(255,214,10,.22);color:var(--yellow)}
+.av3.ag1av .ic{background:rgba(255,214,10,.16)}
 @media (max-width:560px){
   .ag1g{grid-template-columns:minmax(0,1fr)}
   .ag1n>div{flex:1;padding:8px 12px}.ag1n b{font-size:22px}

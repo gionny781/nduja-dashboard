@@ -559,3 +559,13 @@ Distributori inventati come i dati del MIMIT (maiuscolo, «gestore (marchio)», 
 ```bash
 LS='{"nduja_cbZona":"dev_fuel_lavoro"}' node tools/mock/shot.mjs carburante 1280 1300 carburante.png
 ```
+
+**Integrazioni consigliate** (0.8.14, `integrazioni.js`): `mockSenzaFacoltative` toglie le entità delle integrazioni facoltative (Team Tracker e Calcio Live,
+F1 Sensor, Alexa, AstroWeather, Music Assistant, IA, allerte meteo); con `mockNoCarburante` e `mockBackup = "core"` mancano anche carburante e backup fuori casa.
+`config_entries/get` senza dominio risponde con una voce per ogni integrazione delle entità finte. `mockRobotXiaomi` = modello (`dreame.vacuum.p2009`,
+`roborock.vacuum.a15`, `viomi.vacuum.v8`): Ambrogio collegato con l'integrazione Xiaomi e senza mappa. `mockAggNduja`: aggiornamento di 'Nduja 0.8.12 → 0.8.14
+(Novità con le integrazioni che mancano). `mockSoloImmondizia` (con `mockImmondizia`): l'unico calendario scrivibile è «immondizia» (#24).
+```bash
+node tools/mock/integrazioni.mjs /tmp      # avviso nella Home e «Ho visto», robot, backup, Novità, «Nuovo evento»
+LS='{"mockSenzaFacoltative":"1","mockNoCarburante":"1","mockBackup":"core"}' node tools/mock/shot.mjs aggiungi 1280 2600 aggiungi.png
+```

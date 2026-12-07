@@ -9,6 +9,7 @@ import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
 import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre, FOTO_SALVATA } from "../camextra.js";
 import { anteprima, telecamere, flussi, proposta, gruppiCam, gruppoDi, padreDi, fotoCam, METODI, NOME_METODO } from "../video.js";
+import { funzione, rigaFunzione, IA_IMMAGINI } from "../integrazioni.js";
 
 DEFAULT_OFF.push(id => id.startsWith("camera.") && (/sub_?stream|transcod|_ptz|snapshot/i.test(id) || S[id]?.state === "unavailable"));
 const V = { big: sGet("camBig") === "1" };
@@ -138,6 +139,13 @@ function schedaComandi(id) {
         <button class="sw ${on ? "on" : ""}" data-act="camCmdT" data-id="${c.id}" role="switch" aria-checked="${on}" aria-label="${esc(etichettaCmd(c.id, id))}"><i></i></button></div>`; }).join("")}</div>
     <p class="small muted cmn2">${t("Quelli accesi compaiono nella telecamera aperta come pulsanti, e i primi quattro anche come icone sull'anteprima (la sirena solo nella telecamera aperta, con un secondo tocco).", "The ones switched on appear as buttons in the open camera, and the first four also as icons on the preview (the siren only in the open camera, with a second tap).")}</p>`;
 }
+/* ✨ «Cosa vede?» senza un'IA che guarda le immagini (0.8.14): voce di «Cosa puoi aggiungere» e riga in ✏️ delle telecamere */
+funzione("cosaVede", { pagina: "telecamere", paginaNome: () => t("Telecamere", "Cameras"), icona: "✨", ord: 50.1, integ: IA_IMMAGINI,
+  titolo: () => t("«Cosa vede?» delle telecamere", "The cameras' «What does it see?»"),
+  cosa: () => t("Nella telecamera aperta l'IA guarda l'immagine di adesso e ti dice in poche righe cosa vede (un corriere al cancello, il cane in giardino…).", "In the open camera the AI looks at the current image and tells you in a few lines what it sees (a courier at the gate, the dog in the garden…)."),
+  testo: () => t("✨ «Cosa vede?»: l'IA guarda l'immagine della telecamera e te la racconta.", "✨ «What does it see?»: the AI looks at the camera image and tells you about it."),
+  passi: () => [t("Serve Home Assistant 2025.8 o dopo: l'IA deve avere il suo «AI Task». Quando c'è, il pulsante compare da solo.", "It needs Home Assistant 2025.8 or later: the AI must have its «AI Task». Once it's there, the button shows up by itself.")],
+  manca: () => telecamere().length > 0 && !iaConImmagini().length && LAYOUT.telecamere?.noIA !== true });
 /* ✨ Cosa vede? (0.8.2, #1): vale per tutte le telecamere, si salva subito */
 function schedaVede() {
   const L = iaConImmagini(), on = LAYOUT.telecamere?.noIA !== true, ia = iaVista();
@@ -146,7 +154,7 @@ function schedaVede() {
         <button class="sw ${on ? "on" : ""}" data-act="camIAOn" role="switch" aria-checked="${on}" aria-label="${t("Pulsante «Cosa vede?»", "«What does it see?» button")}"><i></i></button></div>
       ${on && L.length > 1 ? `<div class="pkt1" style="margin-top:8px">${L.map(x => `<button class="${x === ia ? "act" : ""}" data-act="camIA" data-v="${esc(x)}">🤖 ${esc(nomeIA(x))}</button>`).join("")}</div>` : ""}
       ${on ? schedaDopo() : ""}`
-      : `<p class="small muted cmn2">${t("Serve un'IA di Home Assistant che accetta immagini: Google Gemini, OpenAI, Anthropic, Ollama… con il loro «AI Task» (Home Assistant 2025.8 o dopo). Quando c'è, il pulsante compare da solo.", "It needs a Home Assistant AI that accepts images: Google Gemini, OpenAI, Anthropic, Ollama… with their «AI Task» (Home Assistant 2025.8 or later). Once there is one, the button appears by itself.")}</p>`}`;
+      : rigaFunzione("cosaVede") || `<p class="small muted cmn2">${t("Serve un'IA di Home Assistant che accetta immagini: Google Gemini, OpenAI, Anthropic, Ollama… con il loro «AI Task» (Home Assistant 2025.8 o dopo). Quando c'è, il pulsante compare da solo.", "It needs a Home Assistant AI that accepts images: Google Gemini, OpenAI, Anthropic, Ollama… with their «AI Task» (Home Assistant 2025.8 or later). Once there is one, the button appears by itself.")}</p>`}`;
 }
 /* ⏱️ attesa della foto nuova (0.8.13, #38): solo per le telecamere che danno l'ultima foto salvata (Arlo, Blink, Ring, eufy),
    per questa telecamera; si salva con 💾. 8 secondi se non scegli, da 3 a 30. */

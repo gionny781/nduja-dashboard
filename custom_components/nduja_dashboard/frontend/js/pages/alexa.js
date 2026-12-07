@@ -436,10 +436,9 @@ VISTE.alexaPagina = () => { try { return !!PAGES.alexa?.show() && pagAttiva(); }
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */
 const RICHIEDE = {
   cosa: t("I tuoi Echo disegnati, con il volume a colori per ognuno, i messaggi e gli annunci da mandare a uno o a tutti, e l'Echo che si accende quando parli ad Alexa.", "Your Echo devices drawn, with a coloured volume for each, messages and announcements to one or all, and the Echo lighting up when you talk to Alexa."),
-  serve: t("Alexa Media Player, gratuita, dal Marketplace (in HACS fino alla 2026.10), con il tuo account Amazon.", "Alexa Media Player, free, from the Marketplace (in HACS up to 2026.10), with your Amazon account."),
-  passi: [t("Impostazioni → Marketplace: cerca «Alexa Media Player», scaricalo e riavvia Home Assistant (fino alla 2026.10: in HACS).", "Settings → Marketplace: search «Alexa Media Player», download it and restart Home Assistant (up to 2026.10: in HACS)."),
-    t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Alexa Media Player»: accedi con il tuo account Amazon.", "Settings → Devices & services → ＋ Add integration → «Alexa Media Player»: sign in with your Amazon account.")],
-  link: [[t("Alexa Media Player in HACS", "Alexa Media Player in HACS"), linkHacs("alandtse", "alexa_media_player")], [t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]],
+  serve: t("Alexa Media Player, gratuita, da HACS (il Marketplace dalla 2026.11), con il tuo account Amazon.", "Alexa Media Player, free, from HACS (the Marketplace from 2026.11), with your Amazon account."),
+  integ: ["alexa_media"],
+  passi: [t("Nell'integrazione accedi con il tuo account Amazon: gli Echo compaiono da soli.", "In the integration sign in with your Amazon account: the Echo devices show up by themselves.")],
   anteprima: [["🗣️", "Echo Show 8 · " + t("Cucina", "Kitchen"), t("Inattivo", "Idle"), "40%", 40], ["🔵", "Echo Dot · " + t("Camera", "Bedroom"), t("In riproduzione", "Playing"), "25%", 25]] };
 page("alexa", { richiede: RICHIEDE, title: "Alexa", short: "Alexa", icon: "🗣️", order: 34, editable: true,
   show: () => echi().length > 0, badge: () => griglia().some(ascolta), render: pagina });

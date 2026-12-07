@@ -12,6 +12,7 @@
    - prese staccate dal distacco dei carichi, finché restano staccate (pagina Energia, distacco.js)
    - carburante: il prezzo più basso in zona sotto la soglia scelta (pagina Carburante → ⚙️)
    - backup di Home Assistant non riuscito o più vecchio dei giorni scelti (8 se non scegli; solo amministratori, backup.js)
+   Dalla 0.8.14 qui si spegne anche «✨ Puoi aggiungere 3 cose a 'Nduja» (in cima alla Home, con le novità: aggiungi.js e novita.js).
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
    e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi). */
@@ -49,6 +50,7 @@ const TIPI_HOME = () => [
   ["raccolta", "♻️ " + t("Raccolta da esporre stasera", "Waste to put out tonight")],
   ["aggiornamenti", "⬆️ " + t("Aggiornamenti", "Updates")],
   ["backup", "🛟 " + t("Backup non riuscito o vecchio", "Backup failed or old")],
+  ["aggiungi", "✨ " + t("«Puoi aggiungere… a 'Nduja» (in cima)", "«You can add… to 'Nduja» (at the top)")],
 ];
 const inHome = k => !(LAYOUT.avvisi?.off || []).includes(k);
 

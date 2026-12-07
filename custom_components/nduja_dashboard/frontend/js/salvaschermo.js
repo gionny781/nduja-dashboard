@@ -34,6 +34,7 @@ import { ritiri, haRaccolta } from "./raccolta.js";
 import { montaSfondo, SFONDI, opzioni as opzSfondo } from "./sfondi.js";
 import { inPeriodo, conto, oreAlNatale, statoAlbero, alberoSVG, fine as fineFesta, dataTesto } from "./festa.js";
 import { testoSalvaschermo } from "./riassunto.js";
+import { funzione, rigaFunzione } from "./integrazioni.js";
 
 /* ---------- pagine caricate dopo la Home (Energia, Scadenze): le prendo quando servono ---------- */
 const MOD = {};
@@ -737,6 +738,13 @@ function motoProposto() {
   return idsDi("binary_sensor").filter(id => isMoto(id) && areaOf(id) === a && !PIATT_DISP.includes(REG[id]?.platform))
     .sort((x, y) => MOTO_DC.indexOf(deviceClass(x)) - MOTO_DC.indexOf(deviceClass(y)) || x.localeCompare(y))[0] || null;
 }
+/* ✨ Fully Kiosk Browser (0.8.14): solo sul tablet che usa Fully, se in Home Assistant manca la sua integrazione */
+funzione("tabletFully", { pagina: "impostazioni", paginaNome: () => t("Impostazioni · Questo dispositivo", "Settings · This device"), icona: "📱", ord: 95, integ: ["fully_kiosk"],
+  titolo: () => t("Tablet a muro con Fully Kiosk", "Wall tablet with Fully Kiosk"),
+  cosa: () => t("Con l'integrazione di Fully Kiosk so in che stanza è questo tablet (per i sensori del salvaschermo) e puoi accenderne lo schermo da un'automazione quando passi davanti.", "With the Fully Kiosk integration I know which room this tablet is in (for the screensaver sensors) and you can turn its screen on from an automation when you walk by."),
+  passi: () => [t("Nell'app Fully Kiosk attiva «Remote Administration» con una password (serve la licenza Fully Plus, a pagamento); nell'integrazione scrivi l'indirizzo IP del tablet e quella password.", "In the Fully Kiosk app turn on «Remote Administration» with a password (it needs the paid Fully Plus licence); in the integration enter the tablet's IP address and that password."),
+    t("In Home Assistant metti il tablet nella sua stanza.", "In Home Assistant put the tablet in its room.")],
+  manca: () => fullyKiosk() });
 function motoFoglio() {
   const on = motoOn(), L = motoSens(), a = on ? stanzaDispositivo() : null;
   const riga = id => { const s = S[id]?.state, dove = AREAS[areaOf(id)]?.name;
@@ -749,6 +757,7 @@ function motoFoglio() {
     ${on ? `<div class="ss1mo">${L.map(riga).join("")}
       ${L.length ? "" : `<div class="note1" style="margin-top:2px">${a ? t("Nessun sensore di movimento in ", "No motion sensor in ") + esc(AREAS[a]?.name || a) + t(": scegline uno con ＋.", ": pick one with ＋.") : t("Non so in che stanza è questo dispositivo: scegli il sensore con ＋.", "I don't know which room this device is in: pick the sensor with ＋.")}</div>`}
       <button class="add1 wide1" data-act="ssMotoPiu"><span>＋</span>${L.length ? t("Aggiungi un altro sensore", "Add another sensor") : t("Scegli un sensore", "Pick a sensor")}</button></div>
+    ${rigaFunzione("tabletFully")}
     <p class="small muted" style="margin-top:8px">ℹ️ ${t("La plancia chiude il salvaschermo, ma non accende lo schermo spento del tablet. Con Fully Kiosk, per accenderlo quando passi davanti, attiva il rilevamento del movimento di Fully (con la fotocamera, nelle sue impostazioni) oppure crea un'automazione che, quando il sensore scatta, accende lo schermo con l'integrazione Fully Kiosk (interruttore «Screen»).", "The dashboard closes the screensaver, but it doesn't turn on the tablet's switched-off screen. With Fully Kiosk, to turn it on when you walk by, enable Fully's motion detection (with the camera, in its settings) or create an automation that turns on the screen with the Fully Kiosk integration («Screen» switch) when the sensor fires.")}</p>` : ""}`;
 }
 Object.assign(ACT, {

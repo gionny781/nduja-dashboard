@@ -455,8 +455,7 @@ function dopo() {
 const RICHIEDE = {
   cosa: t("La lista della spesa e le cose da fare, condivise con tutta la casa.", "The shopping list and to-dos, shared with the whole home."),
   serve: t("Una lista di Home Assistant: Lista della spesa, Local To-do, Bring!, Todoist, Google Tasks…", "A Home Assistant list: Shopping list, Local To-do, Bring!, Todoist, Google Tasks…"),
-  passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Lista della spesa» o «Local To-do».", "Settings → Devices & services → ＋ Add integration → «Shopping list» or «Local To-do».")],
-  link: [[t("Lista della spesa", "Shopping list"), linkIntegrazione("shopping_list")], ["Local To-do", linkIntegrazione("local_todo")]],
+  integ: ["shopping_list", "local_todo"],
   anteprima: [["☐", t("Latte", "Milk")], ["☑", t("Pane", "Bread")]] };
 page("liste", { richiede: RICHIEDE, title: t("Liste", "Lists"), short: t("Liste", "Lists"), icon: "🛒", order: 40.5, after: dopo,
   show: () => tutte().length > 0 && (liste().length > 0 || isAdmin()),

@@ -132,7 +132,7 @@ function passoCasa() {
     ${!W2.length && !P.length && !SC.length ? `<div class="small muted">${t("Niente da scegliere qui.", "Nothing to choose here.")}</div>` : ""}`;
 }
 function passoPagine() {
-  const d = draft(), L = Object.keys(PAGES).filter(k => !["home", "impostazioni"].includes(k) && PAGES[k].show()).sort((a, b) => PAGES[a].order - PAGES[b].order);
+  const d = draft(), L = Object.keys(PAGES).filter(k => !["home", "impostazioni", "aggiungi"].includes(k) && PAGES[k].show()).sort((a, b) => PAGES[a].order - PAGES[b].order);
   return `<p class="wz-p">${t("Le pagine che compaiono nel menu. La Home e le Impostazioni ci sono sempre.", "Pages shown in the menu. Home and Settings are always there.")}</p>
     <div class="cks1">${L.filter(k => !k.startsWith("c_")).map(k => `<button class="ck1 ${d.pages[k] !== false ? "on" : ""}" data-act="wzPage" data-id="${k}"><span class="bx"></span><span class="tx"><b>${PAGES[k].icon} ${esc(PAGES[k].title)}</b></span></button>`).join("")}</div>
     <h4 class="wz-s">${t("Le tue pagine", "Your pages")}</h4>

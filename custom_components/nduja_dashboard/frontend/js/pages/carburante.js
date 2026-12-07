@@ -488,11 +488,10 @@ export function rigaRiassunto() {
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js; Impostazioni) */
 const RICHIEDE = {
   cosa: t("I prezzi dei distributori vicino a casa: il più economico, la media in zona, la tendenza, i 5 più convenienti con la strada, il costo del pieno e un avviso quando scende sotto la tua soglia.", "Fuel prices at the stations near home: the cheapest, the area average, the trend, the 5 best deals with directions, the cost of a full tank and an alert when it drops below your threshold."),
-  serve: t("Fuel Prices Italy dal Marketplace (gratis: dati aperti del MIMIT, nessuna chiave, solo in Italia).", "Fuel Prices Italy from the Marketplace (free: MIMIT open data, no key, Italy only)."),
-  passi: [t("Impostazioni → Marketplace: cerca «Fuel Prices Italy», scaricalo e riavvia Home Assistant (fino alla 2026.10: in HACS).", "Settings → Marketplace: search «Fuel Prices Italy», download it and restart Home Assistant (up to 2026.10: in HACS)."),
-    t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Fuel Prices Italy»: scegli il raggio e i carburanti. Per il lavoro o un'altra zona aggiungila un'altra volta con un indirizzo.", "Settings → Devices & services → ＋ Add integration → «Fuel Prices Italy»: pick the radius and the fuels. For work or another area add it again with an address."),
+  serve: t("Fuel Prices Italy da HACS (gratis: dati aperti del MIMIT, nessuna chiave, solo in Italia).", "Fuel Prices Italy from HACS (free: MIMIT open data, no key, Italy only)."),
+  integ: ["fuel_prices_italy"],
+  passi: [t("Nell'integrazione scegli il raggio e i carburanti. Per il lavoro o un'altra zona aggiungila un'altra volta con un indirizzo.", "In the integration pick the radius and the fuels. For work or another area add it again with an address."),
     t("Di base sono accesi benzina e gasolio self; GPL, metano, servito e prezzo massimo si accendono nelle entità dell'integrazione. La media e la tendenza arrivano dal secondo giorno.", "Petrol and diesel self-service are on by default; LPG, CNG, full service and highest price are turned on in the integration's entities. Average and trend arrive from the second day.")],
-  link: [[t("Fuel Prices Italy in HACS", "Fuel Prices Italy in HACS"), linkHacs("nuggetz", "ha-fuel-prices-ita")], [t("Aggiungi l'integrazione", "Add the integration"), linkIntegrazione(PIATT)]],
   anteprima: [["⛽", t("Benzina self", "Petrol self"), t("Fiamma · 1,2 km · ↓ 2,1%", "Fiamma · 1.2 km · ↓ 2.1%"), "1,689 €"], ["⛽", t("Gasolio self", "Diesel self"), t("Petrolsud · 2,4 km", "Petrolsud · 2.4 km"), "1,612 €"]] };
 page("carburante", { richiede: RICHIEDE, title: t("Carburante", "Fuel"), short: t("Carburante", "Fuel"), icon: "⛽", order: 33.6,
   show: () => gruppi().length > 0, badge: () => { try { return VISTE.carburanteAvvisi().length > 0; } catch { return false; } },

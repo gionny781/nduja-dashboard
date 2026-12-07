@@ -1028,6 +1028,8 @@ export function casaFinta(O = {}) {
     EV["calendar.immondizia"] = [0, 1, 2, 3, 4, 5, 6].map(o => ({ start: dstr(o), end: dstr(o + 1), summary: ["Umido", "Immondizia", "Plastica", "Umido", "Carta", "Immondizia", "Vetro"][o] })).concat([{ start: dstr(1), end: dstr(2), summary: "Olio esausto" }]);
     EV["calendar.compleanni"] = [{ start: dstr(1), end: dstr(2), summary: "Compleanno di Lucia" }];
   }
+  /* 0.8.14 (#24) LS mockSoloImmondizia (con mockImmondizia): l'unico calendario dove si può scrivere è «immondizia» (come Fabrizio) */
+  if (localStorage.getItem("mockSoloImmondizia")) for (const id of Object.keys(ENT)) if (id.startsWith("calendar.") && id !== "calendar.immondizia" && ENT[id].a?.supported_features) delete ENT[id];
   /* ♻️ raccolta creata dalla plancia (0.8.7). mockRaccolta = "nessuna" (niente calendario della raccolta: la procedura parte da zero),
      "vuoto" (il calendario «Raccolta Differenziata» c'è ma è vuoto; niente sensori), "pacchetto" (niente calendario, ma un pacchetto con un testo per giorno,
      input_text.rifiuto_lunedi … _domenica, come quello di Giovanni). Con mockNoFlow anche il Calendario locale non si crea da qui (passi a mano). */
@@ -1241,6 +1243,21 @@ export function casaFinta(O = {}) {
   /* le correzioni di mockEnt valgono anche qui (queste entità nascono dopo): null la toglie, altrimenti stato e attributi sopra quelli finti */
   if (CB) { const ME = JSON.parse(localStorage.getItem("mockEnt") || "{}");
     for (const [id, e] of Object.entries(CB.ent)) { if (!(id in ME)) { ENT[id] = e; continue; } delete ENT[id]; if (ME[id]) ENT[id] = st(ME[id][0], { ...e.a, ...(ME[id][1] || {}) }, 5 * H); } }
+  /* ✨ 0.8.14: LS mockSenzaFacoltative = una casa senza le integrazioni facoltative (Team Tracker e Calcio Live, F1 Sensor, Alexa Media Player,
+     AstroWeather, Music Assistant, IA, allerte meteo): per provare «Cosa puoi aggiungere», le righe nelle pagine e l'avviso nella Home.
+     Il carburante si toglie con mockNoCarburante, il backup fuori casa con mockBackup = "core". */
+  /* LS mockRobotXiaomi = modello (es. "dreame.vacuum.p2009", "roborock.vacuum.a15", "viomi.vacuum.v8"): Ambrogio collegato con l'integrazione Xiaomi, senza mappa */
+  const ROBOT_MI = localStorage.getItem("mockRobotXiaomi");
+  if (ROBOT_MI) { delete ENT["camera.ambrogio_map"]; delete ENT["camera.ambrogio_map_data"]; }
+  /* LS mockAggNduja: c'è l'aggiornamento di 'Nduja dalla 0.8.12 alla 0.8.14 (Novità con le integrazioni delle funzioni nuove) */
+  if (localStorage.getItem("mockAggNduja")) ENT["update.nduja_dashboard_update"] = st("on", { friendly_name: "'Nduja Dashboard update", title: "'Nduja Dashboard", installed_version: "0.8.12", latest_version: "0.8.14",
+    release_url: "https://github.com/gionny781/nduja-dashboard/releases/v0.8.14", supported_features: 23 });
+  if (localStorage.getItem("mockSenzaFacoltative")) for (const id of Object.keys(ENT)) {
+    const a = ENT[id].a || {};
+    if (("team_name" in a && id.startsWith("sensor.")) || /^calendar\.partite/.test(id) || /^(sensor|binary_sensor|calendar)\.f1_/.test(id) || ALEXA[id] || /^notify\.alexa/.test(id)
+      || /^(weather|sensor|binary_sensor)\.(astroweather_|osservatorio_)/.test(id) || id.startsWith("media_player.ma_") || id.startsWith("ai_task.") || /^conversation\.(?!home_assistant$)/.test(id)
+      || /meteoalarm|^binary_sensor\.dpc_|^sensor\.dpc_/.test(id) || /^sensor\.calciolive/.test(id)) delete ENT[id];
+  }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
@@ -1256,6 +1273,7 @@ export function casaFinta(O = {}) {
   for (const e of REG.entities) {
     if (/^(switch|sensor)\.stufetta_bagno/.test(e.ei)) e.di = "dev_stufetta"; if (/^(switch|sensor)\.scaldabagno/.test(e.ei)) e.di = "dev_scaldab"; if (/^(switch|sensor)\.forno(_power)?$/.test(e.ei)) e.di = "dev_forno";
     if (e.ei === "sensor.nduja_distacco_carichi") e.pl = "nduja_dashboard";
+    if (ROBOT_MI && e.ei === "vacuum.ambrogio") e.pl = "xiaomi_miio";
     if (/^(weather|sensor|binary_sensor)\.(astroweather_|osservatorio_)/.test(e.ei)) { e.pl = "astroweather"; e.di = "dev_astro"; }
     if (e.ei === "conversation.home_assistant") e.pl = "conversation"; else if (/^(ai_task|conversation)\.gemini_finto$/.test(e.ei)) e.pl = "google_generative_ai_conversation";   // riassunto (0.7.67)
     if (MIX_CAT[e.ei]) e.ec = MIX_CAT[e.ei]; if (e.ei.includes(".finto_") && localStorage.getItem("mockTanteMix")) { const m = e.ei.match(/_(\d+)$/); if (m) e.di = "dev_finto_" + (+m[1] / 6 | 0); }
@@ -2142,7 +2160,9 @@ export function casaFinta(O = {}) {
           return mockCopie(m);
         case "config/entity_registry/list_for_display": return REG;
         /* voci delle integrazioni (0.8.13: Fuel Prices Italy, la seconda rinominata «Lavoro» dall'utente) */
-        case "config_entries/get": return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
+        /* senza dominio (0.8.14, integrazioni.js): una voce per ogni integrazione delle entità finte, più Google Drive se il backup lo usa */
+        case "config_entries/get": if (!m.domain) return [...new Set([...REG.entities.map(e => e.pl).filter(Boolean), ...(() => { try { return BKM.ws({ type: "backup/agents/info" }).agents || []; } catch { return []; } })().filter(a => a.agent_id.startsWith("google_drive.")).map(() => "google_drive")])].map((d, i) => ({ entry_id: "finta_" + i, domain: d, title: d, state: "loaded", source: "user" }));
+          return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
         case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
@@ -2157,7 +2177,7 @@ export function casaFinta(O = {}) {
           ...[...new Set(Object.values(STAZ_IDS).map(z => z.mod || "1"))].map(m => ({ id: "dev_staz_" + m, name: SZ[1] + (m === "1" ? "" : " " + m), manufacturer: SZ[0], model: SZ[1] })), ...(FU_IDS._oggi != null ? [{ id: "dev_staz_wh57", name: "WH57", manufacturer: "ecowitt", model: "WH57" }] : []), ...(CASA_CNT ? [{ id: "dev_shelly_em", name: "Shelly EM", manufacturer: "Shelly", model: "Shelly EM" }] : []), ...(CASA_SHP ? [{ id: "dev_shp_3em", name: "Shelly Pro 3EM", manufacturer: "Shelly", model: "Shelly Pro 3EM" },
             ...["lavatrice", "lavastoviglie", "frigorifero", "forno"].map(k => ({ id: "dev_shp_" + k, name: "Presa " + k, manufacturer: "Shelly", model: "Shelly Plus Plug S" }))] : []),
           ...(CASA_PRS ? ["soggiorno", "cantina", "frigorifero", "studio", "lavatrice"].map(k => ({ id: "dev_prs_" + k, name: k === "cantina" ? "shellyplus1pm-cantina" : "Presa " + k, manufacturer: "Shelly", model: k === "cantina" ? "Shelly Plus 1PM" : "Shelly Plus Plug S" })) : []),
-          { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }]).map(d => ({ ...d, area_id: DEV_AREA[d.id] !== undefined ? DEV_AREA[d.id] : d.area_id ?? null }));
+          ...(ROBOT_MI ? [{ id: "dev_v", name: "Ambrogio", manufacturer: "Xiaomi", model: ROBOT_MI }] : []), { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }]).map(d => ({ ...d, area_id: DEV_AREA[d.id] !== undefined ? DEV_AREA[d.id] : d.area_id ?? null }));
         /* mockNoAree: Home Assistant appena installato, senza aree (la Home propone la casa di esempio) */
         case "config/area_registry/list": if (localStorage.getItem("mockNoAree")) return []; { const P = localStorage.getItem("mockPiani"), F = { soggiorno: "terra", cucina: "terra", esterno: "terra", corridoio: "primo", lavanderia: "primo" };
           return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" },

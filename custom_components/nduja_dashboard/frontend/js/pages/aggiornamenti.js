@@ -4,10 +4,13 @@
 import { S, ACT, CHG, VISTE, LAYOUT, esc, card, svc, ws, toast, render, openSheet, page, t, isAdmin, idsDi } from "../core.js";
 import { cambia } from "../edit.js";
 import { backupBlocco } from "../backup.js";
+import { novitaVersione, nuoveDa } from "../integrazioni.js";
 
 const F = { INSTALL: 1, VERSION: 2, PROGRESS: 4, BACKUP: 8, NOTES: 16 };
 const has = (id, f) => ((S[id]?.attributes?.supported_features || 0) & f) === f;
 const A = id => S[id]?.attributes || {};
+/** è l'aggiornamento di 'Nduja? (nelle sue Novità i pulsanti per le integrazioni che servono alle funzioni nuove, 0.8.14) */
+const nduja = id => /gionny781\/nduja-dashboard/i.test(A(id).release_url || "");
 const tutte = () => idsDi("update").slice();
 const disponibili = () => tutte().filter(id => S[id].state === "on");
 const saltati = () => tutte().filter(id => S[id].state === "off" && A(id).skipped_version && A(id).skipped_version === A(id).latest_version && A(id).installed_version !== A(id).latest_version);
@@ -39,6 +42,7 @@ function riga(id) {
   return `<div class="up69 ${run ? "run" : ""}">
     <span class="ic">${ic}</span>
     <div class="tx"><b>${esc(nome(id))}</b><span class="v">${esc(a.installed_version || "—")} <i>→</i> <em>${esc(a.latest_version || "—")}</em></span>
+      ${nduja(id) && nuoveDa(a.installed_version, a.latest_version).length ? `<span class="sm in1up">✨ ${t("Porta funzioni che chiedono un'integrazione: guarda le Novità", "Brings features that need an integration: see the Notes")}</span>` : ""}
       ${a.release_summary ? `<span class="sm">${esc(String(a.release_summary).replace(/<[^>]+>/g, "").slice(0, 160))}</span>` : ""}
       ${core && !run ? `<span class="sm warn">${t("Home Assistant si riavvia: la plancia torna da sola dopo un paio di minuti.", "Home Assistant will restart: the dashboard comes back by itself in a couple of minutes.")}</span>` : ""}
       ${run ? `<div class="pb69"><i style="width:${pct == null ? 35 : Math.max(4, pct)}%" class="${pct == null ? "ind" : ""}"></i></div><span class="sm">${t("Installazione in corso", "Installing")}${pct != null ? " · " + Math.round(pct) + "%" : "…"}</span>` : ""}</div>
@@ -106,6 +110,7 @@ Object.assign(ACT, {
     try { md = await ws({ type: "update/release_notes", entity_id: id }); } catch { md = ""; }
     const url = A(id).release_url;
     openSheet(() => `<div class="sh-head"><div><h3>📄 ${esc(nome(id))} ${esc(A(id).latest_version || "")}</h3></div><button class="x" data-act="sheetClose">×</button></div>
+      ${nduja(id) ? novitaVersione(A(id).installed_version, A(id).latest_version) : ""}
       <div class="nt69">${md ? markdown(md) : `<p class="muted">${t("Nessuna nota disponibile.", "No notes available.")}</p>`}</div>
       ${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener" style="margin-top:10px">${t("Apri la pagina completa", "Open full page")} ›</a>` : ""}`);
   }

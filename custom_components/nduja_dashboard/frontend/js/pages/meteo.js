@@ -22,6 +22,7 @@ import { TRASCINA, riordina } from "../trascina.js";
 import { statistiche, barre, grafico } from "../grafici.js";
 import { scena, sole } from "../scenaenergia.js";
 import { astroCard, diAstro, haAstro, SOGLIE_ASTRO, sogliaAstro } from "../astro.js";
+import { funzione, rigaFunzione } from "../integrazioni.js";
 
 const C = () => LAYOUT.meteo || {};
 const G = 864e5;
@@ -836,6 +837,21 @@ function attrezzi(k, html, i, n, conSt) {
   if (!html) html = `<section class="card span3"><div class="small muted">${k === "allerte" ? t("Nessuna allerta adesso: quando c'è, compare qui.", "No warnings right now: when there is one, it shows up here.") : t("Niente da mostrare per ora.", "Nothing to show right now.")}</div></section>`;
   return html.replace(/<section class="card([^"]*)"/, `<section class="card$1 hc1 ${off ? "off" : ""}" data-tri="${k}"`).replace(/(<section[^>]*>)/, `$1${bar}`);
 }
+/* ✨ funzioni della pagina che servono un'integrazione (0.8.14): al posto della sezione vuota, per gli amministratori, la riga «manca» */
+const sezManca = k => { const r = rigaFunzione(k); return r ? `<section class="card span3 in1sz">${r}</section>` : ""; };
+const nomeMeteo = () => t("Meteo", "Weather");
+funzione("meteoAstro", { pagina: "meteo", paginaNome: nomeMeteo, icona: "🔭", ord: 16.51, integ: ["astroweather"],
+  titolo: () => t("Cielo stellato", "Starry sky"),
+  cosa: () => t("Stanotte si vedono le stelle? Nuvole, seeing, trasparenza, Luna e le ore migliori per guardare il cielo, nella pagina Meteo e in Colpo d'occhio.", "Can you see the stars tonight? Clouds, seeing, transparency, Moon and the best hours to look at the sky, on the Weather page and in At a glance."),
+  testo: () => t("🔭 Cielo stellato: le ore migliori per guardare le stelle stanotte.", "🔭 Starry sky: the best hours to look at the stars tonight."),
+  manca: () => !!meteoPagina() && !haAstro() });
+funzione("meteoAllerte", { pagina: "meteo", paginaNome: nomeMeteo, icona: "⚠️", ord: 16.52, integ: ["meteoalarm", "dpc"],
+  titolo: () => t("Allerte meteo", "Weather warnings"),
+  cosa: () => t("Le allerte gialle, arancioni e rosse della tua zona in cima alla pagina Meteo, negli Avvisi della Home e nel riassunto.", "Yellow, orange and red warnings for your area at the top of the Weather page, in the Home alerts and in the summary."),
+  testo: () => t("⚠️ Allerte meteo: gialle, arancioni e rosse della tua zona, anche negli Avvisi.", "⚠️ Weather warnings: yellow, orange and red ones for your area, also in Alerts."),
+  passi: () => [t("MeteoAlarm vale in tutta Europa (scegli il paese e la provincia); DPC Allerte dà quelle della Protezione Civile per il tuo comune.", "MeteoAlarm covers all of Europe (pick the country and province); DPC Alert gives the Italian Civil Protection ones for your town."),
+    t("Hai già un sensore delle allerte che non ho riconosciuto? Aggiungilo in Meteo → ⚙️ → Allerte meteo.", "Already have a warnings sensor I didn't recognise? Add it in Weather → ⚙️ → Weather warnings.")],
+  manca: () => !!meteoPagina() && fonti().length === 0 });
 function pagina() {
   const w = meteoPagina();
   /* senza meteo: la stazione da sola, se c'è (0.7.66) */
@@ -843,8 +859,8 @@ function pagina() {
   const D = giornaliere(w), H = orarie(w), L = allerte(w), casa = w === weatherEnt(), conSt = casa && haStazione();
   const ed = modSez(), off = new Set(ed ? [] : nascosteSez());
   /* i sensori di casa solo accanto al meteo di casa, non a quello di un altro posto; con la stazione stanno in «Adesso» */
-  const fa = { allerte: () => allerteCard(L), adesso: () => adesso(w, D, H, conSt ? stazioneParti(w) : null), ore: () => oraPerOra(w, H),
-    sensori: () => casa && !conSt ? sensoriCard(w, D) : "", radar: () => radarCard(), astro: () => astroCard() };
+  const fa = { allerte: () => allerteCard(L) || sezManca("meteoAllerte"), adesso: () => adesso(w, D, H, conSt ? stazioneParti(w) : null), ore: () => oraPerOra(w, H),
+    sensori: () => casa && !conSt ? sensoriCard(w, D) : "", radar: () => radarCard(), astro: () => astroCard() || sezManca("meteoAstro") };
   /* le sezioni che ci sono (in ✏️ anche le allerte, per poterle spostare o nascondere quando non ce ne sono) */
   const html = {}, K = ordineSez().filter(k => !off.has(k) && (k === "giorni" ? D.length : (html[k] = fa[k]()) || (ed && k === "allerte")));
   const giorni = i => prossimiGiorni(w, D, LATO.includes(K[i + 1]) && !!html[K[i + 1]]);
@@ -980,8 +996,8 @@ Object.assign(ACT, {
 const RICHIEDE = {
   cosa: t("Il tempo di casa con le previsioni ora per ora e per 10 giorni, le allerte, il radar e la tua stazione meteo.", "Your home's weather with hourly and 10-day forecasts, warnings, radar and your own weather station."),
   serve: t("Un servizio meteo in Home Assistant, per esempio Meteorologisk institutt (Met.no), che è gratuito.", "A weather service in Home Assistant, for example the free Meteorologisk institutt (Met.no)."),
-  passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Meteorologisk institutt (Met.no)», con la posizione di casa.", "Settings → Devices & services → ＋ Add integration → «Meteorologisk institutt (Met.no)», with your home location.")],
-  link: [[t("Aggiungi Met.no", "Add Met.no"), linkIntegrazione("met")]],
+  integ: ["met"],
+  passi: [t("Met.no usa la posizione di casa di Home Assistant: non serve altro.", "Met.no uses Home Assistant's home location: nothing else needed.")],
   anteprima: [["⛅", t("Poco nuvoloso", "Partly cloudy"), t("umidità 64% · vento 9 km/h", "humidity 64% · wind 9 km/h"), "18°"]] };
 page("meteo", { richiede: RICHIEDE, title: t("Meteo", "Weather"), short: t("Meteo", "Weather"), icon: "🌦️", order: 16.5, editable: true,
   show: () => !!meteoPagina() || haStazione() || haAstro(),

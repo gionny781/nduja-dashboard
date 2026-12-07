@@ -11,6 +11,7 @@
 import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, HOOKS, t, LOC, esc, nmHA, allEnts, card, page, render, go, isAdmin, ok, pronto,
   openSheet, closeSheet, toast, cached, svcResp, ws, api, attr, etichettaNduja, sGet, sSet, hhmm, linkHacs, VERS } from "../core.js";
 import { scegli, cambia } from "../edit.js";
+import { pulsante } from "../integrazioni.js";
 
 /* ================= riconoscimento ================= */
 const A = id => S[id]?.attributes || {};
@@ -415,7 +416,7 @@ const haIntegrazione = () => Object.keys(S).some(id => isTT(id) || isCL(id));
 function spiegazione(bottone = true) {
   return `<div class="sq1no"><span class="sq1noi">⚽</span><div><b>${t("Installa Team Tracker dal Marketplace e scegli la tua squadra", "Install Team Tracker from the Marketplace and choose your team")}</b>
     <p>${t("La plancia mostra la prossima partita, la diretta con i gol e gli ultimi risultati. Team Tracker è gratuito: in Impostazioni → Marketplace cercalo (con Home Assistant 2026.10 o precedente: in HACS), scaricalo, riavvia Home Assistant e aggiungi l'integrazione «Team Tracker» con il campionato e la squadra. Va bene anche Calcio Live (con la classifica) o un calendario con le partite.", "The dashboard shows the next match, the live score with goals and the latest results. Team Tracker is free: search it in Settings → Marketplace (on Home Assistant 2026.10 or older: in HACS), download it, restart Home Assistant and add the «Team Tracker» integration with your league and team. Calcio Live (with the table) or a calendar with the matches work too.")}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn sm pri" href="${DOC_TT}" target="_blank" rel="noopener">📖 ${t("Guida di Team Tracker", "Team Tracker guide")}</a>${isAdmin() && bottone ? `<button class="btn sm" data-act="sqAdd">📅 ${t("Scegli un sensore o un calendario", "Pick a sensor or a calendar")}</button>` : ""}</div></div></div>`;
+    <div class="row" style="gap:8px;flex-wrap:wrap">${isAdmin() ? pulsante("teamtracker", "pri") : ""}<a class="btn sm ${isAdmin() ? "" : "pri"}" href="${DOC_TT}" target="_blank" rel="noopener">📖 ${t("Guida di Team Tracker", "Team Tracker guide")}</a>${isAdmin() && bottone ? `<button class="btn sm" data-act="sqAdd">📅 ${t("Scegli un sensore o un calendario", "Pick a sensor or a calendar")}</button>` : ""}</div></div></div>`;
 }
 
 /* ================= Home ================= */
@@ -618,11 +619,10 @@ Object.assign(ACT, {
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */
 const RICHIEDE = {
   cosa: t("La tua squadra: prossima partita, diretta con i gol, risultati e classifica.", "Your team: next match, live score with goals, results and table."),
-  serve: t("Team Tracker o Calcio Live dal Marketplace, oppure un calendario con le partite.", "Team Tracker or Calcio Live from the Marketplace, or a calendar with the matches."),
-  passi: [t("Impostazioni → Marketplace: cerca «Team Tracker», scaricalo e riavvia Home Assistant (fino alla 2026.10: in HACS).", "Settings → Marketplace: search «Team Tracker», download it and restart Home Assistant (up to 2026.10: in HACS)."),
-    t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Team Tracker»: scegli il campionato e la squadra.", "Settings → Devices & services → ＋ Add integration → «Team Tracker»: choose the league and the team."),
+  serve: t("Team Tracker o Calcio Live da HACS, oppure un calendario con le partite.", "Team Tracker or Calcio Live from HACS, or a calendar with the matches."),
+  integ: ["teamtracker", "calcio_live"],
+  passi: [t("Nell'integrazione scegli il campionato e la squadra: la pagina compare da sola.", "In the integration choose the league and the team: the page shows up by itself."),
     t("Hai già un calendario con le partite? Sceglilo qui sotto.", "Already have a calendar with the matches? Pick it below.")],
-  link: [[t("Team Tracker in HACS", "Team Tracker in HACS"), linkHacs("vasqued2", "ha-teamtracker")], [t("Guida di Team Tracker", "Team Tracker guide"), DOC_TT]],
   scegli: ["sqAdd", t("Scegli un sensore o un calendario", "Pick a sensor or a calendar")],
   anteprima: [["⚽", t("Casa – Ospiti", "Home – Away"), t("in diretta · 67'", "live · 67'"), "2–1"]] };
 page("squadra", { richiede: RICHIEDE, title: t("La mia squadra", "My team"), short: t("Squadra", "Team"), icon: "⚽", order: 43.5, editable: true,

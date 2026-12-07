@@ -258,10 +258,10 @@ AGGIUNGI.natale = { title: () => t("Luci di Natale", "Christmas lights"), icon: 
   richiede: {
     cosa: t("Nel periodo di Natale una pagina per le luci di festa: l'albero disegnato che si accende come quello vero, accendi e spegni tutto con un tocco, effetti, orari al tramonto e il conto alla rovescia.", "During Christmas a page for the festive lights: the drawn tree that lights up like the real one, everything on and off with one tap, effects, sunset schedule and the countdown."),
     serve: t("Un albero Twinkly collegato a Home Assistant, oppure una presa smart per l'albero o il presepe.", "A Twinkly tree connected to Home Assistant, or a smart plug for the tree or the nativity scene."),
-    passi: [t("Twinkly: Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «Twinkly» (l'albero acceso e nella stessa rete).", "Twinkly: Settings → Devices & services → ＋ Add integration → «Twinkly» (tree on and on the same network)."),
+    integ: ["twinkly"],
+    passi: [t("Per Twinkly l'albero dev'essere acceso e nella stessa rete di Home Assistant.", "For Twinkly the tree must be on and on the same network as Home Assistant."),
       t("Oppure attacca l'albero a una presa smart e chiamala «Albero di Natale» (o mettile l'etichetta «Natale»).", "Or plug the tree into a smart plug and name it «Christmas tree» (or give it the «Christmas» label)."),
       t("Hai già la presa o la luce? Sceglila qui sotto.", "Already have the plug or light? Pick it below.")],
-    link: [["Twinkly", linkIntegrazione("twinkly")]],
     scegli: ["natAdd", t("Scegli una luce o una presa", "Pick a light or a plug")],
     quando: t("Quando c'è, la pagina 🎄 Natale compare nel menu nel periodo di festa (si prepara da ⚙️ Impostazioni → Natale).", "Once it's there, the 🎄 Christmas page shows in the menu during the festive season (get it ready from ⚙️ Settings → Christmas)."),
     anteprima: [["🎄", t("Albero di Natale", "Christmas tree"), t("acceso · Animazione · 80%", "on · Movie · 80%")], ["🛖", t("Presepe", "Nativity scene"), t("acceso", "on")]],

@@ -9,6 +9,7 @@ import { S, REG, DEVICES, ACT, CHG, LAYOUT, VISTE, AREAS, render, openSheet, clo
 import { item, addBtn, scegli, cambia } from "../edit.js";
 import { registra, tocca, schedeGrandi, em, articolo, frase } from "../oggetti.js";
 import { disegnoRobot } from "../disegni.js";
+import { funzione, rigaFunzione } from "../integrazioni.js";
 
 const conf = id => LAYOUT.vacuums?.[id] || {};
 /** salva una scelta del robot: chi lascia tutto come prima non ha niente in LAYOUT */
@@ -54,17 +55,30 @@ function srcMappa(m) {
   const p = attr(m, "entity_picture") || ""; if (!p) return "";
   return m.startsWith("image.") && S[m]?.state ? p + (p.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(S[m].state) : p;
 }
-/** cosa installare per avere la mappa, secondo la marca del robot */
+/** cosa installare per avere la mappa, secondo la marca del robot: [testo, integrazione da consigliare (integrazioni.js) o null]
+    0.8.14: Roborock e Dreame collegati con l'integrazione Xiaomi → le loro integrazioni (Roborock ufficiale, Dreame Vacuum da HACS), che danno la mappa
+    senza YAML; gli altri Xiaomi, Roidmi e Viomi → Xiaomi Cloud Map Extractor (si configura in YAML: lo dice la guida) */
 function senzaMappa(id) {
   const dev = DEVICES[REG[id]?.device] || {}, pl = REG[id]?.platform || "", mk = (dev.maker || "") + " " + (dev.model || "") + " " + pl;
-  if (/xiaomi_miio/.test(pl) || (/xiaomi|roidmi|viomi/i.test(mk) && !/roborock|dreame/i.test(mk)))
-    return [t("Con l'integrazione Xiaomi la mappa non arriva: installa «Xiaomi Cloud Map Extractor» da HACS, poi sceglila qui con ✏️.", "The Xiaomi integration doesn't provide the map: install «Xiaomi Cloud Map Extractor» from HACS, then pick it here with ✏️."), linkHacs("PiotrMachowski", "Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor")];
-  if (/roborock/i.test(mk)) return [t("Roborock dà la mappa come immagine, una per piano: in Home Assistant apri il dispositivo del robot e attiva l'entità della mappa se è disattivata.", "Roborock provides the map as an image, one per floor: in Home Assistant open the robot's device and enable the map entity if it's disabled."), null];
-  if (/dreame/i.test(mk)) return [t("Con l'integrazione Dreame Vacuum la mappa è una telecamera «… Map»: controlla nelle opzioni dell'integrazione che la mappa sia attiva.", "With the Dreame Vacuum integration the map is a «… Map» camera: check in the integration options that the map is enabled."), null];
+  if (pl === "roborock") return [t("Roborock dà la mappa come immagine, una per piano: in Home Assistant apri il dispositivo del robot e attiva l'entità della mappa se è disattivata.", "Roborock provides the map as an image, one per floor: in Home Assistant open the robot's device and enable the map entity if it's disabled."), null];
+  if (pl === "dreame_vacuum") return [t("Con l'integrazione Dreame Vacuum la mappa è una telecamera «… Map»: controlla nelle opzioni dell'integrazione che la mappa sia attiva.", "With the Dreame Vacuum integration the map is a «… Map» camera: check in the integration options that the map is enabled."), null];
+  if (/roborock/i.test(mk)) return [t("Con l'integrazione ufficiale Roborock arriva anche la mappa del tuo robot, poi sceglila qui con ✏️.", "With the official Roborock integration you also get your robot's map, then pick it here with ✏️."), "roborock"];
+  if (/dreame/i.test(mk)) return [t("Con l'integrazione Dreame Vacuum arriva anche la mappa del tuo robot (vale anche per i Dreame col marchio Xiaomi), poi sceglila qui con ✏️.", "With the Dreame Vacuum integration you also get your robot's map (Xiaomi-branded Dreame robots too), then pick it here with ✏️."), "dreame_vacuum"];
+  if (/xiaomi_miio/.test(pl) || /xiaomi|roidmi|viomi/i.test(mk))
+    return [t("Con l'integrazione Xiaomi la mappa non arriva: la dà «Xiaomi Cloud Map Extractor», poi sceglila qui con ✏️.", "The Xiaomi integration doesn't provide the map: «Xiaomi Cloud Map Extractor» does, then pick it here with ✏️."), "xiaomi_cloud_map_extractor"];
   if (/ecovacs|deebot/i.test(mk)) return [t("Ecovacs dà la mappa come immagine: in Home Assistant apri il dispositivo del robot e attiva l'entità «Mappa» se è disattivata.", "Ecovacs provides the map as an image: in Home Assistant open the robot's device and enable the «Map» entity if it's disabled."), null];
   if (/valetudo|mqtt/i.test(mk)) return [t("Con Valetudo cerca l'entità della mappa nel dispositivo del robot (via MQTT): se c'è, sceglila con ✏️.", "With Valetudo look for the map entity in the robot's device (via MQTT): if it's there, pick it with ✏️."), null];
   return [t("Questo robot non dà la mappa a Home Assistant, o la sua entità è disattivata. Se hai una mappa (telecamera o immagine), sceglila con ✏️.", "This robot doesn't give Home Assistant a map, or its entity is disabled. If you have a map (camera or image), pick it with ✏️."), null];
 }
+/** robot senza mappa che con un'integrazione la avrebbero: [[robot, integrazione]] */
+const robotSenzaMappa = () => ents("vacuum").filter(id => conf(id).map !== "none" && !mappa(id)).map(id => [id, senzaMappa(id)[1]]).filter(([, i]) => i);
+/* ✨ «Cosa puoi aggiungere» e riga nella scheda del robot (0.8.14) */
+funzione("robotMappa", { pagina: "robot", paginaNome: () => t("Robot", "Vacuum"), icona: "🗺️", ord: 35.1,
+  titolo: () => t("Mappa del robot", "Vacuum map"),
+  cosa: () => t("La mappa della casa disegnata dal robot, accanto ai comandi e alle stanze.", "The home map drawn by the robot, next to the controls and rooms."),
+  integ: () => [...new Set(robotSenzaMappa().map(([, i]) => i))],
+  manca: () => robotSenzaMappa().length > 0,
+  passi: () => [t("Quando c'è, la mappa la trovo da sola; se no, nella scheda del robot tocca ✏️ «Scegli la mappa».", "Once it's there I find the map by myself; otherwise in the robot's card tap ✏️ «Choose the map».")] });
 
 /* ---------- 🏠 la base (0.8.5, #11) ---------- */
 const DOCK = /\b(base|dock|docking|station|stazione|stazioni|basis|clean ?base|auto ?empty|svuotamento)\b/i;
@@ -194,8 +208,9 @@ function robot(id) {
           <select data-chg="vacSel" data-id="${q}">${(attr(q, "options") || []).map(o => `<option value="${esc(o)}" ${S[q].state === o ? "selected" : ""}>${esc(String(o).replace(/_/g, " "))}</option>`).join("")}</select></label>`).join("")}` : ""}
       </div>
       <div>
-        ${m ? `<img class="vm1" src="${esc(srcMappa(m))}" alt="${t("Mappa", "Map")}" data-act="more" data-id="${m}">` : conf(id).map === "none" ? "" : (() => { const [tx, ln] = senzaMappa(id);
-          return `<div class="vm1 none">🗺️<small>${esc(tx)}</small>${isAdmin() || ln ? `<span class="row" style="gap:6px;flex-wrap:wrap;justify-content:center">${isAdmin() ? `<button class="btn sm" data-act="vacMap" data-id="${id}">✏️ ${t("Scegli la mappa", "Choose the map")}</button>` : ""}${ln ? linkBtn("HACS", ln) : ""}</span>` : ""}</div>`; })()}
+        ${m ? `<img class="vm1" src="${esc(srcMappa(m))}" alt="${t("Mappa", "Map")}" data-act="more" data-id="${m}">` : conf(id).map === "none" ? "" : (() => { const [tx, ig] = senzaMappa(id);
+          return `<div class="vm1 none">🗺️<small>${esc(tx)}</small>${isAdmin() ? `<span class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-act="vacMap" data-id="${id}">✏️ ${t("Scegli la mappa", "Choose the map")}</button></span>` : ""}</div>
+            ${ig ? rigaFunzione("robotMappa", { integ: [ig], testo: t("🗺️ La mappa di ", "🗺️ The map of ") + nm(id) + "." }) : ""}`; })()}
         ${gruppoBase(id)}
         ${M.length ? `<div class="fl1">${t("Manutenzione", "Maintenance")}</div><div class="stack">${M.map(x => `<div class="vmn1"><span>${esc(nomeRic(id, x.id))}</span><span class="bar1"><i style="width:${Math.max(3, x.v)}%;background:${x.v < sottoRic(id) ? "var(--red)" : x.v < sottoRic(id) + 20 ? "var(--orange)" : "var(--green)"}"></i></span><b>${Math.round(x.v)}%</b>${x.reset && isAdmin() ? `<button class="btn sm" data-act="vacReset" data-id="${x.reset}" title="${t("Azzera dopo la sostituzione", "Reset after replacing")}">↺</button>` : ""}</div>`).join("")}</div>` : ""}
       </div>

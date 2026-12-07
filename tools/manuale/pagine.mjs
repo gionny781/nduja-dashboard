@@ -989,7 +989,7 @@ export const PAGINE = [
       tocchi: [
         "**✏️ Raccolta differenziata**: «✨ Automatico», «✋ Scelgo io» o «🚫 Nessuna»; valgono solo i ritiri veri, gli altri eventi restano nell'Agenda col loro titolo. Per crearla da zero: **♻️ Imposta la raccolta** (capitolo dopo).",
         "**Oggi · Settimana · Mese**: ogni dispositivo ricorda la vista.",
-        "**＋ Evento**: aggiungi un impegno.",
+        "**＋ Evento**: aggiungi un impegno (mai da solo nella raccolta).",
         "**✏️ Calendari** (anche dalla ✏️ dell'Agenda in Home): quali mostrare, colori, quanti giorni ed eventi nell'Agenda della Home. I ritiri della raccolta stanno nella loro scheda e non occupano l'Agenda.",
       ],
       sola: "Usa tutti i calendari che hai in Home Assistant (Google, Local Calendar, CalDAV…).",
@@ -1003,7 +1003,7 @@ export const PAGINE = [
       tocchi: [
         "**✏️ Waste collection**: «✨ Automatic», «✋ I choose» or «🚫 None»; only real pickups count, other events stay in the Agenda with their own title. To create it from scratch: **♻️ Set up collection** (next chapter).",
         "**Today · Week · Month**: each device remembers the view.",
-        "**＋ Event**: add an event.",
+        "**＋ Event**: add an event (never into the collection by itself).",
         "**✏️ Calendars** (also from the Agenda's ✏️ on Home): which to show, colours, how many days and events in the Home Agenda. Waste pickups live in their own card and don't take up the Agenda.",
       ],
       sola: "It uses every calendar you have in Home Assistant (Google, Local Calendar, CalDAV…).",

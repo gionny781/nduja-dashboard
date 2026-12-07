@@ -3,9 +3,15 @@
    i passi e i link di Home Assistant per averla e, se c'è già un'entità adatta, il pulsante per sceglierla subito.
    Cosa serve lo dichiarano le pagine stesse (richiede, accanto a show(): vedi core.js). Quando arriva quello che serve
    la pagina compare da sola e la voce sparisce. «Non mi interessa» nasconde una voce per tutta la casa (LAYOUT.aggiungi.via).
-   Si vede in ⚙️ Impostazioni (solo amministratori) e, più corta, in fondo alla Home in ✏️ Modifica. */
-import { PAGES, HOME_EXTRA, AGGIUNGI, LAYOUT, UI, ACT, t, esc, isAdmin, openSheet, go, linkBtn } from "./core.js";
+   Si vede in ⚙️ Impostazioni (solo amministratori) e, più corta, in fondo alla Home in ✏️ Modifica.
+   0.8.14: le voci che dichiarano integ: [id…] (integrazioni.js) hanno il pulsante diretto all'integrazione giusta e il tipo
+   (ufficiale / HACS) scritto chiaro; le funzioni dentro le pagine (AstroWeather nel Meteo, la mappa del robot…) sono voci anche loro.
+   Si apre anche dalla pagina «aggiungi» (fuori dal menu): voce «✨ Aggiungi» in fondo al menu e avviso nella Home
+   «✨ Puoi aggiungere 3 cose a 'Nduja» quando ci sono voci nuove rispetto all'ultima volta che un amministratore ha aperto l'elenco
+   (LAYOUT.aggiungi.visti, per tutta la casa; l'avviso si spegne in ⚙️ Avvisi). */
+import { PAGES, HOME_EXTRA, AGGIUNGI, LAYOUT, UI, ACT, VISTE, VERS, t, esc, isAdmin, openSheet, go, linkBtn, page, pronto } from "./core.js";
 import { cambia } from "./edit.js";
+import { integ, pulsante, pulsanti, tipoChip, bloccoInteg, notaHacs } from "./integrazioni.js";
 
 /** risponde come se a guardare fosse una persona qualsiasi (non amministratore): molte pagine si mostrano sempre
     all'amministratore, anche vuote, per poterle riempire; per gli altri compaiono solo quando c'è quello che serve */
@@ -48,6 +54,11 @@ const voce = k => voci().find(v => v.k === k);
 /** finto aspetto: righe [icona, titolo, sotto, valore, %] (la % disegna una barretta) */
 const anteprima = A => !A?.length ? "" : `<div class="ag1p" aria-hidden="true"><em>${t("esempio", "example")}</em>${A.map(([ic, ti, so, va, pc]) => `<div class="ag1pr"><span class="ag1pi">${ic}</span><span class="tx"><b>${esc(ti)}</b>${so ? `<small>${esc(so)}</small>` : ""}${pc != null ? `<i class="ag1pb"><u style="width:${Math.max(4, Math.min(100, pc))}%"></u></i>` : ""}</span>${va ? `<span class="ag1pv">${esc(va)}</span>` : ""}</div>`).join("")}</div>`;
 const tipo = v => v.altro ? v.altro : v.home ? t("Scheda della Home", "Home card") : v.conScheda ? t("Pagina e scheda della Home", "Page and Home card") : t("Pagina", "Page");
+/** le integrazioni giuste, col loro tipo (🏠 Ufficiale / 📦 HACS) */
+const chips = R => { const L = (R.integ || []).map(integ).filter(Boolean); return L.length ? `<div class="in1c">${L.map(I => `<span class="in1n">${I.icona} ${esc(I.nome)} ${tipoChip(I)}</span>`).join("")}</div>` : ""; };
+/** i pulsanti diretti nel riquadro: fino a due integrazioni; con più alternative (le IA) solo la prima col suo nome, le altre in «Come fare» */
+const btnInteg = R => { const L = (R.integ || []).filter(integ); if (!L.length) return ""; const pri = !R.integDopo;
+  return L.length > 2 ? pulsante(L[0], pri ? "pri" : "", true) : pulsanti(L, pri); };
 const scegliBtn = (R, cls = "") => R.scegli ? `<button class="btn sm ${cls}" data-act="${R.scegli[0]}">🔎 ${esc(R.scegli[1])}</button>` : "";
 function riquadro(v) {
   const R = v.R;
@@ -56,7 +67,8 @@ function riquadro(v) {
     ${anteprima(R.anteprima)}
     <p class="ag1vc">${esc(R.cosa)}</p>
     <div class="ag1vs"><span>${t("Serve", "Needs")}</span>${esc(R.serve)}</div>
-    <div class="ag1vb"><button class="btn sm pri" data-act="agPassi" data-id="${esc(v.k)}">📋 ${t("Come fare", "How to")}</button>${scegliBtn(R)}
+    ${chips(R)}
+    <div class="ag1vb">${R.integDopo ? scegliBtn(R, "pri") : ""}${btnInteg(R)}<button class="btn sm ${(R.integ || []).length || R.integDopo ? "" : "pri"}" data-act="agPassi" data-id="${esc(v.k)}">📋 ${t("Come fare", "How to")}</button>${R.integDopo ? "" : scegliBtn(R)}
       ${v.aperta ? `<button class="btn sm" data-act="go" data-id="${esc(v.k)}">${t("Apri", "Open")} ›</button>` : ""}
       <button class="btn sm ghost ag1no" data-act="agVia" data-id="${esc(v.k)}" title="${t("Toglila da questo elenco (per tutta la casa)", "Remove it from this list (for the whole home)")}">🙈 ${t("Non mi interessa", "Not interested")}</button></div>
   </div>`;
@@ -88,16 +100,51 @@ function passi(k) {
   if (!v) return `<div class="sh-head"><div><h3>${P?.icon || "✨"} ${esc(P?.title?.call ? P.title() : P?.title || "")}</h3></div><button class="x" data-act="sheetClose">×</button></div>
     <div class="ag1ok">✅ ${k.startsWith("altro:") ? t("C'è tutto quello che serve: è pronto da scegliere.", "Everything it needs is there: it's ready to pick.") : t("C'è tutto quello che serve: la trovi nel menu.", "Everything it needs is there: you'll find it in the menu.")}</div>
     ${PAGES[k] ? `<button class="btn pri" data-act="go" data-id="${esc(k)}" style="margin-top:12px">${t("Apri", "Open")} ›</button>` : ""}`;
-  const R = v.R;
+  const R = v.R, I = (R.integ || []).filter(integ), hacs = I.some(id => integ(id).tipo === "hacs");
+  const blocchi = I.length ? `${I.length > 1 ? `<p class="small muted" style="margin:10px 0 0">${t("Ne basta una:", "One is enough:")}</p>` : ""}<div class="in1l">${I.map((id, i) => bloccoInteg(id, i === 0 && !R.integDopo)).join("")}</div>${hacs ? `<p class="small muted in1h2">${notaHacs()}</p>` : ""}` : "";
   return `<div class="sh-head"><div><h3>${v.icona} ${esc(v.titolo)}</h3><div class="small muted">${t("Cosa serve e come averlo", "What it needs and how to get it")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <p class="ag1vc" style="margin-top:2px">${esc(R.cosa)}</p>
     <div class="ag1vs"><span>${t("Serve", "Needs")}</span>${esc(R.serve)}</div>
-    ${(R.passi || []).length ? `<ol class="ag1st">${R.passi.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}
-    ${(R.link || []).length || R.scegli ? `<div class="ag1vb">${(R.link || []).map(([n, u], i) => linkBtn(esc(n), u, i === 0 ? "pri" : "")).join("")}${scegliBtn(R)}</div>` : ""}
+    ${R.integDopo ? "" : blocchi}
+    ${(R.passi || []).length ? `${I.length && !R.integDopo ? `<div class="fl1">${t("Poi", "Then")}</div>` : ""}<ol class="ag1st">${R.passi.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}
+    ${(R.link || []).length || R.scegli ? `<div class="ag1vb">${(R.link || []).map(([n, u], i) => linkBtn(esc(n), u, i === 0 && !I.length ? "pri" : "")).join("")}${scegliBtn(R, R.integDopo ? "pri" : "")}</div>` : ""}
+    ${R.integDopo ? `<div class="fl1">${t("Oppure", "Or")}</div>${blocchi}` : ""}
     ${R.scegli ? `<p class="small muted" style="margin-top:8px">🔎 ${t("Se in Home Assistant ce l'hai già ma non l'ho riconosciuto da solo, sceglilo tu: la pagina compare subito.", "If Home Assistant already has it but I didn't recognise it, pick it yourself: the page shows up right away.")}</p>` : ""}
     <p class="small muted" style="margin-top:8px">${v.altro ? (R.quando || "") : v.home ? t("Quando c'è quello che serve, la scheda compare da sola nella Home.", "When it's there, the card shows up on Home by itself.") : t("Quando c'è quello che serve, la pagina compare da sola nel menu.", "When it's there, the page shows up in the menu by itself.")}
-      ${(R.link || []).some(([, u]) => u.includes("my.home-assistant.io")) ? t(" I link «my» aprono il tuo Home Assistant: la prima volta chiedono il suo indirizzo.", " «my» links open your Home Assistant: the first time they ask for its address.") : ""}</p>`;
+      ${(R.link || []).some(([, u]) => u.includes("my.home-assistant.io")) || I.length ? t(" I link «my» aprono il tuo Home Assistant: la prima volta chiedono il suo indirizzo.", " «my» links open your Home Assistant: the first time they ask for its address.") : ""}</p>`;
 }
+
+/* ---------- ✨ voci nuove: avviso nella Home e voce nel menu (0.8.14) ---------- */
+/** le voci da mostrare (senza quelle tolte con «Non mi interessa»): solo amministratori e quando tutte le pagine sono caricate */
+const DM = { v: [], g: -1, t: 0 };
+export const daMostrare = () => {
+  if (!isAdmin() || !pronto()) return [];
+  /* il menu lo chiede a ogni disegno: lo ricalcolo quando cambiano entità o scelte, altrimenti al massimo ogni 5 secondi */
+  if (DM.g !== VERS.gen || Date.now() - DM.t > 5000) { const no = new Set(via()); DM.v = voci().filter(v => !no.has(v.k)); DM.g = VERS.gen; DM.t = Date.now(); }
+  return DM.v;
+};
+/** le voci nuove rispetto all'ultima volta che un amministratore ha aperto l'elenco */
+export const nuove = () => { const V = new Set(LAYOUT.aggiungi?.visti || []); return daMostrare().filter(v => !V.has(v.k)); };
+/** quante cose si possono aggiungere (voce «✨ Aggiungi» del menu) */
+VISTE.aggiungiN = () => daMostrare().length;
+/** riga «✨ Puoi aggiungere 3 cose a 'Nduja» nella scheda delle novità in cima alla Home (novita.js): solo con voci nuove, spegnibile in ⚙️ Avvisi */
+VISTE.aggiungiNovita = () => {
+  if ((LAYOUT.avvisi?.off || []).includes("aggiungi")) return "";
+  const N = nuove(); if (!N.length) return "";
+  return `<div class="nv1r ag1nv"><span class="nv1i" aria-hidden="true">✨</span><div class="nv1t"><b>${N.length === 1 ? t("Puoi aggiungere una cosa a 'Nduja", "There's one thing you can add to 'Nduja") : t(`Puoi aggiungere ${N.length} cose a 'Nduja`, `There are ${N.length} things you can add to 'Nduja`)}</b>
+      <span>${N.slice(0, 3).map(v => v.icona + " " + esc(v.titolo)).join(" · ")}${N.length > 3 ? " …" : ""}</span></div>
+    <div class="nv1b"><button class="btn sm pri" data-act="agApri">✨ ${t("Guarda", "Show me")}</button><button class="btn sm" data-act="agVisto">👍 ${t("Ho visto", "Got it")}</button></div></div>`;
+};
+/** segna come viste tutte le voci di adesso (aprendo l'elenco) */
+let segnando = false;
+function segnaViste() {
+  const N = nuove(); if (!N.length || segnando) return;
+  segnando = true;
+  cambia(l => { l.aggiungi = { ...(l.aggiungi || {}) }; l.aggiungi.visti = [...new Set([...(l.aggiungi.visti || []), ...daMostrare().map(v => v.k)])]; }).finally(() => { segnando = false; });
+}
+/* la pagina con l'elenco intero (fuori dal menu: si apre dalla voce «✨ Aggiungi» e dall'avviso) */
+page("aggiungi", { title: t("Cosa puoi aggiungere", "What you can add"), short: t("Aggiungi", "Add"), icon: "✨", order: 98, hiddenNav: true, admin: true, show: isAdmin,
+  render: () => `<div class="g">${aggiungiCard()}</div>`, after: () => setTimeout(segnaViste, 1200) });
 
 /* ---------- azioni ---------- */
 const salvaVia = (k, si) => cambia(l => {
@@ -108,5 +155,7 @@ Object.assign(ACT, {
   agPassi: el => { const k = el.dataset.id; openSheet(() => passi(k)); },
   agVia: el => salvaVia(el.dataset.id, true),
   agRimetti: el => salvaVia(el.dataset.id, false),
+  agApri: () => go("aggiungi"),
+  agVisto: () => segnaViste(),
   agTutto: () => { UI.edit = false; go("impostazioni"); setTimeout(() => document.getElementById("ag1")?.scrollIntoView({ block: "start", behavior: "smooth" }), 350); },
 });

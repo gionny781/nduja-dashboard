@@ -442,6 +442,9 @@ body.light .ag1p{border:1px dashed rgba(0,0,0,0.126)!important;background:rgba(0
 body.light .ag1pi{background:rgba(0,0,0,0.040)!important}
 body.light .ag1pb{background:rgba(0,0,0,0.050)!important}
 body.light .ag1mc{border:1px dashed rgba(0,0,0,0.140)!important;background:rgba(0,0,0,0.020)!important}
+body.light .in1n{background:rgba(0,0,0,0.030)!important}
+body.light .in1b{background:rgba(0,0,0,0.022)!important}
+body.light .in1i{background:rgba(0,0,0,0.040)!important}
 body.light .navtr .nav[data-tri]{outline:1px dashed rgba(0,0,0,0.154)!important}
 body.light .navtr .nav[data-tri].act{outline-color:rgba(0,0,0,0.245)!important}
 body.light .tr1ph{border:1.5px dashed rgba(0,0,0,0.238)!important;background:rgba(0,0,0,0.030)!important}
@@ -750,6 +753,12 @@ body.light .cb1av input{background:rgba(0,0,0,0.040)!important}
 :where(body.light) .ag1ok{color:#1a7631}
 :where(body.light) .ag1st li::before{color:#0064c4}
 :where(body.light) .ag1mci{color:#0064c4}
+:where(body.light) .in1t.uf{color:#197431}
+:where(body.light) .in1t.hc{color:#925800}
+:where(body.light) .in1ok{color:#1a7631}
+:where(body.light) .up69 .in1up{color:#756200}
+:where(body.light) .nav.agm1{color:#756200}
+:where(body.light) .agm1n{color:#756200}
 :where(body.light) .vq1t[data-sure="1"]{color:#8f5700}
 :where(body.light) .lnk1{color:#8f5700}
 :where(body.light) .st1.k-funzione .st1f,:where(body.light) .st1.k-accensione .st1f{color:#8f5700}
@@ -1141,4 +1150,12 @@ body.light .cr1l.act.l-n{background:rgba(94,92,230,.13)!important;border-color:#
 body.light .cr1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 /* 0.8.12: barra della scheda compatta (resta in cima mentre il contenuto scorre) */
 body.light .card.mhc>.hct1{background:linear-gradient(rgba(255,159,10,.16),rgba(255,159,10,.16)),rgba(250,248,245,.96)}
+/* 0.8.14: integrazioni consigliate (tipo ufficiale / HACS, voce «✨ Aggiungi» del menu, novità) */
+body.light .in1t.uf{background:rgba(48,209,88,.15)!important;color:#1d7a35!important}
+body.light .in1t.hc{background:rgba(255,159,10,.16)!important;color:#9a5200!important}
+body.light .nav.agm1,body.light .up69 .in1up,body.light .in1ok{color:#8a6100}
+body.light .in1ok{color:#1d7a35}
+body.light .agm1n{background:rgba(255,190,0,.22)!important;color:#7a5400}
+body.light .in1nv{border-color:rgba(200,150,0,.35)!important;background:linear-gradient(135deg,rgba(255,214,10,.14),rgba(191,90,242,.06))!important}
+body.light .av3.ag1av .ic{background:rgba(255,190,0,.18)!important}
 

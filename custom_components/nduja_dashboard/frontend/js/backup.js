@@ -14,6 +14,7 @@
 import { ACT, CHG, LAYOUT, VISTE, UI, LOC, t, esc, ws, conn, card, render, toast, openSheet, isAdmin, apriHA, linkIntegrazione, linkBtn } from "./core.js";
 import { cambia } from "./edit.js";
 import { regole, REGOLE_DEF, REGOLE_LIM } from "./avvisi.js";
+import { funzione, rigaFunzione } from "./integrazioni.js";
 
 const CFG_TTL = 5 * 60e3, INFO_TTL = 5 * 60e3;   // l'elenco interroga anche Google Drive & co.: non troppo spesso
 const BK = {
@@ -27,6 +28,15 @@ const BK = {
 const FOLDERS = ["share", "media", "ssl", "addons/local"];
 const GIORNI = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const LOCALI = ["hassio.local", "backup.local"];
+
+/* ✨ «Cosa puoi aggiungere» (0.8.14): una copia dei backup fuori casa, finché non c'è nessun posto fuori da Home Assistant */
+const fuoriCasa = () => (BK.agenti || []).some(a => !LOCALI.includes(a.agent_id));
+funzione("backupFuori", { pagina: "aggiornamenti", paginaNome: () => t("Aggiornamenti · 🛟 Backup", "Updates · 🛟 Backups"), icona: "🛟", ord: 90.5, integ: ["google_drive"],
+  titolo: () => t("Backup fuori casa", "Off-site backups"),
+  cosa: () => t("Una copia dei backup di Home Assistant su Google Drive: se si rompe il disco o la scheda, la casa si ripristina da lì.", "A copy of Home Assistant's backups on Google Drive: if the disk or card breaks, the home is restored from there."),
+  testo: () => t("Vuoi una copia anche fuori casa? Aggiungi Google Drive: poi torna qui, comparirà in questo elenco.", "Want a copy off-site too? Add Google Drive: then come back here, it will show up in this list."),
+  passi: () => [t("Poi in Aggiornamenti → 🛟 Backup → ⚙️ spunta Google Drive tra i posti dove salvare.", "Then in Updates → 🛟 Backups → ⚙️ tick Google Drive among the places to save to.")],
+  manca: () => { caricaAgenti(); return !!BK.agenti && !fuoriCasa(); } });
 
 /* ---------- dati da Home Assistant ---------- */
 const sconosciuto = e => /unknown_command|unknown command/i.test((e?.code || "") + " " + (e?.message || ""));
@@ -263,8 +273,7 @@ function sezDove(b) {
   const fuori = b.agent_ids.some(id => !locale(id));
   return `<div class="fl1">📍 ${t("Dove", "Where")}</div>
     ${BK.agenti ? `<div class="cks1 bk1c bk1d">${ids.map(riga).join("")}</div>` : aiuto(t("Carico le posizioni…", "Loading locations…"))}
-    ${BK.agenti && !gd ? `<div class="ag1mc bk1gd"><span class="ag1mci" aria-hidden="true">＋</span><span class="tx">${t("Vuoi una copia anche fuori casa? Aggiungi Google Drive: poi torna qui, comparirà in questo elenco.", "Want a copy off-site too? Add Google Drive: then come back here, it will show up in this list.")}</span>
-      <span class="ag1mcb">${linkBtn(t("Aggiungi Google Drive", "Add Google Drive"), linkIntegrazione("google_drive"), "pri")}</span></div>` : ""}
+    ${BK.agenti && !gd ? rigaFunzione("backupFuori", { integ: ["google_drive"] }) : ""}
     ${BK.agenti && b.agent_ids.length && !fuori ? aiuto("💡 " + t("Consiglio: scegli anche un posto fuori da Home Assistant (Google Drive, un NAS…): se si rompe il disco, il backup si salva.", "Tip: also choose a place outside Home Assistant (Google Drive, a NAS…): if the disk breaks, the backup survives.")) : ""}`;
 }
 function sezTieni(b) {

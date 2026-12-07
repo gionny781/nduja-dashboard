@@ -11,6 +11,7 @@
 import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, t, LOC, esc, nmHA, ok, card, page, render, isAdmin,
   ESEMPIO, openSheet, closeSheet, toast, cached, svcResp, ws, api, attr, etichettaNduja, linkHacs, VERS } from "../core.js";
 import { scegli, cambia } from "../edit.js";
+import { pulsante } from "../integrazioni.js";
 
 /* ================= valori ================= */
 const A = id => (id && S[id]?.attributes) || {};
@@ -391,7 +392,7 @@ function spiegazione(bottone = true) {
   return `<div class="fo1no"><span class="fo1noi">🏎️</span><div><b>${t("Installa F1 Sensor dal Marketplace", "Install F1 Sensor from the Marketplace")}</b>
     <p>${t("La plancia mostra il prossimo Gran Premio con gli orari di tutte le sessioni, la sessione in corso con bandiere e ordine in pista, le classifiche e l'ultima gara. F1 Sensor è gratuito: in Impostazioni → Marketplace cercalo (con Home Assistant 2026.10 o precedente: in HACS), scaricalo, riavvia Home Assistant e aggiungi l'integrazione «F1 Sensor» (per la diretta attiva anche i dati live). Va bene anche un calendario con le gare (per esempio quello di F1 Sensor o uno di Google) o Team Tracker con lo sport «racing» e il campionato F1.",
       "The dashboard shows the next Grand Prix with every session time, the live session with flags and running order, the standings and the last race. F1 Sensor is free: search it in Settings → Marketplace (on Home Assistant 2026.10 or older: in HACS), download it, restart Home Assistant and add the «F1 Sensor» integration (turn on live data for the live part). A calendar with the races (for example F1 Sensor's or a Google one) or Team Tracker with the «racing» sport and the F1 league work too.")}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn sm pri" href="${DOC}" target="_blank" rel="noopener">📖 ${t("Guida di F1 Sensor", "F1 Sensor guide")}</a>${isAdmin() && bottone ? `<button class="btn sm" data-act="f1Add">📅 ${t("Scegli un calendario o un sensore", "Pick a calendar or a sensor")}</button>` : ""}</div></div></div>`;
+    <div class="row" style="gap:8px;flex-wrap:wrap">${isAdmin() ? pulsante("f1_sensor", "pri") : ""}<a class="btn sm ${isAdmin() ? "" : "pri"}" href="${DOC}" target="_blank" rel="noopener">📖 ${t("Guida di F1 Sensor", "F1 Sensor guide")}</a>${isAdmin() && bottone ? `<button class="btn sm" data-act="f1Add">📅 ${t("Scegli un calendario o un sensore", "Pick a calendar or a sensor")}</button>` : ""}</div></div></div>`;
 }
 
 /* ================= Home ================= */
@@ -565,11 +566,10 @@ Object.assign(ACT, {
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */
 const RICHIEDE = {
   cosa: t("Il prossimo Gran Premio con gli orari, la gara in diretta, le classifiche e l'ultima gara.", "The next Grand Prix with session times, the live race, the standings and the last race."),
-  serve: t("F1 Sensor dal Marketplace, oppure un calendario della Formula 1 o Team Tracker (racing).", "F1 Sensor from the Marketplace, or a Formula 1 calendar or Team Tracker (racing)."),
-  passi: [t("Impostazioni → Marketplace: cerca «F1 Sensor», scaricalo e riavvia Home Assistant (fino alla 2026.10: in HACS).", "Settings → Marketplace: search «F1 Sensor», download it and restart Home Assistant (up to 2026.10: in HACS)."),
-    t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → «F1 Sensor» (per la diretta attiva anche i dati live).", "Settings → Devices & services → ＋ Add integration → «F1 Sensor» (turn on live data for the live part)."),
+  serve: t("F1 Sensor da HACS, oppure un calendario della Formula 1 o Team Tracker (racing).", "F1 Sensor from HACS, or a Formula 1 calendar or Team Tracker (racing)."),
+  integ: ["f1_sensor"],
+  passi: [t("Nell'integrazione F1 Sensor attiva anche i dati live, per la gara in diretta.", "In the F1 Sensor integration turn on live data too, for the live race."),
     t("Hai già un calendario con le gare? Sceglilo qui sotto.", "Already have a calendar with the races? Pick it below.")],
-  link: [[t("F1 Sensor in HACS", "F1 Sensor in HACS"), linkHacs("Nicxe", "f1_sensor")], [t("Guida di F1 Sensor", "F1 Sensor guide"), DOC]],
   scegli: ["f1Add", t("Scegli un calendario o un sensore", "Pick a calendar or a sensor")],
   anteprima: [["🏁", t("Gran Premio", "Grand Prix"), t("qualifiche tra 2 h · gara domani", "qualifying in 2 h · race tomorrow")]] };
 page("formula1", { richiede: RICHIEDE, title: "Formula 1", short: "F1", icon: "🏎️", order: 44, editable: true,
