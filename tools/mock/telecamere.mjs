@@ -124,6 +124,43 @@ for (const [k, nome] of [["mockNoAI", "nessuna IA"], ["mockIANoAllegati", "IA ch
   verifica(!largo, "telefono: niente scorrimento di lato");
   await p.close();
 }
+/* 9. la foto vecchia delle Arlo (0.8.13, #38): lo scatto finisce e gli attributi cambiano subito, ma la foto nuova arriva dopo 10 s (in 9a dopo 40) */
+{
+  const LAY = att => JSON.stringify({ configured: true, mode: "auto", ...(att ? { telecamere: { voci: { "camera.arlo_cancello": { attesa: att } } } } : {}) });
+  /* 9a. attesa 8 s (predefinita): non arriva in tempo → niente IA, «Riprova» e «Usa l'ultima» */
+  { const { p, f } = await apri({ mockArloRitardo: "40", mockLayout: LAY(0) });   // qui la foto nuova arriva tardi, dopo «Usa l'ultima»
+    await f.click('[data-act="camLive"][data-id="camera.arlo_cancello"]'); await p.waitForTimeout(800);
+    const nIA = await p.evaluate(() => (window.mockIA || []).length);
+    await f.click('[data-act="camVede"]'); await p.waitForTimeout(4000);
+    verifica(/foto nuova/.test(await f.$eval(".cv1t", x => x.textContent)), "a 4 s aspetta ancora la foto nuova (gli attributi cambiati non bastano)");
+    await f.waitForSelector('[data-act="camVedeUltima"]', { timeout: 8000 }).catch(() => {});
+    const tx = await f.$eval(".cv1", x => x.textContent).catch(() => "");
+    verifica(/non ha dato una foto nuova/.test(tx) && /8 secondi/.test(tx), "dopo 8 s: «La telecamera non ha dato una foto nuova (ho aspettato 8 secondi)»");
+    verifica((await p.evaluate(() => (window.mockIA || []).length)) === nIA, "all'IA non è andato niente");
+    verifica(/Usa l'ultima \(delle \d\d\/\d\d \d\d:\d\d\)/.test(tx) && !!(await f.$('[data-act="camVede"]')), "«↻ Riprova» e «Usa l'ultima (delle …)» con la data della foto vecchia");
+    await foto(p, "9a-non-nuova", false);
+    await f.click('[data-act="camVedeUltima"]'); await f.waitForSelector(".cv1f", { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(1500);
+    const req = await p.evaluate(() => (window.mockIA || []).at(-1)), ff = await p.evaluate(a => window.mockCamFoto?.[(a || "").split("/").pop()], req?.dati.attachments?.[0]?.media_content_id);
+    verifica(ff && ff.nuova === false && !!(await f.$(".cv1f.old")) && /la telecamera non ne ha data una nuova/.test(await f.$eval(".cv1fi", x => x.textContent)), "«Usa l'ultima»: l'IA guarda quella vecchia, segnata come vecchia con la sua data");
+    await foto(p, "9b-usa-ultima", false);
+    await p.close(); }
+  /* 9c. attesa 15 s scelta in ✏️: arriva la foto nuova, con la sua ora */
+  { const { p, f } = await apri({ mockArloRitardo: "10", mockLayout: LAY(15) });
+    await f.click('[data-act="camLive"][data-id="camera.arlo_cancello"]'); await p.waitForTimeout(800);
+    await f.click('[data-act="camVede"]');
+    await f.waitForSelector(".cv1f img", { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(1500);
+    const req = await p.evaluate(() => (window.mockIA || []).at(-1)), ff = await p.evaluate(a => window.mockCamFoto?.[(a || "").split("/").pop()], req?.dati.attachments?.[0]?.media_content_id);
+    const ora = new Date(), hm = String(ora.getHours()).padStart(2, "0") + ":";
+    verifica(ff?.nuova === true && !(await f.$(".cv1f.old")) && new RegExp("foto delle " + hm + "\\d\\d").test(await f.$eval(".cv1fi", x => x.textContent)), "attesa 15 s: foto nuova, con l'ora della foto");
+    await foto(p, "9c-attesa-15", false);
+    /* il campo in ✏️ della telecamera */
+    await f.click('[data-act="sheetClose"]').catch(() => {}); await p.waitForTimeout(400);
+    await f.evaluate(() => { const b = document.querySelector('[data-act="edToggle"]'); if (b) b.click(); }); await p.waitForTimeout(600);
+    await f.click('[data-act="camEdit"][data-id="camera.arlo_cancello"]').catch(() => {}); await p.waitForTimeout(800);
+    verifica(await f.$eval("#cm1at", x => x.value).catch(() => null) === "15", "✏️ della telecamera: «Attesa della foto nuova» = 15");
+    await foto(p, "9d-attesa-campo", false);
+    await p.close(); }
+}
 await b.close();
 console.log(errori ? `✗ ${errori} problemi` : "✓ tutto bene");
 process.exit(errori ? 1 : 0);

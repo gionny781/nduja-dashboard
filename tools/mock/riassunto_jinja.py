@@ -40,6 +40,12 @@ def stato(eid):
         return Stato(eid, "home" if "anna" in eid else "not_home")
     if d == "climate":
         return Stato(eid, "heat", {"current_temperature": 16.5})
+    if "fuel_prices_italy" in eid or "gasolio_vicino" in eid:   # ⛽ carburante (0.8.13): tendenza, minimo con il distributore più economico
+        if "trend" in eid:
+            return Stato(eid, "-2.41" if "gasoline" in eid else "-0.6")
+        if "cheapest_5" in eid:   # senza cheapest_station: il primo della classifica
+            return Stato(eid, "1.689", {"stations": [{"name": "DISTRIBUTORE ROSSI SRL (Fiamma)", "address": "VIA DELLE ROSE 12, ROMA (RM)", "distance_km": 1.04}]})
+        return Stato(eid, "1.689", {"cheapest_station": "DISTRIBUTORE ROSSI SRL (Fiamma)", "cheapest_station_address": "VIA DELLE ROSE 12, ROMA (RM)", "cheapest_station_distance_km": 1.04})
     if "batt" in eid:
         return Stato(eid, "9")
     if "co2" in eid:

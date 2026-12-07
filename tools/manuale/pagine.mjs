@@ -64,7 +64,7 @@ export const PAGINE = [
         "**↻ Aggiorna**: un riassunto nuovo (poi si aspetta un minuto). **🔊 Leggi**: ad alta voce qui o su un Echo.",
         "**⚙️** (amministratori): da dove arriva il testo, quale IA, tono, lunghezza, argomenti e orari (**ogni mattina** e/o **ogni sera**); **👁️ Vedi cosa mando all'IA** mostra la richiesta esatta.",
       ],
-      sola: "Compare da sola se in Home Assistant c'è un'IA. Manda solo i dati che hai scelto: nomi delle persone e impegni solo se li accendi. Gli orari usano l'automazione «'Nduja · riassunto», anche a plancia chiusa. Se l'IA non risponde lo spiega e tiene il testo di prima.",
+      sola: "Compare da sola se in Home Assistant c'è un'IA. Manda solo i dati che hai scelto: nomi delle persone, impegni e prezzi del ⛽ carburante solo se li accendi. Gli orari usano l'automazione «'Nduja · riassunto», anche a plancia chiusa. Se l'IA non risponde lo spiega e tiene il testo di prima.",
       consigli: [
         "Se la tua IA è a pagamento, un riassunto al mattino basta e avanza.",
         "Hai già un riassunto in un input_text o in un sensore? In ⚙️ scegli «📝 Testo che hai già».",
@@ -78,7 +78,7 @@ export const PAGINE = [
         "**↻ Update**: a new summary (then a one-minute wait). **🔊 Read**: aloud here or on an Echo.",
         "**⚙️** (admins): where the text comes from, which AI, tone, length, topics and times (**every morning** and/or **every evening**); **👁️ See what I send to the AI** shows the exact request.",
       ],
-      sola: "It shows up by itself if there's an AI in Home Assistant. It only sends the data you chose: people's names and events only if you turn them on. Times use the «'Nduja · summary» automation, even with the dashboard closed. If the AI doesn't answer it explains why and keeps the previous text.",
+      sola: "It shows up by itself if there's an AI in Home Assistant. It only sends the data you chose: people's names, events and ⛽ fuel prices only if you turn them on. Times use the «'Nduja · summary» automation, even with the dashboard closed. If the AI doesn't answer it explains why and keeps the previous text.",
       consigli: [
         "If your AI is a paid plan, one summary in the morning is plenty.",
         "Already have a summary in an input_text or a sensor? In ⚙️ pick «📝 A text you already have».",
@@ -124,7 +124,7 @@ export const PAGINE = [
       sotto: "La tua vista con le cose più importanti, grandi e leggibili da lontano.",
       serve: "Una pagina tutta tua, ideale per il **tablet a muro**: tessere grandi con i dispositivi, i sensori, le stanze e i blocchi pronti delle altre pagine (meteo, energia adesso, agenda, avvisi, lista della spesa, allarme…). Ognuno ha la sua, anche chi non è amministratore, e la ritrova su tutti i suoi dispositivi.",
       tocchi: [
-        "**Tocco**: l'azione naturale (accendi o spegni, apri o chiudi, avvia la scena). Serrature, cancelli e sirene chiedono un secondo tocco. Un **gruppo** di luci o tapparelle spegne (o chiude) quelle accese; se sono tutte spente apre la finestra e scegli tu.",
+        "**Tocco**: l'azione naturale (accendi o spegni, apri o chiudi, avvia la scena). Serrature, cancelli e sirene chiedono un secondo tocco. Un **gruppo** di luci o tapparelle spegne (o chiude) quelle accese; se sono tutte spente apre la finestra e scegli tu. Il gruppo **💧 Allagamento** diventa rosso se un sensore è bagnato e al tocco elenca i sensori.",
         "**Pressione lunga** (o clic destro): i dettagli, per esempio le luci di un gruppo o la pagina di un blocco.",
         "In **✏️ Modifica**: ＋ aggiunge, ✕ toglie, ogni tessera può essere piccola, media o grande, con nome e icona tuoi; si sposta trascinandola.",
       ],
@@ -138,7 +138,7 @@ export const PAGINE = [
       sotto: "Your own view with what matters most, big and readable from afar.",
       serve: "A page that is all yours, ideal for a **wall tablet**: big tiles with devices, sensors, rooms and ready-made blocks from the other pages (weather, energy now, agenda, alerts, shopping list, alarm…). Everyone has their own, non-admins too, and finds it on all their devices.",
       tocchi: [
-        "**Tap**: the natural action (on or off, open or close, run the scene). Locks, gates and sirens ask for a second tap. A **group** of lights or covers turns off (or closes) the ones that are on; if they're all off it opens the window and you choose.",
+        "**Tap**: the natural action (on or off, open or close, run the scene). Locks, gates and sirens ask for a second tap. A **group** of lights or covers turns off (or closes) the ones that are on; if they're all off it opens the window and you choose. The **💧 Flooding** group turns red if a sensor is wet and lists the sensors on tap.",
         "**Long press** (or right-click): the details, for example the lights in a group or the page of a block.",
         "In **✏️ Edit**: ＋ adds, ✕ removes, each tile can be small, medium or large, with your own name and icon; drag it to move it.",
       ],
@@ -803,6 +803,36 @@ export const PAGINE = [
     },
   },
   {
+    id: "carburante", scatto: { p: "carburante" },
+    it: {
+      sotto: "I prezzi dei distributori vicino a casa, ogni mattina.",
+      serve: "Per ogni carburante acceso il **prezzo più basso in zona** in grande, la media e il massimo (self e servito) e la **tendenza**: ↓ verde quando costa meno del solito, ↑ arancione quando costa di più. Sotto i **5 distributori più economici** con marchio, indirizzo, prezzo e distanza, una **mappa** disegnata con la casa e i distributori, l'andamento degli ultimi 30 giorni e **il pieno**: quanto costa al più economico e quanto risparmi sulla media.",
+      tocchi: [
+        "**Un carburante** in alto: classifica, mappa, grafico e pieno passano a quello; **self / servito** nella classifica.",
+        "**Un distributore** (o il suo numero sulla mappa): si apre la strada in Google Maps, o in Mappe su iPhone.",
+        "**⚙️ Avvisi e scelte** (amministratori): da quanto si segnala la tendenza, «avvisami quando scende sotto … €», il telefono, le zone e i blueprint dell'integrazione.",
+      ],
+      sola: "Compare con Fuel Prices Italy (Marketplace, dati aperti del MIMIT). Ogni voce dell'integrazione (casa, lavoro…) è una zona.",
+      consigli: [
+        "I litri del serbatoio li scrivi nel riquadro del pieno: restano su quel dispositivo. Nella Home la scheda «Carburante»: con ⚙️ (in Modifica) scegli quale prezzo mostrare in grande.",
+      ],
+    },
+    en: {
+      titolo: "Fuel",
+      sotto: "Prices at the stations near home, every morning.",
+      serve: "For every fuel turned on the **lowest price in the area** in large type, the average and the highest (self and full service) and the **trend**: green ↓ when it costs less than usual, orange ↑ when it costs more. Below, the **5 cheapest stations** with brand, address, price and distance, a **map** drawn with home and stations, the last 30 days and **a full tank**: what it costs at the cheapest and how much you save on the average.",
+      tocchi: [
+        "**A fuel** at the top: ranking, map, chart and full tank switch to it; **self / full service** in the ranking.",
+        "**A station** (or its number on the map): directions open in Google Maps, or Apple Maps on iPhone.",
+        "**⚙️ Alerts and options** (administrators): how big a trend to point out, «alert me when it drops below … €», the phone, the areas and the integration's blueprints.",
+      ],
+      sola: "It appears with Fuel Prices Italy (Marketplace, Italian MIMIT open data). Each integration entry (home, work…) is an area.",
+      consigli: [
+        "Write your tank size in the full-tank box: it stays on that device. On Home the «Fuel» card: with ⚙️ (in Edit) choose which price to show big.",
+      ],
+    },
+  },
+  {
     id: "alexa", scatto: { p: "alexa" },
     it: {
       sotto: "I tuoi Echo, i loro volumi e i messaggi.",
@@ -1249,10 +1279,10 @@ export const PAGINE = [
       sotto: "Le telecamere, dall'anteprima alla diretta.",
       serve: "Anteprime leggere di tutte le telecamere e, al tocco, la **diretta** con audio, tutto schermo e istantanea. Gruppi facoltativi («Esterno», «Interno»).",
       tocchi: [
-        "**Telecamera aperta**: i comandi del dispositivo (luce notturna, faretto, sirena al secondo tocco, privacy) e **✨ Cosa vede?**: chiede una foto nuova, l'IA la descrive e sotto vedi la foto con l'ora, con «💾 Tieni» o «🗑️ Butta».",
+        "**Telecamera aperta**: i comandi del dispositivo (luce notturna, faretto, sirena al secondo tocco, privacy) e **✨ Cosa vede?**: chiede una foto nuova, l'IA la descrive e sotto vedi la foto con la sua ora, con «💾 Tieni» o «🗑️ Butta». Se la foto nuova non arriva te lo dice: **↻ Riprova** o **Usa l'ultima**.",
         "**Tocco sull'anteprima**: la diretta.",
         "**🔊 · ⛶ · 📸**: audio, tutto schermo, istantanea (sul telefono si apre «Condividi»).",
-        "**✏️**: flusso per la diretta, l'anteprima e l'IA, metodo, nome, ordine, gruppi, e cosa fare delle foto di «Cosa vede?».",
+        "**✏️**: flusso per la diretta, l'anteprima e l'IA, metodo, nome, ordine, gruppi, cosa fare delle foto di «Cosa vede?» e, per Arlo e simili, quanti secondi aspettare la foto nuova.",
       ],
       sola: "Sceglie da solo il modo migliore (WebRTC, poi HLS, MJPEG o una foto ogni 2 secondi) e lo ricorda; unisce i doppioni della stessa telecamera.",
       consigli: [
@@ -1263,10 +1293,10 @@ export const PAGINE = [
       sotto: "Cameras, from preview to live.",
       serve: "Light previews of all cameras and, on tap, the **live view** with audio, full screen and snapshot. Optional groups («Outdoor», «Indoor»).",
       tocchi: [
-        "**Open camera**: the device's controls (night light, spotlight, siren on second tap, privacy) and **✨ What does it see?**: it asks for a new photo, the AI describes it and below you see the photo with its time, with «💾 Keep» or «🗑️ Delete».",
+        "**Open camera**: the device's controls (night light, spotlight, siren on second tap, privacy) and **✨ What does it see?**: it asks for a new photo, the AI describes it and below you see the photo with its own time, with «💾 Keep» or «🗑️ Delete». If the new photo doesn't arrive it tells you: **↻ Try again** or **Use the last one**.",
         "**Tap a preview**: live view.",
         "**🔊 · ⛶ · 📸**: audio, full screen, snapshot (on phones «Share» opens).",
-        "**✏️**: stream for live, preview and the AI, method, name, order, groups, and what to do with «What does it see?» photos.",
+        "**✏️**: stream for live, preview and the AI, method, name, order, groups, what to do with «What does it see?» photos and, for Arlo and similar, how many seconds to wait for the new photo.",
       ],
       sola: "It picks the best way by itself (WebRTC, then HLS, MJPEG or a photo every 2 seconds) and remembers it; it merges duplicate streams of the same camera.",
       consigli: [

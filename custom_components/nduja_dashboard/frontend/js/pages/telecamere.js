@@ -4,10 +4,10 @@
    flusso della diretta e dell'anteprima (con il metodo di ognuno) e 🗂 Gruppi (schede separate, facoltative).
    Tutto si salva nel layout (LAYOUT.telecamere, LAYOUT.camOrder, names, rooms): vale su tutti i dispositivi. */
 import { S, REG, ACT, CHG, UI, AREAS, FLOORS, LAYOUT, t, LOC, esc, nm, nmHA, ok, attr, card, empty, page, render, sGet, sSet, DEFAULT_OFF,
-  openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, tecnica, myHA, linkIntegrazione, idsDi } from "../core.js";
+  openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, tecnica, myHA, linkIntegrazione, idsDi, toast } from "../core.js";
 import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
-import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre } from "../camextra.js";
+import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre, FOTO_SALVATA } from "../camextra.js";
 import { anteprima, telecamere, flussi, proposta, gruppiCam, gruppoDi, padreDi, fotoCam, METODI, NOME_METODO } from "../video.js";
 
 DEFAULT_OFF.push(id => id.startsWith("camera.") && (/sub_?stream|transcod|_ptz|snapshot/i.test(id) || S[id]?.state === "unavailable"));
@@ -124,7 +124,7 @@ function scheda() {
       <div class="seg cms2">${[["", "▶ " + t("Diretta", "Live view") + " · " + nm(dir)], ["anteprima", "▦ " + t("Anteprima", "Preview") + " · " + nm(ant)]].map(([v, n]) => `<button class="${(e.ia || "") === v ? "act" : ""}" data-act="camIAFl" data-v="${v}">${esc(n)}</button>`).join("")}</div>
       <p class="small muted cmn2">${e.ia === "anteprima" ? t("Il flusso leggero: l'immagine pesa meno e l'IA risponde prima, ma vede meno dettagli.", "The light stream: the image is smaller and the AI answers sooner, but it sees fewer details.") : t("Il flusso principale: più dettagli (di solito è la scelta migliore).", "The main stream: more details (usually the best choice).")}</p></div>` : ""}
     ${!prop && !e.anteprima ? `<p class="small muted" style="margin-top:8px">${t("Non ho trovato un flusso leggero (sub-stream, SD) per questa telecamera: se c'è, sceglilo toccando l'anteprima.", "I didn't find a light stream (sub-stream, SD) for this camera: if there is one, pick it by tapping the preview.")}</p>` : ""}
-    ${schedaComandi(id)}${schedaVede()}
+    ${schedaComandi(id)}${schedaVede()}${schedaAttesa(e, dir, ant)}
     <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn pri" data-act="camSave">💾 ${t("Salva", "Save")}</button>
       <button class="btn bad" data-act="edDel" data-id="${id}" data-page="">✕ ${t("Togli dalla plancia", "Remove from dashboard")}</button></div>
     <p class="small muted" style="margin-top:12px">${t("Nome, stanza, gruppo e flussi cambiano solo nella plancia, per tutti i dispositivi; Home Assistant resta com'è.", "Name, room, group and streams change only in the dashboard, on every device; Home Assistant stays as it is.")}</p>`;
@@ -148,6 +148,14 @@ function schedaVede() {
       ${on ? schedaDopo() : ""}`
       : `<p class="small muted cmn2">${t("Serve un'IA di Home Assistant che accetta immagini: Google Gemini, OpenAI, Anthropic, Ollama… con il loro «AI Task» (Home Assistant 2025.8 o dopo). Quando c'è, il pulsante compare da solo.", "It needs a Home Assistant AI that accepts images: Google Gemini, OpenAI, Anthropic, Ollama… with their «AI Task» (Home Assistant 2025.8 or later). Once there is one, the button appears by itself.")}</p>`}`;
 }
+/* ⏱️ attesa della foto nuova (0.8.13, #38): solo per le telecamere che danno l'ultima foto salvata (Arlo, Blink, Ring, eufy),
+   per questa telecamera; si salva con 💾. 8 secondi se non scegli, da 3 a 30. */
+function schedaAttesa(e, dir, ant) {
+  const x = e.ia === "anteprima" ? ant : dir;
+  if (!vedeAttivo() || !FOTO_SALVATA.includes(REG[x]?.platform)) return "";
+  return `<label class="fld1"><span>⏱️ ${t("Attesa della foto nuova (secondi)", "Wait for the new photo (seconds)")}</span><input id="cm1at" type="number" min="3" max="30" step="1" inputmode="numeric" value="${esc(e.attesa || "")}" placeholder="8" style="width:120px"></label>
+    <p class="small muted cmn2">${t("Con «Cosa vede?» chiedo una foto nuova e la aspetto al massimo così (da 3 a 30, predefinito 8). Le telecamere a batteria a volte ci mettono di più: se dice spesso «non ha dato una foto nuova», allunga l'attesa.", "With «What does it see?» I ask for a new photo and wait for it at most this long (3 to 30, default 8). Battery cameras sometimes take longer: if it often says «didn't give a new photo», make the wait longer.")}</p>`;
+}
 /* dopo «Cosa vede?» (0.8.11, #1): la foto guardata si tiene o no (vale per tutte le telecamere, si salva subito) */
 function schedaDopo() {
   const d = dopoVede(), ore = pulisciOre();
@@ -167,6 +175,7 @@ function tieni() {
   if (!E) return;
   if ($id("cm1n")) E.nome = $id("cm1n").value.trim();
   if ($id("cm1r")) E.area = $id("cm1r").value;
+  if ($id("cm1at")) E.attesa = $id("cm1at").value.trim();
   const g = ($id("cm1g")?.value || "").trim(); if (g) E.gruppo = "new:" + g;
 }
 CHG.camNome = el => { if (E) E.nome = el.value.trim(); };
@@ -212,7 +221,7 @@ Object.assign(ACT, {
   camAdd: () => { AG.q = ""; openSheet(aggiungi); },
   camPick: el => { const id = el.dataset.id; cambia(l => mostra(l, id, { forza: true }), "＋ " + nm(id)); },
   camEdit: el => { const id = el.dataset.id, v = LAYOUT.telecamere?.voci?.[id] || {}, g = gruppoDi(id);
-    apri({ id, nome: LAYOUT.names?.[id] || "", area: LAYOUT.rooms?.[id] || "", gruppo: g, diretta: v.diretta && S[v.diretta] ? v.diretta : "", anteprima: v.anteprima && S[v.anteprima] ? v.anteprima : "", ia: v.ia === "anteprima" ? "anteprima" : "", m: v.m || "", ma: v.ma && v.ma !== "foto" ? v.ma : "", cmd: { ...(v.cmd || {}) } }); },
+    apri({ id, nome: LAYOUT.names?.[id] || "", area: LAYOUT.rooms?.[id] || "", gruppo: g, diretta: v.diretta && S[v.diretta] ? v.diretta : "", anteprima: v.anteprima && S[v.anteprima] ? v.anteprima : "", ia: v.ia === "anteprima" ? "anteprima" : "", m: v.m || "", ma: v.ma && v.ma !== "foto" ? v.ma : "", cmd: { ...(v.cmd || {}) }, attesa: v.attesa ? String(v.attesa) : "" }); },
   camCmdT: el => { tieni(); const x = el.dataset.id, c = candidatiCmd(E.id).find(k => k.id === x); if (!c) return;
     const ora = E.cmd[x] != null ? !!E.cmd[x] : c.auto; if (!ora === c.auto) delete E.cmd[x]; else E.cmd[x] = !ora; render(); },
   camIAOn: () => { tieni(); salvaCam(C => { if (C.noIA) delete C.noIA; else C.noIA = true; }, LAYOUT.telecamere?.noIA ? "✨ " + t("«Cosa vede?» acceso", "«What does it see?» on") : "✨ " + t("«Cosa vede?» spento", "«What does it see?» off")); },
@@ -228,6 +237,8 @@ Object.assign(ACT, {
       filtro: x => x.startsWith("camera."), area: areaOf(e.id), attuale: e[ruolo] || "", auto: ruolo === "diretta" ? e.id : prop || dir,
       onPick: x => { if (ruolo === "diretta") e.diretta = x === e.id ? "" : x; else e.anteprima = x; apri(e); } }); },
   camSave: () => { tieni(); const e = E, id = e.id, gNuovo = e.gruppo.startsWith("new:") ? e.gruppo.slice(4).trim() : "";
+    const at = e.attesa === "" || e.attesa == null ? "" : Math.round(+e.attesa);
+    if (at !== "" && !(at >= 3 && at <= 30)) return toast(t("L'attesa va da 3 a 30 secondi", "The wait goes from 3 to 30 seconds"), true);
     closeSheet();
     cambia(l => {
       l.names = { ...(l.names || {}) }; l.rooms = { ...(l.rooms || {}) };
@@ -235,7 +246,7 @@ Object.assign(ACT, {
       if (e.area) l.rooms[id] = e.area; else delete l.rooms[id];
       const C = JSON.parse(JSON.stringify(l.telecamere || {})); C.voci = C.voci || {}; C.gruppi = C.gruppi || [];
       const g = gNuovo ? gruppoPerNome(C, gNuovo) : C.gruppi.some(x => x.id === e.gruppo) ? e.gruppo : "";
-      C.voci[id] = { diretta: e.diretta && e.diretta !== id ? e.diretta : "", anteprima: e.anteprima || "", ia: e.ia || "", m: e.m, ma: e.ma, gruppo: g, cmd: e.cmd && Object.keys(e.cmd).length ? e.cmd : "" };
+      C.voci[id] = { diretta: e.diretta && e.diretta !== id ? e.diretta : "", anteprima: e.anteprima || "", ia: e.ia || "", m: e.m, ma: e.ma, gruppo: g, cmd: e.cmd && Object.keys(e.cmd).length ? e.cmd : "", attesa: at === 8 ? "" : at };
       pulisci(C, id); l.telecamere = C;
     }, "💾 " + (e.nome || nmHA(id))); },
   camGruppi: () => openSheet(gruppi),

@@ -179,6 +179,8 @@ export function casaFinta(O = {}) {
     "lock.serratura_ingresso": st("locked", { friendly_name: "Serratura ingresso", battery_level: 34 }, 4*H),
     "sensor.allagamento_lavanderia_battery": st("100", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Sensore allagamento lavanderia Battery" }, 12*24*H),
     "binary_sensor.allagamento_lavanderia_moisture": st("off", { device_class: "moisture", friendly_name: "Sensore allagamento lavanderia" }, 12*24*H),
+    /* 💧 (0.8.13, #39): un terzo sensore d'acqua, in cucina, che non risponde (pila finita) */
+    "binary_sensor.allagamento_cucina": st("unavailable", { device_class: "moisture", friendly_name: "Allagamento sotto il lavello" }, 5*H),
     "sensor.finestra_soggiorno_battery": st("63", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Finestra soggiorno Batteria" }, 6*H),
     "sensor.valvola_bagno_battery": st("unavailable", { device_class: "battery", unit_of_measurement: "%", friendly_name: "Valvola termostatica bagno Battery" }, 2*24*H),
     /* rete e server (0.7.36): modem FRITZ!Box finto, speedtest, NAS, Proxmox con una VM spenta, PC con Wake on LAN, System Monitor, stampante, UPS (NUT).
@@ -1188,11 +1190,63 @@ export function casaFinta(O = {}) {
       "switch.goe_posto_auto_cable_lock": st("on", { friendly_name: "go-e Posto auto Cable lock" }, 3 * H),
     });
   }
+  /* ⛽ Fuel Prices Italy (0.8.13): due voci dell'integrazione, «Prezzi carburante (5 km)» (posizione di casa) e «Lavoro» (rinominata dall'utente,
+     centro della ricerca altrove). Distributori inventati come i dati del MIMIT: gestore e indirizzo in maiuscolo, «gestore (marchio)», distanze vere
+     dal centro. Casa: benzina self (anche massimo) e servito, gasolio self; Lavoro: gasolio self, col minimo rinominato a mano. mockNoCarburante: niente. */
+  const CB = (() => {
+    if (localStorage.getItem("mockNoCarburante")) return null;
+    const z = n => String(n).padStart(2, "0"), d0 = new Date(); d0.setHours(7, 58, 0, 0); if (d0 > new Date()) d0.setDate(d0.getDate() - 1);
+    const mimit = d => `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}:00`;
+    const hav = (a1, o1, a2, o2) => { const r = x => x * Math.PI / 180, q = Math.sin(r(a2 - a1) / 2) ** 2 + Math.cos(r(a1)) * Math.cos(r(a2)) * Math.sin(r(o2 - o1) / 2) ** 2; return Math.round(2 * 6371 * Math.asin(Math.sqrt(q)) * 100) / 100; };
+    const staz = (c, L) => L.map(([gest, marchio, ind, p, dla, dlo]) => { const la = +(c[0] + dla).toFixed(6), lo = +(c[1] + dlo).toFixed(6);
+      return { name: marchio && marchio !== gest ? `${gest} (${marchio})` : gest, brand: marchio, address: ind, price: p, distance_km: hav(c[0], c[1], la, lo), latitude: la, longitude: lo }; });
+    const casa = [41.89, 12.49], lavoro = [41.9335, 12.5372];
+    const giorni = (n, base, d) => Array.from({ length: n }, (_, i) => { const g = new Date(d0); g.setDate(g.getDate() - (n - 1 - i)); const f = 1 + d * (n - 1 - i) / n;
+      return { date: `${g.getFullYear()}-${z(g.getMonth() + 1)}-${z(g.getDate())}`, min: +(base[0] * f).toFixed(3), avg: +(base[1] * f).toFixed(4), max: +(base[2] * f).toFixed(3) }; });
+    const V = [
+      /* [voce, carburante, modo, min, media, massimo|null, tendenza, media 7 giorni, giorni raccolti, stazioni, stazioni in zona] */
+      ["casa", "gasoline", "self", 1.689, 1.7421, 1.859, -2.41, 1.7851, 7, staz(casa, [["DISTRIBUTORE ROSSI SRL", "Fiamma", "VIA DELLE ROSE 12, ROMA (RM)", 1.689, .006, .009],
+        ["PETROLSUD SNC DI BIANCHI E C.", "Petrolsud", "VIALE DEI PLATANI 88, ROMA (RM)", 1.699, -.011, .004], ["AREA DI SERVIZIO LA QUERCIA", "Pompe Bianche", "VIA CASILINA VECCHIA 140, ROMA (RM)", 1.704, .014, -.012],
+        ["RAPIDO CARBURANTI S.R.L.", "Rapido", "PIAZZA DEL MERCATO 3, ROMA (RM)", 1.709, -.004, -.019], ["STAZIONE VERDI GIANNI", "Autostello", "VIA DEI GERANI 41, ROMA (RM)", 1.714, .021, .026]]), 23],
+      ["casa", "gasoline", "servito", 1.859, 1.9342, null, -1.1, 1.9552, 7, staz(casa, [["DISTRIBUTORE ROSSI SRL", "Fiamma", "VIA DELLE ROSE 12, ROMA (RM)", 1.859, .006, .009],
+        ["STAZIONE VERDI GIANNI", "Autostello", "VIA DEI GERANI 41, ROMA (RM)", 1.879, .021, .026], ["PETROLSUD SNC DI BIANCHI E C.", "Petrolsud", "VIALE DEI PLATANI 88, ROMA (RM)", 1.889, -.011, .004]]), 17],
+      ["casa", "diesel", "self", 1.612, 1.6553, null, -.6, 1.6652, 7, staz(casa, [["PETROLSUD SNC DI BIANCHI E C.", "Petrolsud", "VIALE DEI PLATANI 88, ROMA (RM)", 1.612, -.011, .004],
+        ["DISTRIBUTORE ROSSI SRL", "Fiamma", "VIA DELLE ROSE 12, ROMA (RM)", 1.619, .006, .009], ["AREA DI SERVIZIO LA QUERCIA", "Pompe Bianche", "VIA CASILINA VECCHIA 140, ROMA (RM)", 1.624, .014, -.012],
+        ["CARBURANTI DEL PONTE", "Fiamma", "VIA DEL PONTE NUOVO 7, ROMA (RM)", 1.631, -.026, .021], ["RAPIDO CARBURANTI S.R.L.", "Rapido", "PIAZZA DEL MERCATO 3, ROMA (RM)", 1.634, -.004, -.019]]), 22],
+      ["lavoro", "diesel", "self", 1.598, 1.6402, null, 2.31, 1.6032, 4, staz(lavoro, [["SERVIZI AUTO NORD", "Rapido", "VIA DEI CANTIERI 9, ROMA (RM)", 1.598, .005, -.007],
+        ["DISTRIBUTORE DEL VIALE", "Petrolsud", "VIALE ADRIATICO 210, ROMA (RM)", 1.606, -.009, .006], ["PUNTO CARBURANTI MARTINI", "Pompe Bianche", "VIA SALARIA VECCHIA 55, ROMA (RM)", 1.611, .012, .011],
+        ["FIAMMA EST", "Fiamma", "VIA DEI GELSI 2, ROMA (RM)", 1.617, -.015, -.013], ["AUTOSTELLO NOMENTANO", "Autostello", "VIA NOMENTANA 600, ROMA (RM)", 1.622, .019, -.02]]), 14],
+    ];
+    const out = { ent: {}, reg: {}, stat: {} }, NOMEM = { self: "self_service", servito: "full_service" }, NOMI = { gasoline: "Benzina", diesel: "Gasolio" };
+    for (const [vk, carb, modo, mn, av, mx, tr, a7, gg, L, n] of V) {
+      const suf = vk === "lavoro" ? "_2" : "", base = `sensor.fuel_prices_italy_${carb}_${NOMEM[modo]}_`, nome = `Fuel Prices Italy ${NOMI[carb]} ${modo}`, u = "EUR/L", lu = mimit(d0);
+      const comune = { stations_count: n, cheapest_station: L[0].name, cheapest_station_address: L[0].address, cheapest_station_distance_km: L[0].distance_km, last_updated: lu, radius_km: 5 };
+      const E = { min: [mn, { ...comune, unit_of_measurement: u, state_class: "measurement", icon: "mdi:gas-station", friendly_name: nome + " min" }],
+        avg: [av, { ...comune, unit_of_measurement: u, state_class: "measurement", icon: "mdi:gas-station", friendly_name: nome + " media" }],
+        top: [mn, { stations: L, last_updated: lu, radius_km: 5, unit_of_measurement: u, icon: "mdi:format-list-numbered", friendly_name: nome + " top 5 più economiche" }],
+        avg_7d: [a7, { min_7d: +(mn * .985).toFixed(3), max_7d: +(av * 1.03).toFixed(3), days_collected: gg, history: giorni(gg, [mn, av, mx || av * 1.06], -tr / 100), unit_of_measurement: u, state_class: "measurement", icon: "mdi:chart-line", friendly_name: nome + " media 7 giorni" }],
+        trend_7d: [tr, { today_avg: av, avg_7d: a7, days_collected: gg, unit_of_measurement: "%", state_class: "measurement", icon: "mdi:trending-down", friendly_name: nome + " trend 7 giorni" }] };
+      if (mx) E.max = [mx, { ...comune, unit_of_measurement: u, state_class: "measurement", icon: "mdi:gas-station", friendly_name: nome + " max" }];
+      const EIDS = { min: "min", avg: "avg", max: "max", top: "cheapest_5", avg_7d: "7_day_average", trend_7d: "7_day_trend" };
+      for (const [k, [st_, a]] of Object.entries(E)) {
+        /* la voce «Lavoro»: il minimo del gasolio rinominato dall'utente (si riconosce dalla chiave di traduzione, non dal nome) */
+        const id = vk === "lavoro" && k === "min" ? "sensor.gasolio_vicino_ufficio" : base + EIDS[k] + suf;
+        out.ent[id] = st(String(st_), vk === "lavoro" && k === "min" ? { ...a, friendly_name: "Gasolio vicino all'ufficio" } : a, 5 * H);
+        out.reg[id] = { pl: "fuel_prices_italy", di: "dev_fuel_" + vk, tk: `${carb}_${modo}_${k}` };
+        if (a.state_class === "measurement" && k !== "trend_7d") out.stat[id] = { v: +st_, tr: tr / 100, min: k === "min" };
+      }
+    }
+    return out;
+  })();
+  /* le correzioni di mockEnt valgono anche qui (queste entità nascono dopo): null la toglie, altrimenti stato e attributi sopra quelli finti */
+  if (CB) { const ME = JSON.parse(localStorage.getItem("mockEnt") || "{}");
+    for (const [id, e] of Object.entries(CB.ent)) { if (!(id in ME)) { ENT[id] = e; continue; } delete ENT[id]; if (ME[id]) ENT[id] = st(ME[id][0], { ...e.a, ...(ME[id][1] || {}) }, 5 * H); } }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
       id.startsWith("media_player.ma_") ? "music_assistant" : id.includes("model_3") ? "tesla_fleet" : ALEXA[id] ? "alexa_media" : id.startsWith("media_player.sonos") ? "sonos" : /^media_player\.(nest|casa_tutta)/.test(id) ? "cast" : undefined,
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
+  if (CB) for (const e of REG.entities) { const r = CB.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.tk = r.tk; e.ai = null; } }
   /* wallbox (0.8.11): Easee (HACS «easee») in garage, go-e (HACS «goecharger_api2») senza stanza; online e blocco del cavo sono «diagnostica» / «configurazione» */
   for (const e of REG.entities) {
     if (/^[a-z_]+\.easee_garage_/.test(e.ei)) { e.pl = "easee"; e.di = "dev_easee"; e.ai = "esterno"; if (e.ei.endsWith("_online")) e.ec = 1; }
@@ -1291,7 +1345,8 @@ export function casaFinta(O = {}) {
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
   /* registro che cambia (0.8.5): aree eliminate e stanze dei dispositivi spostati; dispositivi delle prove nuove */
   const AREE_TOLTE = new Set(), DEV_AREA = {};
-  const DEV_EXTRA = () => [{ id: "dev_presa_asciug", name: "Shelly Plug S lavanderia", manufacturer: "Shelly", model: "Shelly Plug S", area_id: "lavanderia" }, ...(localStorage.getItem("mockNoWallbox") ? [] : [{ id: "dev_easee", name: "Easee Garage", manufacturer: "Easee", model: "Easee Home", area_id: "esterno" }, { id: "dev_goe", name: "go-e Posto auto", manufacturer: "go-e", model: "go-eCharger Gemini 11 kW" }]),
+  const DEV_EXTRA = () => [...(CB ? [{ id: "dev_fuel_casa", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_casa"] },
+    { id: "dev_fuel_lavoro", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_lavoro"] }] : []), { id: "dev_presa_asciug", name: "Shelly Plug S lavanderia", manufacturer: "Shelly", model: "Shelly Plug S", area_id: "lavanderia" }, ...(localStorage.getItem("mockNoWallbox") ? [] : [{ id: "dev_easee", name: "Easee Garage", manufacturer: "Easee", model: "Easee Home", area_id: "esterno" }, { id: "dev_goe", name: "go-e Posto auto", manufacturer: "go-e", model: "go-eCharger Gemini 11 kW" }]),
     ...(localStorage.getItem("mockTaverna") ? [{ id: "dev_th_taverna", name: "T&H Taverna", manufacturer: "Demo", model: "Air monitor demo" }, { id: "dev_gw2000a", name: "GW2000A", manufacturer: "Ecowitt", model: "GW2000A" }] : []),
     ...(localStorage.getItem("mockDoppie") ? [{ id: "dev_lampada_lettura", name: "Lampada lettura", manufacturer: "Demo", model: "Bulb demo", area_id: "soggiorno_2" }] : []),
     ...(localStorage.getItem("mockRoborock") ? [{ id: "dev_rr", name: "Roborock S8", manufacturer: "Roborock", model: "S8 Pro Ultra" }, { id: "dev_rr_dock", name: "Roborock S8 Dock", manufacturer: "Roborock", model: "Empty Wash Fill Dock", via_device_id: "dev_rr" }] : [])];
@@ -2086,6 +2141,9 @@ export function casaFinta(O = {}) {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           return mockCopie(m);
         case "config/entity_registry/list_for_display": return REG;
+        /* voci delle integrazioni (0.8.13: Fuel Prices Italy, la seconda rinominata «Lavoro» dall'utente) */
+        case "config_entries/get": return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
+          { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
         case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
@@ -2135,6 +2193,11 @@ export function casaFinta(O = {}) {
           ...(localStorage.getItem("mockNoAcqua") || localStorage.getItem("mockAcquaNoPrefs") ? [] : [{ type: "water", stat_energy_from: "sensor.contatore_acqua", number_energy_price: 2.1 }])], device_consumption: [] };
         case "recorder/statistics_during_period": { const out = {}; const st = new Date(m.start_time).getTime(), step = m.period === "hour" ? 3600e3 : m.period === "month" ? 30*864e5 : 864e5;
           for (const id of m.statistic_ids) { out[id] = [];
+            /* ⛽ prezzi del carburante (0.8.13): un valore al giorno, che scende o sale piano verso quello di oggi */
+            if (CB?.stat[id]) { const c = CB.stat[id], d = new Date(st); d.setHours(0, 0, 0, 0); const n = Math.round((Date.now() - d.getTime()) / 864e5);
+              for (let i = 0; i < n; i++) { const x = d.getTime() + i * 864e5, k = n - 1 - i, v = c.v * (1 - c.tr * k / 7 * .9 + .012 * Math.sin(k / 3.1) * (k > 3)) + .004 * Math.sin(k * 1.7);
+                out[id].push({ start: x, mean: +v.toFixed(4), min: +(c.min ? v : v * .99).toFixed(3), max: +(v * 1.01).toFixed(3) }); }
+              continue; }
             /* contatore (0.7.66): kWh per ora, giorno e mese (solo le ore già finite, come Home Assistant); ogni 5 minuti un dodicesimo dell'ora */
             /* Shelly Pro 3EM e prese (0.8.2, #3): sensori «che si azzerano» */
             if (SHP_IDS[id]) { const n = Date.now(), fine = m.period === "5minute" ? Math.floor(n / 3e5) * 3e5 : ora0(n);
@@ -2256,10 +2319,15 @@ export function casaFinta(O = {}) {
              mockIAErr = "chiave" | "limite" | "vuoto": l'IA sbaglia come farebbe quella vera */
           /* hass-aarlo finto (0.8.11, #17): camera_request_snapshot → «taking snapshot» e dopo 1,8 s la foto nuova (mockArloScatto = "no": la telecamera non risponde) */
           if (m.domain === "aarlo") { const id = [].concat(m.target?.entity_id || m.service_data?.entity_id || [])[0], e = ENT[id];
+            /* 0.8.13 (#38): image_source come lo scrive hass-aarlo di base («snapshot/12-07 20:51», mese-giorno e ora di casa). mockArloRitardo = secondi:
+               come con laurafabry, lo scatto finisce e gli attributi cambiano subito (attività recente), ma la foto nuova arriva solo dopo questi secondi */
             if (m.service === "camera_request_snapshot" && e && localStorage.getItem("mockArloScatto") !== "no") {
+              const z = n => String(n).padStart(2, "0"), src = () => { const d = new Date(); return `snapshot/${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+              const rit = +(localStorage.getItem("mockArloRitardo") || 0) * 1000, foto = () => { e.a = { ...e.a, entity_picture: IMG + "cam-arlo-nuova.svg", image_source: src() }; window.mockStati?.({ c: { [id]: { "+": { a: e.a } } } }); };
               setTimeout(() => arloStato("taking snapshot"), 200);
-              setTimeout(() => { e.s = "idle"; e.lc = Date.now() / 1000; e.a = { ...e.a, entity_picture: IMG + "cam-arlo-nuova.svg", image_source: "snapshot/" + new Date().toISOString() };
-                window.mockStati?.({ c: { [id]: { "+": { s: e.s, a: e.a, lc: e.lc } } } }); }, 1800); }
+              setTimeout(() => { e.s = "idle"; e.lc = Date.now() / 1000; e.a = { ...e.a, recent_activity: true, signal_strength: 3 }; if (!rit) e.a = { ...e.a, entity_picture: IMG + "cam-arlo-nuova.svg", image_source: src() };
+                window.mockStati?.({ c: { [id]: { "+": { s: e.s, a: e.a, lc: e.lc } } } }); }, 1800);
+              if (rit) setTimeout(foto, rit); }
             return { response: null }; }
           if ((m.domain === "ai_task" && m.service === "generate_data") || (m.domain === "conversation" && m.service === "process")) return iaFinta(m);
           if (m.domain === "nduja_dashboard" && m.service === "salva_riassunto") { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.riassunto || { rev: 0, dati: {} }, d = { ...x.dati }, ora = new Date().toISOString();

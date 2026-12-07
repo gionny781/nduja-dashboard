@@ -120,7 +120,9 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
    Solo per queste integrazioni (FOTO_SALVATA): le telecamere dal vivo (Reolink, Tapo, ONVIF…) danno già l'immagine di adesso,
    e premere un loro pulsante «snapshot» farebbe solo aspettare (o fare altro). */
 export const FOTO_SALVATA = ["aarlo", "arlo", "blink", "ring", "eufy_security", "eufy"];   // integrazioni che danno l'ultima foto salvata
-const ATTESA_FOTO = 8e3, VECCHIA_MS = 60e3;
+const VECCHIA_MS = 60e3;
+/** quanti secondi aspettare la foto nuova (0.8.13, #38): 8, o quelli scelti in ✏️ della telecamera (da 3 a 30) */
+export const attesaFoto = cam => { const n = Math.round(+voce(cam).attesa); return n >= 3 && n <= 30 ? n : 8; };
 const servizi = () => cached("services", 3600e3, () => ws({ type: "get_services" }));
 const serviziOra = async () => servizi() || await ws({ type: "get_services" }).catch(() => null) || {};
 const SCATTA = /snapshot|istantan|scatta|take.?(a.?)?(photo|picture|image)|(refresh|update|aggiorna).?(image|immagine|foto|snapshot)/i;
@@ -134,25 +136,54 @@ export async function modoScatto(x, tile = x) {
   const b = devs.flatMap(idsDispositivo).find(y => domain(y) === "button" && S[y] && ok(y) && SCATTA.test(testo(y)) && !TECNICI.test(testo(y)));
   return b ? { dom: "button", srv: "press", target: b } : null;
 }
-/** impronta dell'immagine: stato, attributi (senza il token che Home Assistant rinnova da solo) e indirizzo della foto senza token */
-const impronta = x => { const s = S[x]; if (!s) return ""; const { access_token, entity_picture, ...a } = s.attributes || {}; return s.state + "|" + JSON.stringify(a) + "|" + String(entity_picture || "").replace(/[?&](token|t|v)=[^&]*/g, ""); };
+/* ---------- quando la foto è davvero nuova (0.8.13, #38) ----------
+   Prima bastava che cambiasse lo stato o un attributo qualsiasi, o che finisse «taking snapshot»: con hass-aarlo succede subito
+   (attività, segnale, fine dello scatto) mentre l'immagine servita è ancora quella del movimento di prima, che arriva dopo (pyaarlo la scarica
+   in un secondo momento e solo allora aggiorna image_source). Adesso vale solo quello che dice la foto stessa:
+   - la sua data (oraFotoSalvata: image_source «snapshot/12-07 20:51») non è più vecchia del minuto della richiesta e non è quella di prima;
+   - oppure i byte dell'immagine (camera_proxy) sono cambiati.
+   L'ora mostrata è quella della foto; se l'integrazione non la dice, «ora non nota». */
+/** impronta dei byte dell'immagine che Home Assistant serve adesso (FNV-1a: niente crypto.subtle, che su http non c'è) */
+async function improntaFoto(x) {
+  const p = attr(x, "entity_picture"); if (!p) return null;
+  try {
+    const r = await fetch(p + (p.includes("?") ? "&" : "?") + "_nd=" + Date.now(), { cache: "no-store" }); if (!r.ok) return null;
+    const b = new Uint8Array(await r.arrayBuffer()); let h = 2166136261;
+    for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619); }
+    return b.length + ":" + (h >>> 0).toString(36);
+  } catch { return null; }
+}
 const SCATTANDO = /snapshot|istantan|scatt/i;
-/** aspetta che la telecamera dia un'immagine nuova (impronta cambiata, oppure «taking snapshot» finito) */
-async function aspettaFoto(x, prima) {
-  const fine = Date.now() + ATTESA_FOTO; let scattava = false;
+/** prima della richiesta: data e byte della foto di adesso */
+const fotoPrima = async x => ({ ora: oraFotoSalvata(x), byte: await improntaFoto(x) });
+/** aspetta (ms) che la telecamera dia una foto nuova davvero: { nuova, ora (della foto, o null se non si sa) } */
+async function aspettaFoto(x, prima, ms, t0) {
+  const fine = Date.now() + ms, soglia = Math.floor(t0 / 6e4) * 6e4;   // le date di hass-aarlo sono al minuto
+  const nuovaData = () => { const o = oraFotoSalvata(x); return o != null && o >= soglia && o !== prima.ora ? o : null; };
+  let ultimiByte = Date.now();
   while (Date.now() < fine) {
-    await pausa(250);
-    const st = S[x]?.state || "";
-    if (SCATTANDO.test(st)) { scattava = true; continue; }
-    if (impronta(x) !== prima || scattava) { await pausa(400); return { nuova: true, ora: Date.now() }; }
+    await pausa(300);
+    if (SCATTANDO.test(S[x]?.state || "")) continue;
+    const o = nuovaData(); if (o != null) { await pausa(400); return { nuova: true, ora: o }; }
+    if (prima.byte && Date.now() - ultimiByte >= 1500) {
+      ultimiByte = Date.now();
+      const b = await improntaFoto(x);
+      /* immagine cambiata: aspetto un attimo che arrivi anche la sua data */
+      if (b && b !== prima.byte) { await pausa(600); return { nuova: true, ora: nuovaData() }; }
+    }
   }
   return { nuova: false };
 }
-/** data scritta in un attributo (ISO o secondi), per sapere di quando è la foto salvata */
+/** data scritta in un attributo (ISO o secondi), per sapere di quando è la foto salvata.
+    0.8.13 (#38): anche come la scrive hass-aarlo di base, «snapshot/12-07 20:51» (mese-giorno, ora di casa, senza anno) */
 const dataDa = v => {
   if (typeof v === "number") return v > 1e12 ? v : v > 1e9 ? v * 1000 : null;
-  const m = String(v ?? "").match(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/);
-  const d = m ? Date.parse(m[0].replace(" ", "T")) : NaN;
+  const s = String(v ?? ""), m = s.match(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/);
+  let d = m ? Date.parse(m[0].replace(" ", "T")) : NaN;
+  if (!m) { const a = s.match(/(?:^|[/\s])(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d-])/);
+    if (a) { const n = new Date(); let x = new Date(n.getFullYear(), +a[1] - 1, +a[2], +a[3], +a[4], +(a[5] || 0));
+      if (x.getTime() > Date.now() + 6e4) x = new Date(n.getFullYear() - 1, +a[1] - 1, +a[2], +a[3], +a[4], +(a[5] || 0));   // dicembre visto a gennaio
+      d = +a[1] >= 1 && +a[1] <= 12 && +a[2] >= 1 && +a[2] <= 31 ? x.getTime() : NaN; } }
   return isNaN(d) || d > Date.now() + 6e4 ? null : d;
 };
 /** di quando è la foto salvata: solo da un attributo dell'integrazione con una data (hass-aarlo: image_source…), altrimenti null.
@@ -187,26 +218,32 @@ async function sceltaFoto(cam, azione, muto) {
   f.lavora = false; render();
 }
 
-/** chiede all'IA cosa vede la telecamera (flusso: quello scelto per l'IA in ✏️, di solito quello della diretta) */
-export async function chiediVista(cam, flusso = cam) {
+/** chiede all'IA cosa vede la telecamera (flusso: quello scelto per l'IA in ✏️, di solito quello della diretta).
+    ultima = true: senza chiedere una foto nuova, con l'ultima salvata (dopo «La telecamera non ha dato una foto nuova» → «Usa l'ultima») */
+export async function chiediVista(cam, flusso = cam, ultima = false) {
   const v = VEDE[cam] = VEDE[cam] || {}, ia = iaVista();
   if (!ia || v.lavora) return;
-  if (v.quando && Date.now() - v.quando < PAUSA_MS) return toast("⏳ " + t("Un attimo: riprova tra qualche secondo", "Just a moment: try again in a few seconds"));
+  if (!ultima && v.quando && Date.now() - v.quando < PAUSA_MS) return toast("⏳ " + t("Un attimo: riprova tra qualche secondo", "Just a moment: try again in a few seconds"));
   /* la foto della volta prima, se non hai scelto, resta com'è (si toglie da sola dopo le ore scelte) */
   libera(v.foto?.src);
-  Object.assign(v, { lavora: true, fase: "foto", errore: "", ia, foto: null }); render();
+  Object.assign(v, { lavora: true, fase: "foto", errore: "", ia, foto: null, ferma: null }); render();
   const t0 = Date.now();
   /* 1. una foto nuova, se la telecamera la sa fare */
-  let scatto = { chiesta: false, nuova: false };
-  try {
+  let scatto = { chiesta: ultima, nuova: false };
+  if (!ultima) try {
     const modo = await modoScatto(flusso, cam);
     if (modo) {
       v.fase = "scatto"; render();
-      const prima = impronta(flusso);
+      const prima = await fotoPrima(flusso);
       await ws({ type: "call_service", domain: modo.dom, service: modo.srv, service_data: {}, target: { entity_id: modo.target } });
-      scatto = { chiesta: true, ...await aspettaFoto(flusso, prima) };
+      scatto = { chiesta: true, ...await aspettaFoto(flusso, prima, attesaFoto(cam) * 1000, t0) };
     }
   } catch (e) { console.warn("nduja foto nuova", e); }
+  /* 0.8.13 (#38): la foto nuova non è arrivata in tempo. All'IA non mando quella vecchia come se fosse di adesso: lo dico e scegli tu */
+  if (scatto.chiesta && !scatto.nuova && !ultima) {
+    Object.assign(v, { lavora: false, fase: "", testo: "", errore: "", ferma: { flusso, ora: oraFotoSalvata(flusso), attesa: attesaFoto(cam) } }); render();
+    return;
+  }
   /* 2. la foto salvata nei media: la stessa per l'IA, la miniatura e «Tieni» («tieni sempre» e le ore le legge Home Assistant dal layout) */
   v.fase = "ia"; render();
   const dopo = dopoVede();
@@ -220,8 +257,9 @@ export async function chiediVista(cam, flusso = cam) {
      foto salvata (Arlo, Blink…) senza una nuova → la data che dà l'integrazione, se la dà (altrimenti «non so di quando») */
   const salvata = FOTO_SALVATA.includes(REG[flusso]?.platform);
   let ora, vecchia = false, ignota = false;
-  if (scatto.nuova) ora = scatto.ora;
-  else if (salvata) { ora = oraFotoSalvata(flusso); ignota = ora == null; vecchia = scatto.chiesta || ignota || t0 - ora > VECCHIA_MS; }
+  if (scatto.nuova) { ora = scatto.ora; ignota = ora == null; }
+  /* «Usa l'ultima» (0.8.13): vale la data della foto; se nel frattempo è arrivata quella nuova, è nuova */
+  else if (salvata) { ora = oraFotoSalvata(flusso); ignota = ora == null; vecchia = (scatto.chiesta && !ultima) || ignota || t0 - ora > VECCHIA_MS; }
   else { const d = Date.parse(f?.ora || ""); ora = isNaN(d) ? t0 : d; }
   const foto = v.foto = { file: f?.file || null, stato: f ? (f.cartella === "telecamere" ? "tenuta" : dopo === "mai" ? "mai" : "chiedi") : null, ora, vecchia, ignota, chiesta: scatto.chiesta, nota, src: null };
   miniatura(f, flusso).then(u => { if (v.foto === foto && u) { foto.src = u; render(); } else libera(u); });
@@ -243,7 +281,9 @@ export const quandoFoto = ms => { const d = new Date(ms), oggi = new Date().toDa
 function fotoGuardata(cam, f, lavora) {
   if (!f) return "";
   const q = f.ora != null ? quandoFoto(f.ora) : "";
-  const riga = f.vecchia && f.ignota
+  const riga = !f.vecchia && f.ignota
+    ? `<span class="small muted">📷 ${t("foto nuova, ora non nota", "new photo, time unknown")}</span>`
+    : f.vecchia && f.ignota
     ? `<span class="cv1a">⚠️ ${f.chiesta ? t("La telecamera non ha dato una foto nuova: è l'ultima che ha salvato, non so di quando.", "The camera didn't give a new photo: it's the last one it saved, I don't know from when.") : t("Questa telecamera dà l'ultima foto che ha salvato: non so di quando.", "This camera gives the last photo it saved: I don't know from when.")}</span>`
     : f.vecchia
     ? `<span class="cv1a">⚠️ ${q ? t(`foto di ${esc(q)}: `, `photo from ${esc(q)}: `) : ""}${t("la telecamera non ne ha data una nuova", "the camera didn't give a new one")}</span>`
@@ -261,10 +301,16 @@ function fotoGuardata(cam, f, lavora) {
 /** pulsante e risposta nella telecamera aperta */
 export function cosaVede(cam) {
   if (!vedeAttivo()) return "";
-  const v = VEDE[cam] || {}, ha = v.testo || v.errore;
+  const v = VEDE[cam] || {}, ha = v.testo || v.errore || v.ferma;
   const btn = `<button class="btn sm cv1b" data-act="camVede" data-id="${cam}" ${v.lavora ? "disabled" : ""}>${v.lavora ? "⏳ " + t("Guardo…", "Looking…") : ha ? "↻ " + t("Chiedi di nuovo", "Ask again") : "✨ " + t("Cosa vede?", "What does it see?")}</button>`;
   if (!ha && !v.lavora) return `<div class="cv1 vuoto">${btn}<span class="small muted">${t("L'IA guarda l'immagine di adesso e te la racconta.", "The AI looks at the current image and tells you about it.")}</span></div>`;
   const attesa = v.fase === "scatto" ? t("Chiedo una foto nuova alla telecamera…", "Asking the camera for a new photo…") : v.fase === "foto" ? t("Prendo l'immagine…", "Getting the image…") : t("L'IA sta guardando l'immagine…", "The AI is looking at the image…");
+  /* la foto nuova non è arrivata (0.8.13, #38): «↻ Riprova» o «Usa l'ultima», niente IA finché non scegli */
+  if (v.ferma && !v.lavora) { const F = v.ferma, q = F.ora != null ? quandoFoto(F.ora) : "";
+    return `<div class="cv1"><div class="cv1h"><b>✨ ${t("Cosa vede", "What it sees")}</b><span class="small muted">${esc(nomeIA(v.ia))}</span></div>
+      <div class="cv1t err" aria-live="polite">📷 ${t(`La telecamera non ha dato una foto nuova (ho aspettato ${F.attesa} secondi).`, `The camera didn't give a new photo (I waited ${F.attesa} seconds).`)}</div>
+      <div class="cv1k"><button class="btn sm pri" data-act="camVede" data-id="${cam}">↻ ${t("Riprova", "Try again")}</button><button class="btn sm" data-act="camVedeUltima" data-id="${cam}">${q ? t(`Usa l'ultima (delle ${esc(q)})`, `Use the last one (from ${esc(q)})`) : t("Usa l'ultima (ora non nota)", "Use the last one (time unknown)")}</button></div>
+      <p class="small muted cv1n">${t("Le telecamere a batteria possono metterci di più: l'attesa si allunga in ✏️ della telecamera.", "Battery cameras can take longer: make the wait longer in the camera's ✏️.")}</p></div>`; }
   return `<div class="cv1"><div class="cv1h"><b>✨ ${t("Cosa vede", "What it sees")}</b><span class="small muted">${v.quando && !v.lavora ? esc(hhmm(v.quando)) + " · " : ""}${esc(nomeIA(v.ia))}</span>${btn}</div>
     <div class="cv1t ${v.errore && !v.lavora ? "err" : ""}" aria-live="polite">${v.lavora ? `<span class="cv1w" aria-hidden="true"><i></i><i></i><i></i></span><span class="muted">${attesa}</span>`
       : v.errore ? "⚠️ " + esc(v.errore.charAt(0).toUpperCase() + v.errore.slice(1)) : esc(v.testo).replace(/\n+/g, "<br>")}</div>
@@ -274,5 +320,6 @@ export function cosaVede(cam) {
 /** flusso che guarda l'IA: quello scelto in ✏️ («Per l'IA usa il flusso…»), altrimenti quello della diretta */
 export function flussoIA(cam) { const f = flussi(cam); return voce(cam).ia === "anteprima" ? f.anteprima : f.diretta; }
 ACT.camVede = el => { const cam = el.dataset.id; chiediVista(cam, flussoIA(cam)); };
+ACT.camVedeUltima = el => { const cam = el.dataset.id; chiediVista(cam, VEDE[cam]?.ferma?.flusso || flussoIA(cam), true); };
 ACT.camFotoT = el => sceltaFoto(el.dataset.id, "tieni");
 ACT.camFotoB = el => sceltaFoto(el.dataset.id, "butta");

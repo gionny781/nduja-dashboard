@@ -1,13 +1,13 @@
 /* 👁️ Colpo d'occhio: la vista di ognuno con le cose più importanti per lui, da vedere e comandare al volo.
    Tessere scelte con ＋: qualsiasi entità, i blocchi pronti delle altre pagine (le schede della Home e COLPO di core.js),
-   i gruppi («tutte le luci di sopra», «tutte le tapparelle») e le stanze. Un tocco fa l'azione naturale, la pressione lunga
+   i gruppi («tutte le luci di sopra», «tutte le tapparelle», 💧 «Allagamento»: i sensori d'acqua, 0.8.13 #39) e le stanze. Un tocco fa l'azione naturale, la pressione lunga
    (o il clic destro) apre i dettagli. In ✏️ Modifica: tocca una tessera per nome, icona e misura, trascinala, ✕ la toglie.
    Ogni persona ha la sua vista: dati della casa (casa.js), sezione «colpo», { [id utente]: { t: [tessere], agg } },
    così la segue su tutti i suoi dispositivi e la cambia anche chi non è amministratore.
    Tessera: { id, k: "e" entità | "b" blocco | "g" gruppo | "a" stanza, x: cosa (entity_id, chiave, "luci|casa", area), d: "s"|"m"|"l", n?, i? } */
 import { S, ACT, CHG, UI, AREAS, FLOORS, PAGES, COLPO, VISTE, t, LOC, esc, fnum, nm, ok, attr, unit, W, watts, ago, hhmm, domain, deviceClass, isOn, areaOf,
   areasSorted, roomTemp, roomHum, roomPresence, lightsOn, luci, luciContate, luciComando, isLightSwitch, ents, weatherEnt, card, empty, svc, toast, sicuro, moreInfo,
-  openSheet, closeSheet, render, go, page, isAdmin, utenteCfg, visible, ws, HVAC, REG, LAYOUT, idsDispositivo, idsArea } from "../core.js";
+  openSheet, closeSheet, render, go, page, isAdmin, utenteCfg, visible, ws, cached, HVAC, REG, LAYOUT, idsDispositivo, idsArea } from "../core.js";
 import { casa, casaCambia, casaErrore } from "../casa.js";
 import { TRASCINA, riordina } from "../trascina.js";
 import { blocchiHome } from "./home.js";
@@ -79,11 +79,14 @@ function blocchi() {
   return out;
 }
 
-/* ---------- gruppi: tutte le luci o tutte le tapparelle della casa, di un piano o di una stanza ---------- */
-const TIPI_G = () => ({ luci: ["💡", t("Luci", "Lights")], tapp: ["🪟", t("Tapparelle", "Covers")] });
+/* ---------- gruppi: tutte le luci, le tapparelle o i sensori di allagamento della casa, di un piano o di una stanza ---------- */
+const TIPI_G = () => ({ luci: ["💡", t("Luci", "Lights")], tapp: ["🪟", t("Tapparelle", "Covers")], allag: ["💧", t("Allagamento", "Flooding")] });
 const tapparelle = () => (VISTE.tapTutte?.() || ents("cover")).filter(id => S[id] && !varco(id));   // mai cancelli e garage insieme alle tapparelle
+/* 💧 allagamento (0.8.13, #39): gli stessi sensori della Sicurezza e degli avvisi (pages/sicurezza.js: trovati, aggiunti in ⚙️, meno quelli tolti), solo quelli d'acqua */
+const allagamento = () => (VISTE.allagamento?.() || ents("binary_sensor", id => deviceClass(id) === "moisture")).filter(id => S[id]);
+const bagnato = id => S[id]?.state === "on";
 function membri(x) {
-  const [tipo, dove = "casa"] = String(x).split("|"), L = tipo === "luci" ? luciContate() : tipo === "tapp" ? tapparelle() : [];
+  const [tipo, dove = "casa"] = String(x).split("|"), L = tipo === "luci" ? luciContate() : tipo === "tapp" ? tapparelle() : tipo === "allag" ? allagamento() : [];
   if (dove === "casa") return L;
   if (dove.startsWith("f:")) return L.filter(id => AREAS[areaOf(id)]?.floor === dove.slice(2));
   if (dove.startsWith("a:")) return L.filter(id => areaOf(id) === dove.slice(2));
@@ -96,11 +99,13 @@ function nomeDove(dove) {
 }
 function nomeGruppo(x) {
   const [tipo, dove] = String(x).split("|");
-  if (!dove || dove === "casa") return tipo === "luci" ? t("Tutte le luci", "All lights") : t("Tutte le tapparelle", "All covers");
+  if (!dove || dove === "casa") return tipo === "luci" ? t("Tutte le luci", "All lights") : tipo === "allag" ? t("Allagamento", "Flooding") : t("Tutte le tapparelle", "All covers");
   return (TIPI_G()[tipo]?.[1] || tipo) + " · " + nomeDove(dove);
 }
 const aperta = id => ["open", "opening"].includes(S[id]?.state) || (+attr(id, "current_position") > 0 && S[id]?.state !== "closed");
-const accesiG = x => { const tipo = String(x).split("|")[0], M = membri(x); return tipo === "luci" ? M.filter(id => S[id]?.state === "on") : M.filter(aperta); };
+const accesiG = x => { const tipo = String(x).split("|")[0], M = membri(x); return tipo === "luci" ? M.filter(id => S[id]?.state === "on") : tipo === "allag" ? M.filter(bagnato) : M.filter(aperta); };
+/** come si chiamano gli elementi di un gruppo, per contarli */
+const cosaG = tipo => tipo === "luci" ? t("luci", "lights") : tipo === "allag" ? t("sensori", "sensors") : t("tapparelle", "covers");
 /** i posti per cui ha senso un gruppo: la casa, i piani con almeno 2 elementi, le stanze con almeno 2 */
 function postiGruppo(tipo) {
   const out = [["casa", membri(tipo + "|casa").length]];
@@ -125,6 +130,7 @@ function proposta() {
   if (weatherEnt()) add("b", "meteo", "s");
   if (ents("calendar").length) add("b", "agenda", "s");
   if (luciContate().length) add("g", "luci|casa", "m");
+  if (allagamento().length >= 2) add("g", "allag|casa", "s");   // 💧 con almeno 2 sensori d'acqua (0.8.13, #39)
   principali().forEach(a => add("a", a, "s"));
   ents("person").slice(0, 4).forEach(p => add("e", p, "s"));
   ents("alarm_control_panel").slice(0, 1).forEach(a => add("e", a, "s"));
@@ -268,6 +274,16 @@ function tesseraEnt(T) {
 }
 function tesseraGruppo(T) {
   const tipo = T.x.split("|")[0], M = membri(T.x), A = accesiG(T.x), nome = nomeT(T);
+  if (tipo === "allag") {
+    /* asciutto: «tutto asciutto · 3 sensori»; acqua: tessera rossa «acqua!» col sensore (o quanti) e da quanto; chi non risponde a parte */
+    const X = M.filter(id => !ok(id)), ultimo = A.map(id => S[id].last_changed).sort().pop();
+    const r = { cls: A.length ? "al" : !M.length ? "dis" : "", ico: T.i || "💧", txt: true,
+      v: !M.length ? "—" : A.length ? "💧 " + t("acqua!", "water!") : X.length === M.length ? "⚠️ " + t("non risponde", "not responding") : "✅ " + t("tutto asciutto", "all dry"),
+      sub: !M.length ? t("niente qui", "nothing here") : A.length ? [A.length === 1 ? nm(A[0]) : A.length + " " + t("sensori", "sensors"), ago(ultimo)].join(" · ")
+        : [M.length + " " + (M.length === 1 ? t("sensore", "sensor") : t("sensori", "sensors")), X.length ? "⚠️ " + X.length + " " + t("non risponde", "not responding") : ""].filter(Boolean).join(" · ") };
+    if (A.length && X.length) r.sub += " · ⚠️ " + X.length + " " + t("non risponde", "not responding");
+    return cella(T, "grp", tessuto(T, r, nome));
+  }
   const r = { cls: A.length ? "on" : "", ico: T.i || TIPI_G()[tipo]?.[0] || "▦", v: M.length ? String(A.length) : "—", u: M.length ? "/" + M.length : "", txt: false,
     sub: !M.length ? t("niente qui", "nothing here") : tipo === "luci" ? (A.length ? t(A.length === 1 ? "accesa · tocca per spegnere" : "accese · tocca per spegnerle", "on · tap to turn off") : t("tutte spente · tocca per scegliere", "all off · tap to choose"))
       : (A.length ? t(A.length === 1 ? "aperta · tocca per chiudere" : "aperte · tocca per chiuderle", "open · tap to close") : t("tutte chiuse · tocca per scegliere", "all closed · tap to choose")) };
@@ -332,7 +348,7 @@ function tocco(el) {
     /* 0.8.9.1 (#26): un tocco spegne (o chiude) quelle accese; se sono tutte spente (o chiuse) apre la finestra e scegli tu,
        così non si accende tutto il giardino per sbaglio. «Accendi tutte» e «Apri tutte» sono nella finestra. */
     const tipo = T.x.split("|")[0], M = membri(T.x), A = accesiG(T.x); if (!M.length) return;
-    if (!A.length) return openSheet(() => foglioGruppo(T.x, T.n));
+    if (!A.length || tipo === "allag") return openSheet(() => foglioGruppo(T.x, T.n));   // 💧 niente da spegnere: si apre l'elenco
     if (tipo === "luci") return luciComando(A, false).then(() => toast("💡 " + t("Spente: ", "Off: ") + A.length)).catch(() => {});
     return svc("cover", "close_cover", {}, { entity_id: M }).then(() => toast("🪟 " + t("Chiudo: ", "Closing: ") + M.length)).catch(() => {});
   }
@@ -365,11 +381,28 @@ function dettagli(k) {
 /** la finestra di un gruppo: tutte le luci (o tapparelle) una per una e «Accendi/Spegni tutte» (o «Apri/Chiudi tutte»); n = nome dato alla tessera */
 function foglioGruppo(x, n) {
   const tipo = x.split("|")[0], M = membri(x), A = accesiG(x);
+  if (tipo === "allag") return foglioAllag(x, n, M, A);
   const tutti = tipo === "luci" ? `<button class="btn sm" data-act="cdGr" data-x="${esc(x)}" data-v="${A.length ? 0 : 1}">${A.length ? "💡 " + t("Spegni tutte", "Turn all off") : "💡 " + t("Accendi tutte", "Turn all on")}</button>`
     : `<button class="btn sm" data-act="cdGr" data-x="${esc(x)}" data-v="1">▲ ${t("Apri tutte", "Open all")}</button><button class="btn sm" data-act="cdGr" data-x="${esc(x)}" data-v="0">▼ ${t("Chiudi tutte", "Close all")}</button>`;
   return `<div class="sh-head"><div><h3>${TIPI_G()[tipo]?.[0] || ""} ${esc(n || nomeGruppo(x))}</h3><div class="small muted">${M.length} · ${tipo === "luci" ? A.length + " " + t("accese", "on") : A.length + " " + t("aperte", "open")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">${M.length ? tutti : ""}</div>
     ${!M.length ? empty(t("Qui non c'è niente.", "Nothing here.")) : tipo === "luci" ? `<div class="tiles">${M.map(id => VISTE.luce ? VISTE.luce(id) : "").join("")}</div>` : `<div class="stack">${M.map(id => VISTE.tapRiga?.(id) || "").join("")}</div>`}`;
+}
+
+/* 💧 elenco dei sensori d'acqua: stato, stanza, pila (se c'è) e l'ultima volta bagnato negli ultimi 30 giorni (dalla cronologia di Home Assistant) */
+const pilaDi = id => { const d = REG[id]?.device; const b = d ? idsDispositivo(d).find(x => x.startsWith("sensor.") && deviceClass(x) === "battery" && ok(x)) : null; return b ? Math.round(+S[b].state) : attr(id, "battery_level") ?? null; };
+const storiaBagnati = ids => cached("cd:allag:" + ids.join(","), 10 * 6e4, () => ws({ type: "history/history_during_period", start_time: new Date(Date.now() - 30 * 864e5).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true })
+  .then(r => Object.fromEntries(ids.map(id => { const L = (r?.[id] || []).filter(x => (x.s ?? x.state) === "on"); const u = L.pop(); return [id, u ? (u.lu || u.lc ? (u.lu || u.lc) * 1000 : Date.parse(u.last_changed)) : 0]; }))).catch(() => ({})));
+function foglioAllag(x, n, M, A) {
+  const H = M.length ? storiaBagnati(M) : {}, quando = ms => new Date(ms).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const riga = id => { const p = pilaDi(id), u = bagnato(id) ? Date.parse(S[id].last_changed) : H?.[id];
+    const st = !ok(id) ? "⚠️ " + t("non risponde", "not responding") : bagnato(id) ? "💧 " + t("acqua! da ", "water! for ") + ago(S[id].last_changed).replace(t(" fa", " ago"), "") : "✅ " + t("asciutto", "dry");
+    return `<div class="li ${bagnato(id) ? "alert" : !ok(id) ? "dis" : ""}" data-act="more" data-id="${esc(id)}" role="button"><span class="ic">💧</span><div class="tx"><b>${esc(nm(id))}</b>
+      <span>${[st, AREAS[areaOf(id)]?.name || "", p != null && !isNaN(p) ? "🔋 " + p + "%" : ""].filter(Boolean).map(esc).join(" · ")}</span>
+      <span style="display:block">${bagnato(id) ? "" : H === undefined ? t("Carico la cronologia…", "Loading history…") : u ? t("Ultima volta bagnato: ", "Last wet: ") + esc(quando(u)) : t("Mai bagnato negli ultimi 30 giorni", "Never wet in the last 30 days")}</span></div></div>`; };
+  return `<div class="sh-head"><div><h3>💧 ${esc(n || nomeGruppo(x))}</h3><div class="small muted">${M.length} ${t(M.length === 1 ? "sensore" : "sensori", M.length === 1 ? "sensor" : "sensors")} · ${A.length ? A.length + " " + t("con l'acqua", "wet") : t("tutto asciutto", "all dry")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    ${M.length ? `<div class="stack">${[...M].sort((a, b) => bagnato(b) - bagnato(a) || ok(a) - ok(b)).map(riga).join("")}</div>` : empty(t("Qui non ci sono sensori di allagamento.", "There are no leak sensors here."))}
+    <p class="small muted" style="margin-top:10px;line-height:1.45">${t("Sono gli stessi sensori della pagina Sicurezza e degli avvisi: si aggiungono o tolgono in Sicurezza → ⚙️ «Sensori di pericolo».", "These are the same sensors as the Security page and the alerts: add or remove them in Security → ⚙️ «Danger sensors».")}</p>`;
 }
 
 /* ---------- pressione lunga ---------- */
@@ -449,9 +482,9 @@ function foglioAggiungi() {
     corpo = `<p class="small muted" style="margin:0 0 8px">${t("Gli stessi disegni delle altre pagine, aggiornati da soli. Ci sono solo quelli che hai in casa.", "The same drawings as the other pages, always up to date. Only the ones you have at home are listed.")}</p>
       <div class="pkl1 vq1l">${B.map(([k, b]) => riga("b", k, b.icona, b.titolo, b.pagina && PAGES[b.pagina] ? t("dalla pagina ", "from the page ") + PAGES[b.pagina].title : t("dalla Home", "from Home"))).join("") || empty(t("Nessun risultato.", "No results."))}</div>`;
   } else if (AG.tab === "grp") {
-    corpo = `<p class="small muted" style="margin:0 0 8px">${t("Un tocco solo per tutte: se una è accesa (o aperta) le spegne (o chiude) tutte; se sono tutte spente (o chiuse) si apre la finestra e scegli tu quali accendere, o «Accendi tutte». Cancelli e garage non entrano mai nelle tapparelle.", "One tap for all of them: if any is on (or open) it turns them all off (or closes them); if they're all off (or closed) a window opens and you pick which ones to turn on, or «Turn all on». Gates and garages are never part of the covers.")}</p>
-      ${Object.entries(TIPI_G()).map(([tipo, [ic, n]]) => { const P = postiGruppo(tipo).filter(([p]) => !q || nomeGruppo(tipo + "|" + p).toLowerCase().includes(q)); return P.length ? `<div class="fl1">${ic} ${esc(n)}</div><div class="pkl1 vq1l">${P.map(([p, c]) => riga("g", tipo + "|" + p, ic, nomeGruppo(tipo + "|" + p), c + " " + (tipo === "luci" ? t("luci", "lights") : t("tapparelle", "covers")))).join("")}</div>` : ""; }).join("")
-        || empty(t("Non ho trovato luci né tapparelle.", "No lights or covers found."))}`;
+    corpo = `<p class="small muted" style="margin:0 0 8px">${t("Un tocco solo per tutte: se una è accesa (o aperta) le spegne (o chiude) tutte; se sono tutte spente (o chiuse) si apre la finestra e scegli tu quali accendere, o «Accendi tutte». Cancelli e garage non entrano mai nelle tapparelle. 💧 Allagamento: tutti i sensori d'acqua in una tessera, rossa se uno è bagnato; il tocco apre l'elenco.", "One tap for all of them: if any is on (or open) it turns them all off (or closes them); if they're all off (or closed) a window opens and you pick which ones to turn on, or «Turn all on». Gates and garages are never part of the covers. 💧 Flooding: all water sensors in one tile, red if one is wet; tapping opens the list.")}</p>
+      ${Object.entries(TIPI_G()).map(([tipo, [ic, n]]) => { const P = postiGruppo(tipo).filter(([p]) => !q || nomeGruppo(tipo + "|" + p).toLowerCase().includes(q)); return P.length ? `<div class="fl1">${ic} ${esc(n)}</div><div class="pkl1 vq1l">${P.map(([p, c]) => riga("g", tipo + "|" + p, ic, nomeGruppo(tipo + "|" + p), c + " " + cosaG(tipo))).join("")}</div>` : ""; }).join("")
+        || empty(t("Non ho trovato luci, tapparelle né sensori di allagamento.", "No lights, covers or leak sensors found."))}`;
   } else {
     const A = areasSorted().filter(a => !q || AREAS[a].name.toLowerCase().includes(q));
     corpo = `<p class="small muted" style="margin:0 0 8px">${t("Temperatura, umidità e luci accese; al tocco si apre la stanza.", "Temperature, humidity and lights on; tap to open the room.")}</p>

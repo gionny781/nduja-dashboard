@@ -551,3 +551,11 @@ LS='{"mockArloScatto":"no"}' node tools/mock/shot.mjs telecamere 1280 1100 vecch
 node tools/mock/misure.mjs clima 1280 1000 'edit|click:.rqb1|layout|shot:clima.png'
 node tools/mock/misure.mjs home 1280 900 'edit|dito:[data-tri="persone"]>.hct1~>[data-tri="avvisi"]>.hct1@prima|layout'
 ```
+
+**Carburante** (0.8.13): Fuel Prices Italy con due voci, «Prezzi carburante (5 km)» (posizione di casa: benzina self col massimo e il servito, gasolio self) e «Lavoro»
+(rinominata dall'utente, centro della ricerca altrove, gasolio self col minimo rinominato `sensor.gasolio_vicino_ufficio`: si riconosce dalla chiave di traduzione `tk`).
+Distributori inventati come i dati del MIMIT (maiuscolo, «gestore (marchio)», distanze vere dal centro), storico di 7 giorni negli attributi e statistiche di 30 giorni.
+`config_entries/get` dà i titoli delle voci. Con `mockNoCarburante` in `LS` l'integrazione non c'è; `mockEnt` cambia o toglie anche queste entità.
+```bash
+LS='{"nduja_cbZona":"dev_fuel_lavoro"}' node tools/mock/shot.mjs carburante 1280 1300 carburante.png
+```

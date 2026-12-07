@@ -4,10 +4,10 @@
 
 /* ================= stato condiviso ================= */
 export const S = {};          // stati delle entità
-export const REG = {};        // entity_id -> { area, device, hidden, cat, platform, labels }
+export const REG = {};        // entity_id -> { area, device, hidden, cat, platform, labels, tk }
 export const AREAS = {};      // area_id -> { name, floor, icon }
 export const FLOORS = {};     // floor_id -> { name, level, icon }
-export const DEVICES = {};    // device_id -> { name, area, model, maker }
+export const DEVICES = {};    // device_id -> { name, area, model, maker, entries }
 export const ACT = {};        // azioni: data-act="nome"
 export const CHG = {};        // azioni su change (slider, select)
 export const UI = { page: null, sheet: null, user: null, opt: {}, version: "", edit: false, ss: false };
@@ -904,9 +904,11 @@ async function loadRegistry() {
   for (const k in FLOORS) delete FLOORS[k]; for (const k in AREAS) delete AREAS[k]; for (const k in DEVICES) delete DEVICES[k]; for (const k in REG) delete REG[k];
   (fr || []).forEach(f => FLOORS[f.floor_id] = { name: f.name, level: f.level ?? 0, icon: f.icon });
   (ar || []).forEach(a => AREAS[a.area_id] = { name: LAYOUT.areaNames?.[a.area_id] || a.name, nameHA: a.name, floor: a.floor_id, icon: a.icon });
-  (dr || []).forEach(d => DEVICES[d.id] = { name: d.name_by_user || d.name, area: d.area_id, model: d.model, maker: d.manufacturer, disabled: !!d.disabled_by, via: d.via_device_id || null });
+  /* entries: le voci delle integrazioni del dispositivo (0.8.13: il titolo della voce di Fuel Prices Italy, «Casa», «Lavoro»…) */
+  (dr || []).forEach(d => DEVICES[d.id] = { name: d.name_by_user || d.name, area: d.area_id, model: d.model, maker: d.manufacturer, disabled: !!d.disabled_by, via: d.via_device_id || null, entries: d.config_entries || [] });
   /* areaOwn: l'area scelta proprio per l'entità (non quella del dispositivo): serve a «Unisci con…» delle stanze (0.8.5) */
-  (er?.entities || []).forEach(e => REG[e.ei] = { area: e.ai || (e.di && DEVICES[e.di]?.area) || null, areaOwn: e.ai || null, device: e.di || null, hidden: !!e.hb, cat: e.ec ?? null, platform: e.pl, labels: e.lb || [] });
+  /* tk: la chiave di traduzione dell'entità, che non cambia se l'utente la rinomina (0.8.13: riconosco i sensori di Fuel Prices Italy) */
+  (er?.entities || []).forEach(e => REG[e.ei] = { area: e.ai || (e.di && DEVICES[e.di]?.area) || null, areaOwn: e.ai || null, device: e.di || null, hidden: !!e.hb, cat: e.ec ?? null, platform: e.pl, labels: e.lb || [], tk: e.tk || null });
   nuovaGen();
 }
 /** rilegge subito aree, dispositivi ed entità (dopo averli cambiati dalla plancia, per esempio unendo due stanze) */

@@ -20,6 +20,11 @@ export function sensoriPericolo() {
   return [...new Set([...ents("binary_sensor", id => PERICOLO.includes(deviceClass(id))), ...aggiunti()])].filter(id => !no.has(id));
 }
 export const pericoli = () => sensoriPericolo().filter(isOn);
+/* 💧 i sensori di allagamento tra quelli di pericolo (0.8.13, #39): il gruppo «Allagamento» del Colpo d'occhio usa questi, così tessera e avvisi dicono la stessa cosa.
+   D'acqua = device_class moisture, oppure aggiunto a mano con un nome che lo dice */
+const NOME_ACQUA = /allag|acqua|water|leak|flood|perdit|bagnat|\bwet\b/i;
+export const allagamento = () => sensoriPericolo().filter(id => deviceClass(id) === "moisture" || (!PERICOLO.includes(deviceClass(id)) && NOME_ACQUA.test(id + " " + nm(id))));
+VISTE.allagamento = allagamento;
 /** quanti sensori di movimento mostrare: 12, o quelli scelti in ⚙️ (0 = scheda nascosta) */
 const quantiMov = () => { const v = sc().movimenti; return v === 0 ? 0 : +v >= 1 && +v <= 99 ? Math.round(+v) : 12; };
 const STATO = () => ({ disarmed: [t("Disinserito", "Disarmed"), "ok"], armed_home: [t("Inserito in casa", "Armed home"), "warn"], armed_away: [t("Inserito fuori casa", "Armed away"), "bad"], armed_night: [t("Inserito notte", "Armed night"), "warn"], armed_vacation: [t("Inserito vacanza", "Armed vacation"), "bad"], armed_custom_bypass: [t("Inserito personalizzato", "Armed custom"), "warn"], arming: [t("Si sta inserendo…", "Arming…"), "warn"], pending: [t("In attesa…", "Pending…"), "warn"], triggered: [t("ALLARME!", "TRIGGERED!"), "bad"] });
@@ -497,6 +502,7 @@ function foglioCfg() {
     <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Quando uno di questi si accende compaiono la scheda rossa «Attenzione», il pallino sulla pagina e l'avviso nella Home. Togli la spunta a quelli che danno falsi allarmi (per esempio i sensori di manomissione); con ＋ aggiungi un sensore sì/no che non ho riconosciuto da solo.", "When one of these turns on you get the red «Warning» card, the dot on the page and the alert on Home. Untick the ones giving false alarms (tamper sensors, for example); with ＋ add a yes/no sensor I didn't recognise by myself.")}</p>
     <div class="stack">${T.map(id => `<label class="li"><input type="checkbox" data-chg="siPer" data-id="${id}" ${no.has(id) ? "" : "checked"}><div class="tx"><b>${esc(nm(id))}</b><span>${esc(statoP(id))}${agg.includes(id) && !trovati.includes(id) ? " · " + t("aggiunto da te", "added by you") : ""}</span></div></label>`).join("") || `<div class="small muted">${t("Nessun sensore di pericolo trovato.", "No danger sensor found.")}</div>`}
       <button class="add1" data-act="siPerAdd"><span>＋</span>${t("Aggiungi un sensore di pericolo", "Add a danger sensor")}</button></div>
+    <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("Togliere la spunta a un sensore lo toglie anche dagli avvisi della Home, dagli avvisi sul telefono e dal gruppo 💧 «Allagamento» del Colpo d'occhio.", "Unticking a sensor also removes it from the Home alerts, the phone alerts and the 💧 «Flooding» group in At a glance.")}</p>
     ${nMov ? `<label class="fld1"><span>🏃 ${t("Sensori di movimento da mostrare", "Motion sensors to show")}</span><select data-chg="siMov">${[[0, t("Nessuno (scheda nascosta)", "None (card hidden)")], ...[...new Set([4, 6, 8, 12, 20, 40, q || 12])].sort((a, b) => a - b).map(n => [n, n === 12 ? n + " · " + t("predefinito", "default") : n])].map(([n, x]) => `<option value="${n}" ${q === n ? "selected" : ""}>${x}</option>`).join("")}</select></label>
     <p class="small muted" style="margin:6px 0 0">${t(`Prima quelli che si sono accesi o spenti da poco. In casa ne hai ${nMov}.`, `The most recently changed first. You have ${nMov} at home.`)}</p>` : ""}
     ${telecamere().length ? `<div class="fl1">📷 ${t("Telecamere in questa pagina", "Cameras on this page")}</div>

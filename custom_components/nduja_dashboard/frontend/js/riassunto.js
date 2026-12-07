@@ -33,7 +33,7 @@ function modulo(nome) {
   return MOD[nome];
 }
 const prova = (f, d) => { try { const v = f(); return v ?? d; } catch { return d; } };
-const SERVONO = ["meteo", "piante", "irrigazione", "aria", "energia"];
+const SERVONO = ["meteo", "piante", "irrigazione", "aria", "energia", "carburante"];
 /** prima di preparare i dati: tutte le pagine che servono caricate (la prima volta arrivano dopo la Home) */
 const caricaModuli = () => Promise.all(SERVONO.map(n => n in MOD && MOD[n] ? MOD[n] : import(`./pages/${n}.js`).then(m => (MOD[n] = m)).catch(() => null)));
 
@@ -84,7 +84,7 @@ function dataInFondo(tx) {
 }
 /* emoji: un «capitoletto» comincia con un emoji all'inizio del testo, dopo la fine di una frase o (per quelli degli argomenti) dopo uno spazio */
 const EMO = /\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}️?)*/gu;
-const ARGOMENTI = new Set(["☀", "💧", "🏠", "⚡", "🔔", "📅", "👥", "🌧", "🌦", "⛅", "🌤", "☁", "❄", "🌱", "🪴", "🌿", "🌡", "🫧", "🪟", "🚪", "🔋", "🪫", "🧺", "⚠", "✅", "🌙", "💨", "🌫", "⛈", "🔥"]);
+const ARGOMENTI = new Set(["☀", "💧", "🏠", "⚡", "🔔", "📅", "👥", "⛽", "🌧", "🌦", "⛅", "🌤", "☁", "❄", "🌱", "🪴", "🌿", "🌡", "🫧", "🪟", "🚪", "🔋", "🪫", "🧺", "⚠", "✅", "🌙", "💨", "🌫", "⛈", "🔥"]);
 /** il testo diviso in capitoletti: [{ e: emoji o "", tx }] */
 export function capitoli(tx) {
   const s = String(tx || ""), tagli = [];
@@ -125,8 +125,9 @@ function sveglia(fino) { clearTimeout(STATO.t); const ms = fino - Date.now(); if
 /* ================= i dati per l'IA ================= */
 const ARG = () => [["meteo", "☀️", t("Meteo", "Weather")], ["giardino", "💧", t("Terreno e irrigazione", "Soil and irrigation")], ["aria", "🏠", t("Aria nelle stanze", "Indoor air")],
   ["energia", "⚡", t("Energia di oggi", "Today's energy")], ["casa", "🔔", t("Porte, finestre e avvisi", "Doors, windows and alerts")], ["agenda", "📅", t("Impegni del calendario", "Calendar events")],
-  ["persone", "👥", t("Chi è in casa, con i nomi", "Who's home, with names")]];
-const ARG_OFF = ["agenda", "persone"];   // spenti finché non li scegli: dicono nomi e impegni
+  ["persone", "👥", t("Chi è in casa, con i nomi", "Who's home, with names")], ["carburante", "⛽", t("Prezzi del carburante", "Fuel prices")]];
+/* spenti finché non li scegli: agenda e persone dicono nomi e impegni; il carburante (0.8.13) interessa solo a chi lo sceglie */
+const ARG_OFF = ["agenda", "persone", "carburante"];
 export const argOn = k => { const a = C().arg?.[k]; return a != null ? !!a : !ARG_OFF.includes(k); };
 const lim = (v, a, b, d) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? d : Math.max(a, Math.min(b, n)); };
 const tMin = () => lim(C().tmin, 5, 30, 18), tMax = () => lim(C().tmax, 15, 40, 26);
@@ -175,6 +176,8 @@ function piano() {
   }
   if (argOn("agenda") && calendari().length) P.agenda = calendari().slice(0, 6);
   if (argOn("persone") && ents("person").length) P.persone = ents("person").slice(0, 10);
+  /* ⛽ carburante (0.8.13): i carburanti della zona della scheda «Carburante»; se ne parla solo quando la tendenza esce dalla soglia della pagina */
+  if (argOn("carburante")) { const x = prova(() => modulo("carburante").perRiassunto(), null); if (x?.L.length) P.carburante = x; }
   return P;
 }
 const WX_T = () => Object.fromEntries(Object.entries(WX()).map(([k, v]) => [k, v[1]]));
@@ -255,7 +258,7 @@ export async function datiPlancia() {
   }
   if (P.casa) {
     /* senza quelli già detti sopra (allerte meteo, aria, piante con sete, porte e finestre) e senza le novità per l'amministratore */
-    const gia = [P.meteo ? "mt:" : "", P.aria ? "ar:" : "", P.giardino ? "pi:sete:" : ""].filter(Boolean);
+    const gia = [P.meteo ? "mt:" : "", P.aria ? "ar:" : "", P.giardino ? "pi:sete:" : "", P.carburante ? "cb:" : ""].filter(Boolean);
     const A = prova(() => avvisi(), []).filter(a => !/^(nv|up):/.test(a.k) && !gia.some(g => a.k.startsWith(g)) && (argOn("persone") || !/^tel:/.test(a.k)));
     const ap = P.casa.ap.filter(isOn);
     R.push(t("Porte e finestre aperte: ", "Open doors and windows: ") + (ap.length ? ap.slice(0, 6).map(id => nomeJS(nm(id))).join(", ") + (ap.length > 6 ? t(` e altre ${ap.length - 6}`, ` and ${ap.length - 6} more`) : "") : t("nessuna", "none")));
@@ -271,6 +274,7 @@ export async function datiPlancia() {
     const a = P.persone.filter(p => S[p].state === "home").map(p => nomeJS(nm(p))), f = P.persone.filter(p => S[p].state !== "home").map(p => nomeJS(nm(p)));
     R.push(t("In casa: ", "Home: ") + (a.join(", ") || t("nessuno", "nobody")) + (f.length ? t("; fuori: ", "; away: ") + f.join(", ") : ""));
   }
+  if (P.carburante) { const r = prova(() => modulo("carburante").rigaRiassunto(), null); if (r) R.push(testoJS(r)); }
   return R.map(r => "- " + r).join("\n");
 }
 
@@ -388,6 +392,20 @@ function datiModello() {
     R.push(`{% set pp = expand(${JSON.stringify(P.persone)}) %}`);
     riga("", t("In casa: ", "Home: ") + `{{ pp | selectattr('state', 'eq', 'home') | map(attribute='name') | join(', ') or ${J(t("nessuno", "nobody"))} }}`);
   }
+  if (P.carburante) {
+    /* ⛽ (0.8.13): come rigaRiassunto della pagina Carburante, solo i carburanti con la tendenza oltre la soglia; il distributore dal sensore del minimo
+       (cheapest_station) o, senza, dal primo della classifica (stations) */
+    const so = +P.carburante.soglia || 2;
+    R.push(`{% set cb = namespace(l=[]) %}`);
+    for (const x of P.carburante.L) {
+      const tr = x.ids.trend, mi = x.ids.min || x.ids.top; if (!tr || !mi) continue;
+      const T = jNum(tr), M = jNum(mi), A = k => `state_attr(${JSON.stringify(mi)}, ${JSON.stringify(k)})`, L0 = `((${A("stations")} or [{}])[0])`;
+      R.push(`{% if ${T} | is_number and ${M} | is_number and (${T} | float | abs) >= ${so} %}{% set st = ${A("cheapest_station")} or ${L0}.name %}{% set ind = ${A("cheapest_station_address")} or ${L0}.address %}{% set d = ${A("cheapest_station_distance_km")} or ${L0}.distance_km %}`
+        + `{% set cb.l = cb.l + [${J(x.nome)} ~ (${J(t(" oggi costa meno del solito (", " costs less than usual today ("))} if (${T} | float) < 0 else ${J(t(" oggi costa più del solito (", " costs more than usual today ("))}) ~ ('+' if (${T} | float) > 0 else '−') ~ ((${T} | float | abs) | round(1)) ~ '%' ~ ${J(t(" sulla media degli ultimi giorni): il più basso in zona è ", " on the recent average): the lowest in the area is "))} ~ ((${M} | float) | round(3)) ~ ' ' ~ ${J(x.u)}`
+        + ` ~ ((${J(t(" da ", " at "))} ~ st ~ ((', ' ~ ind) if ind else '') ~ ((${J(t(", a ", ", "))} ~ (d | round(1)) ~ ${J(t(" km", " km away"))}) if d is number else '')) if st else '')] %}{% endif %}`);
+    }
+    riga("cb.l", t("Carburante: ", "Fuel: ") + "{{ cb.l | join('; ') }}");
+  }
   return { pre, testo: R.join("") };
 }
 
@@ -402,9 +420,9 @@ function istruzioni() {
     simpatico: t("simpatico e caldo, con un pizzico di ironia ma senza esagerare", "friendly and warm, with a touch of humour but not too much"),
     essenziale: t("essenziale: solo i fatti e i consigli, frasi corte", "essential: just facts and advice, short sentences") }[tono()];
   return t(`Sei l'assistente di una casa. Scrivi in italiano un riassunto per chi ci vive, usando solo i dati qui sotto.
-Regole: al massimo ${n} frasi${n === 3 ? " brevi" : ""}; un argomento per frase, che comincia con il suo emoji (☀️ meteo, 💧 terreno e irrigazione, 🏠 aria e casa, ⚡ energia, 🔔 avvisi, 📅 impegni, 👥 persone); nella frase del meteo di' sempre com'è domani con la minima e la massima, se sono nei dati, e la pioggia in arrivo con l'orario, se c'è; consigli pratici (per esempio arieggiare, chiudere una finestra, rimandare l'irrigazione); niente dati inventati: se un dato manca non parlarne; niente saluti, titoli, elenchi o markdown. Tono ${T}.
+Regole: al massimo ${n} frasi${n === 3 ? " brevi" : ""}; un argomento per frase, che comincia con il suo emoji (☀️ meteo, 💧 terreno e irrigazione, 🏠 aria e casa, ⚡ energia, 🔔 avvisi, 📅 impegni, 👥 persone, ⛽ carburante); nella frase del meteo di' sempre com'è domani con la minima e la massima, se sono nei dati, e la pioggia in arrivo con l'orario, se c'è; consigli pratici (per esempio arieggiare, chiudere una finestra, rimandare l'irrigazione); niente dati inventati: se un dato manca non parlarne; niente saluti, titoli, elenchi o markdown. Tono ${T}.
 Dati della casa:`, `You are a home's assistant. Write in English a summary for the people who live there, using only the data below.
-Rules: at most ${n}${n === 3 ? " short" : ""} sentences; one topic per sentence, starting with its emoji (☀️ weather, 💧 soil and irrigation, 🏠 air and home, ⚡ energy, 🔔 alerts, 📅 events, 👥 people); in the weather sentence always say what tomorrow looks like with the low and the high, if they are in the data, and the incoming rain with its time, if there is any; practical advice (e.g. air a room, close a window, postpone watering); no made-up data: if something is missing don't mention it; no greetings, titles, lists or markdown. Tone: ${T}.
+Rules: at most ${n}${n === 3 ? " short" : ""} sentences; one topic per sentence, starting with its emoji (☀️ weather, 💧 soil and irrigation, 🏠 air and home, ⚡ energy, 🔔 alerts, 📅 events, 👥 people, ⛽ fuel); in the weather sentence always say what tomorrow looks like with the low and the high, if they are in the data, and the incoming rain with its time, if there is any; practical advice (e.g. air a room, close a window, postpone watering); no made-up data: if something is missing don't mention it; no greetings, titles, lists or markdown. Tone: ${T}.
 Home data:`);
 }
 /** il messaggio completo per l'IA (anteprima in ⚙️ e Aggiorna) */
@@ -551,7 +569,8 @@ const minuti = hm => { const [h, m] = hm.split(":").map(Number); return h * 60 +
 function foglio() {
   const c = C(), m = modo(), I = iaDisponibili(), ia = iaScelta(), ck = (on, act, k, n, sub = "", dis = false) => `<button class="ck1 ${on ? "on" : ""}" data-act="${act}" data-k="${esc(k)}" ${dis ? "disabled" : ""} aria-pressed="${on}"><span class="bx"></span><span class="tx"><b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
   const seg = (L, cur, act) => `<div class="seg">${L.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${n}</button>`).join("")}</div>`;
-  const P = piano(), disp = { meteo: !!weatherEnt(), giardino: !!P.giardino || !argOn("giardino"), aria: !!P.aria || !argOn("aria"), energia: !!P.energia || !argOn("energia"), casa: true, agenda: calendari().length > 0, persone: ents("person").length > 0 };
+  const P = piano(), disp = { meteo: !!weatherEnt(), giardino: !!P.giardino || !argOn("giardino"), aria: !!P.aria || !argOn("aria"), energia: !!P.energia || !argOn("energia"), casa: true, agenda: calendari().length > 0, persone: ents("person").length > 0,
+    carburante: !!prova(() => modulo("carburante").principale(), null) };
   const nessuna = t("non c'è in casa", "not in your home");
   const corpoIA = !I.length ? `<div class="note1">${t("In Home Assistant non c'è ancora un'IA. Aggiungine una (Google Gemini ha un piano gratuito; anche OpenAI, Anthropic o Ollama sul tuo computer) da Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione. Poi torna qui.", "There's no AI in Home Assistant yet. Add one (Google Gemini has a free tier; also OpenAI, Anthropic or Ollama on your own computer) from Settings → Devices & services → ＋ Add integration. Then come back here.")}
       <div class="rz1b" style="margin-top:8px">${linkBtn(t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations"), "pri")}</div></div>`
@@ -559,7 +578,7 @@ function foglio() {
     <div class="fl1">🗣️ ${t("Tono", "Tone")}</div>${seg(TONI(), tono(), "rsTono")}
     <div class="fl1">📏 ${t("Lunghezza", "Length")}</div>${seg(LUNG(), lung(), "rsLung")}
     <p class="small muted rz1n">${lung() === "medio" ? t("Fino a 4 frasi.", "Up to 4 sentences.") : t("Fino a 3 frasi brevi.", "Up to 3 short sentences.")}</p>
-    <div class="fl1">📋 ${t("Di cosa parla", "What it covers")}</div><div class="cks1">${ARG().map(([k, e, n]) => ck(argOn(k) && disp[k], "rsArg", k, e + " " + n, !disp[k] ? nessuna : k === "agenda" || k === "persone" ? t("spento se non lo scegli", "off unless you choose it") : "", !disp[k])).join("")}</div>
+    <div class="fl1">📋 ${t("Di cosa parla", "What it covers")}</div><div class="cks1">${ARG().map(([k, e, n]) => ck(argOn(k) && disp[k], "rsArg", k, e + " " + n, !disp[k] ? nessuna : k === "agenda" || k === "persone" ? t("spento se non lo scegli", "off unless you choose it") : k === "carburante" ? t(`spento se non lo scegli · solo quando costa più o meno del solito (oltre il ${fnum(prova(() => modulo("carburante").sogliaTrend(), 2), 1)}%)`, `off unless you choose it · only when it costs more or less than usual (beyond ${fnum(prova(() => modulo("carburante").sogliaTrend(), 2), 1)}%)`) : "", !disp[k])).join("")}</div>
     ${argOn("aria") && P.aria ? `<div class="row rz1tm"><label class="fld1"><span>🌡️ ${t("Stanze fredde sotto (°C)", "Rooms cold below (°C)")}</span><input type="number" inputmode="decimal" min="5" max="30" step="0.5" value="${tMin()}" data-chg="rsTmin"></label>
       <label class="fld1"><span>🌡️ ${t("Stanze calde sopra (°C)", "Rooms warm above (°C)")}</span><input type="number" inputmode="decimal" min="15" max="40" step="0.5" value="${tMax()}" data-chg="rsTmax"></label></div>
       <p class="small muted rz1n">${t(`Racconta solo quello che è fuori posto: temperature fuori da questo intervallo, CO2 sopra ${ariaSoglie().co2} ppm e umidità fuori da ${ariaSoglie().hum[0]}–${ariaSoglie().hum[1]}% (le soglie della pagina Aria).`, `It only mentions what's off: temperatures outside this range, CO2 above ${ariaSoglie().co2} ppm and humidity outside ${ariaSoglie().hum[0]}–${ariaSoglie().hum[1]}% (the Air page thresholds).`)}</p>` : ""}

@@ -10,6 +10,7 @@
    - possibile perdita: l'acqua scorre senza sosta da più dei minuti scelti (pagina Acqua e gas, 120 se non scegli)
    - piante da annaffiare o da concimare oggi (promemoria) e piante che hanno sete (sensore) (pagina Piante)
    - prese staccate dal distacco dei carichi, finché restano staccate (pagina Energia, distacco.js)
+   - carburante: il prezzo più basso in zona sotto la soglia scelta (pagina Carburante → ⚙️)
    - backup di Home Assistant non riuscito o più vecchio dei giorni scelti (8 se non scegli; solo amministratori, backup.js)
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
@@ -165,6 +166,7 @@ export function avvisi() {
   try { A.push(...(VISTE.sanifAvvisi?.() || [])); } catch {}   // sanificazione di lavatrice e lavastoviglie (pages/elettrodomestici.js)   // promemoria della manutenzione della caldaia (pages/caldaia.js)
   try { A.push(...(VISTE.scadenzeAvvisi?.() || [])); } catch {}   // scadenze di oggi e scadute (pages/scadenze.js)
   try { A.push(...(VISTE.pianteAvvisi?.() || [])); } catch {}   // piante da annaffiare o concimare, piante con sete (pages/piante.js)
+  try { A.push(...(VISTE.carburanteAvvisi?.() || [])); } catch {}   // carburante sotto la soglia scelta (pages/carburante.js)
   A.push(...novitaAvvisi());   // dispositivi nuovi e auto nuove (solo amministratori)
   const U = idsDi("update").filter(id => S[id].state === "on");
   if (U.length && inHome("aggiornamenti")) A.push({ k: "up:" + U.join(","), ic: "⬆️", b: `${U.length} ${t(U.length === 1 ? "aggiornamento" : "aggiornamenti", U.length === 1 ? "update" : "updates")}`, s: U.slice(0, 3).map(id => esc(String(attr(id, "title") || nm(id)).replace(/\s*(update|aggiornamento)$/i, ""))).join(", "), go: "aggiornamenti" });
