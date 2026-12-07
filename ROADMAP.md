@@ -122,6 +122,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.13 ✅ | mar 8 dic | ⛽ Carburante: prezzi dei distributori vicino a casa (Fuel Prices Italy), i 5 più economici, tendenza, costo del pieno, avviso sotto soglia · 💧 gruppo «Allagamento» nel Colpo d'occhio (#39) · 📷 «Cosa vede?» con la foto vera delle Arlo e attesa regolabile (#38) |
 | 0.8.14 ✅ | mer 9 dic | ✨ «Ti manca questo»: per ogni funzione 'Nduja dice quale integrazione installare (squadra, F1, Alexa, AstroWeather, carburante…), dentro le pagine e nella Home · 📅 «Nuovo evento» che non finisce nel calendario della raccolta (#24) |
 | 0.8.15 ✅ | mar 8 dic | 🧺❄️ Elettrodomestici e condizionatori «vivi»: cosa sta facendo il clima, avvicinamento alla temperatura, consumi e costo; fase del lavaggio (anche Samsung SmartThings), anello di avanzamento, ora di fine, kWh e costo del ciclo, contatore dei cicli, animazioni per fase |
+| 0.8.15.1 | lun 7 dic (sera) | Correttiva: 📷 «Cosa vede?» con le Arlo collegate da Eisenberg: scatto vero, «ora non nota», telecamera disattivata (#38) |
 | 0.8.16 | lun 7 dic (sera) | 🎬 Film e TV da Jellyfin: catalogo con locandine, serie ed episodi, TV in diretta, «Guarda su» la TV o un'app Jellyfin, in riproduzione, download (qBittorrent, facoltativo) |
 | 0.8.17 | mar 8 dic | 🧪 Lavori su una novità in arrivo (parte 1 di 4, nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
 | 0.8.18 | mer 9 dic | 🧪 Novità in arrivo (parte 2 di 4, nascosta) |
