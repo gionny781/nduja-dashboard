@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.16.3
+- 🇮🇹 **🎬 Locandine intere**: in Film e TV le copertine si vedevano solo in parte (sopra l'immagine, sotto grigio). Home Assistant passava al browser solo il primo pezzo dell'immagine arrivato da Jellyfin; ora aspetta che arrivi tutta, e se arriva a metà non la manda (così il browser non la tiene in cache rotta). Gli indirizzi delle immagini cambiano, quindi le copertine rotte già in cache si riscaricano da sole.
+- 🇬🇧 **🎬 Whole posters**: in Films & TV the covers showed only partly (image on top, grey below). Home Assistant passed the browser only the first piece of the image received from Jellyfin; it now waits for all of it, and if it arrives cut short it doesn't send it (so the browser doesn't cache a broken one). Image addresses change, so broken covers already cached download again by themselves.
+
 ## 0.8.16.2
 - 🇮🇹 **🎬 Film e TV con Jellyfin 12**: la pagina non compariva perché Jellyfin rispondeva «utente non trovato». L'integrazione Jellyfin di Home Assistant ricava l'utente da un'impostazione che con Jellyfin 12 ha un altro id (quello delle preferenze), e 'Nduja lo usava. Ora la plancia usa l'utente con cui Home Assistant ha fatto l'accesso e lo conferma chiedendolo a Jellyfin (`/Users/Me`).
 - 🇮🇹 **Errori in chiaro**: se Jellyfin c'è ma risponde con un errore (accesso scaduto, utente sbagliato…), la pagina Film e TV resta nel menu e dice cosa succede, con «Riprova». Prima spariva senza dire niente. Con Jellyfin spento resta solo dove c'era già.

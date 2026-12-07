@@ -46,6 +46,7 @@ TAG = re.compile(r"^[0-9a-zA-Z_-]{1,64}\Z")
 TIPI_IMG = ("Primary", "Backdrop", "Thumb", "Logo")
 TIMEOUT = 15
 IMG_MAX = 12 * 1024 * 1024
+IMG_VERSIONE = 2
 FIRMA_ORE = 24          # quanto vale un indirizzo firmato
 FIRMA_RIUSO_ORE = 8     # finché gli restano almeno 8 ore lo riuso (stesso indirizzo → cache del browser)
 FIRME_MAX = 6000
@@ -247,7 +248,8 @@ class Immagini:
     def __call__(self, item_id: Any, tipo: str, tag: Any, h: int) -> str | None:
         if not item_id or not tag or not ID.match(str(item_id)) or not TAG.match(str(tag)) or tipo not in TIPI_IMG:
             return None
-        return _firma(self.hass, self.conn, f"{IMG_URL}/{item_id}/{tipo}?{urlencode({'tag': tag, 'h': h})}")
+        # «v»: cambia quando cambia il modo di servire le immagini, così i browser non riusano copie rotte in cache (0.8.16.3: v=2)
+        return _firma(self.hass, self.conn, f"{IMG_URL}/{item_id}/{tipo}?{urlencode({'tag': tag, 'h': h, 'v': IMG_VERSIONE})}")
 
 
 class JfImmagineView(HomeAssistantView):
@@ -286,9 +288,17 @@ class JfImmagineView(HomeAssistantView):
                 tipo_mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
                 if not tipo_mime.startswith("image/"):
                     return web.Response(status=502)
-                corpo = await r.content.read(IMG_MAX + 1)
-                if len(corpo) > IMG_MAX:
-                    return web.Response(status=502)
+                # tutta l'immagine (0.8.16.3): content.read(n) dà solo i byte arrivati finora, e le locandine vere restavano a metà
+                parti, tot = [], 0
+                async for pezzo in r.content.iter_chunked(64 * 1024):
+                    tot += len(pezzo)
+                    if tot > IMG_MAX:
+                        return web.Response(status=502)
+                    parti.append(pezzo)
+                corpo = b"".join(parti)
+                attesi = r.headers.get("Content-Length")
+                if not corpo or (attesi and attesi.isdigit() and int(attesi) != len(corpo)):
+                    return web.Response(status=502)   # arrivata a metà: niente cache di un'immagine rotta
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
             return web.Response(status=504)
         # col tag l'immagine non cambia mai: cache lunga; senza tag, un'ora

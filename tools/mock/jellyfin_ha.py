@@ -56,6 +56,7 @@ EPISODI = [{"Id": hx(200 + s * 10 + e), "Name": f"Episodio {e}", "Type": "Episod
            for s in (1, 2) for e in (1, 2, 3)]
 CANALI = [{"Id": hx(300 + i), "Name": f"Canale {i + 1}", "ChannelNumber": str(i + 1), "ImageTags": {"Primary": f"lg{i}"},
            "CurrentProgram": {"Name": f"Programma {i + 1}", "StartDate": "2026-12-07T19:00:00Z", "EndDate": "2026-12-07T20:30:00Z"}} for i in range(6)]
+GRANDE = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 2400 + b"\xff\xd9"   # una «locandina» da ~600 KB
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000") + b"\x1f\x15\xc4\x89" + b"\x00" * 30
 
 SBAGLIATO = "3ce5b65de116d73165d1efc4a30ec35c"   # l'«Id» di DisplayPreferences/usersettings, non dell'utente (Jellyfin 12, 0.8.16.2)
@@ -85,7 +86,7 @@ class Finto:
         r.add_get("/Genres", lambda q: web.json_response({"Items": [{"Name": "Avventura"}, {"Name": "Commedia"}, {"Name": "Giallo"}]}))
         r.add_get("/Shows/{id}/Episodes", lambda q: web.json_response({"Items": EPISODI if q.match_info["id"] == hx(100) else []}))
         r.add_get("/Shows/NextUp", lambda q: web.json_response({"Items": [EPISODI[2]]}))
-        r.add_get("/Items/{id}/Images/{tipo}", lambda q: web.Response(body=PNG, content_type="image/png"))
+        r.add_get("/Items/{id}/Images/{tipo}", self.immagine)
         r.add_get("/Users/Me", lambda q: web.json_response({"Id": UID, "Name": "gio"}))
         # 0.8.16.1: le vie nuove (dalla 10.9), con l'utente tra i parametri; solo nel modo «arzente» (negli altri sono 404, come un Jellyfin vecchio)
         nuova = lambda f: (lambda q: f(q) if self.modo == "arzente" and q.query.get("userId") == UID else web.Response(status=404))
@@ -110,6 +111,17 @@ class Finto:
             if req.path.startswith(f"/Users/{UID}/") or any(c not in ITEM_FIELDS for c in campi):
                 return web.Response(status=500, text="Error processing request.")
         return await handler(req)
+
+    async def immagine(self, q):
+        """La locandina: per l'id hx(1) una grande (600 KB) mandata a pezzi con pause, come un server vero in rete (0.8.16.3)."""
+        if q.match_info["id"] != hx(1):
+            return web.Response(body=PNG, content_type="image/png")
+        r = web.StreamResponse(headers={"Content-Type": "image/jpeg", "Content-Length": str(len(GRANDE))})
+        await r.prepare(q)
+        for i in range(0, len(GRANDE), 50_000):
+            await r.write(GRANDE[i:i + 50_000]); await asyncio.sleep(0.01)
+        await r.write_eof()
+        return r
 
     async def items(self, q):
         t = q.query.get("IncludeItemTypes", "")
@@ -201,7 +213,10 @@ async def main():
         u = f0["locandina"]
         ok(u.startswith("/api/nduja_dashboard/jf_img/" + hx(1) + "/Primary?") and "authSig=" in u and "tag=tag0" in u, "locandina: indirizzo firmato con il tag")
         async with sess.get(B + u) as h:
-            ok(h.status == 200 and await h.read() == PNG and "max-age=2592000" in h.headers.get("Cache-Control", ""), f"immagine firmata: arriva con cache lunga ({h.status})")
+            corpo = await h.read()
+            ok(h.status == 200 and corpo == GRANDE and "max-age=2592000" in h.headers.get("Cache-Control", ""),
+               f"immagine firmata: arriva INTERA ({len(corpo)} di {len(GRANDE)} byte) con cache lunga ({h.status})")
+        ok("v=2" in u, "indirizzo delle immagini con la versione nuova (i browser non riusano le copie a metà)")
         async with sess.get(B + u.split("&authSig=")[0]) as h:
             ok(h.status == 401, "senza firma: 401")
         async with sess.get(B + u.replace("tag=tag0", "tag=altro")) as h:
