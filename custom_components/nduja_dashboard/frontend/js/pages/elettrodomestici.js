@@ -13,6 +13,7 @@ import { disegno, DISEGNI, riconosci } from "../disegni.js";
 import { oggi } from "./energia.js";
 import { ciclo, inQuiete, valeCiclo, fineVera, nuovaCaduta, seguiElettro, CICLI_NOTI, POTENZE_EXTRA, SOGLIE, soglie, aggiornaAvvisiTelefono } from "../avvisi.js";
 import { registra, tocca, schedeGrandi, em, quanto, articolo } from "../oggetti.js";
+import { FASI, nomeFase, faseDa, sensoreFase, sensoreAvanzamento, percento, dettagli, stimaFase, stimabile, passi, opzioniFase, accesoTra, sogliaFase, SOGLIE_FASE } from "../fasi.js";
 
 const TIPI = () => [
   ["lavatrice", /lavatric|washer|washing|lavabianch/i, "🧺", t("Lavatrice", "Washing machine")],
@@ -59,12 +60,13 @@ const disegnoDi = a => DISEGNI().some(([k]) => k === a.disegno) ? a.disegno : ri
 /** la tua immagine per quel momento; se manca (o il file non c'è) uso quella di «fermo», o la prima che c'è */
 const immagineDi = (a, k) => { const I = a.img || {}; return [I[k], I.idle, I.on, I.done].find(u => u && fileEsiste(u) !== "no") || ""; };
 /** l'elettrodomestico disegnato nel momento k (on, done, idle); key distingue i disegni nella stessa pagina; cls: md, sm, xs */
-export function vista(a, k, key, cls = "") {
+export function vista(a, k, key, cls = "", f) {
   k = momento(k);
   let m = aspettoDi(a);
   if (m === "immagini" && !immagineDi(a, k)) m = riconosci(a) || a.disegno ? "plancia" : "icona";   // nessuna immagine: non lascio il vuoto
   if (m === "immagini") return `<span class="apv1 ${cls}"><img src="${esc(immagineDi(a, k))}" alt="">${k === "done" && immagineDi(a, k) !== a.img?.done ? `<b class="apok1">✓</b>` : ""}</span>`;
-  if (m === "plancia") return `<span class="apv1 ${cls}">${disegno(disegnoDi(a), k, key + (a.id || ""))}</span>`;
+  /* in funzione: la fase sceglie l'animazione (cestello lento o veloce, acqua, resistenza, vapore…) */
+  if (m === "plancia") return `<span class="apv1 ${cls}">${disegno(disegnoDi(a), k, key + (a.id || ""), k === "on" ? classiFase(f === undefined ? faseDi(a) : f) : "")}</span>`;
   return `<span class="apv1 ico2 ${cls}">${icona(a, k === "on")}</span>`;
 }
 /** elettrodomestici trovati da soli: per ogni tipo raccolgo i sensori di tutte le entità che lo nominano */
@@ -76,7 +78,9 @@ const trovati = memoGen(() => {
     if (!E.length) continue;
     const pw = E.filter(id => id.startsWith("sensor.") && deviceClass(id) === "power" && !SCARTA.test(id));
     const en = E.filter(id => isEnergia(id) && !SCARTA.test(id));
-    const st = E.filter(id => id.startsWith("sensor.") && /machine_state|operation_state|operating_state|stato|status|run_state/i.test(id));
+    /* lo stato del produttore: prima quello della macchina (machine state, operation state), mai diagnosi, connessione o allarmi (0.8.15) */
+    const stOrd = id => (/machine.?state|operation.?state|operating.?state|stato.?macchina/i.test(id + " " + nm(id)) ? 0 : 1) + (/diagnos|avvio|connession|connection|alarm|allarm|codice|error|cloud|reminder|promemoria/i.test(id + " " + nm(id)) ? 5 : 0);
+    const st = E.filter(id => id.startsWith("sensor.") && /machine_state|operation_state|operating_state|stato|status|run_state/i.test(id)).sort((x, y) => stOrd(x) - stOrd(y));
     const fine = E.filter(id => id.startsWith("sensor.") && (deviceClass(id) === "timestamp" && /complet|fine|end|finish/i.test(id) || /remaining|residuo|time_left/i.test(id)));
     const sw = E.filter(id => id.startsWith("switch.") && !SCARTA.test(id));
     if (!pw.length && !st.length && !sw.length) continue;
@@ -142,7 +146,8 @@ function stato(a) {
   const fine = finitoAlle(a);
   if (fine && Date.now() - fine < oreFinito(a) * 3600e3) return { k: "done", n: t("Finito", "Done") + " · " + ago(new Date(fine).toISOString()), w };
   if (a.switch && S[a.switch]?.state === "off") return { k: "off", n: t("Spento", "Off"), w };
-  return { k: "idle", n: s && !/^none$/i.test(s) ? s.replace(/_/g, " ") : t("Fermo", "Idle"), w };
+  /* «idle», «ready», «stop» del produttore: «Fermo» (prima si vedeva la parola inglese) */
+  return { k: "idle", n: s && !/^none$/i.test(s) && !FERMO.test(s) ? s.replace(/_/g, " ") : t("Fermo", "Idle"), w };
 }
 function quandoFinisce(a) {
   if (!a.end || !ok(a.end)) return null;
@@ -261,8 +266,10 @@ async function analizza(a, id, g, x) {
   x.C = [...x.C.filter(c => c.t < da && c.t > ora - 10 * GIORNO), ...N];
   /* niente statistiche (sensore senza state_class): solo la cronologia degli ultimi 2 giorni */
   if (!x.C.length) { const H = await storiaC(x, id, ora - 2 * GIORNO, ora, ora), r = cicliFiniti(H, g, ora);
+    x.cicli10 = { da: ora - 2 * GIORNO, L: r.cicli };
     return { t: ora, ultimo: await conEnergia(a, r.cicli[r.cicli.length - 1], H), stato: r.stato }; }
   const r = cicliFiniti(x.C, g, ora), L = r.cicli, cl = L[L.length - 1] || null, cp = L[L.length - 2] || null;
+  x.cicli10 = { da: x.C[0].t, L };   // i cicli degli ultimi 10 giorni (durata tipica e conteggio del mese, 0.8.15)
   if (!cl && !r.inCorso) return { t: ora, ultimo: null, stato: r.stato };
   /* la cronologia dall'ultimo ciclo (o dall'attività in corso) ad adesso; se è troppo lontano, solo intorno all'ultimo ciclo */
   const da2 = Math.min(cl ? cl.on : Infinity, r.inCorso || Infinity) - 15 * MIN, tutto = ora - da2 <= 2 * GIORNO;
@@ -311,11 +318,168 @@ function giorno(ms) {
   return n <= 0 ? t("oggi", "today") : n === 1 ? t("ieri", "yesterday") : n < 7 ? new Date(ms).toLocaleDateString(LOC, { weekday: "long" }) : new Date(ms).toLocaleDateString(LOC, { day: "numeric", month: "short" });
 }
 /** «ieri 21:40–23:32 · 1 h 52 min · 0,9 kWh» */
-function testoCiclo(u) {
+/** «ieri 21:40–23:32 · 1 h 52 min · 0,9 kWh · 0,25 €» (corto: senza il quando, per «Ciclo finito: 1 h 52 min · 0,86 kWh · 0,23 €») */
+function testoCiclo(u, corto = false) {
   if (!u) return "";
   const stesso = giorno(u.on) === giorno(u.fine), quando = giorno(u.on) + " " + hhmm(u.on) + (stesso ? "–" : " – " + giorno(u.fine) + " ") + hhmm(u.fine);
-  return [quando, durata((u.fine - u.on) / 1000), u.kwh != null && u.kwh > 0 ? fnum(u.kwh, u.kwh < 0.1 ? 2 : 1) + " kWh" : ""].filter(Boolean).join(" · ");
+  const k = u.kwh != null && u.kwh > 0 ? u.kwh : null;
+  return [corto ? "" : quando, durata((u.fine - u.on) / 1000), k != null ? fnum(k, k < 1 ? 2 : 1) + " kWh" : "", k != null ? costo(k) : ""].filter(Boolean).join(" · ");
 }
+/* ---------- 🧺 fase, avanzamento, consumo e costo del ciclo, cicli del mese (0.8.15) ----------
+   La fase arriva dall'elettrodomestico (sensore «job state», «avanzamento», «program phase»…: fasi.js) oppure si stima dalla potenza
+   con le soglie di ✏️ («stimata»). L'avanzamento: dal sensore in %, altrimenti dal tempo (inizio del ciclo → fine prevista), altrimenti
+   dalla durata tipica degli ultimi cicli («circa»). I kWh del ciclo in corso li calcola la plancia (contatore ora − contatore all'inizio,
+   dalle statistiche ogni 5 minuti; senza contatore dalla potenza): niente helper da creare a mano. Il costo usa il prezzo della pagina Energia. */
+const famiglie = memoGen(() => new Map());
+/** tutte le entità dell'elettrodomestico: le sue e quelle dei suoi dispositivi (presa, app del produttore) */
+function famiglia(a) {
+  const k = [a.id, a.power, a.status, a.switch, a.end, a.energy].join("|"), M = famiglie(); if (M.has(k)) return M.get(k);
+  const L = [...new Set([a.power, a.status, a.switch, a.end, energiaDi(a), ...parenti(a)].filter(x => x && S[x]))];
+  M.set(k, L); return L;
+}
+const autoFase = memoGen(() => new Map()), autoAvanz = memoGen(() => new Map());
+const faseAuto = a => { const M = autoFase(), k = a.id + "|" + [a.power, a.status, a.end].join("|"); if (!M.has(k)) M.set(k, sensoreFase(famiglia(a))); return M.get(k); };
+const avanzAuto = a => { const M = autoAvanz(), k = a.id + "|" + [a.power, a.status, a.end].join("|"); if (!M.has(k)) M.set(k, sensoreAvanzamento(famiglia(a))); return M.get(k); };
+/** il sensore della fase: scelto in ✏️, «nessuno», oppure trovato da solo */
+const faseSens = a => a.fase === "none" ? null : a.fase && S[a.fase] ? a.fase : faseAuto(a);
+const avanzSens = a => a.avanz === "none" ? null : a.avanz && S[a.avanz] ? a.avanz : avanzAuto(a);
+const tipoDi = a => riconosci(a) || disegnoDi(a);
+/** la potenza del ciclo in corso: [{ t, me }] dalla cronologia già scaricata (analisi), più il valore di adesso */
+function campioniCiclo(a) {
+  const on = a.power ? ciclo(a.power).on : 0; if (!on) return [];
+  const x = AN[a.power], H = x?.H?.L?.length ? x.H.L : x?.C || [];
+  const L = H.filter(p => p.t >= on - MIN).map(p => ({ t: p.t, me: p.me ?? p.hi }));
+  const w = W(a.power); if (w != null) L.push({ t: Date.now(), me: w });
+  return L;
+}
+/** la fase di adesso: { k, sensore? (dall'elettrodomestico), stimata?, caldo? (scalda), quiete? } o null */
+function faseDi(a, st = stato(a)) {
+  const fs = faseSens(a), tipo = tipoDi(a), dalSens = fs && ok(fs) ? faseDa(S[fs].state) : undefined;
+  if (st.k !== "on") {
+    if (dalSens === "antipiega") return { k: "antipiega", sensore: fs };
+    /* dopo «Finito» i giri antipiega (lavatrice, asciugatrice): li dico, ma resta finito */
+    if (st.k === "done" && a.power && ["lavatrice", "asciugatrice"].includes(tipo) && (st.w ?? 0) > (a.threshold || 10) && inQuiete(a.power)) return { k: "antipiega", stimata: true, quiete: true };
+    return null;
+  }
+  if (inPausa(a)) return null;
+  if (dalSens) return { k: dalSens, sensore: fs, caldo: ["lavaggio", "prelavaggio", "risciacquo", "asciugatura"].includes(dalSens) && st.w != null && st.w >= sogliaFase(a, tipo === "asciugatrice" ? "asciugW" : "caldoW") };
+  const e = stimaFase(tipo, a, st.w, campioniCiclo(a));
+  return e ? { ...e, stimata: true } : null;
+}
+/** classi del disegno per la fase: «ph-centrifuga», «ca» (scalda) */
+const classiFase = f => f ? "ph-" + f.k + (f.caldo ? " ca" : "") : "";
+/** la durata tipica di un ciclo (ms): la mediana degli ultimi cicli degli ultimi 10 giorni, se ce ne sono almeno 2 */
+function durataTipica(a) {
+  const L = (AN[a.power]?.cicli10?.L || []).slice(-6).map(c => c.fine - c.on).filter(d => d > 5 * MIN).sort((x, y) => x - y);
+  return L.length >= 2 ? L[Math.floor(L.length / 2)] : null;
+}
+/** inizio del ciclo in corso (ms): dalla potenza, altrimenti da quando lo stato del produttore è passato a «in funzione» */
+const inizioCiclo = a => (a.power ? ciclo(a.power).on : 0) || (a.status && ok(a.status) && ATTIVO.test(S[a.status].state) ? Date.parse(S[a.status].last_changed) || 0 : 0);
+/** a che punto è: { p (0–1), da: "sensore" | "tempo" | "stima", fine (ms, prevista) } o null */
+function avanzamento(a, st = stato(a)) {
+  if (st.k !== "on") return null;
+  const v = percento(avanzSens(a)), on = inizioCiclo(a), fi = fineDi(a), ora = Date.now();
+  const fine = fi ? +fi.ore : null;
+  if (v != null) return { p: v / 100, da: "sensore", fine };
+  if (fine && on && fine > on) return { p: Math.min(1, Math.max(0, (ora - on) / (fine - on))), da: "tempo", fine };
+  const tip = a.power ? durataTipica(a) : null;
+  if (tip && on) return { p: Math.min(.98, Math.max(0, (ora - on) / tip)), da: "stima", fine: Math.max(on + tip, ora + MIN) };
+  return null;
+}
+/** «fine alle 11:40 · tra 25 min» (con la stima: «fine verso le 11:40») */
+function fineTesto(a, av) {
+  if (!av?.fine) return "";
+  const min = Math.max(0, (av.fine - Date.now()) / MIN), tra = min < 1 ? t("tra poco", "any minute") : t("tra ", "in ") + durata(min * 60);
+  return (av.da === "stima" ? t("fine verso le ", "ends around ") : t("fine alle ", "ends at ")) + hhmm(av.fine) + " · " + tra;
+}
+/** prezzo dell'energia e soldi, come nella pagina Energia (con le fasce: quella di adesso) */
+const prezzo = () => { try { const p = VISTE.prezzoKwh?.(); return p != null && !isNaN(p) && p > 0 ? +p : null; } catch { return null; } };
+const soldi = v => { try { const f = VISTE.euro?.(v); if (f) return f; } catch {} return fnum(v, 2) + " €"; };
+const costo = kwh => kwh != null && kwh > 0 && prezzo() != null ? soldi(kwh * prezzo()) : "";
+/** kWh del ciclo in corso (o null finché non lo so): ricalcolato al massimo ogni 2 minuti */
+function kwhCiclo(a) {
+  const on = inizioCiclo(a); if (!on || !a.power && !energiaDi(a)) return null;
+  const id = a.power || energiaDi(a), x = AN[id] || (AN[id] = { C: [], t: 0 }), c = x.cc;
+  if ((!c || c.on !== on || Date.now() - c.t > 2 * MIN) && !x.ccLavoro) {
+    x.ccLavoro = calcolaKwh(a, on).then(v => { const prima = c?.v; x.cc = { on, v, t: Date.now() }; if (v !== prima) render(); })
+      .catch(() => { x.cc = { on, v: c?.on === on ? c.v : null, t: Date.now() }; }).finally(() => { x.ccLavoro = null; });
+  }
+  return c?.on === on ? c.v : null;
+}
+async function calcolaKwh(a, on) {
+  const e = energiaDi(a), ora = Date.now();
+  if (e) {
+    const da = Math.floor(on / 3e5) * 3e5;
+    const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(da).toISOString(), end_time: new Date(ora).toISOString(), statistic_ids: [e], period: "5minute", types: ["change"] });
+    const L = (r?.[e] || []).filter(y => y.change != null && !isNaN(y.change));
+    if (L.length || ora - on < 10 * MIN) {
+      let v = L.reduce((s, y) => s + y.change, 0) * kwhK(e);
+      /* gli ultimi minuti non sono ancora nelle statistiche: li aggiungo dalla potenza di adesso */
+      const fino = L.length ? tempo(L[L.length - 1].start) + 3e5 : da, w = a.power ? W(a.power) : null;
+      if (w != null && ora > fino) v += w * (ora - fino) / 3600e3 / 1000;
+      if (v >= 0) return v;
+    }
+  }
+  if (!a.power) return null;
+  const P = campioniCiclo(a); if (P.length < 2) return null;
+  return integrale(P, on, ora);
+}
+/** cicli del mese e dell'anno: dalle statistiche orarie della potenza (Home Assistant le tiene per sempre), più precisi negli ultimi
+    10 giorni con i cicli già trovati. Un ciclo nelle ore = ore di fila con il massimo sopra «In funzione» e almeno 20 Wh in tutto.
+    → { mese, anno } o null; ricalcolato ogni 30 minuti */
+const aCicli = a => ["lavatrice", "asciugatrice", "lavastoviglie"].includes(tipoDi(a)) && !continuo(a);
+function cicliContati(a) {
+  if (!a.power || !aCicli(a)) return null;   // contare i «cicli» ha senso per chi lavora a programmi (non forno, scaldabagno, frigo)
+  const x = AN[a.power]; if (!x) return null;
+  if ((!x.cnt || Date.now() - x.cnt.t > 30 * MIN) && !x.cntLavoro && x.cicli10) {
+    x.cntLavoro = contaCicli(a, x).then(v => { const prima = JSON.stringify(x.cnt?.v); x.cnt = { t: Date.now(), v }; if (JSON.stringify(v) !== prima) render(); })
+      .catch(() => { x.cnt = { t: Date.now(), v: x.cnt?.v || null }; }).finally(() => { x.cntLavoro = null; });
+  }
+  return x.cnt?.v || null;
+}
+async function contaCicli(a, x) {
+  const id = a.power, g = soglie(id), ora = new Date(), anno = new Date(ora.getFullYear(), 0, 1).getTime(), mese = new Date(ora.getFullYear(), ora.getMonth(), 1).getTime();
+  const k = String(attr(id, "unit_of_measurement") || "").toLowerCase() === "kw" ? 1000 : 1, taglio = x.cicli10.da;
+  let ore = [];
+  if (taglio > anno) {
+    const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(anno).toISOString(), end_time: new Date(taglio).toISOString(), statistic_ids: [id], period: "hour", types: ["max", "mean"] });
+    ore = (r?.[id] || []).map(y => ({ t: tempo(y.start), hi: (y.max ?? y.mean) * k, wh: (y.mean ?? 0) * k })).filter(y => !isNaN(y.t) && y.t < taglio).sort((p, q) => p.t - q.t);
+  }
+  const inizi = [];
+  let run = null;
+  for (const o of ore) {
+    if (o.hi > g.on) { if (run && o.t - run.ult <= 3600e3) { run.ult = o.t; run.wh += o.wh; } else { if (run) inizi.push(run); run = { on: o.t, ult: o.t, wh: o.wh }; } }
+    else if (run) { inizi.push(run); run = null; }
+  }
+  if (run) inizi.push(run);
+  const vecchi = inizi.filter(r => r.wh >= 20).map(r => r.on), nuovi = (x.cicli10.L || []).map(c => c.on).filter(o => o >= taglio && o >= anno);
+  const T = [...vecchi, ...nuovi], ciclo0 = inizioCiclo(a);
+  if (ciclo0 && !T.some(o => Math.abs(o - ciclo0) < 30 * MIN)) T.push(ciclo0);   // quello in corso conta già
+  return { mese: T.filter(o => o >= mese).length, anno: T.length, daAnno: !ore.length && taglio > anno ? taglio : null };
+}
+/** righe della scheda: la barra dei passi e i dettagli del programma */
+function barraPassi(a, f) {
+  if (!f?.sensore) return "";
+  const fam = famiglia(a), P = passi(tipoDi(a), opzioniFase(f.sensore), f.k, { prelavaggio: accesoTra(fam, /prewash|pre.?wash|prelavagg/i), antipiega: accesoTra(fam, /wrinkle|crease|antipieg/i),
+    lavasciuga: /lavasciug|washer.?dryer|wash.?dry/i.test(a.id + " " + (a.nome || "")) });
+  if (P.length < 2) return "";
+  const i = P.indexOf(f.k);
+  return `<ol class="ap1ps" aria-label="${t("Fasi del programma", "Programme phases")}">${P.map((k, j) => `<li class="${i < 0 ? "" : j < i ? "ok" : j === i ? "now" : ""}"${j === i ? ` aria-current="step"` : ""}><i></i><span>${esc(nomeFase(k))}</span></li>`).join("")}</ol>`;
+}
+const dettagliDi = a => dettagli(famiglia(a));
+function rigaDettagli(a, st) {
+  if (st.k !== "on" && !inPausa(a)) return "";
+  const D = dettagliDi(a); if (!D.length) return "";
+  return `<div class="ap1dt">${D.map(([ic, tx, id]) => `<button data-act="more" data-id="${esc(id)}"><i aria-hidden="true">${ic}</i>${esc(tx)}</button>`).join("")}</div>`;
+}
+/** il disegno con l'anello di quanto manca (se si sa) */
+function conAnello(v, av) {
+  if (!av) return v;
+  const p = Math.round(av.p * 100);
+  return `<span class="ap1rg ${av.da}">${v}<svg class="ap1rgs" viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="47" pathLength="100"/><circle class="pi" cx="50" cy="50" r="47" pathLength="100" style="stroke-dasharray:${p} 100"/></svg><b class="ap1pc">${av.da === "stima" ? "≈" : ""}${p}%</b></span>`;
+}
+/** la riga della fase: «Centrifuga» (e «stimata» piccolo) */
+const testoFase = (f, st) => f ? (st.k === "done" ? t("Finito", "Done") + " · " + nomeFase(f.k).toLowerCase() : nomeFase(f.k)) : st.n;
 /** conta i lavaggi nuovi (al massimo ogni 15 minuti per elettrodomestico, su questo dispositivo) e li salva nei dati della casa */
 async function sanConta(a) {
   const r = sanRec(a), ora = Date.now();
@@ -356,20 +520,32 @@ ACT.apSanOk = el => {
 };
 
 function scheda(a, i) {
-  const st = stato(a), fin = st.k === "on" ? quandoFinisce(a) : null, en = energiaDi(a), kwh = en ? oggi(en) : null, u = continuo(a) ? null : ultimoCiclo(a);
-  const sw = a.switch && S[a.switch];
+  const st = stato(a), en = energiaDi(a), kwh = en ? oggi(en) : null, u = continuo(a) ? null : ultimoCiclo(a);
+  const sw = a.switch && S[a.switch], f = faseDi(a, st), av = avanzamento(a, st), fin = st.k === "on" ? fineTesto(a, av) || quandoFinisce(a) : null;
+  const kc = st.k === "on" && !continuo(a) ? kwhCiclo(a) : null, cnt = continuo(a) ? null : cicliContati(a);
+  /* la fase in grande sotto il disegno; «stimata» quando la ricavo dalla potenza */
+  const titolo = inPausa(a) ? t("In pausa", "Paused") : st.k === "done" && !f ? t("Finito", "Done") : testoFase(f, st);
   return `<section class="card ap1 ${st.k}" data-tri="${esc(a.id)}">
     <div class="ch"><h2>${esc(a.nome)}</h2>${isAdmin() ? `<button class="btn sm" data-act="apEdit" data-i="${i}">✏️</button>` : ""}</div>
-    <div class="apr1">${tocca("elettro:" + a.id, vista(a, st.k, "pg" + i), a.nome, "ap1t")}<div class="grow aps1"><b>${esc(st.n)}</b>${fin ? `<span>⏱ ${esc(fin)}</span>` : ""}</div></div>
+    <div class="ap1c">${tocca("elettro:" + a.id, conAnello(vista(a, st.k, "pg" + i, "", f), av), a.nome, "ap1t")}
+      <div class="ap1fs">${esc(titolo)}${f?.stimata && st.k === "on" ? `<small>${t("stimata dai consumi", "estimated from power")}</small>` : ""}</div>
+      ${st.k === "done" && !f ? `<div class="ap1tm">${esc(st.n.replace(/^[^·]*·\s*/, ""))}</div>` : ""}${fin ? `<div class="ap1tm">⏱ ${esc(fin)}</div>` : ""}</div>
+    ${st.k === "on" ? barraPassi(a, f) : ""}
+    ${rigaDettagli(a, st)}
     <div class="apg1">
       ${a.power ? `<button data-act="more" data-id="${a.power}"><small>${t("Adesso", "Now")}</small><b>${st.w != null ? watts(st.w) : "—"}</b></button>` : ""}
-      ${en ? `<button data-act="more" data-id="${en}"><small>${t("Oggi", "Today")}</small><b>${kwh != null ? fnum(kwh, 2) + " kWh" : "—"}</b></button>` : ""}
+      ${st.k === "on" && (kc != null || aCicli(a) && inizioCiclo(a)) ? `<button data-act="more" data-id="${en || a.power}"><small>${t("Questo ciclo", "This cycle")}</small><b>${kc != null ? fnum(kc, kc < 1 ? 2 : 1) + " kWh" : "…"}</b>${kc != null && costo(kc) ? `<small>${esc(costo(kc))}</small>` : ""}</button>` : ""}
+      ${en ? `<button data-act="more" data-id="${en}"><small>${t("Oggi", "Today")}</small><b>${kwh != null ? fnum(kwh, 2) + " kWh" : "—"}</b>${kwh != null && costo(kwh) ? `<small>${esc(costo(kwh))}</small>` : ""}</button>` : ""}
     </div>
-    ${u ? `<div class="ap1ul"><span aria-hidden="true">🕒</span><span><b>${t("Ultimo ciclo", "Last cycle")}:</b> ${testoCiclo(u).split(" · ").map(x => `<i>${esc(x)}</i>`).join(" · ")}</span></div>` : ""}
+    ${u ? `<div class="ap1ul ${st.k === "done" ? "fin" : ""}"><span aria-hidden="true">${st.k === "done" ? "✅" : "🕒"}</span><span><b>${st.k === "done" ? t("Ciclo finito", "Cycle done") : t("Ultimo ciclo", "Last cycle")}:</b> ${testoCiclo(u, st.k === "done").split(" · ").map(x => `<i>${esc(x)}</i>`).join(" · ")}</span></div>` : ""}
+    ${cnt ? `<div class="ap1cc"><span aria-hidden="true">🔁</span><span>${esc(testoConteggio(cnt))}</span></div>` : ""}
     ${rigaSan(a)}
     ${sw ? `<div class="row between" style="margin-top:12px"><span class="small muted">🔌 ${t("Presa", "Plug")} · ${esc(nm(a.switch))}</span><button class="sw ${sw.state === "on" ? "on" : ""}" data-act="apSwitch" data-i="${i}" aria-label="${t("Presa", "Plug")}"><i></i></button></div>` : ""}
   </section>`;
 }
+/** «Cicli: 12 a dicembre · 148 nel 2026» */
+const testoConteggio = c => { const d = new Date(), mese = d.toLocaleDateString(LOC, { month: "long" });
+  return t(`Cicli: ${c.mese} a ${mese} · ${c.anno} nel ${d.getFullYear()}`, `Cycles: ${c.mese} in ${mese} · ${c.anno} in ${d.getFullYear()}`); };
 
 /* ---------- ✏️ e ＋ ---------- */
 let bz = null, idx = -1;
@@ -377,6 +553,8 @@ const VOCI = () => [["power", "⚡ " + t("Potenza (W)", "Power (W)"), id => id.s
   ["energy", "📊 " + t("Contatore di energia (kWh)", "Energy meter (kWh)"), id => id.startsWith("sensor.") && (deviceClass(id) === "energy" || /wh$/i.test(attr(id, "unit_of_measurement") || ""))],
   ["status", "📋 " + t("Stato del produttore (facoltativo)", "Manufacturer status (optional)"), id => id.startsWith("sensor.") || id.startsWith("binary_sensor.")],
   ["end", "⏱ " + t("Ora di fine o tempo che manca", "End time or time left"), id => id.startsWith("sensor.")],
+  ["fase", "🧭 " + t("Fase del programma (facoltativo)", "Programme phase (optional)"), id => id.startsWith("sensor.")],
+  ["avanz", "📈 " + t("Avanzamento in % (facoltativo)", "Progress in % (optional)"), id => id.startsWith("sensor.") && attr(id, "unit_of_measurement") === "%"],
   ["switch", "🔌 " + t("Presa o interruttore", "Plug or switch"), id => id.startsWith("switch.") || id.startsWith("input_boolean.")],
   ["pausa", "⏸ " + t("Pausa (facoltativo)", "Pause (optional)"), id => /^(button|input_button|script|switch)\./.test(id)],
   ["riprendi", "▶ " + t("Riprendi (facoltativo)", "Resume (optional)"), id => /^(button|input_button|script|switch)\./.test(id)]];
@@ -397,7 +575,7 @@ function campoImmagine(a, k, n) {
 }
 function config() {
   const a = bz, asp = aspettoDi(a), ric = riconosci(a);
-  const auto = k => k === "pausa" ? pausaAuto(a) : k === "riprendi" ? riprendiAuto(a) : k === "energy" ? energiaAuto(a) : null;
+  const auto = k => k === "pausa" ? pausaAuto(a) : k === "riprendi" ? riprendiAuto(a) : k === "energy" ? energiaAuto(a) : k === "fase" ? faseAuto(a) : k === "avanz" ? avanzAuto(a) : null;
   const riga = ([k, label]) => `<button class="li" data-act="apPick" data-k="${k}"><div class="tx"><b>${label}</b><span>${a[k] && S[a[k]] ? esc(nm(a[k])) + " · " + esc(S[a[k]].state) + " " + esc(attr(a[k], "unit_of_measurement") || "") : auto(k) && a[k] !== "none" ? "✨ " + esc(nm(auto(k))) + " · " + t("trovato da solo", "found by itself") : t("nessuno", "none")}</span></div><span class="st">›</span></button>`;
   const parti = {
     plancia: `<div class="fl1">${t("Disegno", "Drawing")}</div>
@@ -420,6 +598,7 @@ function config() {
     ${parti[asp]}
     <div class="fl1">${t("Sensori", "Sensors")}</div>
     <div class="stack">${VOCI().map(riga).join("")}</div>
+    <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("Fase e avanzamento: li trovo da soli tra i sensori del produttore (SmartThings, LG ThinQ, Miele, Home Connect…). Se non ci sono, la fase la stimo dai consumi con le soglie qui sotto.", "Phase and progress: I find them by myself among the maker's sensors (SmartThings, LG ThinQ, Miele, Home Connect…). If there are none, I estimate the phase from power with the thresholds below.")}</p>
     <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("Pausa e Riprendi servono alla scheda grande: li trovo da soli tra i pulsanti del produttore (Home Connect, Miele…); se non ci sono, la pausa non compare.", "Pause and Resume are used by the big card: I find them by myself among the maker's buttons (Home Connect, Miele…); if there are none, pause doesn't show.")}</p>
     ${(() => { const M = manutenzioneDi(a, true), no = new Set(a.noManut || []);
       return `<div class="fl1">🧽 ${t("Manutenzione", "Maintenance")}</div>
@@ -444,6 +623,15 @@ function config() {
     </div>
     <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("«Ciclo più breve»: i cicli più corti non contano come «ha finito». «Finito» resta sulla scheda, nella scheda della Home e nella mappa per queste ore (anche 0,5 = mezz'ora), poi torna «Fermo» (0 = non mostrarlo). «Quiete dopo la fine»: dopo la fine molte lavatrici girano ancora il cestello ogni tanto (antipiega) e le asciugatrici la ventola; in quei minuti un consumo che non dura almeno «Ciclo più breve» non è un ciclo nuovo e non sposta l'ora di fine, e la quiete riparte da lì (0 = conta tutto). L'avviso «ha finito» della Home dura al massimo quanto «Finito» qui (se non è 0), e al massimo le ore di Home → Avvisi → ⚙️.", "«Shortest cycle»: shorter cycles don't count as «done». «Done» stays on the card, the Home card and the map for these hours (0.5 = half an hour works too), then goes back to «Idle» (0 = don't show it). «Quiet after the end»: after finishing many washers still turn the drum now and then (anti-crease) and dryers run the fan; in those minutes a draw that doesn't last at least «Shortest cycle» is not a new cycle and doesn't move the end time, and the quiet starts again from there (0 = count everything). The Home «is done» alert lasts at most as long as «Done» here (if not 0), and at most the hours in Home → Alerts → ⚙️.")}</p>
     ${(a.fineW || 5) >= (a.threshold || 10) ? `<div class="small" style="color:var(--orange);margin-top:6px">⚠️ ${t("«Ha finito sotto» deve essere più basso di «In funzione sopra».", "«Done below» must be lower than «Running above».")}</div>` : ""}
+    ${(() => { const tp = tipoDi(a); if (!stimabile(tp)) return "";
+      const F = tp === "lavatrice" ? [["caldoW", t("Scalda l'acqua sopra (W)", "Heating water above (W)")], ["centrW", t("Centrifuga sopra (W)", "Spinning above (W)")]]
+        : tp === "asciugatrice" ? [["asciugW", t("Scalda (asciuga) sopra (W)", "Heating (drying) above (W)")]] : [["caldoW", t("Scalda l'acqua sopra (W)", "Heating water above (W)")]];
+      const spiega = tp === "lavatrice" ? t("Lavatrice: sopra «Scalda» è il lavaggio che scalda l'acqua; tra «Centrifuga» e «Scalda» è la centrifuga; sotto è il lavaggio (o il risciacquo, dopo la prima centrifuga).", "Washer: above «Heating» it's the wash heating the water; between «Spinning» and «Heating» it's the spin; below it's the wash (or the rinse, after the first spin).")
+        : tp === "asciugatrice" ? t("Asciugatrice: sopra la soglia asciuga; sotto il cestello gira e basta (all'inizio, o per raffreddare i panni alla fine).", "Dryer: above the threshold it's drying; below the drum just turns (at the start, or to cool the clothes at the end).")
+        : t("Lavastoviglie: sopra la soglia scalda l'acqua; prima della prima volta è il prelavaggio, dopo il risciacquo, dopo la seconda l'asciugatura.", "Dishwasher: above the threshold it heats the water; before the first time it's the pre-wash, after it the rinse, after the second the drying.");
+      return `<div class="fl1">🧭 ${t("Fase stimata dai consumi", "Phase estimated from power")}</div>
+      <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Solo se l'elettrodomestico non dice la sua fase: la ricavo dalla potenza e scrivo «stimata».", "Only if the appliance doesn't report its phase: I work it out from power and write «estimated».")} ${spiega}</p>
+      <div class="apn1">${F.map(([k, n]) => `<label class="fld1"><span>${n}</span><input type="text" inputmode="decimal" value="${String(sogliaFase(a, k)).replace(".", ",")}" data-chg="apFs" data-k="${k}"></label>`).join("")}</div>`; })()}
     <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-chg="apAvviso" ${avvisoDi(a) ? "checked" : ""}> 🔔 ${t("Avvisami quando ha finito (Home e telefono)", "Tell me when it's done (Home and phone)")}</label>
     <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="apMappa" ${a.mappa === false ? "" : "checked"}> ${t("Mostra nella mappa (nella stanza della presa o del sensore)", "Show on the map (in the plug's or sensor's room)")}</label>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="apSave">💾 ${t("Salva", "Save")}</button>${idx >= 0 ? `<button class="btn bad" data-act="apDel">🗑 ${t("Togli", "Remove")}</button>` : ""}</div>`;
@@ -465,6 +653,7 @@ CHG.apN = el => { const k = el.dataset.k, v = parseFloat(String(el.value).replac
   const def = { threshold: 10, fineW: 5, fineMin: 3, cicloMin: 10, fineOre: 3, quiete: 60 }[k];
   bz[k] = isNaN(v) || v < 0 ? def : k === "cicloMin" || k === "quiete" ? Math.min(1440, Math.round(v)) : k === "fineOre" ? Math.round(v * 100) / 100 : Math.max(k === "fineMin" ? 1 : 0.1, v); render(); };
 CHG.apAvviso = el => { bz.avviso = el.checked; };
+CHG.apFs = el => { const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", ".")); if (isNaN(v) || v <= 0 || v === SOGLIE_FASE[k]) delete bz[k]; else bz[k] = Math.min(10000, Math.round(v)); render(); };
 CHG.apSanOn = el => { bz.sanif = { ...(bz.sanif || {}), on: el.checked }; render(); };
 CHG.apSanN = el => { const v = parseInt(el.value, 10), k = el.dataset.k; bz.sanif = { ...(bz.sanif || {}), on: sanOn(bz), [k]: isNaN(v) || v < 0 ? 30 : Math.min(k === "cicli" ? 500 : 365, v) }; };
 CHG.apMan = el => { const x = el.dataset.v, L = new Set(bz.noManut || []); if (el.checked) L.delete(x); else L.add(x); bz.noManut = L.size ? [...L] : undefined; };
@@ -481,8 +670,8 @@ Object.assign(ACT, {
   apPick: el => { const k = el.dataset.k, v = VOCI().find(x => x[0] === k), keep = { ...bz }, i = idx;
     /* pausa e riprendi: «automatico» li cerca tra i pulsanti del produttore, «nessuno» li toglie; il contatore di energia (0.8.11) allo stesso modo,
        cercandolo sullo stesso dispositivo della presa (energy assente = automatico, "none" = nessuno; il vecchio null vale automatico) */
-    const opz = k === "pausa" || k === "riprendi" || k === "energy";
-    scegli({ titolo: v[1], filtro: v[2], area: stanzaDi(bz), attuale: opz ? bz[k] || "" : bz[k] || "none", auto: opz ? (k === "pausa" ? pausaAuto(bz) : k === "riprendi" ? riprendiAuto(bz) : energiaAuto(bz)) || null : false, nessuno: true,
+    const opz = ["pausa", "riprendi", "energy", "fase", "avanz"].includes(k);
+    scegli({ titolo: v[1], filtro: v[2], area: stanzaDi(bz), attuale: opz ? bz[k] || "" : bz[k] || "none", auto: opz ? ({ pausa: pausaAuto, riprendi: riprendiAuto, energy: energiaAuto, fase: faseAuto, avanz: avanzAuto }[k](bz)) || null : false, nessuno: true,
       onPick: id => { idx = i; bz = { ...keep, [k]: opz ? id || undefined : id && id !== "none" ? id : null }; openSheet(config); } }); },
   apManAdd: () => { const keep = { ...bz }, i = idx;
     scegli({ titolo: "🧽 " + t("Sensore di manutenzione", "Maintenance sensor"), sotto: t("Qualsiasi sensore: filtro, sale, pulizia…", "Any sensor: filter, salt, cleaning…"), auto: false, attuale: null,
@@ -505,10 +694,11 @@ Object.assign(ACT, {
 /* ---------- Home e mappa: lo stesso aspetto della pagina ---------- */
 function homeCard() {
   const L = elenco(); if (!L.length) return "";
-  return card("🧺 " + t("Elettrodomestici", "Appliances"), `<div class="aph1">${L.map((a, i) => { const st = stato(a), fin = st.k === "on" ? quandoFinisce(a) : null;
-    /* l'ultimo ciclo nel suggerimento (la scheda è stretta: nel testo resta lo stato) */
-    const u = st.k !== "on" && !continuo(a) ? ultimoCiclo(a) : null;
-    return `<button class="${st.k}" ${schedeGrandi() ? `data-act="ogApri" data-k="elettro:${esc(a.id)}"` : `data-act="apGo"`} ${u ? `title="${esc(a.nome + " · " + t("ultimo ciclo: ", "last cycle: ") + testoCiclo(u))}"` : ""}>${vista(a, st.k, "hm" + i, "sm")}<span class="tx"><b>${esc(a.nome)}</b><span>${esc(fin ? "⏱ " + fin.replace(/^(finisce alle|ends at) /, "") : st.n)}</span></span></button>`; }).join("")}</div>`,
+  return card("🧺 " + t("Elettrodomestici", "Appliances"), `<div class="aph1">${L.map((a, i) => { const st = stato(a), f = faseDi(a, st), av = avanzamento(a, st);
+    /* l'ultimo ciclo nel suggerimento (la scheda è stretta: nel testo restano la fase e l'ora di fine) */
+    const u = st.k !== "on" && !continuo(a) ? ultimoCiclo(a) : null, fin = st.k === "on" ? quandoFinisce(a) : null;
+    const riga = inPausa(a) ? t("In pausa", "Paused") : st.k === "on" ? [f ? nomeFase(f.k) : st.n, av?.fine ? (av.da === "stima" ? "≈ " : "") + hhmm(av.fine) : fin ? fin.replace(/^(finisce alle|ends at) /, "") : ""].filter(Boolean).join(" · ") : st.n;
+    return `<button class="${st.k}" ${schedeGrandi() ? `data-act="ogApri" data-k="elettro:${esc(a.id)}"` : `data-act="apGo"`} ${u ? `title="${esc(a.nome + " · " + t("ultimo ciclo: ", "last cycle: ") + testoCiclo(u))}"` : ""}>${vista(a, st.k, "hm" + i, "sm", f)}<span class="tx"><b>${esc(a.nome)}</b><span>${esc(riga)}</span></span></button>`; }).join("")}</div>`,
     { link: [t("Tutti", "All"), "elettrodomestici"] });
 }
 HOME_EXTRA.elettrodomestici = { title: () => t("Elettrodomestici", "Appliances"), render: homeCard, show: () => elenco().length > 0 };
@@ -565,6 +755,15 @@ function valoreManut(x) {
 }
 const femm = a => ["lavatrice", "asciugatrice", "lavastoviglie", "friggitrice"].includes(riconosci(a) || "") || /lavatric|asciugatric|lavastovigl|friggitric|macchina|presa|caldaia/i.test(a.nome || "");
 const VERBO = () => ({ lavatrice: t("Sto lavando", "I'm washing"), asciugatrice: t("Sto asciugando", "I'm drying"), lavastoviglie: t("Sto lavando i piatti", "I'm washing the dishes"), forno: t("Sto cuocendo", "I'm cooking"), frigo: t("Sto raffreddando", "I'm cooling") });
+/* cosa sto facendo, fase per fase (0.8.15); «+» = mentre scalda */
+const VERBO_FASE = tipo => ({
+  attesa: t("Parto più tardi", "I'll start later"), pesatura: t("Sto pesando il bucato", "I'm weighing the laundry"), prelavaggio: t("Sto facendo il prelavaggio", "I'm pre-washing"),
+  lavaggio: tipo === "lavastoviglie" ? t("Sto lavando i piatti", "I'm washing the dishes") : t("Sto lavando", "I'm washing"),
+  "lavaggio+": tipo === "lavastoviglie" ? t("Sto scaldando l'acqua per i piatti", "I'm heating the water for the dishes") : t("Sto scaldando l'acqua", "I'm heating the water"),
+  risciacquo: t("Sto risciacquando", "I'm rinsing"), centrifuga: t("Sto centrifugando", "I'm spinning"),
+  asciugatura: tipo === "lavastoviglie" ? t("Sto asciugando i piatti", "I'm drying the dishes") : t("Sto asciugando", "I'm drying"),
+  raffreddamento: t("Sto raffreddando i panni", "I'm cooling the clothes down"), antipiega: t("Giro i panni ogni tanto perché non si stropiccino", "I'm turning the clothes now and then so they don't crease"),
+  finito: t("Ho quasi finito", "I'm nearly done") });
 const CONSIGLIO = () => ({ lavatrice: t("è ora di stendere!", "time to hang the washing!"), asciugatrice: t("piega i panni finché sono caldi.", "fold the clothes while they're warm."), lavastoviglie: t("apri lo sportello e fai uscire il vapore.", "open the door and let the steam out."), forno: t("attenzione, è ancora caldo.", "careful, it's still hot.") });
 /** quando finisce: { ore (Date) oppure min (minuti che mancano) } */
 function fineDi(a) {
@@ -572,8 +771,8 @@ function fineDi(a) {
   const v = S[a.end].state;
   if (deviceClass(a.end) === "timestamp" || /^\d{4}-\d\d-\d\dT/.test(v)) { const d = new Date(v); return d > Date.now() ? { ore: d, min: (d - Date.now()) / 60e3 } : null; }
   const n = parseFloat(v); if (isNaN(n) || n <= 0) return null;
-  const u = String(attr(a.end, "unit_of_measurement") || "min").toLowerCase();
-  return { min: u.startsWith("h") ? n * 60 : u.startsWith("s") ? n / 60 : n };
+  const u = String(attr(a.end, "unit_of_measurement") || "min").toLowerCase(), min = u.startsWith("h") ? n * 60 : u.startsWith("s") ? n / 60 : n;
+  return { ore: new Date(Date.now() + min * 60e3), min };   // anche dai minuti che mancano: l'ora di fine (0.8.15, «finisce alle 11:40» ovunque)
 }
 /* «38 minuti in anticipo»: la prima ora di fine che l'elettrodomestico ha detto in questo ciclo, confrontata con quando ha finito davvero.
    Si segna su questo dispositivo (come i cicli, vedi avvisi.js): { [id]: { on: inizio del ciclo (ms), fine: fine prevista (ms) } } */
@@ -599,15 +798,18 @@ const soggetto = a => { const n = a.nome || ""; if (!riconosci(a) || !/^(la |il 
   const x = articolo(n); return x[0].toUpperCase() + x.slice(1); };
 const raggiungibileAp = a => [a.power, a.status, a.switch].some(x => x && ok(x)) || ![a.power, a.status, a.switch].some(Boolean);
 function fraseElettro(a) {
-  const f = femm(a), st = stato(a), tipo = riconosci(a) || disegnoDi(a), V = VERBO()[tipo] || t("Sono in funzione", "I'm running");
+  const f = femm(a), st = stato(a), tipo = riconosci(a) || disegnoDi(a), V0 = VERBO()[tipo] || t("Sono in funzione", "I'm running"), V = V0;
   if (!raggiungibileAp(a)) return t(`${em("Non ti sento")}: controlla la presa o la rete.`, `${em("I can't hear you")}: check the plug or the network.`);
   const M = manutenzioneDi(a).filter(x => valoreManut(x).cls === "warn"), coda = M.length ? " " + t(`Da controllare: ${em(nomeManut(a, M[0]).toLowerCase())}.`, `Please check: ${em(nomeManut(a, M[0]).toLowerCase())}.`) : "";
   if (inPausa(a)) return t(`Sono ${em("in pausa")}. Riprendo quando vuoi.`, `I'm ${em("paused")}. I'll carry on whenever you like.`) + coda;
   if (st.k === "on") {
-    const fi = fineDi(a), c = a.power ? ciclo(a.power) : null;
+    const fi = fineDi(a), c = a.power ? ciclo(a.power) : null, fz = faseDi(a, st);
+    const V = (fz && VERBO_FASE(tipo)[fz.k + (fz.caldo ? "+" : "")]) || (fz && VERBO_FASE(tipo)[fz.k]) || V0;
     if (fi?.ore && fi.min > 2) return `${V}: ` + t(`${em("finisco alle " + hhmm(fi.ore))}.`, `${em("I'll finish at " + hhmm(fi.ore))}.`) + coda;
     if (fi && fi.min > 0) return `${V}: ` + t(`${em("mi mancano " + quanto(fi.min * 60))}.`, `${em(quanto(fi.min * 60) + " to go")}.`) + coda;
-    if (c?.on && Date.now() - c.on > 120e3) return `${V} ` + t(`da ${em(quanto((Date.now() - c.on) / 1000))}`, `for ${em(quanto((Date.now() - c.on) / 1000))}`) + (st.w != null ? t(`, consumo ${watts(st.w)}.`, `, using ${watts(st.w)}.`) : ".") + coda;
+    const av = avanzamento(a, st);
+    if (av?.da === "stima" && av.fine > Date.now() + 2 * MIN) return `${V}: ` + t(`di solito ${em("finisco verso le " + hhmm(av.fine))}.`, `I usually ${em("finish around " + hhmm(av.fine))}.`) + coda;
+    if (c?.on && Date.now() - c.on > 120e3) return (V === V0 ? `${V} ` + t(`da ${em(quanto((Date.now() - c.on) / 1000))}`, `for ${em(quanto((Date.now() - c.on) / 1000))}`) : `${V}`) + (st.w != null ? t(`, consumo ${watts(st.w)}.`, `, using ${watts(st.w)}.`) : ".") + coda;
     return `${V}` + (st.w != null ? t(`: consumo ${em(watts(st.w))}.`, `: using ${em(watts(st.w))}.`) : ".") + coda;
   }
   if (st.k === "done") { const fine = finitoAlle(a), k = CONSIGLIO()[tipo];
@@ -616,14 +818,12 @@ function fraseElettro(a) {
   if (tipo === "frigo") return t(`Tengo tutto ${em("al fresco")}.`, `I'm keeping everything ${em("cool")}.`) + coda;
   return t(`Sono ${em(f ? "pronta" : "pronto")} quando vuoi.`, `I'm ${em("ready")} when you are.`) + coda;
 }
-/** il disegno grande con l'anello di quanto manca (se si sa da quando lavora e quando finisce) */
+/** il disegno grande con l'anello di quanto manca (dal sensore in %, dal tempo o dalla durata tipica) e la fase in grande sotto */
 function disegnoElettro(a, m) {
-  const st = stato(a), v = vista(a, inPausa(a) ? "idle" : st.k, "og" + m, "og1v " + m);
-  if (m !== "xl" || st.k !== "on") return v;
-  const fi = fineDi(a), c = a.power ? ciclo(a.power) : null;
-  if (!fi || !c?.on) return v;
-  const fineMs = Date.now() + fi.min * 60e3, p = Math.min(1, Math.max(0, (Date.now() - c.on) / (fineMs - c.on || 1)));
-  return `<span class="og1pg">${v}<svg class="og1pgr" viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="47" pathLength="100"/><circle class="pi" cx="50" cy="50" r="47" pathLength="100" style="stroke-dasharray:${(p * 100).toFixed(1)} 100"/></svg></span>`;
+  const st = stato(a), f = faseDi(a, st), v = vista(a, inPausa(a) ? "idle" : st.k, "og" + m, "og1v " + m, f);
+  if (m !== "xl") return v;
+  const av = avanzamento(a, st), tit = inPausa(a) ? t("In pausa", "Paused") : st.k === "done" && !f ? t("Finito", "Done") : testoFase(f, st);
+  return `${conAnello(v, av)}<b class="ap1fx">${esc(tit)}${f?.stimata && st.k === "on" ? `<small>${t("stimata dai consumi", "estimated from power")}</small>` : ""}</b>`;
 }
 registra("elettro", {
   nome: () => t("Elettrodomestici", "Appliances"), icona: "🧺", ordine: 50, pagina: "elettrodomestici",
@@ -631,9 +831,9 @@ registra("elettro", {
   titolo: id => apDi(id).nome, luogo: id => AREAS[stanzaDi(apDi(id))]?.name || "",
   stato: id => { const a = apDi(id); if (!raggiungibileAp(a)) return "na"; if (inPausa(a)) return "warn"; const k = stato(a).k; return k === "on" ? "run" : k === "done" ? "warn" : k === "off" ? "off" : "ok"; },
   frase: id => fraseElettro(apDi(id)),
-  semplice: id => { const a = apDi(id), st = stato(a), fi = st.k === "on" ? fineDi(a) : null;
+  semplice: id => { const a = apDi(id), st = stato(a), fi = st.k === "on" ? fineDi(a) : null, f = faseDi(a, st);
     if (!raggiungibileAp(a)) return t("Non raggiungibile", "Unavailable");
-    return [inPausa(a) ? t("In pausa", "Paused") : st.n, fi ? (fi.ore ? t("fine ", "ends ") + hhmm(fi.ore) : t("mancano ", "") + quanto(fi.min * 60) + t("", " left")) : st.k === "on" && st.w != null ? watts(st.w) : ""].filter(Boolean).join(" · "); },
+    return [inPausa(a) ? t("In pausa", "Paused") : st.k === "on" && f ? nomeFase(f.k) : st.n, fi ? t("fine ", "ends ") + hhmm(fi.ore) : st.k === "on" && st.w != null ? watts(st.w) : ""].filter(Boolean).join(" · "); },
   /* le entità dell'elettrodomestico (presa, sensori) portano a lui: per le frasi negli Avvisi */
   trova: e => elenco().find(a => a.id === e || [a.power, a.status, a.switch, a.end, energiaDi(a)].includes(e))?.id ?? null,
   /* negli Avvisi (se chi usa la plancia lo sceglie): «La lavatrice ha finito, 38 minuti in anticipo.» */
@@ -648,13 +848,18 @@ registra("elettro", {
       B.push(gira ? { act: "ogApPresa", id, ic: "🔌", txt: t("Spegni la presa", "Switch off the plug"), tieni: t("Tieni premuto: lo fermi mentre lavora", "Press and hold: it stops while running"), cls: "bad", off: !ok(a.switch) }
         : { act: "ogApPresa", id, ic: "🔌", txt: on ? t("Spegni la presa", "Switch off the plug") : t("Accendi la presa", "Switch on the plug"), pri: !on, off: !ok(a.switch) }); }
     return B; },
-  dati: id => { const a = apDi(id), st = stato(a), en = energiaDi(a), kwh = en ? oggi(en) : null, fi = st.k === "on" ? fineDi(a) : null, u = st.k !== "on" && !continuo(a) ? ultimoCiclo(a) : null;
-    return [a.power ? ["⚡", st.w != null ? watts(st.w) : "—"] : null, kwh != null ? ["📊", fnum(kwh, 2) + t(" kWh oggi", " kWh today")] : null,
-      fi ? ["⏱", fi.ore ? t("fine ", "ends ") + hhmm(fi.ore) : quanto(fi.min * 60)] : null,
-      u ? ["🕒", t("ultimo ciclo ", "last cycle ") + esc(testoCiclo(u))] : null,
-      st.k === "done" && comeAnticipo(anticipo(a)) ? ["🎯", esc(comeAnticipo(anticipo(a)))] : null]; },
-  extra: id => { const a = apDi(id), M = manutenzioneDi(a); if (!M.length) return "";
-    return `<div class="fl1">🧽 ${t("Manutenzione", "Maintenance")}</div><div class="og1mn">${M.map(x => { const v = valoreManut(x); return `<button class="${v.cls}" data-act="more" data-id="${x}"><small>${esc(nomeManut(a, x))}</small><b>${esc(v.tx)}</b></button>`; }).join("")}</div>`; },
+  dati: id => { const a = apDi(id), st = stato(a), en = energiaDi(a), kwh = en ? oggi(en) : null, u = st.k !== "on" && !continuo(a) ? ultimoCiclo(a) : null;
+    const av = avanzamento(a, st), fin = st.k === "on" ? fineTesto(a, av) : "", kc = st.k === "on" && !continuo(a) ? kwhCiclo(a) : null, cnt = continuo(a) ? null : cicliContati(a);
+    return [a.power ? ["⚡", st.w != null ? watts(st.w) : "—"] : null,
+      fin ? ["⏱", esc(fin)] : null,
+      kc != null ? ["🧺", fnum(kc, kc < 1 ? 2 : 1) + t(" kWh questo ciclo", " kWh this cycle") + (costo(kc) ? " · " + esc(costo(kc)) : "")] : null,
+      kwh != null ? ["📊", fnum(kwh, 2) + t(" kWh oggi", " kWh today")] : null,
+      u ? [st.k === "done" ? "✅" : "🕒", (st.k === "done" ? t("ciclo finito: ", "cycle done: ") + esc(testoCiclo(u, true)) : t("ultimo ciclo ", "last cycle ") + esc(testoCiclo(u)))] : null,
+      st.k === "done" && comeAnticipo(anticipo(a)) ? ["🎯", esc(comeAnticipo(anticipo(a)))] : null,
+      cnt ? ["🔁", esc(testoConteggio(cnt))] : null]; },
+  extra: id => { const a = apDi(id), st = stato(a), M = manutenzioneDi(a), f = st.k === "on" ? faseDi(a, st) : null;
+    const pr = (f ? barraPassi(a, f) : "") + rigaDettagli(a, st);
+    return (pr ? `<div class="og1ap">${pr}</div>` : "") + (M.length ? `<div class="fl1">🧽 ${t("Manutenzione", "Maintenance")}</div><div class="og1mn">${M.map(x => { const v = valoreManut(x); return `<button class="${v.cls}" data-act="more" data-id="${x}"><small>${esc(nomeManut(a, x))}</small><b>${esc(v.tx)}</b></button>`; }).join("")}</div>` : ""); },
   gesti: id => { const a = apDi(id), st = stato(a), p = pausaDi(a), r = riprendiDi(a);
     if (inPausa(a) && r) return { tocco: () => premi(r).then(() => toast("▶ " + t("Riprendo", "Resuming"))).catch(() => {}), aiuto: t("Tocca il disegno per riprendere", "Tap the drawing to resume") };
     if (st.k === "on" && p) return { tocco: () => premi(p).then(() => toast("⏸ " + t("In pausa", "Paused"))).catch(() => {}), aiuto: t("Tocca il disegno per mettere in pausa", "Tap the drawing to pause") };

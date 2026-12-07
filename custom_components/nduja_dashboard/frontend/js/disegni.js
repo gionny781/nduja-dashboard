@@ -40,6 +40,7 @@ function lavatrice(p) {
   <g clip-path="url(#${p}o)">
     <g class="acqua"><path class="wv" d="M20 66q6-3.2 12 0t12 0t12 0t12 0t12 0t12 0V84H20Z"/></g>
     <g class="cesto">${fori}<path class="c1" d="M39 67c3-4.4 9.5-4.2 11.3.2s-2.6 8-6.6 7.2-7-3.4-4.7-7.4z"/><path class="c2" d="M52 70c2.2-3.4 8.4-3.2 9.4.8s-3.2 6.4-6.2 5.4-4.6-3.2-3.2-6.2z"/><path class="c3" d="M46 47.5c2-2.4 6.4-2.2 7.2.8s-2 5.2-4.4 4.4-4.2-2.4-2.8-5.2z"/></g>
+    <g class="vort"><path d="M34.6 48.6a19 19 0 0 1 9.6-6.4"/><path d="M65.4 71.4a19 19 0 0 1-9.6 6.4"/><path d="M32 63.4a19 19 0 0 0 3.2 7.4"/></g>
     <g class="bolle"><circle class="q0" cx="41" cy="76" r="1.7"/><circle class="q1" cx="48" cy="78" r="2.3"/><circle class="q2" cx="56" cy="77" r="1.4"/><circle class="q3" cx="60" cy="79" r="1.9"/><circle class="q4" cx="45" cy="80" r="1.2"/></g>
   </g>
   <path class="rf" d="M37.5 52a15.5 15.5 0 0 1 9-7.6"/><rect class="k2" x="76.5" y="55" width="3.6" height="10" rx="1.8"/>
@@ -55,6 +56,7 @@ function asciugatrice(p) {
   <g clip-path="url(#${p}o)">
     <g class="caldo"><circle cx="50" cy="60" r="18"/></g>
     <g class="aria"><path d="M36 58a14 14 0 0 1 18-11"/><path d="M64 62a14 14 0 0 1-18 11"/></g>
+    <g class="ondc"><path class="o0" d="M41 80q2.2-3 0-6t0-6t0-6"/><path class="o1" d="M50 82q2.2-3 0-6t0-6t0-6t0-6"/><path class="o2" d="M59 80q2.2-3 0-6t0-6t0-6"/></g>
     <g class="cesto"><path class="c1" d="M38 64c3-4.4 9.5-4.2 11.3.2s-2.6 8-6.6 7.2-7-3.4-4.7-7.4z"/><path class="c2" d="M53 67c2.2-3.4 8.4-3.2 9.4.8s-3.2 6.4-6.2 5.4-4.6-3.2-3.2-6.2z"/><path class="c3" d="M44 46c2-2.4 6.4-2.2 7.2.8s-2 5.2-4.4 4.4-4.2-2.4-2.8-5.2z"/><path class="c4" d="M57 51c1.8-2 5.4-1.8 6 .8s-1.8 4.2-3.8 3.6-3.4-2.2-2.2-4.4z"/></g>
     <g class="pel"><circle class="q0" cx="42" cy="70" r="1"/><circle class="q1" cx="58" cy="56" r=".9"/><circle class="q2" cx="50" cy="74" r=".8"/></g>
   </g>
@@ -76,6 +78,7 @@ function lavastoviglie(p) {
     <path class="c1" d="M31 50.5h7v4.5a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z"/><path class="c2" d="M46.5 50.5h7v4.5a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z"/><path class="c3" d="M62 50.5h7v4.5a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z"/>
     <ellipse class="pi" cx="32" cy="72" rx="2.4" ry="7.4"/><ellipse class="pi" cx="39" cy="72" rx="2.4" ry="7.4"/><ellipse class="pi" cx="46" cy="72" rx="2.4" ry="7.4"/><path class="pi" d="M54 74a8 8 0 0 0 16 0z"/>
     <g class="gocce"><circle class="q0" cx="38" cy="84" r="1.1"/><circle class="q1" cx="45" cy="84" r="1.3"/><circle class="q2" cx="55" cy="84" r="1.1"/><circle class="q3" cx="62" cy="84" r="1.3"/><circle class="q4" cx="50" cy="84" r="1"/></g>
+    <path class="rsl alone" d="M27 87.2${"l3.2-1.4 3.2 1.4".repeat(7)}"/><path class="rsl" d="M27 87.2${"l3.2-1.4 3.2 1.4".repeat(7)}"/>
     <rect class="braccio" x="34" y="83" width="32" height="2.6" rx="1.3"/>
   </g>
   ${fatto(82, 24)}`;
@@ -139,10 +142,11 @@ function presa() {
 }
 const FN = { lavatrice, asciugatrice, lavastoviglie, forno, friggitrice, frigo, presa };
 
-/** svg di un disegno: kind (chiave di DISEGNI), k (on | done | idle), key (unico nella pagina, per i ritagli) */
-export function disegno(kind, k, key) {
+/** svg di un disegno: kind (chiave di DISEGNI), k (on | done | idle), key (unico nella pagina, per i ritagli),
+    fase (0.8.15): classi della fase in corso, «ph-lavaggio», «ph-centrifuga»… e «ca» quando scalda (pages/elettrodomestici.js) */
+export function disegno(kind, k, key, fase = "") {
   const f = FN[kind] || presa, p = "nd" + String(key || kind).replace(/[^\w-]/g, "_") + "_";
-  return `<svg class="apd1 d-${FN[kind] ? kind : "presa"} st-${k}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${f(p)}</svg>`;
+  return `<svg class="apd1 d-${FN[kind] ? kind : "presa"} st-${k}${fase ? " " + fase : ""}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${f(p)}</svg>`;
 }
 
 /* ================= disegni grandi delle schede oggetto (oggetti.js) =================

@@ -6,7 +6,7 @@ import { item, addBtn, scegli, cambia } from "../edit.js";
 import { TRASCINA, salvaOrdine } from "../trascina.js";
 import { registra, quadrante, em, fraPoco, tocca } from "../oggetti.js";
 import { schede, attrSchede, scelteSchede, rqDi, rqCls, rqBtn, rqAvvolgi } from "../misure.js";
-import { vistaClima, momentoClima } from "../climadisegni.js";
+import { vistaClima, momentoClima, cosaFa, consumiClima, barraVivo, energiaClima, minutiStima, ICO_FA } from "../climadisegni.js";
 import { stufe } from "../stufa.js";
 import { extraScheda } from "../crono.js";
 
@@ -26,7 +26,7 @@ function climaPiccolo(id) {
   const acceso = LAYOUT.climaPot?.[id]?.w != null && LAYOUT.climaPot[id].w !== "" && W != null ? climaLavora(id) : m !== "off" && !un;
   const mc = acceso ? momentoClima(id).k : "";
   const meta = a.temperature != null ? gr(a.temperature) : a.target_temp_low != null && a.target_temp_high != null ? gr(a.target_temp_low) + "–" + gr(a.target_temp_high) : "";
-  const stato = un ? t("non raggiungibile", "unavailable") : (HVAC()[m] || m) + (a.current_temperature != null ? " · " + gr(a.current_temperature) : "");
+  const stato = un ? t("non raggiungibile", "unavailable") : (m === "off" ? HVAC().off : cosaFa(id).breve) + (a.current_temperature != null ? " · " + gr(a.current_temperature) : "");
   const corpo = `<span class="clp1d">${vistaClima(id, "sm")}</span><span class="clp1n"><b>${esc(shortName(id))}</b><small>${esc(stato)}</small></span>${meta && m !== "off" && !un ? `<span class="clp1v">${meta}</span>` : ""}`;
   const apri = tocca("clima:" + id, `<span class="clp1c">${corpo}</span>`, nm(id), "clp1o");
   const pot = (a.hvac_modes || []).includes("off") && !un
@@ -71,21 +71,6 @@ function pagina() {
 /* ---------- scheda oggetto (oggetti.js): lo split, il termostato o il radiatore al centro di un quadrante da trascinare ---------- */
 const gr = v => v == null || isNaN(+v) ? "—" : fnum(+v, Math.abs(+v % 1) > .01 ? 1 : 0) + "°";
 const COLORE = { cool: "var(--teal)", heat: "var(--orange)", dry: "#3fdcc4", fan: "#b8c6d6", off: "rgba(160,170,185,.6)" };
-/* quanto manca alla temperatura voluta: dalla velocità vera degli ultimi minuti (storico di Home Assistant), niente tempi inventati */
-const MIN = 60e3;
-const storico = id => cached("ogClH:" + id, 5 * MIN, () => ws({ type: "history/history_during_period", start_time: new Date(Date.now() - 75 * MIN).toISOString(), entity_ids: [id], minimal_response: false, no_attributes: false, significant_changes_only: false })
-  .then(r => (r?.[id] || []).map(x => ({ t: (x.lu || x.lc) * 1000, s: x.s, c: x.a?.current_temperature })).filter(x => x.c != null && !isNaN(+x.c))).catch(() => [])) || [];
-function minutiAllaMeta(id) {
-  const a = S[id].attributes, k = momentoClima(id).k, cur = +a.current_temperature, tg = +a.temperature;
-  if (!["heat", "cool"].includes(k) || isNaN(cur) || isNaN(tg)) return null;
-  const P = [...storico(id).filter(x => x.s === S[id].state && Date.now() - x.t < 45 * MIN), { t: Date.now(), c: cur }];
-  if (P.length < 2 || P[P.length - 1].t - P[0].t < 10 * MIN) return null;
-  /* retta dei minimi quadrati: gradi al minuto */
-  const n = P.length, mx = P.reduce((s, p) => s + p.t, 0) / n, my = P.reduce((s, p) => s + +p.c, 0) / n;
-  const v = P.reduce((s, p) => s + (p.t - mx) * (+p.c - my), 0) / (P.reduce((s, p) => s + (p.t - mx) ** 2, 0) || 1) * MIN;
-  const manca = tg - cur; if (!v || Math.sign(v) !== Math.sign(manca) || Math.abs(v) < .004) return null;
-  const m = manca / v; return m > 0 && m < 240 ? m : null;
-}
 const umido = id => { const h = attr(id, "current_humidity"); return h != null ? +h : roomHum(areaOf(id)); };
 function fraseClima(id) {
   if (!ok(id)) return t(`${em("Non ti sento")}: controlla che sia acceso e collegato.`, `${em("I can't hear you")}: check it's powered and connected.`);
@@ -98,7 +83,7 @@ function fraseClima(id) {
   if (cur != null && tg != null) {
     const caldo = st.k === "heat", arrivato = st.rest || (caldo ? +cur >= +tg - .2 : +cur <= +tg + .2);
     if (arrivato) return t(`Siamo a ${em(gr(cur))}, come volevi.`, `We're at ${em(gr(cur))}, just as you wanted.`) + (st.rest ? " " + t("Resto a riposo.", "I'm resting.") : "");
-    const eta = fraPoco(minutiAllaMeta(id));
+    const eta = fraPoco(minutiStima(id));   // la stessa stima della barra (0.8.15)
     return t(`Fa ${em(gr(cur))}, ti porto a ${em(gr(tg))}`, `It's ${em(gr(cur))}, I'm taking you to ${em(gr(tg))}`) + (eta ? " " + eta : "") + ".";
   }
   if (tg != null) return t(`Sono acceso: ${em(gr(tg))}.`, `I'm on: ${em(gr(tg))}.`);
@@ -140,11 +125,15 @@ registra("clima", {
     if (conSpegni(id)) B.push({ act: "cpower", id, ic: "⏻", txt: spento ? t("Accendi", "Turn on") : t("Spegni", "Turn off"), pri: spento, off, cls: spento ? "" : "bad" });
     if (a.temperature != null && !spento) B.push({ act: "ogClPasso", id, v: -1, ic: "−", txt: fnum(passo(id), passo(id) < 1 ? 1 : 0) + "°", off }, { act: "ogClPasso", id, v: 1, ic: "+", txt: fnum(passo(id), passo(id) < 1 ? 1 : 0) + "°", off });
     return B; },
-  dati: id => { const a = S[id].attributes, h = umido(id), A = ACTION();
-    return [a.current_temperature != null ? ["🌡️", t("in stanza ", "room ") + gr(a.current_temperature)] : null, h != null ? ["💧", Math.round(h) + "%"] : null,
-      a.hvac_action && S[id].state !== "off" ? ["", esc(A[a.hvac_action] || a.hvac_action)] : null, a.fan_mode != null && S[id].state !== "off" ? ["🌀", esc(String(a.fan_mode).replace(/_/g, " "))] : null]; },
+  dati: id => { const a = S[id].attributes, h = umido(id), on = S[id].state !== "off" && ok(id), f = cosaFa(id), c = consumiClima(id);
+    return [on ? [ICO_FA[f.k] || "", esc(f.testo) + (f.stimato ? ` <small>(${t("stimato", "estimated")})</small>` : "")] : null,
+      a.current_temperature != null ? ["🌡️", t("in stanza ", "room ") + gr(a.current_temperature)] : null, h != null ? ["💧", Math.round(h) + "%"] : null,
+      on && a.fan_mode != null ? ["🌀", esc(String(a.fan_mode).replace(/_/g, " "))] : null, on && c.da ? ["⏱", t("acceso da ", "on for ") + esc(c.da)] : null,
+      c.w != null ? ["⚡", fnum(c.w, 0) + " W"] : null,
+      c.oggi != null ? ["📊", t("oggi ", "today ") + fnum(c.oggi, c.oggi < 10 ? 1 : 0) + " kWh" + (c.cOggi ? " · " + esc(c.cOggi) : "")] : null,
+      c.mese != null ? ["🗓️", t("mese ", "month ") + fnum(c.mese, c.mese < 10 ? 1 : 0) + " kWh" + (c.cMese ? " · " + esc(c.cMese) : "")] : null]; },
   extra: id => { const M = modi(id), m = S[id].state, H = HVAC(), F = attr(id, "fan_modes") || [], fm = attr(id, "fan_mode"), off = !ok(id);
-    return `${M.length > 1 ? `<div class="fl1">${t("Modalità", "Mode")}</div><div class="og1md">${M.map(x => `<button class="${x === m ? "act" : ""} m-${x}" data-act="cmode" data-id="${id}" data-v="${x}" ${off ? "disabled" : ""}><i>${ICO_M[x] || "•"}</i>${esc(H[x] || x)}</button>`).join("")}</div>` : ""}
+    return `${barraVivo(id)}${M.length > 1 ? `<div class="fl1">${t("Modalità", "Mode")}</div><div class="og1md">${M.map(x => `<button class="${x === m ? "act" : ""} m-${x}" data-act="cmode" data-id="${id}" data-v="${x}" ${off ? "disabled" : ""}><i>${ICO_M[x] || "•"}</i>${esc(H[x] || x)}</button>`).join("")}</div>` : ""}
       ${F.length > 1 && m !== "off" ? `<div class="fl1">${t("Ventola", "Fan")}</div><div class="seg og1fn">${F.map(x => `<button class="${x === fm ? "act" : ""}" data-act="ogClFan" data-id="${id}" data-v="${esc(x)}" ${off ? "disabled" : ""}>${esc(String(x).replace(/_/g, " "))}</button>`).join("")}</div>` : ""}
       ${extraScheda(id)}`; },
   gesti: id => conSpegni(id) && ok(id) ? { tocco: () => ACT.cpower({ dataset: { id } }),
@@ -178,11 +167,20 @@ VISTE.climaPot = id => {
     ${s ? `<label class="fld1" style="margin-top:8px"><span>${t("Soglia (W): sopra questa è acceso", "Threshold (W): above this it's on")}</span>
       <input type="number" min="0" step="1" inputmode="numeric" data-chg="cpSoglia" data-id="${id}" value="${P.w ?? ""}" placeholder="${W != null && !isNaN(W) ? t("adesso consuma ", "now using ") + fnum(W, 0) + " W" : "W"}"></label>
       <div class="small muted">${P.w != null && P.w !== "" ? t("Attivo: ", "Active: ") + (climaLavora(id) ? t("adesso è acceso", "it's on now") : t("adesso è spento", "it's off now")) : t("Lascia vuoto per non usarla.", "Leave empty not to use it.")}</div>` : ""}
+    ${(() => { const e = energiaClima(id); return `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+      <button class="btn sm" data-act="cpEnergia" data-id="${id}">📊 ${e ? esc(nm(e)) : t("Contatore di energia (kWh)", "Energy meter (kWh)")}</button>${e && !P.e ? `<span class="small muted">✨ ${t("trovato da solo", "found automatically")}</span>` : ""}</div>
+      <div class="small muted" style="margin-top:4px;line-height:1.45">${t("Per i kWh e i costi di oggi e del mese (col prezzo della pagina Energia). Senza contatore li calcolo dalla potenza.", "For today's and this month's kWh and costs (with the Energy page price). With no meter I work them out from power.")}</div>`; })()}
   </div>`;
 };
 ACT.cpSensore = el => { const id = el.dataset.id; scegli({ titolo: "⚡ " + t("Sensore di potenza", "Power sensor"), sotto: esc(nm(id)), area: areaOf(id),
   filtro: x => x.startsWith("sensor.") && (S[x].attributes.device_class === "power" || /^(W|kW)$/.test(S[x].attributes.unit_of_measurement || "")),
   attuale: LAYOUT.climaPot?.[id]?.s || "", auto: potenzaClima(id), nessuno: true,
   onPick: v => cambia(l => { const C = l.climaPot = l.climaPot || {}; const P = C[id] = C[id] || {}; if (v) P.s = v; else delete P.s; if (!Object.keys(P).length) delete C[id]; }) }); };
+ACT.cpEnergia = el => { const id = el.dataset.id; scegli({ titolo: "📊 " + t("Contatore di energia", "Energy meter"), sotto: esc(nm(id)), area: areaOf(id),
+  filtro: x => x.startsWith("sensor.") && (S[x].attributes.device_class === "energy" || /wh$/i.test(S[x].attributes.unit_of_measurement || "")),
+  attuale: LAYOUT.climaPot?.[id]?.e || "", auto: energiaClimaAuto(id), nessuno: true,
+  onPick: v => cambia(l => { const C = l.climaPot = l.climaPot || {}; const P = C[id] = C[id] || {}; if (v) P.e = v; else delete P.e; if (!Object.keys(P).length) delete C[id]; }) }); };
+/* il contatore trovato da solo, ignorando la scelta fatta in ✏️ */
+const energiaClimaAuto = id => { const P = LAYOUT.climaPot?.[id], e = P?.e; if (P) delete P.e; try { return energiaClima(id); } finally { if (P && e !== undefined) P.e = e; } };
 CHG.cpSoglia = el => { const id = el.dataset.id, v = el.value.trim(); cambia(l => { const C = l.climaPot = l.climaPot || {}; const P = C[id] = C[id] || {};
   if (v === "" || isNaN(+v)) delete P.w; else P.w = Math.max(0, +v); if (!Object.keys(P).length) delete C[id]; }, v === "" ? "⚡ " + t("Soglia tolta", "Threshold removed") : "⚡ " + t("Soglia salvata: ", "Threshold saved: ") + v + " W"); };

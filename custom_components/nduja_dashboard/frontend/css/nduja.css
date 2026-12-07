@@ -1301,6 +1301,38 @@ a.btn{color:var(--tx);text-decoration:none}.car-c.on{background:rgba(10,132,255,
 @keyframes apAnello{0%{opacity:.8;transform:scale(.6)}100%{opacity:0;transform:scale(1.5)}}
 @keyframes apPop{0%{transform:scale(0)}100%{transform:scale(1)}}
 @keyframes apBrilla{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+/* fasi del programma (0.8.15): la classe ph-<fase> sull'SVG sceglie l'animazione, «ca» quando scalda */
+.apd1 .vort{transform-origin:50px 60px}.apd1 .vort path{fill:none;stroke:var(--apc);stroke-width:1.6;stroke-linecap:round;opacity:0}
+.apd1 .ondc path{fill:none;stroke:#ff9f5a;stroke-width:1.5;stroke-linecap:round;opacity:0}
+.apd1 .rsl{fill:none;stroke:var(--apk);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round;opacity:.3;transition:stroke .6s,opacity .6s}
+.apd1 .rsl.alone{stroke:#ff9f0a;stroke-width:4.2;opacity:0}
+/* lavatrice: pesatura e antipiega dondolano, lavaggio piano con acqua e bolle, risciacquo con meno bolle, centrifuga veloce e senz'acqua */
+.d-lavatrice.st-on:is(.ph-pesatura,.ph-antipiega) .cesto{animation:apDondola 2.6s ease-in-out infinite}.d-lavatrice.st-on.ph-antipiega .cesto{animation-duration:5.2s}
+.d-lavatrice.st-on:is(.ph-prelavaggio,.ph-lavaggio) .cesto{animation-duration:3.6s}
+.d-lavatrice.st-on:is(.ph-pesatura,.ph-centrifuga,.ph-antipiega,.ph-attesa,.ph-asciugatura,.ph-raffreddamento,.ph-finito) .acqua{opacity:0}
+.d-lavatrice.st-on:is(.ph-pesatura,.ph-centrifuga,.ph-antipiega,.ph-attesa,.ph-asciugatura,.ph-raffreddamento,.ph-finito) .bolle circle{animation:none;opacity:0}
+.d-lavatrice.st-on.ph-risciacquo :is(.q2,.q3,.q4){animation:none;opacity:0}.d-lavatrice.st-on.ph-risciacquo .wv{opacity:.3}
+.d-lavatrice.st-on.ca .wv{fill:#ff9f5a;opacity:.5}
+.d-lavatrice.st-on.ph-centrifuga .cesto{animation:apGira .42s linear infinite}
+.d-lavatrice.st-on.ph-centrifuga .vort path{opacity:.75}.d-lavatrice.st-on.ph-centrifuga .vort{animation:apGira .7s linear infinite}
+.d-lavatrice.st-on.ph-asciugatura .cesto{animation:apGira 1.4s linear infinite}
+.apd1.st-on.ph-attesa .cesto,.apd1.st-on.ph-attesa .braccio{animation:none}
+/* asciugatrice: onde di aria calda in asciugatura; raffreddamento azzurro e senza calore; antipiega che dondola */
+.d-asciugatrice.st-on.ph-asciugatura .ondc path{animation:apSale 1.9s ease-out infinite}
+.d-asciugatrice.st-on.ph-asciugatura .ondc .o1{animation-delay:.6s}.d-asciugatrice.st-on.ph-asciugatura .ondc .o2{animation-delay:1.2s}
+.d-asciugatrice.st-on:is(.ph-raffreddamento,.ph-antipiega,.ph-attesa) .caldo{opacity:0;animation:none}
+.d-asciugatrice.st-on.ph-raffreddamento .aria path{stroke:#64d2ff}.d-asciugatrice.st-on.ph-raffreddamento .cesto{animation-duration:2.4s}
+.d-asciugatrice.st-on.ph-raffreddamento .pel circle{animation:none;opacity:0}
+.d-asciugatrice.st-on:is(.ph-antipiega,.ph-attesa) .aria{opacity:0;animation:none}
+.d-asciugatrice.st-on.ph-antipiega .cesto{animation:apDondola 5.2s ease-in-out infinite}.d-asciugatrice.st-on.ph-attesa .cesto{animation:none}
+/* lavastoviglie: bracci e spruzzi mentre lava, resistenza accesa quando scalda, vapore solo in asciugatura */
+.d-lavastoviglie.st-on[class*=" ph-"]:not(.ph-asciugatura) .vap path{animation:none;opacity:0}
+.d-lavastoviglie.st-on:is(.ph-asciugatura,.ph-attesa) .braccio{animation:none;fill:var(--apk)}
+.d-lavastoviglie.st-on:is(.ph-asciugatura,.ph-attesa) .gocce circle{animation:none;opacity:0}
+.d-lavastoviglie.st-on.ph-asciugatura .nebbia rect{animation:apNebbia 2.4s ease-in-out infinite}
+.d-lavastoviglie.st-on.ca .rsl{stroke:#ff6a3d;opacity:1}.d-lavastoviglie.st-on.ca .rsl.alone{stroke:#ff9f0a;animation:apBrace 1.8s ease-in-out infinite}
+@keyframes apDondola{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
+@keyframes apSale{0%{opacity:0;transform:translateY(5px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-9px)}}
 /* piccolo (Home e mappa): tratti più spessi */
 .apv1.xs .apd1 .b,.apv1.xs .apd1 .ring{stroke-width:5}.apv1.xs .apd1 .ln,.apv1.xs .apd1 .k,.apv1.xs .apd1 .kl,.apv1.xs .apd1 .hl,.apv1.xs .apd1 .rf,.apv1.xs .apd1 .res{stroke-width:3.4}
 .apv1.sm .apd1 .b,.apv1.sm .apd1 .ring{stroke-width:2.8}
@@ -1329,6 +1361,47 @@ a.btn{color:var(--tx);text-decoration:none}.car-c.on{background:rgba(10,132,255,
   .apd1.st-on .bolle circle,.apd1.st-on .gocce circle,.apd1.st-on .fz,.apd1.st-on .pel circle{opacity:.8}
   .apd1.st-on .vap path,.apd1.st-on .trem path{opacity:.6}.apd1.st-on .alfr{opacity:.2}.apd1.st-on .nebbia rect{opacity:.1}.apd1.st-on .ledr{opacity:.5}
   .apd1.st-done .spk path{opacity:.9}}
+/* «riduci movimento» e grafica leggera (0.8.15): disegni fermi, ma la fase si vede lo stesso */
+body.rm .apd1 *,body.lite .apd1 *,body.rm .api1,body.lite .api1,body.rm .apv1 :is(.an-gira,.an-vibra,.an-pulsa,.an-salta,.an-fumo),body.lite .apv1 :is(.an-gira,.an-vibra,.an-pulsa,.an-salta,.an-fumo),body.rm .an-fumo::after,body.lite .an-fumo::after{animation:none!important;transition:none!important}
+:is(body.rm,body.lite) .apd1.st-on :is(.bolle circle,.gocce circle,.fz,.pel circle){opacity:.8}
+:is(body.rm,body.lite) .apd1.st-on :is(.vap path,.trem path){opacity:.6}:is(body.rm,body.lite) .apd1.st-on .alfr{opacity:.2}:is(body.rm,body.lite) .apd1.st-on .nebbia rect{opacity:.1}:is(body.rm,body.lite) .apd1.st-on .ledr{opacity:.5}
+:is(body.rm,body.lite) .apd1.st-done .spk path{opacity:.9}
+:is(body.rm,body.lite) .apd1.st-on .ondc path,:is(body.rm,body.lite) .apd1.st-on.ca .rsl.alone{opacity:.55}
+:is(body.rm,body.lite) .d-lavatrice.st-on:is(.ph-pesatura,.ph-centrifuga,.ph-antipiega,.ph-attesa,.ph-asciugatura,.ph-raffreddamento,.ph-finito) .bolle circle,
+:is(body.rm,body.lite) .d-lavatrice.st-on.ph-risciacquo :is(.q2,.q3,.q4),:is(body.rm,body.lite) .d-lavastoviglie.st-on[class*=" ph-"]:not(.ph-asciugatura) .vap path,
+:is(body.rm,body.lite) .d-lavastoviglie.st-on:is(.ph-asciugatura,.ph-attesa) .gocce circle,:is(body.rm,body.lite) .d-asciugatrice.st-on.ph-raffreddamento .pel circle{opacity:0}
+@media (prefers-reduced-motion:reduce){.apd1.st-on .ondc path,.apd1.st-on.ca .rsl.alone{opacity:.55}
+  .d-lavatrice.st-on:is(.ph-pesatura,.ph-centrifuga,.ph-antipiega,.ph-attesa,.ph-asciugatura,.ph-raffreddamento,.ph-finito) .bolle circle,.d-lavatrice.st-on.ph-risciacquo :is(.q2,.q3,.q4),
+  .d-lavastoviglie.st-on[class*=" ph-"]:not(.ph-asciugatura) .vap path,.d-lavastoviglie.st-on:is(.ph-asciugatura,.ph-attesa) .gocce circle,.d-asciugatrice.st-on.ph-raffreddamento .pel circle{opacity:0}}
+/* scheda (0.8.15): disegno con l'anello di avanzamento, la fase in grande sotto, i passi del programma, i dettagli e il ciclo in corso */
+.ap1c{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin:2px 0 12px}
+.ap1c .og1tp,.ap1c>.apv1,.ap1c>.ap1rg{margin-bottom:6px}
+.ap1c .apv1{--s:96px}
+.ap1fs{font-size:22px;font-weight:800;letter-spacing:-.2px;line-height:1.15}
+.ap1.on .ap1fs{color:var(--green)}.ap1.done .ap1fs{color:#5eb0ff}.ap1.off .ap1fs{color:var(--tx2)}
+.ap1fs small{display:block;margin-top:2px;font-size:11px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--tx3)}
+.ap1tm{font-size:13px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.ap1rg{position:relative;display:inline-grid;place-items:center}
+.ap1rgs{position:absolute;inset:-11%;width:122%;height:122%;transform:rotate(-90deg);pointer-events:none;overflow:visible}
+.ap1rgs circle{fill:none;stroke-width:3.2;stroke-linecap:round}
+.ap1rgs .tr{stroke:rgba(255,255,255,.1)}.ap1rgs .pi{stroke:var(--green);transition:stroke-dasharray 1s}
+.ap1rg.stima .ap1rgs .pi{opacity:.6}
+.ap1pc{position:absolute;right:-16%;bottom:-8%;padding:2px 7px;border-radius:10px;font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--green);background:rgba(16,22,32,.86);border:1px solid rgba(48,209,88,.4)}
+.og1c .ap1rg .ap1pc{font-size:14px;padding:3px 9px;right:-4%;bottom:0}.og1c .ap1rgs{inset:-6%;width:112%;height:112%}.og1c .ap1rgs circle{stroke-width:2.4}
+.ap1ps{list-style:none;display:flex;gap:4px;margin:2px 0 12px;padding:0}
+.ap1ps li{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:var(--tx3)}
+.ap1ps li i{display:block;width:100%;height:5px;border-radius:3px;background:rgba(255,255,255,.1)}
+.ap1ps li span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap1ps li.ok i{background:rgba(48,209,88,.55)}.ap1ps li.ok{color:var(--tx2)}
+.ap1ps li.now i{background:var(--green);box-shadow:0 0 8px rgba(48,209,88,.6)}.ap1ps li.now{color:var(--tx);font-weight:800}
+.ap1dt{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 12px}
+.ap1dt button{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12.5px;font-weight:600;color:var(--tx)}
+.ap1dt i{font-style:normal}
+.ap1ul.fin{background:rgba(10,132,255,.12);border:1px solid rgba(10,132,255,.3)}
+.ap1cc{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--tx2)}.ap1cc b{color:var(--tx)}
+.og1c .ap1fx{display:block;margin-top:22px;font-size:20px;font-weight:800;text-align:center}.og-elettro.st-run .ap1fx{color:var(--green)}.og-elettro.st-warn .ap1fx{color:#5eb0ff}.og1ap{margin-top:12px}.og1ap .ap1ps{margin-bottom:10px}
+.og1c .ap1fx small{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--tx3)}
+@media (max-width:560px){.ap1c .apv1{--s:88px}.ap1fs{font-size:20px}.ap1ps li{font-size:9.5px}}
 /* ---------- clima animato (js/climadisegni.js): spento, raffresca, scalda, deumidifica, ventila; --cv = velocità della ventola ---------- */
 .clh1{gap:12px;min-width:0;flex-wrap:nowrap}.clt1{min-width:0}
 .apv1.cl{--s:64px}
@@ -1371,12 +1444,14 @@ a.btn{color:var(--tx);text-decoration:none}.car-c.on{background:rgba(10,132,255,
 /* acceso: le animazioni */
 .cld1:not(.m-off) .rot{animation:clGira calc(1.5s * var(--cv,1)) linear infinite}
 .cld1.m-fan .rot path{fill:var(--cc);opacity:.95}.c-split.m-fan .rot{animation-duration:calc(.8s * var(--cv,1))}
-.c-split:not(.m-off) .van{animation:clAlette calc(3.4s * var(--cv,1)) ease-in-out infinite}
-.c-split:not(.m-off) .flap{animation:clFlap calc(4.2s * var(--cv,1)) ease-in-out infinite}
+.c-split.swing:not(.m-off) .van{animation:clAlette calc(3.4s * var(--cv,1)) ease-in-out infinite}
+.c-split.swing:not(.m-off) .flap{animation:clFlap calc(4.2s * var(--cv,1)) ease-in-out infinite}
+.c-split:not(.swing):not(.m-off) .flap{transform:scaleY(.8)}
 .cld1:not(.m-off) .alo{animation:clAlo calc(3.2s * var(--cv,1)) ease-in-out infinite}
-.c-split:is(.m-cool,.m-dry,.m-fan) .aria path{opacity:.9;animation:clFlusso calc(1.1s * var(--cv,1)) linear infinite}
+.c-split:is(.m-cool,.m-dry,.m-fan) .aria path{opacity:calc(.4 + .55 * var(--fi,.7));stroke-width:calc(1.6px + 1.6px * var(--fi,.7));animation:clFlusso calc(1.1s * var(--cv,1)) linear infinite}
+.c-split.m-heat .ond path{stroke-width:calc(1.6px + 1.6px * var(--fi,.7))}
 .c-split.m-dry .aria path{opacity:.5}.c-split.m-fan .aria path{opacity:.75}
-.c-split.m-heat .ond path{opacity:.9;animation:clOndaGiu calc(1.2s * var(--cv,1)) linear infinite}
+.c-split.m-heat .ond path{opacity:calc(.4 + .55 * var(--fi,.7));animation:clOndaGiu calc(1.2s * var(--cv,1)) linear infinite}
 .c-split.m-cool .fz{animation:clFiocco calc(3.6s * var(--cv,1)) linear infinite}
 .c-split.m-dry .gc{animation:clGoccia calc(1.8s * var(--cv,1)) ease-in infinite}
 .cld1 .f1{animation-delay:calc(-.7s * var(--cv,1))!important}.cld1 .f2{animation-delay:calc(-1.5s * var(--cv,1))!important}
@@ -1396,6 +1471,20 @@ a.btn{color:var(--tx);text-decoration:none}.car-c.on{background:rgba(10,132,255,
 .cld1.rest *{animation:none!important}
 .c-split.rest:is(.m-cool,.m-dry,.m-fan) .aria path,.c-split.rest.m-heat .ond path,.c-radiatore.rest:not(.m-off) .ond path{opacity:.28}.cld1.rest .fz,.cld1.rest .gc{opacity:0!important}
 .cld1.rest .alo,.cld1.rest .alo2{opacity:.1}.cld1.rest .cal{opacity:.18}
+.cld1.rest:not(.m-off) .dsp{opacity:.32}.cld1.rest:not(.m-off) .flap{opacity:.45}
+/* riduci movimento e grafica leggera (0.8.15): fermi, con il getto visibile */
+:is(body.rm,body.lite) .cld1 *{animation:none!important}
+/* ❄️ condizionatori «vivi» (0.8.15): cosa fa, quanto manca alla temperatura, consumi (climadisegni.js, bloccoVivo) */
+.clv1{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0 0;font-size:13.5px}
+.clv1i{font-size:15px}.clv1 b{font-weight:700}.clv1 small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--tx3)}
+.clv1d{margin-left:auto;font-size:12px;color:var(--tx2)}
+.clv1.k-cool b{color:var(--teal)}.clv1.k-heat b{color:var(--orange)}.clv1.k-dry b{color:#3fdcc4}.clv1.k-pausa b{color:var(--tx2)}
+.clv1b{margin-top:8px}.clv1b small{display:block;margin-top:4px;font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.clv1bt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.clv1bt i{position:relative;flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1)}
+.clv1bt u{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--orange);transition:width 1s}.clv1b.k-cool u{background:var(--teal)}
+.clv1bt s{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--orange),0 2px 6px rgba(0,0,0,.35);transition:left 1s}.clv1b.k-cool s{box-shadow:0 0 0 3px var(--teal),0 2px 6px rgba(0,0,0,.35)}
+.clv1c{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.clv1c span{padding:4px 9px;border-radius:11px;background:rgba(255,255,255,.06);font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums}
 @keyframes clGira{to{transform:rotate(360deg)}}
 @keyframes clAlette{0%,100%{transform:skewX(-22deg)}50%{transform:skewX(22deg)}}
 @keyframes clFlap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.62)}}

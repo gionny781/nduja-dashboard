@@ -200,6 +200,11 @@ body.light .aph1 button{background:rgba(0,0,0,0.030)!important}
 body.light .apv2>div{background:rgba(0,0,0,0.025)!important}
 body.light .apk1 button{background:rgba(0,0,0,0.030)!important}
 body.light .apf1 .apv1{background:rgba(0,0,0,0.025)!important}
+body.light .ap1rgs .tr{stroke:rgba(0,0,0,0.070)!important}
+body.light .ap1ps li i{background:rgba(0,0,0,0.050)!important}
+body.light .ap1dt button{background:rgba(0,0,0,0.030)!important}
+body.light .clv1bt i{background:rgba(0,0,0,0.050)!important}
+body.light .clv1c span{background:rgba(0,0,0,0.030)!important}
 body.light .hc2{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0,0,0.042)!important}
 body.light .err1d pre{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .editing .ed1>.ac1{outline:1.5px dashed rgba(0,0,0,0.175)!important}
@@ -606,6 +611,14 @@ body.light .cb1av input{background:rgba(0,0,0,0.040)!important}
 :where(body.light) .aph1 .done .tx span{color:#0064c4}
 :where(body.light) .apf1 .fld1 small.ok{color:#1a7631}
 :where(body.light) .apf1 .fld1 small.no{color:#8f5700}
+:where(body.light) .ap1.on .ap1fs{color:#1a7631}
+:where(body.light) .ap1.done .ap1fs{color:#0064c4}
+:where(body.light) .ap1pc{color:#1a7631}
+:where(body.light) .og-elettro.st-run .ap1fx{color:#1a7631}
+:where(body.light) .og-elettro.st-warn .ap1fx{color:#0064c4}
+:where(body.light) .clv1.k-cool b{color:#006b97}
+:where(body.light) .clv1.k-heat b{color:#8f5700}
+:where(body.light) .clv1.k-dry b{color:#157264}
 :where(body.light) .clv5 em{color:#0064c4}
 :where(body.light) .st-closed em{color:#1a7631}
 :where(body.light) .st-open em{color:#8f5700}

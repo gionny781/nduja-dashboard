@@ -471,30 +471,30 @@ export const PAGINE = [
     id: "clima", scatto: { p: "clima" },
     it: {
       sotto: "Condizionatori, termostati e radiatori, stanza per stanza.",
-      serve: "Ogni climatizzatore è **disegnato e animato**: alette, aria fredda o calda, gocce, ventola, fiamma; la velocità segue la ventola. Accanto la temperatura e l'umidità di ogni stanza.",
+      serve: "Ogni climatizzatore è **disegnato e animato**: aria fredda o calda più forte con la ventola alta, alette che oscillano solo con l'oscillazione accesa, gocce. Sotto, **cosa sta facendo** in chiaro («Raffredda», «In pausa: 22° raggiunti»), la **barra verso la temperatura** con «mancano 1,5°» e, con un sensore di potenza, **W, kWh e costo** di oggi e del mese.",
       tocchi: [
         "**🔥 Stufa a pellet**: fase (spenta, accensione, in funzione, spegnimento) dalla potenza della presa o dalla stufa WiFi, serbatoio del pellet e avviso «pellet quasi finito»; soglie in ✏️.",
-        "**− e +**: temperatura voluta; i pulsanti sotto cambiano modalità; **⏻** accende o spegne.",
+        "**− e +**: temperatura voluta; i pulsanti sotto cambiano modalità; **⏻** accende o spegne. ✏️ → **⚡**: sensore di potenza, soglia e contatore di energia.",
         "**Tocco sul disegno**: la scheda grande con il **cerchio da trascinare** per la temperatura.",
         "✏️ → **🎞️ Aspetto**: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
         "**📅 sotto il termostato**: il programma attivo (Netatmo o di 'Nduja) e il programma per giorni e ore (pagina dopo).",
       ],
-      sola: "Separa i circuiti della caldaia (vanno nella pagina Caldaia) dai termostati veri delle stanze.",
+      sola: "Separa i circuiti della caldaia dai termostati delle stanze. Se il condizionatore non dice cosa fa, lo stima dalla temperatura e scrive «stimato».",
       consigli: [
         "Nella scheda grande la frase dice anche quanto manca: «Fa 19°, ti porto a 23° in una mezz'ora».",
       ],
     },
     en: {
       sotto: "Air conditioners, thermostats and radiators, room by room.",
-      serve: "Each climate device is **drawn and animated**: louvres, cold or warm air, droplets, fan, flame; the speed follows the fan. Next to it, each room's temperature and humidity.",
+      serve: "Each climate device is **drawn and animated**: cold or warm air, stronger with a high fan, louvres that swing only with swing on, droplets. Below, **what it's doing** in plain words («Cooling», «Paused: 22° reached»), a **bar towards the temperature** with «1.5° to go» and, with a power sensor, **W, kWh and cost** for today and the month.",
       tocchi: [
         "**🔥 Pellet stove**: phase (off, lighting, running, shutting down) from the plug's power or the WiFi stove, pellet hopper and «pellet almost empty» alert; thresholds in ✏️.",
-        "**− and +**: target temperature; the buttons below change mode; **⏻** turns it on or off.",
+        "**− and +**: target temperature; the buttons below change mode; **⏻** turns it on or off. ✏️ → **⚡**: power sensor, threshold and energy meter.",
         "**Tap the drawing**: the big card with the **dial to drag** for the temperature.",
         "✏️ → **🎞️ Look**: the dashboard's animations, your own images or GIFs, or the icon.",
         "**📅 under the thermostat**: the active schedule (Netatmo or 'Nduja) and the schedule by days and hours (next page).",
       ],
-      sola: "It separates boiler circuits (they go to the Boiler page) from the real room thermostats.",
+      sola: "It separates boiler circuits from room thermostats. If the air conditioner doesn't say what it's doing, it estimates it from the temperature and writes «estimated».",
       consigli: [
         "In the big card the sentence also says how long it takes: «It's 19°, I'll get you to 23° in about half an hour».",
       ],
@@ -690,28 +690,28 @@ export const PAGINE = [
     id: "elettrodomestici", scatto: { p: "elettrodomestici" },
     it: {
       sotto: "Lavatrice, asciugatrice, lavastoviglie, forno: cosa fanno e quando finiscono.",
-      serve: "Ogni elettrodomestico è **animato** (l'oblò gira, la lavastoviglie spruzza, il forno si accende) con lo stato: fermo, in funzione, finito. Potenza, consumi di oggi, ora di fine, la presa e l'**ultimo ciclo** (quando, quanto è durato, i kWh).",
+      serve: "Ogni elettrodomestico è **animato secondo la fase**: sotto il disegno la fase in grande (pesatura, lavaggio, risciacquo, centrifuga, asciugatura, antipiega, finito), dall'elettrodomestico o **stimata dai consumi**, con l'**anello di avanzamento**, «fine alle 11:40», i passi del programma e i dettagli (temperatura, giri, risciacqui). Potenza, **kWh e costo del ciclo**, l'**ultimo ciclo** e i **cicli del mese e dell'anno**.",
       tocchi: [
         "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️.",
         "**Tocco**: la scheda grande con l'anello di quanto manca, «finisco alle…», pausa e riprendi quando si può.",
-        "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, la durata minima di un ciclo, la quiete dopo la fine (i giri antipiega non sono un ciclo nuovo) e se avvisarti.",
+        "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, ciclo più breve, quiete dopo la fine e avviso; **«Fase stimata dai consumi»**: i watt di riscaldamento, centrifuga e asciugatura.",
         "✏️ → aspetto: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
       ],
-      sola: "Li riconosce da prese con il consumo e dalle integrazioni (per esempio Home Connect).",
+      sola: "Li riconosce da prese con il consumo e dalle integrazioni (SmartThings, Home Connect, LG ThinQ, Miele): fase e avanzamento li trova da sola. Il costo usa il prezzo della pagina Energia.",
       consigli: [
         "Con «Frasi degli oggetti» negli Avvisi leggi «La lavatrice ha finito, 38 minuti in anticipo».",
       ],
     },
     en: {
       sotto: "Washing machine, dryer, dishwasher, oven: what they're doing and when they'll finish.",
-      serve: "Each appliance is **animated** (the drum spins, the dishwasher sprays, the oven glows) with its state: idle, running, done. Power, today's usage, end time, the plug and the **last cycle** (when, how long, kWh).",
+      serve: "Each appliance is **animated by phase**: under the drawing the phase in large type (weighing, washing, rinsing, spinning, drying, anti-crease, done), from the appliance or **estimated from power**, with a **progress ring**, «ends at 11:40», the programme steps and details (temperature, spin, rinses). Power, the **cycle's kWh and cost**, the **last cycle** and **cycles this month and year**.",
       tocchi: [
         "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️.",
         "**Tap**: the big card with a ring showing what's left, «I'll finish at…», pause and resume when possible.",
-        "**✏️ → «When it's running and when it's done»**: watts and minutes, the shortest cycle, the quiet time after the end (anti-crease turns aren't a new cycle) and whether to alert you.",
+        "**✏️ → «When it's running and when it's done»**: watts and minutes, shortest cycle, quiet time after the end and alert; **«Phase estimated from power»**: the heating, spin and drying watts.",
         "✏️ → look: the dashboard's animations, your own images or GIFs, or the icon.",
       ],
-      sola: "It recognises them from plugs with power metering and from integrations (for example Home Connect).",
+      sola: "It recognises them from plugs with power metering and from integrations (SmartThings, Home Connect, LG ThinQ, Miele): it finds phase and progress by itself. The cost uses the Energy page price.",
       consigli: [
         "With «Object sentences» in Alerts you read «The washing machine is done, 38 minutes early».",
       ],

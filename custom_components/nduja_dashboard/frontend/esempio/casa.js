@@ -87,9 +87,12 @@ export function casaFinta(O = {}) {
     "light.giardino": st("on", { friendly_name: "Luci giardino", brightness: 255, color_mode: "brightness", supported_color_modes: ["brightness"], entity_id: ["light.giardino_vialetto", "light.giardino_portico"] }),
     "switch.luce_cantina": st("off", { friendly_name: "Luce cantina" }),
     "switch.relay_1": st("off", { friendly_name: "Relè 1", device_class: "switch" }),
-    "climate.soggiorno": st("cool", { friendly_name: "Clima soggiorno", current_temperature: 25, temperature: 23, hvac_modes: ["off","cool","heat","dry","fan_only","auto"], hvac_action: "cooling", fan_mode: "high", fan_modes: ["auto","low","medium","high"] }),
+    "climate.soggiorno": st("cool", { friendly_name: "Clima soggiorno", current_temperature: 25, temperature: 23, hvac_modes: ["off","cool","heat","dry","fan_only","auto"], hvac_action: "cooling", fan_mode: "high", fan_modes: ["auto","low","medium","high"], swing_mode: "vertical", swing_modes: ["off","vertical","horizontal","both"] }, 40 * 60),
     /* clima animato (0.7.25): split che scalda piano, termostato, radiatore a riposo, deumidificatore, split spento */
-    "climate.cucina": st("heat", { friendly_name: "Split cucina", current_temperature: 19.5, temperature: 21, hvac_modes: ["off","cool","heat","dry","fan_only"], fan_mode: "low", fan_modes: ["low","medium","high"] }),
+    "climate.cucina": st("heat", { friendly_name: "Split cucina", current_temperature: 19.5, temperature: 21, hvac_modes: ["off","cool","heat","dry","fan_only"], fan_mode: "low", fan_modes: ["low","medium","high"], swing_mode: "off", swing_modes: ["off","vertical"] }, 2 * H + 600),
+    /* 0.8.15: lo split della cucina (senza hvac_action, come quelli a infrarossi) ha una presa che misura potenza ed energia sullo stesso dispositivo */
+    "sensor.split_cucina_potenza": st("780", { device_class: "power", state_class: "measurement", unit_of_measurement: "W", friendly_name: "Split cucina potenza" }, 60),
+    "sensor.split_cucina_energia": st("412.8", { device_class: "energy", state_class: "total_increasing", unit_of_measurement: "kWh", friendly_name: "Split cucina energia" }, 60),
     "climate.termostato_corridoio": st("heat", { friendly_name: "Termostato corridoio", current_temperature: 19.8, temperature: 20.5, hvac_modes: ["off","heat"], hvac_action: "heating" }),
     "climate.radiatore_lavanderia": st("heat", { friendly_name: "Radiatore lavanderia", current_temperature: 21.2, temperature: 21, hvac_modes: ["off","heat"], hvac_action: "idle" }),
     "climate.deumidificatore_lavanderia": st("dry", { friendly_name: "Deumidificatore lavanderia", current_temperature: 21, hvac_modes: ["off","dry","fan_only"], fan_mode: "2", fan_modes: ["1","2","3"] }),
@@ -318,6 +321,16 @@ export function casaFinta(O = {}) {
     "switch.lavatrice_internet_access": st("on", { friendly_name: "Lavatrice internet" }),
     "sensor.lavatrices_washer_machine_state": st("run", { device_class: "enum", friendly_name: "Lavatrice machine state" }),
     "sensor.lavatrices_washer_completion_time": st(new Date(Date.now()+47*60000).toISOString(), { device_class: "timestamp", friendly_name: "Lavatrice completion time" }),
+    /* lavatrice Samsung (0.8.15, come l'integrazione SmartThings in italiano): fase («Avanzamento», con le opzioni vere), avanzamento in %,
+       temperatura, centrifuga e risciacqui del programma. LS mockLavFase = valore della fase (predefinito «wash»), mockLavPct = %, mockLavGiro = le fasi cambiano da sole ogni 4 s */
+    "sensor.lavatrice_samsung_avanzamento": st(localStorage.getItem("mockLavFase") || "wash", { device_class: "enum", friendly_name: "Lavatrice Samsung Avanzamento",
+      options: ["aidrying", "airwashing", "cooling", "delaywash", "drying", "dryingwithdooropen", "finish", "idle", "laundrysensing", "predrain", "prewash", "rinse", "sanitizing", "spin", "steaming", "wash", "weightsensing"] }, 900),
+    "sensor.lavatrice_samsung_avanzamento_percentuale": st(localStorage.getItem("mockLavPct") || "42", { state_class: "measurement", unit_of_measurement: "%", friendly_name: "Lavatrice Samsung Avanzamento percentuale" }, 60),
+    "select.lavatrice_samsung_temperatura_di_lavaggio": st("40", { options: ["cold", "20", "30", "40", "60", "90"], friendly_name: "Lavatrice Samsung Temperatura di lavaggio" }, 3 * H),
+    "select.lavatrice_samsung_centrifuga": st("1200", { options: ["rinse_hold", "no_spin", "400", "800", "1000", "1200", "1400"], friendly_name: "Lavatrice Samsung Centrifuga" }, 3 * H),
+    "select.lavatrice_samsung_risciacquo": st("2", { options: ["0", "1", "2", "3", "4", "5"], friendly_name: "Lavatrice Samsung Risciacquo" }, 3 * H),
+    "select.lavatrice_samsung_ciclo": st("1c", { options: ["1c", "1e", "20", "24"], friendly_name: "Lavatrice Samsung Ciclo" }, 3 * H),
+    "switch.lavatrice_samsung_prelavaggio": st("off", { friendly_name: "Lavatrice Samsung Prelavaggio" }, 3 * H),
     "sensor.asciugatrice_power": st("2.6", { device_class: "power", unit_of_measurement: "W", friendly_name: "Asciugatrice power" }),
     "switch.asciugatrice": st("on", { friendly_name: "Asciugatrice" }),
     "sensor.forno_power": st("0", { device_class: "power", unit_of_measurement: "W", friendly_name: "Forno power" }),
@@ -942,9 +955,11 @@ export function casaFinta(O = {}) {
     spegnimento: [[180, 2], [150, 62], [148, 330], [135, 105], [95, 98], [40, 110], [7, 44]] }[STUFA];
   /* cicli di lavatrice e lavastoviglie: un ciclo ogni 31 ore (95 min a 520 W) e uno ogni 24 ore (120 min a 1400 W), il primo è quello in corso (partito 40 minuti fa);
      punti [{ t, w }] negli ultimi 11 giorni, per la cronologia e per le statistiche ogni 5 minuti */
-  const ELETTRO_P = id => { const c = { "sensor.lavatrice_power": [31 * 3600e3, 95, 520], "sensor.lavastoviglie_power": [24 * 3600e3, 120, 1400] }[id]; if (!c) return null;
-    const [ogni, durMin, w] = c, ora = Date.now(), P = [{ t: ora - 11 * 864e5, w: 2 }];
-    for (let s0 = ora - 40 * 60e3; s0 > ora - 11 * 864e5; s0 -= ogni) { P.push({ t: s0, w }, { t: s0 + 20 * 60e3, w: Math.round(w * .3) }, { t: s0 + 30 * 60e3, w }); if (s0 + durMin * 60e3 < ora) P.push({ t: s0 + durMin * 60e3, w: 2 }); }
+  const EP_MEMO = {};
+  const ELETTRO_P = id => EP_MEMO[id] !== undefined && Date.now() - EP_MEMO[id].t < 60e3 ? EP_MEMO[id].v : (EP_MEMO[id] = { t: Date.now(), v: ELETTRO_P0(id) }).v;
+  const ELETTRO_P0 = id => { const c = { "sensor.lavatrice_power": [31 * 3600e3, 95, 520], "sensor.lavastoviglie_power": [24 * 3600e3, 120, 1400] }[id]; if (!c) return null;
+    const [ogni, durMin, w] = c, ora = Date.now(), P = [{ t: ora - 400 * 864e5, w: 2 }];
+    for (let s0 = ora - 40 * 60e3; s0 > ora - 400 * 864e5; s0 -= ogni) { P.push({ t: s0, w }, { t: s0 + 20 * 60e3, w: Math.round(w * .3) }, { t: s0 + 30 * 60e3, w }); if (s0 + durMin * 60e3 < ora) P.push({ t: s0 + durMin * 60e3, w: 2 }); }
     return P.sort((x, y) => x.t - y.t); };
   /* elettrodomestici (0.8.11, #19), con l'ora di partenza fissata all'apertura (così con l'orologio che avanza nelle prove la storia non si sposta):
      - asciugatrice su una presa Shelly (dispositivo dev_presa_asciug) con il contatore in Wh, state_class «total» e last_reset, che non nomina l'asciugatrice,
@@ -961,8 +976,8 @@ export function casaFinta(O = {}) {
       P.push({ t: fine - 8 * MIN_AP, w: 450 }, { t: fine, w: 0.3 });   // centrifuga, poi riposo
       for (let x = fine + 150e3, k = 0; x < fine + 60 * MIN_AP; x += (2 + 3 * casuale(k + g * 31)) * MIN_AP, k++) P.push({ t: x, w: 30 + Math.round(50 * casuale(k * 7 + g)) }, { t: x + 40e3, w: 0.3 }); }
     PUNTI_AP["sensor.lavatrice_power"] = P.sort((x, y) => x.t - y.t); }
-  { const P = [{ t: T_AP - 11 * 864e5, w: 2.6 }];
-    for (let g = 1; g <= 10; g++) { const ini = T_AP - g * 864e5; P.push({ t: ini, w: 1900 }, { t: ini + 35 * MIN_AP, w: 650 }, { t: ini + 95 * MIN_AP, w: 180 }, { t: ini + 112 * MIN_AP, w: 2.6 }); }
+  { const P = [{ t: T_AP - 400 * 864e5, w: 2.6 }];
+    for (let g = 1; g <= 390; g += g < 10 ? 1 : 3) { const ini = T_AP - g * 864e5; P.push({ t: ini, w: 1900 }, { t: ini + 35 * MIN_AP, w: 650 }, { t: ini + 95 * MIN_AP, w: 180 }, { t: ini + 112 * MIN_AP, w: 2.6 }); }
     PUNTI_AP["sensor.asciugatrice_power"] = P.sort((x, y) => x.t - y.t); }
   /** i punti [{ t, w }] della potenza di un elettrodomestico (cronologia e statistiche) */
   const PUNTI = id => PUNTI_AP[id] || ELETTRO_P(id);
@@ -983,6 +998,12 @@ export function casaFinta(O = {}) {
     ENT["sensor.lavatrice_power"] = { s: ora(), a: ENT["sensor.lavatrice_power"].a, lc: Date.now() / 1000 };
     setInterval(() => { const v = ora(), e = ENT["sensor.lavatrice_power"]; if (!e || e.s === v) return; e.s = v; e.lc = Date.now() / 1000; window.mockStati?.({ c: { "sensor.lavatrice_power": { "+": { s: v, lc: e.lc } } } }); }, 5000);
   }
+  /* 0.8.15, LS mockLavGiro: la lavatrice Samsung passa da una fase all'altra ogni 4 secondi (pesatura → lavaggio → risciacquo → centrifuga → … → finito) */
+  if (localStorage.getItem("mockLavGiro")) { const F = ["weightsensing", "wash", "wash", "rinse", "spin", "rinse", "spin", "finish"]; let i = 0;
+    setInterval(() => { i = (i + 1) % F.length; const c = {};
+      for (const [id, v] of [["sensor.lavatrice_samsung_avanzamento", F[i]], ["sensor.lavatrice_samsung_avanzamento_percentuale", String(Math.round(i / (F.length - 1) * 100))]]) {
+        const e = ENT[id]; if (!e) continue; e.s = v; e.lc = Date.now() / 1000; c[id] = { "+": { s: v, lc: e.lc } }; }
+      window.mockStati?.({ c }); }, 4000); }
   Object.assign(ENT, {
     "switch.stufa_pellet": st("on", { friendly_name: "Stufa pellet" }, 3 * H),
     "sensor.stufa_pellet_potenza": st(String(STUFA_W[STUFA_W.length - 1][1]), { device_class: "power", state_class: "measurement", unit_of_measurement: "W", friendly_name: "Stufa pellet potenza" }, STUFA_W[STUFA_W.length - 1][0] * 60),
@@ -1358,13 +1379,17 @@ export function casaFinta(O = {}) {
   }
   /* elettrodomestici (0.8.11): la presa dell'asciugatrice, con i suoi contatori di energia che non nominano l'asciugatrice */
   for (const e of REG.entities) if (/^(sensor|switch)\.(asciugatrice(_power)?|shelly_plug_s_lavanderia_.*)$/.test(e.ei)) { e.di = "dev_presa_asciug"; e.pl = "shelly"; e.ai = "lavanderia"; }
+  /* 0.8.15: l'app Samsung della lavatrice (stato, fine, fase, avanzamento, programma) e la presa dello split della cucina */
+  for (const e of REG.entities) { if (/^(sensor|select|switch)\.lavatrice(s_washer|_samsung)_/.test(e.ei)) { e.di = "dev_samsung_lav"; e.pl = "smartthings"; e.ai = "lavanderia"; }
+    if (/^(climate\.cucina|sensor\.split_cucina_)/.test(e.ei)) { e.di = "dev_split_cucina"; e.ai = "cucina"; } }
   /* cronotermostato (0.8.10): lo Smarther e la casa Netatmo (il select dei programmi sta sul dispositivo della casa) */
   for (const e of REG.entities) { if (e.ei === "climate.smarther_cucina") { e.di = "dev_smarther"; e.pl = "netatmo"; } if (e.ei === "select.casa") { e.di = "dev_netatmo_casa"; e.pl = "netatmo"; e.ai = null; } }
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
   /* registro che cambia (0.8.5): aree eliminate e stanze dei dispositivi spostati; dispositivi delle prove nuove */
   const AREE_TOLTE = new Set(), DEV_AREA = {};
   const DEV_EXTRA = () => [...(CB ? [{ id: "dev_fuel_casa", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_casa"] },
-    { id: "dev_fuel_lavoro", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_lavoro"] }] : []), { id: "dev_presa_asciug", name: "Shelly Plug S lavanderia", manufacturer: "Shelly", model: "Shelly Plug S", area_id: "lavanderia" }, ...(localStorage.getItem("mockNoWallbox") ? [] : [{ id: "dev_easee", name: "Easee Garage", manufacturer: "Easee", model: "Easee Home", area_id: "esterno" }, { id: "dev_goe", name: "go-e Posto auto", manufacturer: "go-e", model: "go-eCharger Gemini 11 kW" }]),
+    { id: "dev_fuel_lavoro", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_lavoro"] }] : []), { id: "dev_presa_asciug", name: "Shelly Plug S lavanderia", manufacturer: "Shelly", model: "Shelly Plug S", area_id: "lavanderia" },
+    { id: "dev_samsung_lav", name: "Lavatrice Samsung", manufacturer: "Samsung Electronics", model: "WW90T", area_id: "lavanderia" }, { id: "dev_split_cucina", name: "Split cucina", manufacturer: "Candy", model: "CY-12", area_id: "cucina" }, ...(localStorage.getItem("mockNoWallbox") ? [] : [{ id: "dev_easee", name: "Easee Garage", manufacturer: "Easee", model: "Easee Home", area_id: "esterno" }, { id: "dev_goe", name: "go-e Posto auto", manufacturer: "go-e", model: "go-eCharger Gemini 11 kW" }]),
     ...(localStorage.getItem("mockTaverna") ? [{ id: "dev_th_taverna", name: "T&H Taverna", manufacturer: "Demo", model: "Air monitor demo" }, { id: "dev_gw2000a", name: "GW2000A", manufacturer: "Ecowitt", model: "GW2000A" }] : []),
     ...(localStorage.getItem("mockDoppie") ? [{ id: "dev_lampada_lettura", name: "Lampada lettura", manufacturer: "Demo", model: "Bulb demo", area_id: "soggiorno_2" }] : []),
     ...(localStorage.getItem("mockRoborock") ? [{ id: "dev_rr", name: "Roborock S8", manufacturer: "Roborock", model: "S8 Pro Ultra" }, { id: "dev_rr_dock", name: "Roborock S8 Dock", manufacturer: "Roborock", model: "Empty Wash Fill Dock", via_device_id: "dev_rr" }] : [])];
@@ -2246,6 +2271,18 @@ export function casaFinta(O = {}) {
             /* 0.8.11: media pesata sul tempo, come Home Assistant (un picco di 40 secondi pesa poco nella media dei 5 minuti), fino a end_time */
             if (m.period === "5minute" && PUNTI(id) && ENT[id]) { const P = PUNTI(id), fine = Math.min(Date.now(), m.end_time ? new Date(m.end_time).getTime() : Infinity);
               for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= fine; x += 3e5) { const q = tratto(P, x, x + 3e5); out[id].push({ start: x, max: q.max, min: q.min, mean: +q.mean.toFixed(3) }); } continue; }
+            /* 0.8.15: le ore (massimo e media), per contare i cicli del mese e dell'anno */
+            if (m.period === "hour" && PUNTI(id) && ENT[id]) { const P = PUNTI(id), fine = Math.min(Date.now(), m.end_time ? new Date(m.end_time).getTime() : Infinity);
+              for (let x = Math.floor(st / 3600e3) * 3600e3; x + 3600e3 <= fine; x += 3600e3) { const q = tratto(P, x, x + 3600e3); out[id].push({ start: x, max: q.max, min: q.min, mean: +q.mean.toFixed(3) }); } continue; }
+            /* 0.8.15: lo split della cucina, acceso di giorno: potenza media e kWh per ora, giorno e mese */
+            if (/^sensor\.split_cucina_(potenza|energia)$/.test(id)) { const n = Date.now(), kwh = h => h >= 7 && h < 23 ? .34 : .04, en = id.endsWith("energia");
+              const passo = m.period === "5minute" ? 3e5 : m.period === "hour" ? 3600e3 : null;
+              if (passo) { for (let x = Math.floor(st / passo) * passo; x + passo <= n; x += passo) { const k = kwh(new Date(x).getHours()) * passo / 3600e3; out[id].push(en ? { start: x, change: +k.toFixed(4) } : { start: x, mean: k * 1000 * 3600e3 / passo, max: k * 1100 * 3600e3 / passo }); } continue; }
+              const d = new Date(st); d.setHours(0, 0, 0, 0); if (m.period === "month") d.setDate(1);
+              while (d.getTime() < n) { const a = d.getTime(), b = new Date(d); if (m.period === "month") b.setMonth(b.getMonth() + 1); else b.setDate(b.getDate() + 1);
+                let c = 0; for (let x = a; x < Math.min(b.getTime(), n); x += 3600e3) c += kwh(new Date(x).getHours()) * Math.min(1, (n - x) / 3600e3);
+                out[id].push(en ? { start: a, change: +c.toFixed(3) } : { start: a, mean: c * 1000 / 24 }); d.setTime(b.getTime()); }
+              continue; }
             /* contatori di energia degli elettrodomestici (0.8.11): quanto è cresciuto ogni 5 minuti, dalla potenza finta */
             if (m.period === "5minute" && EN_AP[id] && PUNTI(EN_AP[id][0]) && ENT[id]) { const [pw, k] = EN_AP[id], P = PUNTI(pw), fine = Math.min(Date.now(), m.end_time ? new Date(m.end_time).getTime() : Infinity);
               for (let x = Math.floor(st / 3e5) * 3e5; x + 3e5 <= fine; x += 3e5) out[id].push({ start: x, change: +(tratto(P, x, x + 3e5).wh / k).toFixed(5) }); continue; }

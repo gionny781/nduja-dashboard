@@ -390,14 +390,22 @@ export function lightTile(id, label) {
 export const VISTE = {};
 /** sensore di potenza (W) di un clima: quello scelto in ✏️ (LAYOUT.climaPot[id].s), altrimenti il più adatto trovato da solo
     (stesso dispositivo, poi stessa stanza o nome simile: «Toshiba Salotto» ↔ «Condizionatore Salotto Power»), 0.8.11.2 */
+const potenzeClima = memoGen(() => new Map());
 export function potenzaClima(id) {
   const P = LAYOUT.climaPot?.[id]; if (P?.s === "none") return null; if (P?.s && S[P.s]) return P.s;
+  /* la ricerca passa tutte le entità: la ricordo finché non cambiano le entità di casa (0.8.15: ora la chiedono più parti della scheda) */
+  const M = potenzeClima(); if (M.has(id)) return M.get(id);
+  const r = potenzaClimaAuto(id); M.set(id, r); return r;
+}
+function potenzaClimaAuto(id) {
   const parole = x => String(x || "").toLowerCase().split(/[^a-zà-ù0-9]+/).filter(w => w.length > 3 && !["power", "potenza", "consumo", "sensor", "condizionatore", "climatizzatore"].includes(w));
   const mie = new Set([...parole(nm(id)), ...parole(id.split(".")[1])]), dev = REG[id]?.device, ar = areaOf(id);
   let best = null, top = 0;
   for (const s of Object.keys(S)) {
     if (!s.startsWith("sensor.") || S[s].attributes.device_class !== "power") continue;
     let p = 0; const dv = REG[s]?.device;
+    /* la presa di un altro clima non è la sua (0.8.15: due climi nella stessa stanza) */
+    if (dv && dv !== dev && idsDispositivo(dv).some(x => x.startsWith("climate.") && x !== id)) continue;
     if (dev && dv === dev) p += 10;
     if (ar && areaOf(s) === ar) p += 4;
     const nomeS = nm(s) + " " + s;
@@ -414,8 +422,9 @@ export function climateCard(id, label) {
   const modes = (a.hvac_modes || []).filter(x => x !== "heat_cool" || !a.hvac_modes.includes("auto"));
   const step = a.target_temp_step || (unit(id) === "°F" ? 1 : 0.5);
   return `<div class="clim ${active ? (m === "cool" || m === "dry" ? "cool" : "heat") : ""}">
-    <div class="row between"><div class="row clh1">${VISTE.clima ? VISTE.clima(id) : ""}<div class="clt1"><b style="font-size:15px">${esc(label || shortName(id))}</b><div class="small muted">${H[m] || m}${a.current_temperature != null ? t(" · in stanza ", " · room ") + fnum(a.current_temperature) + "°" : ""}${a.hvac_action ? " · " + (A[a.hvac_action] || a.hvac_action) : ""}${W != null && !isNaN(W) ? ` · ⚡ ${fnum(W, 0)} W` : ""}</div></div></div>
+    <div class="row between"><div class="row clh1">${VISTE.clima ? VISTE.clima(id) : ""}<div class="clt1"><b style="font-size:15px">${esc(label || shortName(id))}</b><div class="small muted">${H[m] || m}${a.current_temperature != null ? t(" · in stanza ", " · room ") + fnum(a.current_temperature) + "°" : ""}${!VISTE.climaVivo && a.hvac_action ? " · " + (A[a.hvac_action] || a.hvac_action) : ""}${!VISTE.climaVivo && W != null && !isNaN(W) ? ` · ⚡ ${fnum(W, 0)} W` : ""}</div></div></div>
     ${modes.includes("off") ? `<button class="btn sm ${active ? "bad" : "warm"}" data-act="cpower" data-id="${id}">${active ? t("⏻ Spegni", "⏻ Off") : t("⏻ Accendi", "⏻ On")}</button>` : ""}</div>
+    ${VISTE.climaVivo ? VISTE.climaVivo(id) : ""}
     ${a.temperature != null ? `<div class="row" style="justify-content:center;gap:18px;margin:12px 0">
       <button class="step" data-act="cstep" data-id="${id}" data-d="-1" aria-label="−">−</button><span class="tgt">${fnum(a.temperature, step >= 1 ? 0 : 1)}°</span>
       <button class="step" data-act="cstep" data-id="${id}" data-d="1" aria-label="+">+</button></div>` : ""}

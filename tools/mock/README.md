@@ -569,3 +569,10 @@ F1 Sensor, Alexa, AstroWeather, Music Assistant, IA, allerte meteo); con `mockNo
 node tools/mock/integrazioni.mjs /tmp      # avviso nella Home e «Ho visto», robot, backup, Novità, «Nuovo evento»
 LS='{"mockSenzaFacoltative":"1","mockNoCarburante":"1","mockBackup":"core"}' node tools/mock/shot.mjs aggiungi 1280 2600 aggiungi.png
 ```
+
+**Elettrodomestici e condizionatori «vivi»** (0.8.15): la lavatrice ha anche l'app Samsung finta (dispositivo `dev_samsung_lav`, nomi come SmartThings in italiano): `sensor.lavatrice_samsung_avanzamento` (la fase, con le opzioni vere), `…_avanzamento_percentuale`, temperatura, centrifuga, risciacqui e programma («1c», da non mostrare). `mockLavFase` = valore della fase (`weightsensing`, `wash`, `rinse`, `spin`, `finish`, `delaywash`…), `mockLavPct` = %, `mockLavGiro` = le fasi cambiano da sole ogni 4 s. Asciugatrice e lavastoviglie sono solo su presa (fase stimata): cambia la potenza con `mockEnt` (asciugatrice 1900 W = asciugatura, 180 W dopo = raffreddamento; lavastoviglie 1450 W = scalda, 150 W dopo due riscaldamenti = asciugatura). Le statistiche orarie della potenza coprono 400 giorni (cicli del mese e dell'anno).
+`climate.cucina` (senza `hvac_action`) è su un dispositivo con `sensor.split_cucina_potenza` (780 W) e `sensor.split_cucina_energia` (statistiche ora, giorno, mese); `climate.soggiorno` ha l'oscillazione accesa. In pausa stimata: `mockEnt` con `climate.cucina` a 21,5° e 21° scelti.
+```bash
+LS='{"mockLavFase":"spin","mockLavPct":"81"}' node tools/mock/shot.mjs elettrodomestici 1280 1500 fase.png
+node tools/mock/shot.mjs clima 820 1180 split.png '[data-k="clima:climate.cucina"]'
+```

@@ -5,7 +5,7 @@
    Con ✏️ si sceglie l'aspetto: animazioni della plancia (default), immagini o GIF dell'utente (/local/…) per ogni momento,
    oppure le icone di sempre. Le scelte stanno in LAYOUT.climaAspetto[entity_id] e valgono nella pagina Clima, nelle schede
    clima (Home, stanze), nella mappa e nelle stanze della Home. */
-import { S, ACT, CHG, LAYOUT, VISTE, t, esc, nm, nmHA, ok, attr, isAdmin, openSheet, closeSheet, render, toast } from "./core.js";
+import { memoGen, S, REG, ACT, CHG, LAYOUT, VISTE, t, esc, nm, nmHA, ok, attr, fnum, isAdmin, openSheet, closeSheet, render, toast, ws, cached, durata, potenzaClima, idsDispositivo, areaOf, unit } from "./core.js";
 import { cambia, fileEsiste, indirizzoLocale } from "./edit.js";
 import { tocca } from "./oggetti.js";
 
@@ -24,6 +24,8 @@ export function momentoClima(id) {
   const a = c.attributes || {}, m = c.state, act = a.hvac_action;
   if (m === "off" || act === "off") return { k: "off", rest: false };
   if (AZIONE[act]) return { k: AZIONE[act], rest: false };
+  /* senza hvac_action (condizionatori a infrarossi, 0.8.15): a riposo se la stanza è già alla temperatura scelta (stima) */
+  if (act == null && MODO[m] && ["heat", "cool"].includes(MODO[m])) return { k: MODO[m], rest: cosaFa(id).k === "pausa" };
   let k = MODO[m];
   if (!k) {
     const cur = +a.current_temperature, lo = a.target_temp_low, hi = a.target_temp_high, tg = a.temperature;
@@ -31,8 +33,122 @@ export function momentoClima(id) {
     else if (!isNaN(cur) && tg != null) k = cur < +tg ? "heat" : "cool";
     else k = (a.hvac_modes || []).includes("cool") ? "cool" : "heat";
   }
-  return { k, rest: act === "idle" };
+  return { k, rest: act === "idle" || (act == null && cosaFa(id).k === "pausa") };
 }
+
+/* ---------- ❄️ condizionatori «vivi» (0.8.15): cosa sta facendo, quanto manca alla temperatura, consumi e costo ---------- */
+const grd = v => v == null || isNaN(+v) ? "—" : fnum(+v, Math.abs(+v % 1) > .01 ? 1 : 0) + "°";
+/** cosa sta facendo adesso, in chiaro: { k: cool | heat | dry | fan | pausa | off | na, testo, breve, stimato }.
+    Prima dalla hvac_action; senza, dalla modalità e dalla temperatura della stanza rispetto a quella scelta («stimato») */
+export function cosaFa(id) {
+  const c = S[id]; if (!c) return { k: "na", testo: "", breve: "" };
+  if (!ok(id)) return { k: "na", testo: t("Non raggiungibile", "Unavailable"), breve: t("Non raggiungibile", "Unavailable") };
+  const a = c.attributes || {}, m = c.state, act = a.hvac_action, cur = a.current_temperature != null ? +a.current_temperature : null, tg = a.temperature != null ? +a.temperature : null;
+  const lo = a.target_temp_low != null ? +a.target_temp_low : null, hi = a.target_temp_high != null ? +a.target_temp_high : null;
+  const F = { cool: t("Raffredda", "Cooling"), heat: t("Riscalda", "Heating"), dry: t("Deumidifica", "Drying"), fan: t("Solo ventola", "Fan only"), off: t("Spento", "Off") };
+  const pausa = st => { const v = tg ?? (cur != null && lo != null && hi != null ? cur : null);
+    return { k: "pausa", testo: v != null && cur != null ? t(`In pausa: ${grd(tg ?? cur)} raggiunti`, `Paused: ${grd(tg ?? cur)} reached`) : t("In pausa", "Paused"), breve: t("In pausa", "Paused"), stimato: st }; };
+  if (m === "off" || act === "off") return { k: "off", testo: F.off, breve: F.off };
+  if (act != null) {
+    if (act === "idle") return pausa(false);
+    if (act === "defrosting") return { k: "heat", testo: t("Sbrina l'unità esterna", "Defrosting"), breve: t("Sbrina", "Defrosting") };
+    const k = AZIONE[act]; if (k) return { k, testo: F[k], breve: F[k] };
+  }
+  if (m === "dry") return { k: "dry", testo: F.dry, breve: F.dry };
+  if (m === "fan_only") return { k: "fan", testo: F.fan, breve: F.fan };
+  /* stima: la stanza rispetto alla temperatura scelta */
+  let k = MODO[m] || null;
+  if (cur == null) return k ? { k, testo: F[k], breve: F[k], stimato: true } : { k: "fan", testo: t("Acceso", "On"), breve: t("Acceso", "On"), stimato: true };
+  if (k === "cool") return tg != null && cur <= tg ? pausa(true) : { k, testo: F.cool, breve: F.cool, stimato: true };
+  if (k === "heat") return tg != null && cur >= tg ? pausa(true) : { k, testo: F.heat, breve: F.heat, stimato: true };
+  if (lo != null && hi != null) return cur < lo ? { k: "heat", testo: F.heat, breve: F.heat, stimato: true } : cur > hi ? { k: "cool", testo: F.cool, breve: F.cool, stimato: true } : pausa(true);
+  if (tg != null) return Math.abs(cur - tg) < .3 ? pausa(true) : cur < tg ? { k: "heat", testo: F.heat, breve: F.heat, stimato: true } : { k: "cool", testo: F.cool, breve: F.cool, stimato: true };
+  return { k: "fan", testo: t("Acceso", "On"), breve: t("Acceso", "On"), stimato: true };
+}
+const MIN = 60e3;
+/** da quando è acceso nella modalità di adesso (ms) o null */
+const accesoDa = id => S[id] && S[id].state !== "off" && ok(id) ? Date.parse(S[id].last_changed) || null : null;
+/** la temperatura della stanza quando l'hai acceso (dalla cronologia di Home Assistant, al massimo 12 ore fa), o null finché non la so */
+function partenza(id) {
+  const da = accesoDa(id); if (!da) return null;
+  const ini = Math.max(da, Date.now() - 12 * 3600e3);
+  const L = cached("clPart:" + id + ":" + da, 30 * MIN, () => ws({ type: "history/history_during_period", start_time: new Date(ini).toISOString(), end_time: new Date(Math.min(Date.now(), ini + 20 * MIN)).toISOString(),
+    entity_ids: [id], minimal_response: false, no_attributes: false, significant_changes_only: false })
+    .then(r => (r?.[id] || []).map(x => x.a?.current_temperature).filter(v => v != null && !isNaN(+v)).map(Number)).catch(() => []));
+  return L?.length ? L[0] : null;
+}
+/** quanto manca alla temperatura scelta, dall'andamento degli ultimi minuti: minuti o null (niente tempi inventati) */
+export function minutiStima(id) {
+  const a = S[id].attributes, cur = +a.current_temperature, tg = +a.temperature; if (isNaN(cur) || isNaN(tg)) return null;
+  const P0 = cached("clAnd:" + id, 5 * MIN, () => ws({ type: "history/history_during_period", start_time: new Date(Date.now() - 45 * MIN).toISOString(), entity_ids: [id], minimal_response: false, no_attributes: false, significant_changes_only: false })
+    .then(r => (r?.[id] || []).map(x => ({ t: (x.lu || x.lc) * 1000, c: +x.a?.current_temperature })).filter(x => !isNaN(x.c))).catch(() => [])) || [];
+  const P = [...P0.filter(x => Date.now() - x.t < 45 * MIN), { t: Date.now(), c: cur }];
+  if (P.length < 2 || P[P.length - 1].t - P[0].t < 10 * MIN) return null;
+  const n = P.length, mx = P.reduce((s, p) => s + p.t, 0) / n, my = P.reduce((s, p) => s + p.c, 0) / n;
+  const v = P.reduce((s, p) => s + (p.t - mx) * (p.c - my), 0) / (P.reduce((s, p) => s + (p.t - mx) ** 2, 0) || 1) * MIN;
+  const manca = tg - cur; if (!v || Math.sign(v) !== Math.sign(manca) || Math.abs(v) < .004) return null;
+  const m = manca / v; return m > 0 && m < 240 ? m : null;
+}
+/** avvicinamento alla temperatura: { da, a, cur, p (0–1), manca (gradi), min (minuti o null) } o null (spento, in pausa, senza temperature) */
+export function avvicinamento(id) {
+  const f = cosaFa(id); if (!["cool", "heat"].includes(f.k)) return null;
+  const a = S[id].attributes, cur = a.current_temperature != null ? +a.current_temperature : null, tg = a.temperature != null ? +a.temperature : null;
+  if (cur == null || tg == null || isNaN(cur) || isNaN(tg)) return null;
+  const manca = f.k === "cool" ? cur - tg : tg - cur; if (manca <= 0) return null;
+  let da = partenza(id); if (da == null || (f.k === "cool" ? da < cur : da > cur)) da = cur;   // partita dopo, o non la so ancora: parto da adesso
+  const tot = Math.abs(da - tg), p = tot > 0 ? Math.min(1, Math.max(0, 1 - manca / tot)) : 0;
+  return { da, a: tg, cur, p, manca, min: minutiStima(id), k: f.k };
+}
+/** contatore di energia (kWh) del clima: scelto in ✏️ (LAYOUT.climaPot[id].e), oppure sullo stesso dispositivo del clima o della presa */
+const energieClima = memoGen(() => new Map());
+export function energiaClima(id) {
+  const P = LAYOUT.climaPot?.[id]; if (P?.e === "none") return null; if (P?.e && S[P.e]) return P.e;
+  const pw = potenzaClima(id), ch = id + "|" + pw, M = energieClima(); if (M.has(ch)) return M.get(ch);
+  const r = energiaClimaAuto(id, pw); M.set(ch, r); return r;
+}
+function energiaClimaAuto(id, pw) {
+  const D = new Set([id, pw].filter(Boolean).map(x => REG[x]?.device).filter(Boolean));
+  const L = [...D].flatMap(d => idsDispositivo(d)).filter(x => x.startsWith("sensor.") && (attr(x, "device_class") === "energy" || /^(k|m)?wh$/i.test(unit(x)))
+    && !/yesterday|ieri|returned|export|immess|cost|costo|price|prezzo|daily|today|oggi|month|mese/i.test(x + " " + nm(x)));
+  return L.sort((x, y) => (["total", "total_increasing"].includes(attr(y, "state_class")) ? 1 : 0) - (["total", "total_increasing"].includes(attr(x, "state_class")) ? 1 : 0))[0] || null;
+}
+const kwhK = id => { const u = unit(id).toLowerCase(); return u === "wh" ? .001 : u === "mwh" ? 1000 : 1; };
+/** kWh di oggi e del mese: dal contatore (statistiche giornaliere) o, senza, dalla potenza media di ogni ora; { oggi, mese } o null */
+export function kwhClima(id) {
+  const e = energiaClima(id), pw = potenzaClima(id); if (!e && !pw) return null;
+  const s = e || pw, g0 = new Date(); g0.setHours(0, 0, 0, 0); const m0 = new Date(g0); m0.setDate(1);
+  return cached("clKwh:" + id + ":" + s + ":" + g0.getTime(), 10 * MIN, async () => {
+    const r = await ws({ type: "recorder/statistics_during_period", start_time: m0.toISOString(), end_time: new Date().toISOString(), statistic_ids: [s], period: "hour", types: e ? ["change"] : ["mean"] });
+    const k = e ? kwhK(e) : unit(pw).toLowerCase() === "kw" ? 1 : .001, L = (r?.[s] || []).map(x => ({ t: typeof x.start === "number" ? x.start : Date.parse(x.start), v: (e ? x.change : x.mean) })).filter(x => x.v != null && !isNaN(x.v));
+    if (!L.length) return null;
+    const som = da => L.filter(x => x.t >= da).reduce((a, x) => a + Math.max(0, x.v) * k, 0);
+    return { oggi: som(g0.getTime()), mese: som(m0.getTime()) };
+  }) || null;
+}
+const prezzoKwh = () => { try { const p = VISTE.prezzoKwh?.(); return p != null && !isNaN(p) && p > 0 ? +p : null; } catch { return null; } };
+const soldi = v => { try { const f = VISTE.euro?.(v); if (f) return f; } catch {} return fnum(v, 2) + " €"; };
+/** consumi: { w (adesso), oggi, mese (kWh), cOggi, cMese (testo €), da (acceso da: testo) } */
+export function consumiClima(id) {
+  const pw = potenzaClima(id), w = pw && ok(pw) && !isNaN(+S[pw].state) ? +S[pw].state * (unit(pw).toLowerCase() === "kw" ? 1000 : 1) : null, k = kwhClima(id), pr = prezzoKwh(), da = accesoDa(id);
+  return { w, pw, oggi: k?.oggi ?? null, mese: k?.mese ?? null, cOggi: k && pr ? soldi(k.oggi * pr) : "", cMese: k && pr ? soldi(k.mese * pr) : "", da: da ? durata((Date.now() - da) / 1000) : "" };
+}
+export const ICO_FA = { cool: "❄️", heat: "🔥", dry: "💧", fan: "🌀", pausa: "⏸", off: "⏻", na: "⚠️" };
+/** blocco «vivo» per la scheda del clima (pagina Clima, stanze della Home): cosa fa, quanto manca, consumi */
+export function bloccoVivo(id) {
+  if (!S[id] || S[id].state === "off" && !potenzaClima(id)) return "";
+  const f = cosaFa(id), av = S[id].state !== "off" ? avvicinamento(id) : null, c = consumiClima(id);
+  const riga = S[id].state !== "off" ? `<div class="clv1 k-${f.k}"><span class="clv1i" aria-hidden="true">${ICO_FA[f.k] || "•"}</span><b>${esc(f.testo)}</b>${f.stimato ? `<small>${t("stimato", "estimated")}</small>` : ""}${c.da ? `<span class="clv1d">${t("acceso da ", "on for ")}${esc(c.da)}</span>` : ""}</div>` : "";
+  const barra = barraVivo(id, av);
+  const cons = c.w != null || c.oggi != null ? `<div class="clv1c">${c.w != null ? `<span>⚡ ${fnum(c.w, 0)} W</span>` : ""}${c.oggi != null ? `<span>${t("oggi", "today")} ${fnum(c.oggi, c.oggi < 10 ? 1 : 0)} kWh${c.cOggi ? " · " + esc(c.cOggi) : ""}</span>` : ""}${c.mese != null ? `<span>${t("mese", "month")} ${fnum(c.mese, c.mese < 10 ? 1 : 0)} kWh${c.cMese ? " · " + esc(c.cMese) : ""}</span>` : ""}</div>` : "";
+  return riga + barra + cons;
+}
+/** la barra dell'avvicinamento alla temperatura scelta (anche nella scheda grande) */
+export function barraVivo(id, av = avvicinamento(id)) {
+  return av ? `<div class="clv1b k-${av.k}"><div class="clv1bt"><span>${grd(av.da)}</span><i><u style="width:${Math.round(av.p * 100)}%"></u><s style="left:${Math.round(av.p * 100)}%"></s></i><span>${grd(av.a)}</span></div>
+    <small>${t("in stanza ", "room ")}${grd(av.cur)} · ${t("mancano ", "")}${fnum(av.manca, Math.abs(av.manca % 1) > .01 ? 1 : 0)}°${t("", " to go")}${av.min != null ? " · " + t("circa ", "about ") + durata(av.min * 60) : ""}</small></div>` : "";
+}
+VISTE.climaVivo = bloccoVivo;
+VISTE.climaCosaFa = cosaFa;
 /** disegno adatto: radiatori e valvole, termostati, condizionatori (chi sa raffrescare o deumidificare) */
 export function tipoClima(id) {
   const s = id + " " + nmHA(id), M = attr(id, "hvac_modes") || [];
@@ -106,11 +222,14 @@ function radiatore() {
   <rect class="k2" x="20" y="89" width="5" height="4" rx="1.4"/><rect class="k2" x="75" y="89" width="5" height="4" rx="1.4"/>`;
 }
 const FN = { split, termostato, radiatore };
-/** svg del clima: kind (split | termostato | radiatore), k (off | cool | heat | dry | fan), rest (acceso ma fermo), cv (velocità) */
-export function disegnoClima(kind, k, rest = false, cv = 1) {
-  const f = FN[kind] || split;
-  return `<svg class="cld1 c-${FN[kind] ? kind : "split"} m-${k}${rest ? " rest" : ""}" style="--cv:${cv}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${f()}</svg>`;
+/** svg del clima: kind (split | termostato | radiatore), k (off | cool | heat | dry | fan), rest (acceso ma fermo), cv (velocità),
+    swing (0.8.15: le alette oscillano solo con l'oscillazione accesa; nelle anteprime sì) — la forza del getto (--fi) segue la ventola */
+export function disegnoClima(kind, k, rest = false, cv = 1, swing = true) {
+  const f = FN[kind] || split, fi = Math.min(1, Math.max(.12, 1.55 - cv)).toFixed(2);
+  return `<svg class="cld1 c-${FN[kind] ? kind : "split"} m-${k}${rest ? " rest" : ""}${swing ? " swing" : ""}" style="--cv:${cv};--fi:${fi}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${f()}</svg>`;
 }
+/** oscilla? solo con swing_mode acceso (chi non ha l'oscillazione tiene le alette ferme) */
+const oscilla = id => { const sw = attr(id, "swing_mode"); return sw != null && !/^(off|stop|fixed|none|spento|fisso)$/i.test(String(sw)); };
 
 /* ---------- aspetto scelto ---------- */
 const cfgDi = id => LAYOUT.climaAspetto?.[id] || {};
@@ -127,7 +246,7 @@ export function vistaClima(id, cls = "", o = {}) {
   const tt = esc(MOMENTI_CLIMA().find(x => x[0] === k)?.[1] || "");
   if (m === "immagini") return `<span class="apv1 cl1 ${cls}" title="${tt}"><img src="${esc(immagineDi(c, k))}" alt=""></span>`;
   if (m === "icona") return `<span class="apv1 ico2 cl1 ${cls}" title="${tt}"><span class="cli1 m-${k}">${k === "off" ? (tipo === "split" ? "❄️" : "🔥") : ICO[k]}</span></span>`;
-  return `<span class="apv1 cl1 ${cls}" title="${tt}">${disegnoClima(tipo, k, rest, velocita(id))}</span>`;
+  return `<span class="apv1 cl1 ${cls}" title="${tt}">${disegnoClima(tipo, k, rest, velocita(id), o.k ? true : oscilla(id))}</span>`;
 }
 /* nelle schede del clima il disegno apre la scheda grande dell'oggetto (oggetti.js), se è accesa su questo dispositivo */
 VISTE.clima = id => tocca("clima:" + id, vistaClima(id, "cl"), nm(id), "cl1t");

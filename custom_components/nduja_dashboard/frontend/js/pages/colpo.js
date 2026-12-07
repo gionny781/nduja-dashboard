@@ -200,7 +200,9 @@ function contenuto(id, T) {
     r.cls = act ? (["cool", "dry"].includes(m) ? "cool" : m === "fan_only" ? "on" : "heat") : "";
     r.ico = vistaClima(id, "xs") || "🌡️"; r.icoHtml = true;
     if (a.current_temperature != null) { r.v = fnum(a.current_temperature); r.u = "°"; r.txt = false; } else r.v = mode;
-    r.sub = mode + (act && a.temperature != null ? " · " + t("vuole ", "set ") + fnum(a.temperature, (a.target_temp_step || .5) >= 1 ? 0 : 1) + "°" : "");
+    /* cosa sta facendo in chiaro (0.8.15): «Raffredda → 23°», «In pausa · 22° raggiunti» */
+    const fa = act ? VISTE.climaCosaFa?.(id) : null, tg = a.temperature != null ? fnum(a.temperature, (a.target_temp_step || .5) >= 1 ? 0 : 1) + "°" : "";
+    r.sub = fa ? (fa.k === "pausa" ? fa.testo.replace(/:\s*/, " · ") : fa.breve + (tg ? " → " + tg : "")) : mode + (act && tg ? " · " + t("vuole ", "set ") + tg : "");
     if (T.d !== "s" && a.temperature != null) r.ctl = `<button class="step" data-act="cstep" data-id="${id}" data-d="-1" aria-label="−">−</button><span class="vq1tg">${fnum(a.temperature, (a.target_temp_step || .5) >= 1 ? 0 : 1)}°</span><button class="step" data-act="cstep" data-id="${id}" data-d="1" aria-label="+">+</button>`;
   } else if (d === "cover") {
     const pos = a.current_position, ap = aperta(id);
