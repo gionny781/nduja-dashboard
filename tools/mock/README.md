@@ -48,6 +48,15 @@ Libreria), `media_player.echo_cucina` è di `alexa_media` («Chiedi ad Alexa»),
 node tools/mock/shot.mjs musica 1280 900 musica.png '.mu1tb >> nth=0|.mu1tb >> nth=0|.mu1lr >> nth=1'
 ```
 
+**🎬 Film e TV** (0.8.16): la casa finta ha Jellyfin (18 film e 3 serie inventati con locandine disegnate al volo, 6 canali con la guida, due lettori Jellyfin più una
+sessione fantasma) e qBittorrent. Chiavi di `LS`: `mockNoJf` (niente Jellyfin), `mockJfRipr` (la TV del soggiorno sta guardando un episodio), `mockJfChiuso`
+(l'app Jellyfin della TV è chiusa: si apre quando la plancia sceglie la sorgente «Jellyfin», per provare l'attesa di «Sulla TV»).
+```bash
+node tools/mock/film.mjs /tmp/film                                  # percorsi e schermate (scuro, chiaro, telefono, tablet)
+/tmp/hav/bin/python tools/mock/jellyfin_ha.py                       # backend jellyfin.py col pacchetto Home Assistant e il finto Jellyfin
+```
+`tools/mock/jellyfin_finto.py` ha anche la libreria video (con `JF_SOLO_VIDEO=1` non prepara i brani audio, con `JF_NUOVO=1` imita un Jellyfin senza le vie `/Users/<utente>/…`).
+
 **Jellyfin** (0.8.5.3): con `mockJF` in `LS` (l'indirizzo di `tools/mock/jellyfin_finto.py`) in «Sfoglia» compare Jellyfin → Musica → Trio Prova → «Strade di prova»,
 con un brano mp3, uno FLAC e uno ALAC. `resolve_media` dà l'indirizzo `…/Audio/<id>/universal?…&api_key=finto` come Home Assistant; il finto Jellyfin risponde
 come quello vero (senza `Container` non manda niente di suonabile). `JF_MODO=rotto` (500) e `JF_MODO=chiave` (401) provano i messaggi.

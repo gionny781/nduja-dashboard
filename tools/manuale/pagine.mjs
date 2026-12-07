@@ -891,6 +891,39 @@ export const PAGINE = [
     },
   },
   {
+    id: "film", scatto: { p: "film", alto: 600 },
+    it: {
+      sotto: "I film e le serie di Jellyfin, la TV in diretta e «Guarda su».",
+      serve: "Il **catalogo di Jellyfin** con le locandine: «**Continua a guardare**», «Aggiunti di recente» e tutti i titoli con voto, anno e quanto hai visto. Le linguette portano alla **TV in diretta** e ai **Download** (con qBittorrent).",
+      tocchi: [
+        "**Tutti · Film · Serie TV**, **generi** e **ricerca** (scrivendo «comm…» propone «Genere: Commedia»).",
+        "**Tocco su una locandina**: trama, durata, età e voto; per le serie gli **episodi**, col prossimo già scelto.",
+        "**Dove vuoi guardarlo?** **📺 la TV** (si accende, apre Jellyfin e parte), un'altra **app Jellyfin aperta** o **📱 questo dispositivo**.",
+        "**In riproduzione** (in cima e nella Home): ⏯ pausa e ripresa, ⏹ ferma.",
+      ],
+      sola: "Compare con l'integrazione **Jellyfin** di Home Assistant (indirizzo e chiave li prende da lì; le locandine vanno anche fuori casa). Propone da sola il **lettore Jellyfin** della TV (stessa stanza o nome simile).",
+      consigli: [
+        "In **✏️ Modifica** abbini ogni TV al suo lettore Jellyfin: nasce la prima volta che apri l'app Jellyfin sulla TV.",
+        "Se la TV non apre Jellyfin da sola, aprilo col telecomando: il film parte lo stesso.",
+      ],
+    },
+    en: {
+      sotto: "Your Jellyfin films and series, live TV and «Watch on».",
+      serve: "Your **Jellyfin library** with posters: «**Continue watching**», «Recently added» and every title with rating, year and how much you've watched. The tabs lead to **Live TV** and **Downloads** (with qBittorrent).",
+      tocchi: [
+        "**All · Films · TV series**, **genres** and **search** (typing «comm…» suggests «Genre: Comedy»).",
+        "**Tap a poster**: plot, length, age rating and score; for series the **episodes**, with the next one already picked.",
+        "**Where do you want to watch it?** **📺 the TV** (it turns on, opens Jellyfin and starts), another **open Jellyfin app** or **📱 this device**.",
+        "**Now playing** (at the top and on the Home): ⏯ pause and resume, ⏹ stop.",
+      ],
+      sola: "It appears with Home Assistant's **Jellyfin** integration (address and key come from there; posters work away from home too). It suggests the TV's **Jellyfin player** by itself (same room or similar name).",
+      consigli: [
+        "In **✏️ Edit** pair each TV with its Jellyfin player: it appears the first time you open the Jellyfin app on the TV.",
+        "If the TV can't open Jellyfin by itself, open it with the remote: the film starts anyway.",
+      ],
+    },
+  },
+  {
     id: "robot", scatto: { p: "robot" },
     it: {
       sotto: "Il robot aspirapolvere: stato, mappa, stanze, ricambi.",

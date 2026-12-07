@@ -375,7 +375,7 @@ export function casaFinta(O = {}) {
     "media_player.ma_cucina": st("idle", { friendly_name: "Cucina MA", supported_features: 2544575 | 524288, volume_level: .3, shuffle: false, repeat: "off" }),
     /* Media (0.7.30): TV Samsung con il suo telecomando, Apple TV, Google TV (Android TV Remote), LG webOS spenta, Harmony senza lettore */
     "media_player.tv_soggiorno": st("on", { friendly_name: "TV soggiorno", device_class: "tv", supported_features: 128|256|1024|4|8|2048|512|1|16384|16|32, volume_level: .18, is_volume_muted: false,
-      source: "Netflix", app_name: "Netflix", source_list: ["TV", "HDMI 1", "HDMI 2", "Netflix", "YouTube", "Prime Video", "Disney+", "RaiPlay", "Mediaset Infinity", "DAZN", "Spotify", "Arte TV"] }),
+      source: "Netflix", app_name: "Netflix", source_list: ["TV", "HDMI 1", "HDMI 2", "Netflix", "YouTube", "Prime Video", "Disney+", "RaiPlay", "Mediaset Infinity", "DAZN", "Spotify", "Arte TV", "Jellyfin"] }),
     "remote.tv_soggiorno": st("on", { friendly_name: "TV soggiorno" }),
     "media_player.apple_tv_soggiorno": st("playing", { friendly_name: "Apple TV soggiorno", supported_features: 128|256|1|16384|16|32|512|2048|1024, media_title: "Il faro", media_series_title: "Serie demo",
       media_content_type: "tvshow", entity_picture: IMG + "cover-b.svg", media_duration: 2580, media_position: 1210, media_position_updated_at: new Date(Date.now() - 60e3).toISOString(), app_name: "Apple TV", app_id: "com.apple.TVWatchList", source: "Apple TV", source_list: ["Apple TV", "Netflix", "YouTube", "RaiPlay", "Disney+", "Musica", "Foto"] }),
@@ -1279,12 +1279,143 @@ export function casaFinta(O = {}) {
       || /^(weather|sensor|binary_sensor)\.(astroweather_|osservatorio_)/.test(id) || id.startsWith("media_player.ma_") || id.startsWith("ai_task.") || /^conversation\.(?!home_assistant$)/.test(id)
       || /meteoalarm|^binary_sensor\.dpc_|^sensor\.dpc_/.test(id) || /^sensor\.calciolive/.test(id)) delete ENT[id];
   }
+  /* 🎬 Film e TV (0.8.16): Jellyfin finto con titoli, trame e canali inventati e locandine disegnate qui (niente immagini vere).
+     Due lettori Jellyfin (l'app sulla TV del soggiorno e il telefono di Anna) più una sessione fantasma (supported_features 0), qBittorrent con
+     le sue entità (piattaforma e chiave di traduzione come l'integrazione ufficiale). LS mockNoJf = "1": niente Jellyfin; mockJfRipr = "1": la TV
+     sta già guardando un episodio; mockJfChiuso = "1": l'app Jellyfin della TV è chiusa (si apre da sola quando la plancia accende Jellyfin sulla TV). */
+  const JF_NO = !!localStorage.getItem("mockNoJf"), JF_F = 1|2|4|8|512|4096|16384|131072;
+  if (!JF_NO) {
+    const rip = localStorage.getItem("mockJfRipr"), chiuso = localStorage.getItem("mockJfChiuso");
+    ENT["media_player.jellyfin_samsung_soggiorno"] = chiuso ? st("unavailable", { friendly_name: "Samsung Smart TV soggiorno", supported_features: JF_F }) : st(rip ? "playing" : "idle", { friendly_name: "Samsung Smart TV soggiorno", supported_features: JF_F,
+      ...(rip ? { media_title: "Il pianerottolo", media_series_title: "Il condominio sul mare", media_season: 1, media_episode: 3, media_content_type: "tvshow", media_duration: 2640, media_position: 1260,
+        media_position_updated_at: new Date(Date.now() - 20e3).toISOString(), entity_picture: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 60"><rect width="40" height="60" fill="#1d6fa3"/><circle cx="28" cy="16" r="7" fill="#ffd27a"/><path d="M0 44 Q10 38 20 44 T40 44 V60 H0Z" fill="#0b3c5d"/></svg>`) } : {}) });
+    ENT["media_player.jellyfin_pixel_anna"] = st("idle", { friendly_name: "Pixel di Anna", supported_features: JF_F });
+    ENT["media_player.jellyfin_chrome"] = st("idle", { friendly_name: "Chrome", supported_features: 0 });
+    ENT["sensor.jellyfin_client_attivi"] = st("2", { friendly_name: "Jellyfin client attivi", state_class: "measurement" });
+  }
+  ENT["sensor.qbittorrent_download_speed"] = st("4237", { friendly_name: "qBittorrent Velocità di scaricamento", unit_of_measurement: "KiB/s", device_class: "data_rate" });
+  ENT["sensor.qbittorrent_upload_speed"] = st("312", { friendly_name: "qBittorrent Velocità di caricamento", unit_of_measurement: "KiB/s", device_class: "data_rate" });
+  for (const [k, v] of [["active_torrents", 2], ["inactive_torrents", 5], ["paused_torrents", 1], ["errored_torrents", 0], ["all_torrents", 8]]) ENT["sensor.qbittorrent_" + k] = st(String(v), { friendly_name: "qBittorrent " + k.replace(/_/g, " ") });
+  ENT["sensor.qbittorrent_connection_status"] = st("connected", { friendly_name: "qBittorrent Stato della connessione" });
+  ENT["switch.qbittorrent_alternative_speed"] = st("off", { friendly_name: "qBittorrent Velocità alternativa" });
+  ENT["sensor.nas_spazio_libero"] = st("1420.6", { friendly_name: "NAS spazio libero", unit_of_measurement: "GB" });
+  /* ---------- 🎬 Jellyfin finto (0.8.16): come jellyfin.py, con dati inventati ---------- */
+  const JFD = (() => {
+    const g = (...x) => x;
+    const F = [["La luna di Tropea", g("Commedia", "Sentimentale"), 2021, 7.1, 104, "T", "Due cuochi rivali si contendono l'ultima terrazza libera sul mare per l'estate: tra pomodori, ripicche e una luna enorme."],
+      ["Nebbia sullo Stretto", g("Giallo", "Thriller"), 2019, 6.8, 118, "VM14", "Un traghetto arriva in porto con un passeggero in meno. Una commissaria testarda ha una notte per capire chi mente."],
+      ["Orbita bassa", g("Fantascienza", "Avventura"), 2023, 7.6, 131, "T", "Una tecnica di manutenzione resta sola su una stazione spaziale e deve riportarla a casa con gli attrezzi di bordo."],
+      ["Il pastore e la cometa", g("Animazione", "Famiglia"), 2020, 7.9, 92, "T", "Un piccolo pastore segue una cometa caduta sui monti e scopre che anche le stelle possono perdersi."],
+      ["Peperoncino rosso fuoco", g("Commedia"), 2018, 6.2, 97, "T", "La sagra del paese rischia di saltare: tre amici improvvisano la gara di peperoncino più piccante d'Italia."],
+      ["Le vie del sale", g("Avventura", "Storico"), 2022, 7.3, 126, "VM14", "Nel Seicento una carovana attraversa la montagna con un carico prezioso e un segreto ancora più pesante."],
+      ["Silenzio in sala macchine", g("Thriller"), 2017, 6.9, 111, "VM14", "Su una nave cargo in avaria il macchinista sente rumori che non dovrebbero esserci."],
+      ["Dodici gradi a nord", g("Dramma"), 2024, 7.4, 122, "T", "Una famiglia del Sud si trasferisce per lavoro in Finlandia: il primo inverno cambia tutto, anche i ricordi."],
+      ["Il ladro di orologi", g("Giallo", "Commedia"), 2016, 6.5, 101, "T", "In una città dove tutti arrivano in ritardo qualcuno ruba solo orologi fermi. Perché?"],
+      ["Cieli d'Aspromonte", g("Documentario"), 2022, 8.1, 88, "T", "Un anno tra boschi, aquile e pastori, raccontato da chi in montagna ci vive."],
+      ["Robot in cucina", g("Animazione", "Commedia"), 2025, 6.7, 86, "T", "Un robot domestico impara a cucinare dalla nonna e combina più guai che piatti."],
+      ["L'ultima corsa del 23", g("Dramma"), 2015, 7.0, 109, "T", "L'autista di un autobus di notte e i suoi passeggeri di sempre, nell'ultima sera prima della pensione."],
+      ["Marea", g("Fantascienza", "Dramma"), 2021, 7.2, 115, "VM14", "Il mare si ritira per chilometri e non torna. Un paese intero cammina sul fondale per capire."],
+      ["Vacanze al contrario", g("Commedia"), 2023, 5.9, 95, "T", "Due famiglie si scambiano la casa per le vacanze: una al mare, l'altra in città. Niente va come previsto."],
+      ["Il codice di Sibari", g("Avventura", "Mistero"), 2019, 6.6, 120, "T", "Un'archeologa trova una tavoletta che indica una città sommersa. Non è l'unica a cercarla."],
+      ["Neve a Camigliatello", g("Commedia", "Sentimentale"), 2020, 6.4, 99, "T", "Una nevicata blocca un rifugio per tre giorni. Dentro, sei sconosciuti e una sola stufa."],
+      ["Rotta per Stromboli", g("Avventura"), 2024, 7.0, 117, "T", "Una regata tra amici diventa una corsa contro il vulcano che si sveglia."],
+      ["Il giardino dei vetri", g("Dramma"), 2018, 7.7, 128, "VM14", "Un vetraio anziano insegna il mestiere a un ragazzo difficile. Tra i due, un giardino di sculture."]];
+    const SR = [["Il condominio sul mare", g("Commedia"), 2022, 7.8, [["Il trasloco", "La riunione", "Il pianerottolo", "L'ascensore", "La festa", "Il cortile"], ["L'amministratore", "Il gatto", "La tempesta", "Ferragosto"]],
+        "Sei famiglie, un palazzo sul lungomare e un amministratore che non risponde mai al telefono."],
+      ["Fuori orario", g("Giallo"), 2021, 7.4, [["Turno di notte", "La farmacia", "Il testimone", "Pioggia", "Il negozio chiuso", "Alba"]], "Un vigilante notturno risolve i misteri che la città lascia accesi dopo mezzanotte."],
+      ["Pianeta Calabria", g("Documentario"), 2024, 8.3, [["Il mare", "I monti", "I borghi", "Le feste", "La tavola"]], "Cinque episodi per scoprire una terra tra due mari, dall'alto e da vicino."]];
+    const CAN = [["Canale Uno", "1", ["Notiziario della sera", "Il grande quiz", "Film: Marea"]], ["Teleriviera", "7", ["Pesca d'altura", "Ricette di mare", "Musica sotto le stelle"]],
+      ["Cine Notte", "12", ["Il ladro di orologi", "Orbita bassa", "Silenzio in sala macchine"]], ["Sport 24", "21", ["Calcio: sintesi", "Ciclismo, la tappa", "Basket: la partita"]],
+      ["Bimbi TV", "33", ["Robot in cucina", "Il pastore e la cometa", "Cartoni della buonanotte"]], ["Notizie Sud", "48", ["Il meteo", "Il giornale della notte", "Rassegna stampa"]]];
+    const hid = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+    const idDi = (n, s) => (n.toString(16) + hid(s).toString(16).padStart(8, "0")).padStart(32, "0").slice(-32);
+    const xe = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+    /* locandina disegnata: tinta dal titolo, un motivo per genere, il titolo a capo */
+    function disegno(nome, gen, largo, testo) {
+      const h = hid(nome) % 360, W = largo ? 160 : 100, H = largo ? 90 : 150, k = (gen[0] || "").toLowerCase();
+      const mot = /fantasc/.test(k) ? `<circle cx="${W * .7}" cy="${H * .3}" r="${W * .16}" fill="hsl(${h + 180} 70% 70%)" opacity=".9"/><ellipse cx="${W * .7}" cy="${H * .3}" rx="${W * .3}" ry="${W * .05}" fill="none" stroke="#fff" stroke-opacity=".6"/>`
+        : /giallo|thrill|mister/.test(k) ? `<path d="M0 ${H * .62} L${W} ${H * .45} V${H} H0Z" fill="#000" opacity=".35"/><circle cx="${W * .3}" cy="${H * .28}" r="${W * .09}" fill="#ffe08a" opacity=".85"/>`
+        : /anim/.test(k) ? `<circle cx="${W * .3}" cy="${H * .35}" r="${W * .14}" fill="#fff" opacity=".85"/><circle cx="${W * .62}" cy="${H * .42}" r="${W * .1}" fill="hsl(${h + 60} 90% 70%)"/>`
+        : /docum/.test(k) ? `<path d="M0 ${H * .7} L${W * .35} ${H * .38} L${W * .55} ${H * .55} L${W * .78} ${H * .3} L${W} ${H * .62} V${H} H0Z" fill="#0d2b1d" opacity=".75"/>`
+        : /avvent/.test(k) ? `<path d="M0 ${H * .66} Q${W * .25} ${H * .58} ${W * .5} ${H * .66} T${W} ${H * .66} V${H} H0Z" fill="#06324a" opacity=".8"/><path d="M${W * .45} ${H * .62} L${W * .55} ${H * .3} L${W * .62} ${H * .62}Z" fill="#fff" opacity=".85"/>`
+        : `<circle cx="${W * .72}" cy="${H * .26}" r="${W * .12}" fill="#ffd27a" opacity=".9"/><path d="M0 ${H * .72} Q${W * .5} ${H * .6} ${W} ${H * .72} V${H} H0Z" fill="#000" opacity=".28"/>`;
+      const righe = []; let r = "";
+      for (const w of nome.split(" ")) { if ((r + " " + w).trim().length > (largo ? 22 : 12) && r) { righe.push(r); r = w; } else r = (r + " " + w).trim(); }
+      righe.push(r);
+      const tx = testo ? righe.slice(0, 3).map((l, i) => `<text x="${W * .08}" y="${H * (largo ? .2 : .64) + i * (largo ? 11 : 12.5)}" font-family="Georgia,serif" font-weight="700" font-size="${largo ? 10 : 11.5}" fill="#fff">${xe(l)}</text>`).join("") : "";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h} 60% 46%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360} 65% 14%)"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/>${mot}${tx}</svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+    const logo = (nome, n) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><rect x="4" y="12" width="52" height="36" rx="10" fill="hsl(${hid(nome) % 360} 65% 42%)"/><text x="30" y="36" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="15" fill="#fff">${xe(nome.split(" ").map(w => w[0]).join("").slice(0, 2) + n)}</text></svg>`);
+    const film = F.map(([nome, gen, anno, voto, min, eta, trama], i) => ({ id: idDi(0x100 + i, nome), tipo: "film", nome, generi: gen, anno, voto, min, eta, trama,
+      creato: Date.now() - (i * 7 % 18) * 864e5 * 3, visto: i % 6 === 2, vista: i === 3 ? 37.5 : i === 12 ? 72 : null }));
+    const serie = SR.map(([nome, gen, anno, voto, st, trama], i) => {
+      const id = idDi(0x200 + i, nome), eps = st.flatMap((L, s) => L.map((n, e) => ({ id: idDi(0x3000 + i * 100 + s * 20 + e, nome + n), n: e + 1, s: s + 1, nome: n, min: 40 + (e * 3) % 9,
+        trama: `${n}: ${trama.split(".")[0].toLowerCase()}.`, visto: i === 0 && s === 0 && e < 2, vista: i === 0 && s === 0 && e === 2 ? 48 : null })));
+      return { id, tipo: "serie", nome, generi: gen, anno, voto, trama, stagioni: st.length, eps, creato: Date.now() - i * 864e5, nonvisti: eps.filter(e => !e.visto).length };
+    });
+    for (const x of [...film, ...serie]) { x.img = disegno(x.nome, x.generi, false, true); x.largo = disegno(x.nome, x.generi, true, false); x.sfondo = x.largo; }
+    for (const s of serie) for (const e of s.eps) e.img = disegno(s.nome + e.nome, s.generi, true, false);
+    const ora = Date.now(), slot = 90 * 60e3, t0 = Math.floor(ora / slot) * slot;
+    const canali = CAN.map(([nome, num, P], i) => ({ id: idDi(0x500 + i, nome), nome, numero: num, logo: logo(nome, ""), P, off: (i * 23 % 60) * 60e3 }));
+    return { film, serie, canali, prog: c => { const s = t0 - c.off, k = Math.floor((ora - s) / slot); const a = s + k * slot; return { nome: c.P[((k % 3) + 3) % 3], inizio: new Date(a).toISOString(), fine: new Date(a + slot).toISOString() }; } };
+  })();
+  const jfCorto = x => { const { trama, eps, creato, sfondo, ...r } = x; return r; };
+  function jfFinto(m) {
+    if (JF_NO) throw { code: "jf_manca", message: "L'integrazione Jellyfin non è collegata in Home Assistant · The Jellyfin integration isn't set up in Home Assistant" };
+    const tutti = [...JFD.film, ...JFD.serie], tipo = m.type.split("/")[1];
+    if (tipo === "jf_info") return { voce: "esempio", voci: [{ id: "esempio", nome: "Jellyfin di casa" }], nome: "Jellyfin di casa", server: "esempio", web: "http://jellyfin.local:8096",
+      film: JFD.film.length, serie: JFD.serie.length, tv: true, canali: JFD.canali.length, musica: true, generi: [...new Set(tutti.flatMap(x => x.generi))].sort() };
+    if (tipo === "jf_items") {
+      if (m.sezione === "riprendi") return { items: [...JFD.film.filter(x => x.vista && !x.visto).map(x => ({ ...jfCorto(x), posizione: Math.round(x.min * x.vista / 100) })),
+        ...JFD.serie.flatMap(s => s.eps.filter(e => e.vista).map(e => ({ id: e.id, tipo: "episodio", nome: e.nome, serie: s.nome, serie_id: s.id, stagione: e.s, n: e.n, min: e.min, vista: e.vista, img: s.img, largo: e.img })))] };
+      if (m.sezione === "recenti") return { items: [...tutti].sort((a, b) => b.creato - a.creato).slice(0, m.limite || 16).map(jfCorto) };
+      const q = (m.cerca || "").toLowerCase(), o = m.ordine || "nome";
+      const L = tutti.filter(x => (m.tipo === "film" ? x.tipo === "film" : m.tipo === "serie" ? x.tipo === "serie" : true) && (!m.genere || x.generi.includes(m.genere)) && (!q || x.nome.toLowerCase().includes(q)))
+        .sort((a, b) => o === "voto" ? b.voto - a.voto : o === "anno" ? b.anno - a.anno : o === "recenti" ? b.creato - a.creato : a.nome.localeCompare(b.nome, "it"));
+      const a = m.inizio || 0, n = m.limite || 60;
+      return { totale: L.length, inizio: a, items: L.slice(a, a + n).map(jfCorto) };
+    }
+    if (tipo === "jf_item") { const x = tutti.find(y => y.id === m.item); if (!x) throw { code: "jf_nontrovato", message: "Jellyfin non trova questo titolo · Jellyfin can't find this title" };
+      const { eps, creato, ...r } = x; return r; }
+    if (tipo === "jf_episodi") { const s = JFD.serie.find(y => y.id === m.item); if (!s) throw { code: "jf_nontrovato", message: "Jellyfin non trova questo titolo · Jellyfin can't find this title" };
+      const st = [...new Set(s.eps.map(e => e.s))].map(n => ({ n, nome: "Stagione " + n, episodi: s.eps.filter(e => e.s === n).map(({ s: _, ...e }) => e) }));
+      return { stagioni: st, prossimo: (s.eps.find(e => e.vista) || s.eps.find(e => !e.visto) || s.eps[0]).id, totale: s.eps.length }; }
+    if (tipo === "jf_tv") return { totale: JFD.canali.length, canali: JFD.canali.map(c => ({ id: c.id, nome: c.nome, numero: c.numero, logo: c.logo, prog: JFD.prog(c) })) };
+    throw { code: "unknown_command", message: m.type };
+  }
+  /* i lettori Jellyfin finti: play_media fa partire il titolo, pausa e stop cambiano lo stato; la TV del soggiorno apre l'app Jellyfin (mockJfChiuso) */
+  function jfServizio(m) {
+    const ids = [].concat(m.target?.entity_id || []), id = ids[0], e = ENT[id], push = () => window.mockStati?.({ c: { [id]: { "+": { s: e.s, a: e.a, lc: e.lc } } } });
+    const JT = "media_player.jellyfin_samsung_soggiorno", jt = ENT[JT];
+    if (jt && jt.s === "unavailable" && id === "media_player.tv_soggiorno" && m.domain === "media_player" && ["turn_on", "select_source", "play_media"].includes(m.service)) {
+      setTimeout(() => { jt.s = "idle"; jt.lc = Date.now() / 1000; window.mockStati?.({ c: { [JT]: { "+": { s: "idle", lc: jt.lc } } } }); }, 3500);
+      return false;
+    }
+    if (!e || !/^media_player\.jellyfin_/.test(id || "") || m.domain !== "media_player") return false;
+    if (m.service === "play_media") {
+      const cid = m.service_data?.media_content_id, f = JFD.film.find(x => x.id === cid), s = JFD.serie.find(x => x.eps.some(y => y.id === cid)), ep = s?.eps.find(y => y.id === cid), c = JFD.canali.find(x => x.id === cid);
+      e.s = "playing"; e.lc = Date.now() / 1000;
+      e.a = { friendly_name: e.a.friendly_name, supported_features: e.a.supported_features, media_title: f?.nome || ep?.nome || (c ? JFD.prog(c).nome : "?"), ...(s ? { media_series_title: s.nome, media_season: ep.s, media_episode: ep.n } : {}),
+        media_content_type: s ? "tvshow" : c ? "channel" : "movie", media_duration: (f?.min || ep?.min || 90) * 60, media_position: f?.vista ? Math.round(f.min * 60 * f.vista / 100) : 0, media_position_updated_at: new Date().toISOString(),
+        entity_picture: f?.img || s?.img || c?.logo };
+    } else if (m.service === "media_play_pause") { const a = e.a, pos = (a.media_position || 0) + (e.s === "playing" && a.media_position_updated_at ? (Date.now() - Date.parse(a.media_position_updated_at)) / 1000 : 0);
+      e.s = e.s === "playing" ? "paused" : "playing"; e.a = { ...a, media_position: Math.round(pos), media_position_updated_at: new Date().toISOString() };
+    } else if (m.service === "media_stop") { e.s = "idle"; e.a = { friendly_name: e.a.friendly_name, supported_features: e.a.supported_features }; }
+    else return false;
+    push(); return true;
+  }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
       id.startsWith("media_player.ma_") ? "music_assistant" : id.includes("model_3") ? "tesla_fleet" : ALEXA[id] ? "alexa_media" : id.startsWith("media_player.sonos") ? "sonos" : /^media_player\.(nest|casa_tutta)/.test(id) ? "cast" : undefined,
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
   if (CB) for (const e of REG.entities) { const r = CB.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.tk = r.tk; e.ai = null; } }
+  /* Film e TV (0.8.16): lettori Jellyfin e qBittorrent con la loro piattaforma (e la chiave di traduzione, come Home Assistant) */
+  for (const e of REG.entities) {
+    if (/^(media_player|sensor)\.jellyfin_/.test(e.ei)) { e.pl = "jellyfin"; e.di = "dev_jf_" + e.ei.split(".")[1]; e.ai = /soggiorno/.test(e.ei) ? "soggiorno" : null; }
+    const q = e.ei.match(/^(sensor|switch)\.qbittorrent_(.+)$/); if (q) { e.pl = "qbittorrent"; e.di = "dev_qbit"; e.tk = q[2]; e.ai = null; }
+  }
   /* wallbox (0.8.11): Easee (HACS «easee») in garage, go-e (HACS «goecharger_api2») senza stanza; online e blocco del cavo sono «diagnostica» / «configurazione» */
   for (const e of REG.entities) {
     if (/^[a-z_]+\.easee_garage_/.test(e.ei)) { e.pl = "easee"; e.di = "dev_easee"; e.ai = "esterno"; if (e.ei.endsWith("_online")) e.ec = 1; }
@@ -2178,6 +2309,8 @@ export function casaFinta(O = {}) {
           C.pause = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); console.log("PAUSA", JSON.stringify(m));
           setTimeout(() => window.mockCasaEv?.({ sezione: "pause", rev: x.rev + 1 }), 30);
           return { fino: d[m.entity_id] || null }; }
+        case "nduja_dashboard/jf_info": case "nduja_dashboard/jf_items": case "nduja_dashboard/jf_item": case "nduja_dashboard/jf_episodi": case "nduja_dashboard/jf_tv":
+          await new Promise(r => setTimeout(r, 120)); return jfFinto(m);
         case "nduja_dashboard/config": await copieAvvio(); return { version: VER, options: {}, layout: LAYOUT };
         case "nduja_dashboard/save_layout": LAYOUT = m.layout; localStorage.setItem("mockLayout", JSON.stringify(LAYOUT)); copieChi(); return { ok: true };
         case "nduja_dashboard/copie_lista": case "nduja_dashboard/copie_crea": case "nduja_dashboard/copie_get": case "nduja_dashboard/copie_elimina": case "nduja_dashboard/copie_ripristina":
@@ -2190,7 +2323,7 @@ export function casaFinta(O = {}) {
           return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat([...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_qbit", name: "qBittorrent", manufacturer: "QBittorrent" }, { id: "dev_jf_jellyfin_samsung_soggiorno", name: "Samsung Smart TV soggiorno", manufacturer: "Jellyfin", model: "Jellyfin for Samsung" }, { id: "dev_jf_jellyfin_pixel_anna", name: "Pixel di Anna", manufacturer: "Jellyfin", model: "Jellyfin Android" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -2386,6 +2519,8 @@ export function casaFinta(O = {}) {
                 window.mockStati?.({ c: { [id]: { "+": { s: e.s, a: e.a, lc: e.lc } } } }); }, 1800);
               if (rit) setTimeout(foto, rit); }
             return { response: null }; }
+          /* Film e TV (0.8.16): i lettori Jellyfin finti suonano davvero; la TV del soggiorno apre Jellyfin quando la plancia lo chiede */
+          if (jfServizio(m)) return { response: null };
           if ((m.domain === "ai_task" && m.service === "generate_data") || (m.domain === "conversation" && m.service === "process")) return iaFinta(m);
           if (m.domain === "nduja_dashboard" && m.service === "salva_riassunto") { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.riassunto || { rev: 0, dati: {} }, d = { ...x.dati }, ora = new Date().toISOString();
             if ((m.service_data?.testo || "").trim()) { Object.assign(d, { testo: m.service_data.testo.trim(), quando: ora, fonte: "auto" }); delete d.errore; } else d.errore = { msg: m.service_data?.errore || "vuoto", quando: ora };

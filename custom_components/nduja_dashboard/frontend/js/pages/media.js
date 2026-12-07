@@ -7,7 +7,7 @@
    Scelte della casa (solo amministratori, con ✏️): mdTasti { schermo: { tasto: comando } }, mdTv { media_player: true|false } (TV o cassa,
    solo quando è diverso dal riconoscimento automatico), mdApp { schermo: [nomi delle app tolte] }. */
 import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, t, esc, nm, ok, attr, ents, areaOf, AREAS, card, empty, page, svc, sGet, sSet,
-  toast, render, go, isAdmin, openSheet, closeSheet, isTV, tvAuto, excluded, remotoDi, lettoreDi, myHA } from "../core.js";
+  toast, render, go, isAdmin, openSheet, closeSheet, isTV, tvAuto, excluded, remotoDi, lettoreDi, myHA, VISTE } from "../core.js";
 import { item, addBtn, cambia, scegli, mostra } from "../edit.js";
 import { registra, tocca, schedeGrandi, apriOggetto, paginaVisibile, em, coloreDi, tintaDi } from "../oggetti.js";
 
@@ -294,14 +294,16 @@ function pagina() {
 }
 
 /* ---------- scheda della Home: la TV accesa ---------- */
+/* la TV che sta mostrando un film di Jellyfin la mostra già la scheda «In riproduzione» di Film e TV (film.js, 0.8.16): qui non la ripeto */
+const tvHome = () => schermi().filter(id => acceso(id) && !(() => { try { return !!VISTE.jfSuTv?.(id); } catch { return false; } })());
 function homeCard() {
-  const L = schermi().filter(acceso); if (!L.length) return "";
+  const L = tvHome(); if (!L.length) return "";
   return card("📺 " + t("Media", "Media"), `<div class="stack">${L.slice(0, 3).map(mp => { const c = ctx(mp), o = ora(c), su = azione(c, "volsu"), giu = azione(c, "volgiu");
     return `<div class="md1h">${`<button class="md1hb" ${schedeGrandi() ? `data-act="ogApri" data-k="tv:${esc(mp)}"` : `data-act="mdVai" data-id="${mp}"`}>${schermo(c, "sm")}<span class="tx"><b>${esc(nm(mp))}</b><small>${esc(o?.titolo || o?.sorgente || STATO()[S[mp].state] || "")}</small></span></button>`}
       ${giu ? `<button class="mpc1" data-act="mdK" data-k="volgiu" data-id="${mp}" aria-label="${t("Volume −", "Volume −")}">−</button>` : ""}${su ? `<button class="mpc1" data-act="mdK" data-k="volsu" data-id="${mp}" aria-label="${t("Volume +", "Volume +")}">+</button>` : ""}
       ${azione(c, "power") ? `<button class="md1pw on sm" data-act="mdK" data-k="power" data-id="${mp}" aria-label="${t("Spegni", "Turn off")}">⏻</button>` : ""}</div>`; }).join("")}</div>`, { link: ["Media", "media"] });
 }
-HOME_EXTRA.media = { title: () => t("Media", "Media"), render: homeCard, show: () => schermi().some(acceso) };
+HOME_EXTRA.media = { title: () => t("Media", "Media"), render: homeCard, show: () => tvHome().length > 0 };
 
 /* ================= scheda oggetto (oggetti.js): la TV disegnata con quello che è in onda (il colore della copertina sulla parete),
    il telecomando disegnato che pilota quello vero, le app preferite (scelte in ✏️ per tutta la casa: LAYOUT.mdPref { schermo: [nomi] }) ================= */

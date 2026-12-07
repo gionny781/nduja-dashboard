@@ -2,7 +2,7 @@
 // Uso, dalla radice del repo (una volta: npm i --no-save playwright-core):
 //   node tools/manuale/genera.mjs            i due manuali
 //   node tools/manuale/genera.mjs it         solo l'italiano
-// Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 42 dalla 0.8.13: con 45 e la pagina Carburante l'italiano arriva a 6,05 MB; 45 dalla 0.8.12, prima 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
+// Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 40 dalla 0.8.16, 42 dalla 0.8.13: con 45 e la pagina Carburante l'italiano arriva a 6,05 MB; 45 dalla 0.8.12, prima 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
 //   HTML=1 lascia in tools/manuale/out/ anche l'HTML di stampa e le pagine del PDF in PNG (per controllarle).
 //   SCHERMATE: dalla 0.8.12.2 le schermate stanno in tools/manuale/cache/ (nel repo) e si rifanno solo quando serve:
 //     - quelle che mancano o la cui ricetta (pagina, clic, layout, qualità…) è cambiata;
@@ -28,7 +28,7 @@ import { TESTI } from "./testi.mjs";
 const QUI = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(QUI, "../..");
 const DEST = join(ROOT, "custom_components/nduja_dashboard/frontend/manuale");
 const OUT = join(QUI, "out");
-const MAX = 6e6, Q = +(process.env.Q || 42);   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
+const MAX = 6e6, Q = +(process.env.Q || 40);   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano; 0.8.16: 40, con la pagina Film e TV a 42 si superano)
 const ORA = "2026-11-25T11:00";            // stessa ora della galleria: un mercoledì mattina col sole
 const LINGUE = process.argv.slice(2).filter(l => ["it", "en"].includes(l));
 const versione = JSON.parse(readFileSync(join(ROOT, "custom_components/nduja_dashboard/manifest.json"), "utf8")).version;
@@ -73,7 +73,8 @@ async function apri(lang, s, w, h) {
   await p.waitForTimeout(s.attesa || 700);
   return { p, f };
 }
-const jpg = async (p, clip) => "data:image/jpeg;base64," + (await p.screenshot({ type: "jpeg", quality: Q, clip })).toString("base64");
+/* q: qualità di una schermata sola (scatto.q, 0.8.16: le locandine colorate dei film pesano), altrimenti Q */
+const jpg = async (p, clip, q = Q) => "data:image/jpeg;base64," + (await p.screenshot({ type: "jpeg", quality: q, clip })).toString("base64");
 
 /* ---------- schermate tenute da parte (0.8.12.2): si rifanno solo quelle che servono ---------- */
 const CACHE = join(QUI, "cache"), IDX = join(CACHE, "indice.json");
@@ -100,7 +101,7 @@ async function schermata(lang, nome, ricetta, fare) {
   CI.voci[k] = { firma, file, ...(extra ? { extra } : {}) }; rifatte++;
   return r;
 }
-async function scatto(lang, s, w = 1180, h = 820) { const { p } = await apri(lang, s, w, s.alto || h); const d = await jpg(p); await p.close(); return d; }
+async function scatto(lang, s, w = 1180, h = 820) { const { p } = await apri(lang, s, w, s.alto || h); const d = await jpg(p, undefined, s.q || Q); await p.close(); return d; }
 
 /** la Home con i riquadri numerati di «Com'è fatta» (le posizioni vengono dagli elementi veri) */
 async function anatomia(lang) {

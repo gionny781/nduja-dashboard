@@ -25,6 +25,7 @@ from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TIT
 from .copie import ESCLUSE, async_remove_copie, async_setup_copie, segna_chi
 from .distacco import async_remove_distacco, async_setup_distacco
 from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
+from .jellyfin import async_setup_jellyfin
 from .piante import async_remove_piante, async_setup_piante
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .telecamere import async_setup_telecamere
@@ -127,6 +128,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_distacco(hass, _casa_leggi, _casa_scrivi, EVENT_CASA)   # distacco dei carichi: prese staccate e registro (distacco.py)
     async_setup_irrigazione(hass, _casa_leggi, _casa_scrivi)   # programmi dell'irrigazione: registro e sospensione (irrigazione.py)
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
+    async_setup_jellyfin(hass)   # 🎬 Film e TV: Jellyfin attraverso l'integrazione ufficiale, immagini firmate (jellyfin.py, 0.8.16)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
