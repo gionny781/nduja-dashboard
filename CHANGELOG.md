@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.16.1
+- 🇮🇹 **🎬 Film e TV compare anche con i Jellyfin più nuovi**: su alcuni server Jellyfin le richieste del catalogo rispondevano «Error processing request.» e la pagina non compariva. Ora la plancia usa prima gli indirizzi nuovi di Jellyfin (quelli dalla 10.9) e chiede solo i campi che Jellyfin conosce; gli indirizzi vecchi restano come ripiego per i server meno recenti. Se Jellyfin non dà l'elenco delle librerie, film, serie e canali si contano lo stesso.
+- 🇮🇹 **📺 Sulla TV con l'app Jellyfin reinstallata**: reinstallando l'app, Home Assistant crea un lettore nuovo con lo stesso nome e quello abbinato resta spento. Ora la plancia usa quello che risponde, subito, senza aspettare 40 secondi; anche la proposta automatica sceglie quello acceso.
+- 🇮🇹 **🎵 La musica resta in Musica**: quello che ascolti con l'app Jellyfin non compare più in «In riproduzione» di Film e TV né nella sua scheda della Home.
+- 🇬🇧 **🎬 Films & TV shows up with newer Jellyfin servers too**: on some Jellyfin servers the library requests answered «Error processing request.» and the page didn't appear. The dashboard now uses Jellyfin's new addresses first (those from 10.9) and only asks for fields Jellyfin knows; the old addresses stay as a fallback for older servers. If Jellyfin doesn't give the list of libraries, films, series and channels are counted anyway.
+- 🇬🇧 **📺 On the TV with the Jellyfin app reinstalled**: reinstalling the app makes Home Assistant create a new player with the same name while the paired one stays off. The dashboard now uses the one that answers, straight away, without waiting 40 seconds; the automatic suggestion picks the one that's on too.
+- 🇬🇧 **🎵 Music stays in Music**: what you listen to with the Jellyfin app no longer shows in «Now playing» on Films & TV or its Home card.
+
 ## 0.8.16
 - 🇮🇹 **🎬 Nuova pagina Film e TV**: la tua libreria **Jellyfin** con le locandine. In cima **Continua a guardare** (con la barra di quanto hai visto) e **Aggiunti di recente**, poi tutti i titoli con voto ★, anno, genere, «SERIE», ✓ visto e gli episodi ancora da vedere. Filtri Tutti / Film / Serie TV con i numeri, generi, ordine (titolo, aggiunti di recente, voto, anno) e ricerca. Le librerie grandi arrivano a pagine mentre scorri, mai migliaia di titoli in una volta.
 - 🇮🇹 **Scheda del titolo**: sfondo grande, locandina, anno, durata, età, voto, generi, trama, regia e attori, quanto hai visto. Per le serie gli **episodi per stagione** con **il prossimo da vedere già scelto**.

@@ -73,6 +73,7 @@ function somiglia(tv, jp) {
   const B = [...new Set([...parole(nm(jp)), ...parole(jp.split(".")[1]), ...parole(dJ.name), ...parole(dJ.model)])];
   for (const w of B) { if (A.has(w) && w !== "tv") p += 3; else if (M.has(w)) p += 3; }
   if (/\btv\b|android|google|fire|shield|webos|tizen|roku|bravia|chromecast/i.test(nm(jp) + " " + (dJ.model || ""))) p += 1;
+  if (pronto(jp)) p += .5;   // due lettori con lo stesso nome (l'app reinstallata ne crea uno nuovo): vince quello che risponde (0.8.16.1)
   return p;
 }
 /** proposte automatiche: a ogni TV il lettore che le somiglia di più (almeno 3 punti), senza dare lo stesso lettore a due TV */
@@ -90,8 +91,15 @@ const proposte = memoGen(() => {
 function lettoreTv(tv) {
   const v = LAYOUT.jfTv?.[tv];
   if (v === "none") return null;
-  if (v) return S[v] ? v : null;
-  return proposte()[tv] || null;
+  if (v) return S[v] ? gemello(v) : null;
+  return gemello(proposte()[tv] || null);
+}
+/** il lettore che risponde davvero (0.8.16.1): quello scelto, oppure, se non risponde, un altro lettore Jellyfin con lo stesso nome che risponde.
+    Reinstallando l'app Jellyfin sulla TV, Home Assistant crea un lettore nuovo con lo stesso nome (tv_cucina_5 → tv_cucina_6) e quello abbinato resta spento. */
+function gemello(jp) {
+  if (!jp || pronto(jp)) return jp;
+  const n = String(nm(jp)).trim().toLowerCase();
+  return lettoriJf().find(x => x !== jp && pronto(x) && String(nm(x)).trim().toLowerCase() === n) || jp;
 }
 /** le TV abbinate a un lettore Jellyfin */
 const tvAbbinate = () => tvs().filter(lettoreTv);
@@ -122,7 +130,8 @@ setInterval(() => {
 }, 1000);
 
 /* ================= in riproduzione ================= */
-const gioca = id => ["playing", "paused"].includes(S[id]?.state) && !!(attr(id, "media_title") || attr(id, "media_series_title"));
+/* la musica ascoltata con l'app Jellyfin sta nella pagina Musica, non in «In riproduzione» di Film e TV (0.8.16.1) */
+const gioca = id => ["playing", "paused"].includes(S[id]?.state) && !!(attr(id, "media_title") || attr(id, "media_series_title")) && attr(id, "media_content_type") !== "music";
 const inCorso = () => lettoriJf().filter(gioca);
 function riga(id, home) {
   const a = S[id].attributes, dur = +a.media_duration || 0, play = S[id].state === "playing";
@@ -376,14 +385,14 @@ async function sullaTv(tv, x) {
       await aspetta(1200);
       const aperta = await apriApp(tv, /jellyfin/i, JF_ANDROID).catch(() => false);
       AVVIO.testo = aperta ? t("Aspetto che Jellyfin sia pronto…", "Waiting for Jellyfin to be ready…") : t("Apri Jellyfin sulla TV: aspetto…", "Open Jellyfin on the TV: waiting…"); render();
-      if (!(await finché(() => pronto(jp), 40))) {
+      if (!(await finché(() => pronto(lettoreTv(tv)), 40))) {
         if (!AVVIO.tv) return;
         throw new Error(t("Jellyfin non si è fatto vivo sulla TV. Apri l'app Jellyfin sulla TV e riprova.", "Jellyfin didn't show up on the TV. Open the Jellyfin app on the TV and try again."));
       }
       await aspetta(1500);   // l'app appena aperta ha bisogno di un attimo prima di accettare comandi
     }
     AVVIO.testo = t("Mando il titolo…", "Sending the title…"); render();
-    await manda(jp, x, nm(tv));
+    await manda(lettoreTv(tv) || jp, x, nm(tv));   // il gemello che ha risposto, se è lui
   } catch (e) { if (e?.message) toast(e.message, true); }
   finally { fermaAvvio(); }
 }

@@ -50,9 +50,10 @@ FIRMA_ORE = 24          # quanto vale un indirizzo firmato
 FIRMA_RIUSO_ORE = 8     # finché gli restano almeno 8 ore lo riuso (stesso indirizzo → cache del browser)
 FIRME_MAX = 6000
 PAGINA_MAX = 120
-CAMPI = ("Genres,ProductionYear,OfficialRating,CommunityRating,RunTimeTicks,UserData,ImageTags,BackdropImageTags,"
-         "ParentBackdropImageTags,ParentBackdropItemId,SeriesPrimaryImageTag,ChildCount,DateCreated,PremiereDate")
-CAMPI_SCHEDA = CAMPI + ",Overview,Taglines,People,Studios,EndDate,Status"
+# «Fields» accetta solo i nomi dell'elenco ItemFields di Jellyfin (0.8.16.1): anno, voto, durata, dati dell'utente e immagini arrivano
+# sempre da soli. Nomi che non esistono (ProductionYear, UserData, ImageTags…) su alcuni server fanno rispondere 500 a tutta la richiesta.
+CAMPI = "Genres,DateCreated,ChildCount"
+CAMPI_SCHEDA = CAMPI + ",Overview,Taglines,People,Studios"
 ORDINI = {"nome": ("SortName", "Ascending"), "recenti": ("DateCreated", "Descending"),
           "voto": ("CommunityRating,SortName", "Descending"), "anno": ("ProductionYear,PremiereDate,SortName", "Descending")}
 
@@ -132,8 +133,34 @@ def _errore_http(stato: int, testo: str = "") -> JfErrore:
     return JfErrore("errore", f"Jellyfin risponde {stato} {testo[:200]}".strip())
 
 
+def _via_nuova(srv: Server, percorso: str, params: dict | None) -> tuple[str, dict] | None:
+    """Le vie «Users/<utente>/…» sono deprecate da Jellyfin 10.9 e su alcuni server rispondono 500 (0.8.16.1): la stessa richiesta
+    con le vie nuove, l'utente tra i parametri. None se il percorso non è una di quelle."""
+    pre = f"Users/{srv.utente}/"
+    if not percorso.startswith(pre):
+        return None
+    resto = percorso[len(pre):]
+    nuovo = {"Views": "UserViews", "Items/Resume": "UserItems/Resume"}.get(resto, resto)
+    return nuovo, {**(params or {}), "userId": srv.utente}
+
+
 async def chiedi(hass: HomeAssistant, srv: Server, percorso: str, params: dict | None = None) -> Any:
-    """GET a Jellyfin (JSON). Gli errori diventano JfErrore."""
+    """GET a Jellyfin (JSON). Prima la via nuova, poi (Jellyfin più vecchio della 10.9) quella vecchia. Gli errori diventano JfErrore."""
+    nuova = _via_nuova(srv, percorso, params)
+    if nuova is None:
+        return await _chiedi(hass, srv, percorso, params)
+    try:
+        return await _chiedi(hass, srv, *nuova)
+    except JfErrore as primo:
+        if primo.codice in ("spento", "token"):
+            raise
+        try:
+            return await _chiedi(hass, srv, percorso, params)
+        except JfErrore as secondo:
+            raise secondo if primo.codice == "non_trovato" else primo from None
+
+
+async def _chiedi(hass: HomeAssistant, srv: Server, percorso: str, params: dict | None = None) -> Any:
     url = f"{srv.indirizzo}/{percorso.lstrip('/')}"
     if params:
         url += "?" + urlencode({k: v for k, v in params.items() if v is not None and v != ""})
@@ -289,10 +316,16 @@ def titolo(it: dict, img: Immagini, scheda: bool = False) -> dict:
 
 
 async def info(hass: HomeAssistant, srv: Server) -> dict:
-    viste = await chiedi(hass, srv, f"Users/{srv.utente}/Views")
-    lib = [{"id": v.get("Id"), "nome": v.get("Name") or "", "tipo": v.get("CollectionType") or ""} for v in (viste or {}).get("Items") or []]
+    # l'elenco delle librerie serve solo a fare prima: se Jellyfin non lo dà (0.8.16.1), conto film, serie e canali direttamente
+    try:
+        viste = await chiedi(hass, srv, f"Users/{srv.utente}/Views")
+        lib, senza = [{"id": v.get("Id"), "nome": v.get("Name") or "", "tipo": v.get("CollectionType") or ""} for v in (viste or {}).get("Items") or []], False
+    except JfErrore as e:
+        if e.codice in ("spento", "token"):
+            raise
+        lib, senza = [], True
     tv = 0
-    if any(x["tipo"] == "livetv" for x in lib):
+    if senza or any(x["tipo"] == "livetv" for x in lib):
         try:
             r = await chiedi(hass, srv, "LiveTv/Channels", {"UserId": srv.utente, "Limit": 0})
             tv = int((r or {}).get("TotalRecordCount") or 0)
@@ -301,7 +334,7 @@ async def info(hass: HomeAssistant, srv: Server) -> dict:
                 raise
     # film e serie anche nelle librerie «miste» (senza tipo): li conto
     film, serie = any(x["tipo"] == "movies" for x in lib), any(x["tipo"] == "tvshows" for x in lib)
-    if not (film and serie) and any(x["tipo"] in ("", "mixed", "homevideos", "boxsets") for x in lib):
+    if senza or (not (film and serie) and any(x["tipo"] in ("", "mixed", "homevideos", "boxsets") for x in lib)):
         async def conta(t: str) -> int:
             x = await chiedi(hass, srv, f"Users/{srv.utente}/Items", {"IncludeItemTypes": t, "Recursive": "true", "Limit": 0}) or {}
             return int(x.get("TotalRecordCount") or 0)
@@ -317,12 +350,11 @@ async def catalogo(hass: HomeAssistant, srv: Server, img: Immagini, msg: dict) -
     tipi = {"film": "Movie", "serie": "Series"}.get(tipo, "Movie,Series")
     quanti = max(1, min(PAGINA_MAX, int(msg.get("quanti", 60))))
     if lista == "continua":
-        r = await chiedi_alt(hass, srv, [(f"Users/{srv.utente}/Items/Resume", {"MediaTypes": "Video", "Limit": 16, "Fields": CAMPI, "EnableTotalRecordCount": "false"}),
-                                         ("UserItems/Resume", {"userId": srv.utente, "mediaTypes": "Video", "limit": 16, "fields": CAMPI})])
+        r = await chiedi(hass, srv, f"Users/{srv.utente}/Items/Resume", {"MediaTypes": "Video", "Limit": 16, "Fields": CAMPI, "EnableTotalRecordCount": "false"})
         return {"items": [titolo(i, img) for i in (r or {}).get("Items") or []]}
     if lista == "recenti":
         p = {"IncludeItemTypes": "Movie,Series", "Limit": 18, "Fields": CAMPI, "GroupItems": "true"}
-        r = await chiedi_alt(hass, srv, [(f"Users/{srv.utente}/Items/Latest", p), ("Items/Latest", {**p, "userId": srv.utente})])
+        r = await chiedi(hass, srv, f"Users/{srv.utente}/Items/Latest", p)
         L = r if isinstance(r, list) else (r or {}).get("Items") or []
         return {"items": [titolo(i, img) for i in L if i.get("Type") in ("Movie", "Series")]}
     ordine, verso = ORDINI.get(msg.get("ordine", "nome"), ORDINI["nome"])

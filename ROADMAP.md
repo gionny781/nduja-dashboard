@@ -124,6 +124,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.15 ✅ | mar 8 dic | 🧺❄️ Elettrodomestici e condizionatori «vivi»: cosa sta facendo il clima, avvicinamento alla temperatura, consumi e costo; fase del lavaggio (anche Samsung SmartThings), anello di avanzamento, ora di fine, kWh e costo del ciclo, contatore dei cicli, animazioni per fase |
 | 0.8.15.1 | lun 7 dic (sera) | Correttiva: 📷 «Cosa vede?» con le Arlo collegate da Eisenberg: scatto vero, «ora non nota», telecamera disattivata (#38) |
 | 0.8.16 ✅ | lun 7 dic (sera) | 🎬 Film e TV da Jellyfin: catalogo con locandine, serie ed episodi, TV in diretta, «Guarda su» la TV o un'app Jellyfin, in riproduzione, download (qBittorrent, facoltativo) |
+| 0.8.16.1 ✅ | lun 7 dic (sera) | Correttiva: Film e TV compare anche con i Jellyfin più nuovi (indirizzi nuovi, campi validi); TV con l'app Jellyfin reinstallata; la musica resta in Musica |
 | 0.8.17 | mar 8 dic | 🧪 Lavori su una novità in arrivo (parte 1 di 4, nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
 | 0.8.18 | mer 9 dic | 🧪 Novità in arrivo (parte 2 di 4, nascosta) |
 | 0.8.19 | gio 10 dic | 🧪 Novità in arrivo (parte 3 di 4, nascosta) |

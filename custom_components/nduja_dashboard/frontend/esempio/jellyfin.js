@@ -3,7 +3,9 @@
    Titoli, trame e canali sono inventati; le locandine sono disegni SVG fatti qui al volo (niente immagini vere).
    Scelte di prova (localStorage): mockNoJF = niente Jellyfin; mockNoJfTv = Jellyfin senza TV in diretta; mockNoQb = niente qBittorrent;
    mockJfGioca = un episodio già in riproduzione sulla TV; mockJfErr = "spento" | "token" (jf_* rispondono con quell'errore);
-   mockJfLento = ms di attesa per ogni risposta (per vedere i caricamenti). */
+   mockJfLento = ms di attesa per ogni risposta (per vedere i caricamenti).
+   0.8.16.1: mockJfGemello = c'è un secondo lettore «Samsung Smart TV» acceso (l'app reinstallata ne ha creato uno nuovo) e quello vecchio è spento;
+   mockJfMusica = il telefono di Anna sta ascoltando musica con l'app Jellyfin (non va in «In riproduzione»). */
 export function jellyfinFinto({ ls, IMG }) {
   const no = k => !!ls.getItem(k), now = Date.now() / 1000;
   if (no("mockNoJF")) return { ent: {}, reg: {}, ws: null, svc: () => false };
@@ -82,11 +84,15 @@ export function jellyfinFinto({ ls, IMG }) {
     "media_player.telefono_di_anna": st("idle", { friendly_name: "Telefono di Anna", supported_features: F_JF }),
     "media_player.chrome": st("idle", { friendly_name: "Chrome", supported_features: 0 }),
   };
+  if (no("mockJfGemello")) ent["media_player.samsung_smart_tv_2"] = st("idle", { friendly_name: "Samsung Smart TV", supported_features: F_JF });
+  if (no("mockJfMusica")) ent["media_player.telefono_di_anna"] = st("playing", { friendly_name: "Telefono di Anna", supported_features: F_JF, media_content_type: "music", media_title: "Canzone inventata",
+    media_artist: "Trio Prova", media_album_name: "Strade di prova", media_duration: 200, media_position: 30, media_position_updated_at: new Date().toISOString() });
   const reg = {
     "sensor.jellyfin_di_casa": { pl: "jellyfin", di: "dev_jf_srv", ec: 1 },
     "media_player.samsung_smart_tv": { pl: "jellyfin", di: "dev_jf_tv", ai: null },
     "media_player.telefono_di_anna": { pl: "jellyfin", di: "dev_jf_anna", ai: null },
     "media_player.chrome": { pl: "jellyfin", di: "dev_jf_chrome", ai: null },
+    ...(no("mockJfGemello") ? { "media_player.samsung_smart_tv_2": { pl: "jellyfin", di: "dev_jf_tv2", ai: null } } : {}),
   };
   const devices = [{ id: "dev_jf_srv", name: "Jellyfin di casa", manufacturer: "Jellyfin", model: "Server" }, { id: "dev_jf_tv", name: "Samsung Smart TV", manufacturer: "Jellyfin", model: "Jellyfin for Samsung" },
     { id: "dev_jf_anna", name: "Telefono di Anna", manufacturer: "Jellyfin", model: "Jellyfin Android" }, { id: "dev_jf_chrome", name: "Chrome", manufacturer: "Jellyfin", model: "Jellyfin Web" }];

@@ -1,4 +1,4 @@
-"""Prova del backend di «🎬 Film e TV» (0.8.16) con il Home Assistant vero (il pacchetto Python): jellyfin.py.
+"""Prova del backend di «🎬 Film e TV» (0.8.16, 0.8.16.1) con il Home Assistant vero (il pacchetto Python): jellyfin.py.
 
 Un finto server Jellyfin (aiohttp, dati inventati) e la connessione VERA dell'integrazione Jellyfin di Home Assistant:
 client di jellyfin_apiclient_python creato con create_client di Home Assistant, coordinator JellyfinDataUpdateCoordinator vero,
@@ -10,6 +10,8 @@ Controlla, via websocket con un utente normale:
   - jf_items: conteggi, generi, pagine, filtro tipo, ricerca, «continua a guardare» (anche quando Jellyfin ha l'indirizzo nuovo), «aggiunti di recente»;
   - immagini: indirizzi firmati da Home Assistant che restituiscono l'immagine con cache lunga; senza firma 401; la firma si riusa (stesso indirizzo);
   - jf_item, jf_episodi (stagioni e prossimo da vedere), jf_tv (canali con programma in onda);
+  - 0.8.16.1: un Jellyfin dove le vie vecchie «/Users/<utente>/…» e i nomi sconosciuti in Fields danno errore 500 (come quello di Giovanni):
+    tutti i comandi funzionano con le vie nuove; senza elenco delle librerie jf_info conta film, serie e canali da solo;
   - errori chiari: token scaduto (401) → jf_token, Jellyfin spento → jf_spento, integrazione cambiata → jf_cambiato, id non valido rifiutato.
 Serve il pacchetto homeassistant e jellyfin-apiclient-python:
   python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant jellyfin-apiclient-python==1.11.0
@@ -54,6 +56,13 @@ CANALI = [{"Id": hx(300 + i), "Name": f"Canale {i + 1}", "ChannelNumber": str(i 
            "CurrentProgram": {"Name": f"Programma {i + 1}", "StartDate": "2026-12-07T19:00:00Z", "EndDate": "2026-12-07T20:30:00Z"}} for i in range(6)]
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000") + b"\x1f\x15\xc4\x89" + b"\x00" * 30
 
+# i nomi validi per «Fields» (ItemFields di Jellyfin 10.10/10.11)
+ITEM_FIELDS = set("""AirTime CanDelete CanDownload ChannelInfo Chapters Trickplay ChildCount CumulativeRunTimeTicks CustomRating DateCreated DateLastMediaAdded
+DisplayPreferencesId Etag ExternalUrls Genres ItemCounts MediaSourceCount MediaSources OriginalTitle Overview ParentId Path People PlayAccess ProductionLocations
+ProviderIds PrimaryImageAspectRatio RecursiveItemCount Settings SeriesStudio SortName SpecialEpisodeNumbers Studios Taglines Tags RemoteTrailers MediaStreams
+SeasonUserData DateLastRefreshed DateLastSaved RefreshState ChannelImage EnableMediaSourceDisplay Width Height ExtraIds LocalTrailerCount IsHD SpecialFeatureCount""".split())
+
+
 class Finto:
     """Il finto Jellyfin: modo «» normale, «token» risponde 401."""
     modo = ""
@@ -74,6 +83,13 @@ class Finto:
         r.add_get("/Shows/{id}/Episodes", lambda q: web.json_response({"Items": EPISODI if q.match_info["id"] == hx(100) else []}))
         r.add_get("/Shows/NextUp", lambda q: web.json_response({"Items": [EPISODI[2]]}))
         r.add_get("/Items/{id}/Images/{tipo}", lambda q: web.Response(body=PNG, content_type="image/png"))
+        # 0.8.16.1: le vie nuove (dalla 10.9), con l'utente tra i parametri; solo nel modo «arzente» (negli altri sono 404, come un Jellyfin vecchio)
+        nuova = lambda f: (lambda q: f(q) if self.modo == "arzente" and q.query.get("userId") == UID else web.Response(status=404))
+        r.add_get("/UserViews", nuova(lambda q: web.json_response({"Items": [{"Id": hx(900), "Name": "Film", "CollectionType": "movies"}, {"Id": hx(901), "Name": "Serie TV", "CollectionType": "tvshows"},
+                                                                         {"Id": hx(903), "Name": "Diretta TV", "CollectionType": "livetv"}]})))
+        r.add_get("/Items/Latest", nuova(lambda q: web.json_response(list(reversed(FILM[-5:])) + [SERIE[2]])))
+        r.add_get("/Items", nuova(self.items))
+        r.add_get("/Items/{id}", nuova(self.item))
         self.app = a
 
     @web.middleware
@@ -81,6 +97,11 @@ class Finto:
         self.visti.append(req.path_qs)
         if self.modo == "token" or 'Token="' + TOKEN + '"' not in req.headers.get("Authorization", ""):
             return web.Response(status=401)
+        if self.modo == "arzente":
+            # come il Jellyfin di Giovanni (0.8.16.1): le vie vecchie «/Users/<utente>/…» e i nomi sconosciuti in Fields fanno errore 500
+            campi = [c for c in req.query.get("Fields", req.query.get("fields", "")).split(",") if c]
+            if req.path.startswith(f"/Users/{UID}/") or any(c not in ITEM_FIELDS for c in campi):
+                return web.Response(status=500, text="Error processing request.")
         return await handler(req)
 
     async def items(self, q):
@@ -195,6 +216,29 @@ async def main():
 
         r = await cmd(type="nduja_dashboard/jf_tv"); C = (r.get("result") or {}).get("canali") or []
         ok(r["success"] and len(C) == 6 and C[0]["programma"]["nome"] == "Programma 1" and C[0]["logo"] and "authSig=" in C[0]["logo"], "jf_tv: canali con logo firmato e programma in onda")
+
+        # 0.8.16.1: un Jellyfin come quello di Giovanni (vie vecchie e Fields sconosciuti → 500): tutto deve funzionare con le vie nuove
+        F.modo = "arzente"
+        r = await cmd(type="nduja_dashboard/jf_info"); I = r.get("result") or {}
+        ok(r["success"] and I.get("film") and I.get("serie") and I.get("tv") == 6, f"Jellyfin con le vie vecchie in errore: jf_info funziona ({r.get('error')})")
+        r = await cmd(type="nduja_dashboard/jf_items", conteggi=True, quanti=8)
+        ok(r["success"] and r["result"]["conteggi"] == {"film": 14, "serie": 3} and len(r["result"]["items"]) == 8, f"…jf_items con conteggi ({r.get('error')})")
+        r = await cmd(type="nduja_dashboard/jf_items", lista="continua"); ok(r["success"] and len(r["result"]["items"]) == 2, f"…continua a guardare ({r.get('error')})")
+        r = await cmd(type="nduja_dashboard/jf_items", lista="recenti"); ok(r["success"] and len(r["result"]["items"]) == 6, f"…aggiunti di recente ({r.get('error')})")
+        r = await cmd(type="nduja_dashboard/jf_item", item=hx(3)); ok(r["success"] and r["result"]["trama"].startswith("Una trama"), f"…la scheda ({r.get('error')})")
+        r = await cmd(type="nduja_dashboard/jf_episodi", serie=hx(100)); ok(r["success"] and len(r["result"]["stagioni"]) == 2, f"…gli episodi ({r.get('error')})")
+        r = await cmd(type="nduja_dashboard/jf_tv"); ok(r["success"] and len(r["result"]["canali"]) == 6, f"…i canali ({r.get('error')})")
+        F.modo = ""
+        # e se anche l'elenco delle librerie non arriva, jf_info conta film, serie e canali da solo
+        F.modo = "arzente"
+        vecchia = J.chiedi
+        async def chiedi_rotta(h, srv, percorso, params=None):
+            if percorso.endswith("/Views"): raise J.JfErrore("errore", "Jellyfin risponde 500")
+            return await vecchia(h, srv, percorso, params)
+        J.chiedi = chiedi_rotta
+        r = await cmd(type="nduja_dashboard/jf_info"); I = r.get("result") or {}
+        ok(r["success"] and I.get("film") and I.get("serie") and I.get("tv") == 6, f"librerie non disponibili: jf_info conta da solo ({r.get('error')})")
+        J.chiedi = vecchia; F.modo = ""
 
         F.modo = "token"
         r = await cmd(type="nduja_dashboard/jf_items")

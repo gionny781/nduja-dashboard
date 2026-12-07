@@ -66,6 +66,21 @@ const shot = (p, n) => p.screenshot({ path: `${dir}/${n}.png`, fullPage: true })
   ok(await f.locator(".jf1grid .jf1po").count() === 1, "ricerca «faro»: un titolo");
   await p.close();
 }
+/* 4. (0.8.16.1) l'app Jellyfin reinstallata sulla TV ha creato un lettore nuovo con lo stesso nome: «Sulla TV» usa quello che risponde, subito.
+      E la musica ascoltata con l'app Jellyfin non va in «In riproduzione» (né nella Home). */
+{
+  const lay = JSON.stringify({ configured: true, jfTv: { "media_player.tv_soggiorno": "media_player.samsung_smart_tv" } });
+  const { p, f, vai } = await apri({ mockJfGemello: "1", mockJfMusica: "1", mockLayout: lay });
+  await vai("film");
+  ok(await f.locator(".jf1np").count() === 0, "la musica dell'app Jellyfin non è in «In riproduzione»");
+  await f.click('[data-act="jfApri"][data-id="00000000000000000000000000002000"]'); await p.waitForTimeout(900);
+  await f.click('[data-act="jfGuarda"][data-d="tv:media_player.tv_soggiorno"]'); await p.waitForTimeout(1500);
+  const S = await svc(f);
+  ok(S.some(x => x.startsWith("media_player.play_media") && x.includes("samsung_smart_tv_2")), "lettore abbinato spento, gemello acceso: il titolo va al gemello, subito");
+  ok(!S.some(x => x.startsWith("media_player.select_source")), "…senza riaprire Jellyfin sulla TV");
+  ok(await f.locator(".jf1np").count() === 1, "in riproduzione: solo l'episodio, non la musica");
+  await p.close();
+}
 /* 3. errori e senza Jellyfin */
 {
   const { p, f, vai } = await apri({ mockJfErr: "token" });
