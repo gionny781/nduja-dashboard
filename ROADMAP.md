@@ -140,6 +140,8 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#25 · Mappa del robot più grande** (o a tutto schermo).
 - **#25 · Pacchi Amazon** negli Avvisi, se c'è un'integrazione che li legge (da verificare).
 - **#25 · Resoconto quando uscite tutti** (facoltativo): quando tutte le persone sono oltre una distanza scelta (es. 5 km), notifica con allarme inserito o no, luci accese, apparecchi in funzione e temperatura del termostato.
+- **#24 · Cancellare la chat dalla Home**: un tasto per togliere i messaggi della chat dalla scheda della Home quando non servono più.
+- **#24 · Schede vuote che spariscono dalla Home** (facoltativo): Agenda, Faccende, Scadenze e simili non compaiono quando non hanno niente da mostrare.
 - **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop.
 
 ## Dopo
