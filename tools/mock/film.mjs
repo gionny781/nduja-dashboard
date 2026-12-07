@@ -85,7 +85,9 @@ const shot = (p, n) => p.screenshot({ path: `${dir}/${n}.png`, fullPage: true })
 {
   const { p, f, vai } = await apri({ mockJfErr: "token" });
   await vai("film");
-  ok(!(await f.locator(".nav[data-id=film]").count()), "Jellyfin con l'accesso scaduto alla prima apertura: niente pagina (non so se ha film)");
+  /* 0.8.16.2: Jellyfin c'è ma risponde con un errore → la pagina c'è, col messaggio e «Riprova» (prima spariva senza dire niente) */
+  ok(await f.locator(".nav[data-id=film]").count() > 0 && /Riconfigura|Reconfigure/.test(await f.locator("#main").innerText()), "Jellyfin con l'accesso scaduto: la pagina c'è e dice cosa fare");
+  await shot(p, "film-errore");
   await p.close();
   const x = await apri({ mockNoJF: "1" });
   await x.vai("film");

@@ -97,7 +97,10 @@ class Server:
             raise JfErrore("cambiato", "l'integrazione Jellyfin non espone più la connessione (runtime_data.api_client.config.data)")
         self.indirizzo = str(dati.get("auth.server") or "").rstrip("/")
         self.token = dati.get("auth.token")
-        self.utente = getattr(coord, "user_id", None) or dati.get("auth.user_id")
+        # l'utente: quello del login (auth.user_id). Il coordinator dell'integrazione Jellyfin lo ricava da DisplayPreferences/usersettings
+        # e con Jellyfin 12 quell'«Id» è delle preferenze, non dell'utente: Jellyfin risponde «utente non trovato» (0.8.16.2).
+        # Lo confermo comunque con /Users/Me alla prima richiesta (utente_vero).
+        self.utente = dati.get("auth.user_id") or getattr(coord, "user_id", None)
         if not self.indirizzo or not self.token or not self.utente:
             raise JfErrore("cambiato", "indirizzo, token o utente di Jellyfin non trovati nell'integrazione")
         self.entry_id = voce.entry_id
@@ -120,7 +123,31 @@ class Server:
 
 
 def server(hass: HomeAssistant) -> Server:
-    return Server(voce_scelta(hass))
+    srv = Server(voce_scelta(hass))
+    noto = hass.data.get(DOMAIN, {}).get("jf_utenti", {}).get((srv.entry_id, srv.token))
+    if noto:
+        srv.utente = noto
+    return srv
+
+
+async def utente_vero(hass: HomeAssistant, srv: Server) -> None:
+    """L'id dell'utente come lo dice Jellyfin (/Users/Me, con la chiave della connessione), una volta per connessione (0.8.16.2).
+    Se Jellyfin non lo sa dire (versioni vecchie), resta quello della connessione."""
+    cache = hass.data.setdefault(DOMAIN, {}).setdefault("jf_utenti", {})
+    k = (srv.entry_id, srv.token)
+    if k in cache:
+        srv.utente = cache[k]
+        return
+    try:
+        me = await _chiedi(hass, srv, "Users/Me")
+    except JfErrore as e:
+        if e.codice in ("spento", "token"):
+            raise
+        return
+    uid = (me or {}).get("Id") if isinstance(me, dict) else None
+    if isinstance(uid, str) and ID.match(uid.replace("-", "")):
+        srv.utente = uid.replace("-", "")
+        cache[k] = srv.utente
 
 
 def _errore_http(stato: int, testo: str = "") -> JfErrore:
@@ -421,6 +448,7 @@ async def canali(hass: HomeAssistant, srv: Server, img: Immagini) -> dict:
 async def _esegui(hass: HomeAssistant, connection, msg: dict, fn) -> None:
     try:
         srv = server(hass)
+        await utente_vero(hass, srv)
         connection.send_result(msg["id"], await fn(srv, Immagini(hass, connection)))
     except JfErrore as e:
         connection.send_error(msg["id"], f"jf_{e.codice}", e.dettaglio)

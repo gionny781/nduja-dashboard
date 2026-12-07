@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.16.2
+- 🇮🇹 **🎬 Film e TV con Jellyfin 12**: la pagina non compariva perché Jellyfin rispondeva «utente non trovato». L'integrazione Jellyfin di Home Assistant ricava l'utente da un'impostazione che con Jellyfin 12 ha un altro id (quello delle preferenze), e 'Nduja lo usava. Ora la plancia usa l'utente con cui Home Assistant ha fatto l'accesso e lo conferma chiedendolo a Jellyfin (`/Users/Me`).
+- 🇮🇹 **Errori in chiaro**: se Jellyfin c'è ma risponde con un errore (accesso scaduto, utente sbagliato…), la pagina Film e TV resta nel menu e dice cosa succede, con «Riprova». Prima spariva senza dire niente. Con Jellyfin spento resta solo dove c'era già.
+- 🇬🇧 **🎬 Films & TV with Jellyfin 12**: the page didn't appear because Jellyfin answered «user not found». Home Assistant's Jellyfin integration takes the user from a setting that has a different id on Jellyfin 12 (the preferences one), and 'Nduja used it. The dashboard now uses the user Home Assistant signed in with and confirms it by asking Jellyfin (`/Users/Me`).
+- 🇬🇧 **Clear errors**: if Jellyfin is there but answers with an error (expired login, wrong user…), the Films & TV page stays in the menu and says what's going on, with «Retry». Before, it vanished without a word. With Jellyfin off it stays only where it was already shown.
+
 ## 0.8.16.1
 - 🇮🇹 **🎬 Film e TV compare anche con i Jellyfin più nuovi**: su alcuni server Jellyfin le richieste del catalogo rispondevano «Error processing request.» e la pagina non compariva. Ora la plancia usa prima gli indirizzi nuovi di Jellyfin (quelli dalla 10.9) e chiede solo i campi che Jellyfin conosce; gli indirizzi vecchi restano come ripiego per i server meno recenti. Se Jellyfin non dà l'elenco delle librerie, film, serie e canali si contano lo stesso.
 - 🇮🇹 **📺 Sulla TV con l'app Jellyfin reinstallata**: reinstallando l'app, Home Assistant crea un lettore nuovo con lo stesso nome e quello abbinato resta spento. Ora la plancia usa quello che risponde, subito, senza aspettare 40 secondi; anche la proposta automatica sceglie quello acceso.

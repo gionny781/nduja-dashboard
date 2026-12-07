@@ -12,6 +12,8 @@ Controlla, via websocket con un utente normale:
   - jf_item, jf_episodi (stagioni e prossimo da vedere), jf_tv (canali con programma in onda);
   - 0.8.16.1: un Jellyfin dove le vie vecchie «/Users/<utente>/…» e i nomi sconosciuti in Fields danno errore 500 (come quello di Giovanni):
     tutti i comandi funzionano con le vie nuove; senza elenco delle librerie jf_info conta film, serie e canali da solo;
+  - 0.8.16.2: Jellyfin 12, dove l'integrazione Jellyfin ricava come utente l'id delle preferenze (che Jellyfin non trova: 500):
+    'Nduja usa l'id del login e lo conferma con /Users/Me;
   - errori chiari: token scaduto (401) → jf_token, Jellyfin spento → jf_spento, integrazione cambiata → jf_cambiato, id non valido rifiutato.
 Serve il pacchetto homeassistant e jellyfin-apiclient-python:
   python3 -m venv /tmp/hav && /tmp/hav/bin/pip install homeassistant jellyfin-apiclient-python==1.11.0
@@ -42,7 +44,7 @@ def ok(c, m):
 def porta_libera():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
-UID, TOKEN = "u" * 32, "finto-token-segreto"
+UID, TOKEN = "a3ce57aa" * 4, "finto-token-segreto"   # id esadecimale come quelli veri di Jellyfin
 hx = lambda n: f"{n:032x}"
 FILM = [{"Id": hx(i + 1), "Name": f"Film di prova {i + 1}", "Type": "Movie", "ProductionYear": 2000 + i, "Genres": ["Avventura" if i % 2 else "Commedia"],
          "CommunityRating": 6 + i / 10, "RunTimeTicks": (90 + i) * 600_000_000, "ImageTags": {"Primary": f"tag{i}"}, "BackdropImageTags": [f"bd{i}"],
@@ -56,6 +58,7 @@ CANALI = [{"Id": hx(300 + i), "Name": f"Canale {i + 1}", "ChannelNumber": str(i 
            "CurrentProgram": {"Name": f"Programma {i + 1}", "StartDate": "2026-12-07T19:00:00Z", "EndDate": "2026-12-07T20:30:00Z"}} for i in range(6)]
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000") + b"\x1f\x15\xc4\x89" + b"\x00" * 30
 
+SBAGLIATO = "3ce5b65de116d73165d1efc4a30ec35c"   # l'«Id» di DisplayPreferences/usersettings, non dell'utente (Jellyfin 12, 0.8.16.2)
 # i nomi validi per «Fields» (ItemFields di Jellyfin 10.10/10.11)
 ITEM_FIELDS = set("""AirTime CanDelete CanDownload ChannelInfo Chapters Trickplay ChildCount CumulativeRunTimeTicks CustomRating DateCreated DateLastMediaAdded
 DisplayPreferencesId Etag ExternalUrls Genres ItemCounts MediaSourceCount MediaSources OriginalTitle Overview ParentId Path People PlayAccess ProductionLocations
@@ -83,6 +86,7 @@ class Finto:
         r.add_get("/Shows/{id}/Episodes", lambda q: web.json_response({"Items": EPISODI if q.match_info["id"] == hx(100) else []}))
         r.add_get("/Shows/NextUp", lambda q: web.json_response({"Items": [EPISODI[2]]}))
         r.add_get("/Items/{id}/Images/{tipo}", lambda q: web.Response(body=PNG, content_type="image/png"))
+        r.add_get("/Users/Me", lambda q: web.json_response({"Id": UID, "Name": "gio"}))
         # 0.8.16.1: le vie nuove (dalla 10.9), con l'utente tra i parametri; solo nel modo «arzente» (negli altri sono 404, come un Jellyfin vecchio)
         nuova = lambda f: (lambda q: f(q) if self.modo == "arzente" and q.query.get("userId") == UID else web.Response(status=404))
         r.add_get("/UserViews", nuova(lambda q: web.json_response({"Items": [{"Id": hx(900), "Name": "Film", "CollectionType": "movies"}, {"Id": hx(901), "Name": "Serie TV", "CollectionType": "tvshows"},
@@ -97,6 +101,9 @@ class Finto:
         self.visti.append(req.path_qs)
         if self.modo == "token" or 'Token="' + TOKEN + '"' not in req.headers.get("Authorization", ""):
             return web.Response(status=401)
+        # 0.8.16.2: un id utente che non c'è (quello delle preferenze, come lo ricava l'integrazione Jellyfin con Jellyfin 12) → 500 come Jellyfin 12
+        if SBAGLIATO in req.path or SBAGLIATO in req.query_string:
+            return web.Response(status=500, text="Error processing request.")
         if self.modo == "arzente":
             # come il Jellyfin di Giovanni (0.8.16.1): le vie vecchie «/Users/<utente>/…» e i nomi sconosciuti in Fields fanno errore 500
             campi = [c for c in req.query.get("Fields", req.query.get("fields", "")).split(",") if c]
@@ -239,6 +246,24 @@ async def main():
         r = await cmd(type="nduja_dashboard/jf_info"); I = r.get("result") or {}
         ok(r["success"] and I.get("film") and I.get("serie") and I.get("tv") == 6, f"librerie non disponibili: jf_info conta da solo ({r.get('error')})")
         J.chiedi = vecchia; F.modo = ""
+
+        # 0.8.16.2: il caso di Giovanni (Jellyfin 12): il coordinator ha come utente l'id delle preferenze. Con l'id del login funziona;
+        # e se anche quello fosse sbagliato, /Users/Me dice quello vero.
+        for nome, uid_login in (("id del login giusto", UID), ("anche l'id del login sbagliato: /Users/Me", SBAGLIATO)):
+            c2 = create_client(device_id="dev-ha", device_name="Casa")
+            c2.config.data.update({"auth.server": f"http://127.0.0.1:{pjf}", "auth.token": TOKEN, "auth.user_id": uid_login, "auth.ssl": False})
+            e2 = ConfigEntry(data={"url": f"http://127.0.0.1:{pjf}", "username": "u", "password": "p", "client_device_id": "dev-ha"}, discovery_keys={}, domain="jellyfin",
+                             minor_version=1, options={}, source="user", subentries_data=None, title="Jellyfin 12", unique_id=nome, version=1)
+            e2.runtime_data = JellyfinDataUpdateCoordinator(hass, e2, c2, {"Id": "srv-id", "Name": "Server 12", "Version": "12.2.0"}, SBAGLIATO)
+            J.voci = lambda h, e2=e2: [e2]
+            hass.data[J.DOMAIN].pop("jf_utenti", None)
+            r = await cmd(type="nduja_dashboard/jf_info"); I = r.get("result") or {}
+            ok(r["success"] and I.get("film") and I.get("serie") and I.get("tv") == 6, f"Jellyfin 12, coordinator con l'id delle preferenze, {nome}: jf_info ({r.get('error')})")
+            r = await cmd(type="nduja_dashboard/jf_items", conteggi=True, quanti=8)
+            ok(r["success"] and r["result"]["conteggi"] == {"film": 14, "serie": 3}, f"…jf_items ({r.get('error')})")
+            r = await cmd(type="nduja_dashboard/jf_items", lista="continua"); ok(r["success"], f"…continua a guardare ({r.get('error')})")
+            r = await cmd(type="nduja_dashboard/jf_item", item=hx(3)); ok(r["success"], f"…la scheda ({r.get('error')})")
+        J.voci = lambda h: [entry]
 
         F.modo = "token"
         r = await cmd(type="nduja_dashboard/jf_items")

@@ -52,7 +52,10 @@ const infoStato = () => MEM.get("info") || {};
 function libreriaVideo() {
   const i = INFO();
   if (i?.server) { const si = !!(i.film || i.serie || i.tv > 0); if (sGet("jfC") !== (si ? "1" : "0")) sSet("jfC", si ? "1" : "0"); return si; }
-  return haJellyfin() && i === undefined && sGet("jfC") === "1" && !!infoStato().err;
+  /* Jellyfin c'è ma risponde con un errore: la pagina resta nel menu col messaggio (prima spariva senza dire niente, 0.8.16.2).
+     Jellyfin spento: solo se su questo dispositivo la pagina c'era già (un momento di pausa del server non la fa comparire a chi non ha film) */
+  const e = infoStato().err;
+  return haJellyfin() && i === undefined && !!e && (sGet("jfC") === "1" || e.code !== "jf_spento");
 }
 
 /* ================= lettori, TV e abbinamenti ================= */
