@@ -1781,6 +1781,22 @@ export function casaFinta(O = {}) {
     ENT["sensor.nduja_distacco_carichi"] = st(String(d.staccati.length), distaccoSensore(d), 0);
     setTimeout(() => { window.mockCasaEv?.({ sezione: "distacco", rev: x.rev + 1 }); window.mockStati?.({ a: { "sensor.nduja_distacco_carichi": ENT["sensor.nduja_distacco_carichi"] } }); }, 30); }
   const MOCK_CFG = {};
+  /* 🧪 Casa 3D: la casa di esempio disegnata (in metri) sopra esempio/planimetria.svg (1 px = 1 cm, la casa parte da 100, 100 px) */
+  const C3FILE = new Map();
+  const CASA3D_DEMO = () => {
+    const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const st = (id, nome, area, pav, pts) => ({ id, nome, area, pav, pts });
+    const ap = (id, tipo, x, y, w, verso = 1, cern = 1, x2 = {}) => ({ id, tipo, x, y, w, h: tipo === "porta" ? 2.1 : tipo === "portafinestra" ? 2.3 : 1.4, dav: tipo === "finestra" ? .9 : 0, verso, cern, ...x2 });
+    return { v: 1, cfg: { muroEst: .3, muroInt: .1, alt: 2.7 }, piani: { [localStorage.getItem("mockPiani") ? "terra" : "_"]: {
+      img: { file: "demo.svg", w: 1500, h: 1200, x: 6.5, y: 5, s: .01, rot: 0, crop: [40, 20, 1460, 1130], con: 1, lum: 1, op: .9, vedi: true, scala: { a: [700, 40], b: [1120, 40], m: 4.2 } },
+      stanze: [st("sog", "Soggiorno", "soggiorno", "legno_scuro", R(0, 0, 6, 5.6)), st("cuc", "Cucina", "cucina", "piastrella", R(6, 0, 10.2, 4.4)), st("lav", "Lavanderia", "lavanderia", "piastrella", R(10.2, 0, 13, 4.4)),
+        st("cor", "Corridoio", "corridoio", "marmo", R(6, 4.4, 13, 5.6)), st("cam", "Camera", null, "legno_chiaro", R(0, 5.6, 5.2, 10)), st("bag", "Bagno", null, "piastrella", R(5.2, 5.6, 8, 10)), st("stu", "Studio", null, "legno_chiaro", R(8, 5.6, 13, 10))],
+      muri: [],
+      aperture: [ap("p1", "porta", 0, 2.8, 1, 1, 1, { ent: "binary_sensor.porta_ingresso" }), ap("p2", "porta", 6, 3.2, .8, 1, -1), ap("p3", "porta", 6, 5, .8, -1, 1), ap("p4", "porta", 9, 4.4, .8, 1, 1), ap("p5", "porta", 11, 4.4, .8, 1, -1),
+        ap("p6", "porta", 4.2, 5.6, .8, -1, 1), ap("p7", "porta", 7, 5.6, .7, -1, -1), ap("p8", "porta", 9, 5.6, .8, -1, 1),
+        ap("f1", "portafinestra", 3, 0, 1.6, 1, 1, { ent: "binary_sensor.finestra_soggiorno" }), ap("f2", "finestra", 8.1, 0, 1.2), ap("f3", "finestra", 13, 2.2, .8), ap("f4", "finestra", 2.6, 10, 1.4), ap("f5", "finestra", 0, 7.8, 1),
+        ap("f6", "finestra", 6.6, 10, .6), ap("f7", "finestra", 10.5, 10, 1.4), ap("f8", "finestra", 13, 7.8, 1)] } } };
+  };
   function mockApi(url, o) {
     if (/\/api\/calendars\/calendar\.[\w]+\?/.test(String(url))) return Promise.resolve(calendarioREST(String(url)));
     /* scadenze (0.7.40): flusso di configurazione di Local To-do («Crea la lista Scadenze») */
@@ -1797,6 +1813,24 @@ export function casaFinta(O = {}) {
       const nome = JSON.parse(o.body).todo_list_name, id = "todo." + nome.toLowerCase().replace(/[^a-z0-9]+/g, "_");
       TODO[id] = []; TODO_F[id] = 127; ENT[id] = st("0", { friendly_name: nome, supported_features: 127 }); setTimeout(() => window.mockStati?.({ a: { [id]: ENT[id] } }), 700);
       return ris({ type: "create_entry", title: nome, result: { entry_id: "finto" } }); }
+    /* 🧪 Casa 3D (0.8.17): planimetrie caricate (tenute in memoria) e lette con l'accesso; «demo.svg» è esempio/planimetria.svg */
+    const c3 = String(url).match(/\/api\/nduja_dashboard\/casa3d\/(planimetria|file\/([\w.-]+))/);
+    if (c3) return (async () => {
+      const ris = (x, st = 200) => new Response(JSON.stringify(x), { status: st, headers: { "Content-Type": "application/json" } });
+      if (!o?.headers?.Authorization) return ris({ message: "401" }, 401);
+      if (c3[1] === "planimetria") {
+        if (localStorage.getItem("mockNoAdmin")) return ris({ message: "solo gli amministratori" }, 403);
+        const b = o.body; if (!b || typeof b.slice !== "function" || typeof b.size !== "number") return ris({ message: "?" }, 400);   // un Blob (anche dell'iframe)
+        if (b.size > 10 * 1024 * 1024) return ris({ message: "troppo grande" }, 413);
+        const h = new Uint8Array(await b.slice(0, 12).arrayBuffer()), ext = h[0] === 0xff && h[1] === 0xd8 ? "jpg" : h[0] === 0x89 && h[1] === 0x50 ? "png" : h[8] === 0x57 && h[9] === 0x45 ? "webp" : null;
+        if (!ext) return ris({ message: "solo immagini JPG, PNG o WebP" }, 415);
+        const nome = "casa-" + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join("") + "." + ext;
+        C3FILE.set(nome, b); console.log("CASA3D caricata", nome, b.size + " byte", b.type); return ris({ file: nome, byte: b.size });
+      }
+      const nome = c3[2];
+      if (nome === "demo.svg") { const r = await fetch(IMG + "planimetria.svg"); return new Response(await r.blob(), { status: 200, headers: { "Content-Type": "image/svg+xml" } }); }
+      return C3FILE.has(nome) ? new Response(C3FILE.get(nome), { status: 200, headers: { "Content-Type": C3FILE.get(nome).type || "image/png" } }) : new Response("", { status: 404 });
+    })();
     /* piante (0.7.46): foto caricata con Image Upload (in prova l'indirizzo che torna non esiste: compare il disegno) */
     if (/\/api\/image\/upload$/.test(String(url))) { const f = o?.body?.get?.("file"); console.log("API UPLOAD", f?.type, f?.size, o?.headers?.Authorization ? "con token" : "SENZA TOKEN");
       if (localStorage.getItem("mockNoUpload")) return Promise.resolve(new Response("Only jpeg, png, and gif images are allowed", { status: 400 }));
@@ -2104,6 +2138,7 @@ export function casaFinta(O = {}) {
       if (m?.type === "assist_pipeline/run") return assistRun(cb, m);
       if (m?.type === "backup/subscribe_events") return BKM.sub(cb);
       if (m?.type === "nduja_dashboard/chat_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockChatEv = cb; return Promise.resolve(() => {}); }
+      if (m?.type === "nduja_dashboard/casa3d_subscribe") { if (localStorage.getItem("mockNoCasa3d")) return Promise.reject({ code: "unknown_command" }); window.mockCasa3dEv = cb; return Promise.resolve(() => {}); }
       if (m?.type === "nduja_dashboard/casa_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockCasaEv = cb; return Promise.resolve(() => {}); }
       window.mockStati = cb; window.mockDati = () => cb({ a: ENT });
       window.mockStato = (id, s) => cb({ c: { [id]: { "+": { s } } } });   // mockStati({ a: { id: { s, a } } }) fa comparire entità nuove
@@ -2176,6 +2211,16 @@ export function casaFinta(O = {}) {
           if (m.azione === "butta" && f.cartella === "telecamere" && localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "solo un amministratore butta le foto tenute" };
           f.cartella = m.azione === "tieni" ? "telecamere" : "buttata"; console.log("CAMFOTO", m.azione, m.file);
           return { file: m.file, azione: m.azione, media_content_id: m.azione === "tieni" ? "media-source://media_source/local/nduja/telecamere/" + m.file : null }; }
+        /* 🧪 Casa 3D (0.8.17): il disegno in mockCasa3d = { rev, dati }; mockCasa3dDemo = la casa di esempio già disegnata sopra esempio/planimetria.svg;
+           mockNoCasa3d = Home Assistant non ancora riavviato dopo l'aggiornamento */
+        case "nduja_dashboard/casa3d_get": case "nduja_dashboard/casa3d_set": {
+          if (localStorage.getItem("mockNoCasa3d")) throw { code: "unknown_command", message: "Unknown command." };
+          let C = JSON.parse(localStorage.getItem("mockCasa3d") || "null");
+          if (!C) C = localStorage.getItem("mockCasa3dDemo") ? { rev: 1, dati: CASA3D_DEMO() } : { rev: 0, dati: {} };
+          if (m.type.endsWith("get")) return C;
+          if (m.rev != null && m.rev !== C.rev) throw { code: "conflict", message: "rev " + C.rev };
+          C = { rev: C.rev + 1, dati: m.dati }; localStorage.setItem("mockCasa3d", JSON.stringify(C)); console.log("CASA3D salvato", C.rev, JSON.stringify(m.dati).length + " byte");
+          setTimeout(() => window.mockCasa3dEv?.({ rev: C.rev }), 30); return { rev: C.rev }; }
         case "nduja_dashboard/pausa": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };   // Python della 0.7.10.x (non riavviato)
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.pause || { rev: 0, dati: {} }, d = { ...x.dati };

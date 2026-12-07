@@ -584,3 +584,12 @@ Scelte: `mockNoJF`, `mockNoJfTv`, `mockNoQb`, `mockJfGioca` (episodio già in ri
 node tools/mock/film.mjs /tmp 1280          # serie → «Sulla TV», in riproduzione, Home, TV in diretta, Download, ✏️, errori, senza Jellyfin
 /tmp/hav/bin/python tools/mock/jellyfin_ha.py   # il backend (jellyfin.py) con il Home Assistant vero e un finto server Jellyfin
 ```
+
+**🧪 Casa 3D** (Laboratorio, 0.8.17): il disegno sta in `mockCasa3d` (`{ rev, dati }`), le planimetrie caricate restano in memoria.
+`mockCasa3dDemo` = la casa di esempio già disegnata sopra `esempio/planimetria.svg` (7 stanze, porte e finestre, due sensori aperti);
+`mockNoCasa3d` = Home Assistant non ancora riavviato dopo l'aggiornamento. La prova completa (Laboratorio spento senza file scaricati,
+7 tocchi, planimetria, scala, stanze, muri, porte, sposta, cancella, annulla, vista, Mappa 2D, dito e lente):
+```bash
+node tools/mock/casa3d.mjs /tmp/casa3d tutti        # anche: spento | demo | mappa | tocco (con W=390); L=1 tema chiaro
+/tmp/hav/bin/python tools/mock/casa3d_ha.py         # backend con il Home Assistant vero (permessi, file, pulizia)
+```

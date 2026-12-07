@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .casa3d import async_remove_casa3d, async_setup_casa3d
 from .chat import async_remove_chat, async_setup_chat
 from .codice import async_cancella_codice, async_remove_codice, async_setup_codice
 from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TITLE,
@@ -129,6 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_irrigazione(hass, _casa_leggi, _casa_scrivi)   # programmi dell'irrigazione: registro e sospensione (irrigazione.py)
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
+    await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
@@ -186,6 +188,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_codice(hass)
     await async_cancella_codice(hass)
     await async_remove_copie(hass)
+    await async_remove_casa3d(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})

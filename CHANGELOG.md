@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.17
+- 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
+- 🇮🇹 In fondo a ⚙️ Impostazioni c'è il numero della versione di 'Nduja installata.
+- 🇬🇧 🧪 Work on an upcoming feature, not visible yet.
+- 🇬🇧 At the bottom of ⚙️ Settings there's the installed 'Nduja version number.
+
 ## 0.8.16.3
 - 🇮🇹 **🎬 Locandine intere**: in Film e TV le copertine si vedevano solo in parte (sopra l'immagine, sotto grigio). Home Assistant passava al browser solo il primo pezzo dell'immagine arrivato da Jellyfin; ora aspetta che arrivi tutta, e se arriva a metà non la manda (così il browser non la tiene in cache rotta). Gli indirizzi delle immagini cambiano, quindi le copertine rotte già in cache si riscaricano da sole.
 - 🇬🇧 **🎬 Whole posters**: in Films & TV the covers showed only partly (image on top, grey below). Home Assistant passed the browser only the first piece of the image received from Jellyfin; it now waits for all of it, and if it arrives cut short it doesn't send it (so the browser doesn't cache a broken one). Image addresses change, so broken covers already cached download again by themselves.

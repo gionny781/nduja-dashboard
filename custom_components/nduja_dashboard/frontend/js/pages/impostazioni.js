@@ -22,6 +22,7 @@ import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, t, LOC, esc, nm, ok
 import { scorriAcceso } from "../scorri.js";
 import { avvisoDoppie } from "../stanze.js";
 import { avvioCard } from "../avvio.js";
+import { labCard, labPiede } from "../laboratorio.js";
 
 const DEV = ["cover", "switch", "fan", "lock", "media_player", "humidifier", "vacuum", "siren", "valve"];
 const OPEN = ["door", "window", "opening", "garage_door"];
@@ -247,7 +248,7 @@ function esempioCard() {
 
 const inCorso = () => W.inCima && !!W.d;
 function pagina() {
-  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section></div>`;
+  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section>${labPiede()}</div>`;
   const P = PASSI(), s = W.step, corpo = [passoInizio, passoStanze, passoLuci, passoClima, passoDispositivi, passoCasa, passoPagine, passoFine][s]();
   const altre = `${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
       <div style="flex:1;min-width:200px"><b>${t("Ricomincia dal benvenuto", "Restart from the welcome screen")}</b><div class="small muted">${t("Riparte la configurazione da zero: scegli di nuovo Automatica o Manuale. Le pagine create da te restano.", "Setup starts over: choose Automatic or Manual again. Pages you created are kept.")}</div></div>
@@ -262,6 +263,7 @@ function pagina() {
     ${copieCard()}
     ${backupCard()}
     ${segnalaCard()}
+    ${labCard()}
 `;
   const guida = `<section class="card wz1">
     <div class="wz-steps">${P.map((n, i) => `<button class="${i === s ? "act" : i < s ? "done" : ""}" data-act="wzGo" data-v="${i}"><i>${i < s ? "✓" : i + 1}</i><span>${n}</span></button>`).join("")}</div>
@@ -273,7 +275,7 @@ function pagina() {
       ${s < P.length - 1 ? `${s > 0 && s < P.length - 1 ? `<button class="btn ghost" data-act="wzSalta">${t("Salta per ora", "Skip for now")}</button>` : ""}<button class="btn" data-act="wzSave">${t("Salva", "Save")}</button><button class="btn pri" data-act="wzGo" data-v="${s + 1}">${t("Avanti", "Next")} →</button>` : `<button class="btn pri" data-act="wzSave">💾 ${t("Salva", "Save")}</button>`}</div>
   </section>`;
   /* procedura guidata in corso: la metto in cima, così si vede subito */
-  return `<div class="g">${inCorso() ? guida + altre : altre + guida}</div>`;
+  return `<div class="g">${inCorso() ? guida + altre : altre + guida}${labPiede()}</div>`;
 }
 
 /* dispositivi già visti (novita.js): valgono quelli di adesso, non quelli copiati quando è partita la procedura */

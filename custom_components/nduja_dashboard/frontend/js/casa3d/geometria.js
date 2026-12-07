@@ -1,0 +1,203 @@
+/* 'Nduja Dashboard — 🧪 Casa 3D: i conti sulla pianta (solo matematica, niente pagina).
+   Tutte le misure sono in metri; x verso destra, y verso il basso (come lo schermo).
+   Le stanze sono poligoni disegnati lungo la mezzeria dei muri: due stanze vicine condividono lo stesso lato.
+   I muri si ricavano da soli dai lati delle stanze: un lato (o un pezzo di lato) in comune con un'altra stanza è un muro interno,
+   il resto è muro esterno; in più ci sono i muri disegnati a mano. Le porte e le finestre sono punti che si agganciano al muro più vicino. */
+
+export const EPS = 1e-9;
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+export const mul = (a, k) => [a[0] * k, a[1] * k];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+export const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+export const len = a => Math.hypot(a[0], a[1]);
+export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const norm = a => { const l = len(a); return l < EPS ? [0, 0] : [a[0] / l, a[1] / l]; };
+export const perp = a => [-a[1], a[0]];
+export const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const round = (v, p = .001) => Math.round(v / p) * p;
+/** punto arrotondato al millimetro (per salvare numeri puliti) */
+export const pulito = p => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000];
+
+/** area con segno (formula di Gauss): positiva o negativa secondo il verso in cui è disegnato */
+export function areaSegno(P) { let s = 0; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
+export const area = P => Math.abs(areaSegno(P));
+export const perimetro = P => P.reduce((s, p, i) => s + dist(p, P[(i + 1) % P.length]), 0);
+/** i lati del poligono: [a, b, i] */
+export const lati = P => P.map((p, i) => [p, P[(i + 1) % P.length], i]);
+export function riquadro(L) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of L) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  return { x0, y0, x1, y1 };
+}
+/** il punto sta dentro il poligono? */
+export function dentro(p, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i], b = P[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+/** distanza di p dal segmento a-b: { d, t (0…1 lungo il segmento), q (il punto più vicino) } */
+export function suSegmento(p, a, b) {
+  const v = sub(b, a), l2 = dot(v, v);
+  const t = l2 < EPS ? 0 : Math.max(0, Math.min(1, dot(sub(p, a), v) / l2)), q = add(a, mul(v, t));
+  return { d: dist(p, q), t, q };
+}
+/** intersezione delle rette p+t·u e q+s·v (null se parallele) */
+export function incrocio(p, u, q, v) {
+  const c = cross(u, v); if (Math.abs(c) < 1e-9) return null;
+  const t = cross(sub(q, p), v) / c; return add(p, mul(u, t));
+}
+/** i lati si incrociano tra loro? (una stanza disegnata a «farfalla» non va) */
+export function siIncrocia(P) {
+  const n = P.length; if (n < 4) return false;
+  const tocca = (a, b, c, d) => { const r = sub(b, a), s = sub(d, c), k = cross(r, s); if (Math.abs(k) < EPS) return false;
+    const t = cross(sub(c, a), s) / k, u = cross(sub(c, a), r) / k; return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6; };
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (tocca(P[i], P[(i + 1) % n], P[j], P[(j + 1) % n])) return true; }
+  return false;
+}
+/** toglie i punti doppi e quelli in mezzo a un lato dritto */
+export function semplifica(P, tol = .005) {
+  let Q = P.filter((p, i) => dist(p, P[(i + 1) % P.length]) > tol);
+  let cambiato = true;
+  while (cambiato && Q.length > 3) {
+    cambiato = false;
+    for (let i = 0; i < Q.length; i++) {
+      const a = Q[(i + Q.length - 1) % Q.length], b = Q[i], c = Q[(i + 1) % Q.length];
+      if (Math.abs(cross(sub(b, a), sub(c, b))) / Math.max(EPS, dist(a, c)) < tol) { Q.splice(i, 1); cambiato = true; break; }
+    }
+  }
+  return Q;
+}
+
+/* ---------- il punto per il nome della stanza: il più lontano dai muri (anche nelle stanze a L) ---------- */
+/** quanto spazio c'è intorno al punto p dentro il poligono (la distanza dal lato più vicino) */
+export const spazioIntorno = (p, P) => { let m = Infinity; for (const [a, b] of lati(P)) m = Math.min(m, suSegmento(p, a, b).d); return m; };
+/** il baricentro dell'area */
+export function baricentro(P) {
+  const A = areaSegno(P); if (Math.abs(A) < 1e-9) { const B = riquadro(P); return [(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2]; }
+  let x = 0, y = 0; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n], k = a[0] * b[1] - b[0] * a[1]; x += (a[0] + b[0]) * k; y += (a[1] + b[1]) * k; }
+  return [x / (6 * A), y / (6 * A)];
+}
+/** dove scrivere il nome: un punto ben dentro la stanza (almeno l'85% dello spazio migliore), il più vicino al centro
+    (così in un corridoio lungo il nome sta a metà e non in fondo, e in una stanza a L non cade nel vuoto) */
+export function puntoEtichetta(P) {
+  if (P.length < 3) return P[0] || [0, 0];
+  const B = riquadro(P), dd = p => spazioIntorno(p, P), C = baricentro(P);
+  let top = 0; const cand = [];
+  for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) {
+    const p = [B.x0 + (B.x1 - B.x0) * i / 40, B.y0 + (B.y1 - B.y0) * j / 40]; if (!dentro(p, P)) continue;
+    const d = dd(p); cand.push([p, d]); if (d > top) top = d;
+  }
+  if (!cand.length) return C;
+  let best = null, bd = Infinity;
+  for (const [p, d] of cand) if (d >= top * .85 - 1e-9) { const q = dist(p, C); if (q < bd) { bd = q; best = p; } }
+  return best;
+}
+
+/* ---------- muri ----------
+   Per ogni lato di ogni stanza cerco i lati delle altre stanze sulla stessa retta (paralleli, a meno di TOL) e che si sovrappongono:
+   quei tratti sono muri interni (una volta sola, li disegna la stanza che viene prima), il resto del lato è muro esterno. */
+const TOL = .03;
+/** pezzi di muro di tutto il piano: [{ a, b, sp, est, man (disegnato a mano), id }] e lo spessore medio di ogni lato di ogni stanza */
+export function muri(piano, cfg) {
+  const est = +cfg.muroEst || .3, int = +cfg.muroInt || .1, R = (piano.stanze || []).filter(s => Array.isArray(s.pts) && s.pts.length >= 3);
+  const out = [], spLato = new Map();
+  R.forEach((s, i) => {
+    const sp = [];
+    for (const [a, b, k] of lati(s.pts)) {
+      const L = dist(a, b); if (L < .01) { sp.push(est / 2); continue; }
+      const u = mul(sub(b, a), 1 / L), tagli = [0, L], sopra = [];
+      R.forEach((o, j) => {
+        if (j === i) return;
+        for (const [c, d] of lati(o.pts)) {
+          const v = norm(sub(d, c)); if (Math.abs(cross(u, v)) > .02) continue;
+          if (Math.abs(cross(u, sub(c, a))) > TOL || Math.abs(cross(u, sub(d, a))) > TOL) continue;
+          const s1 = dot(sub(c, a), u), s2 = dot(sub(d, a), u), lo = Math.max(0, Math.min(s1, s2)), hi = Math.min(L, Math.max(s1, s2));
+          if (hi - lo > .01) { sopra.push([lo, hi, j]); tagli.push(lo, hi); }
+        }
+      });
+      const T = [...new Set(tagli.map(x => Math.round(x * 1e4) / 1e4))].sort((x, y) => x - y);
+      let somma = 0;
+      for (let q = 0; q + 1 < T.length; q++) {
+        const t0 = T[q], t1 = T[q + 1]; if (t1 - t0 < .005) continue;
+        const m = (t0 + t1) / 2, J = sopra.filter(([lo, hi]) => m > lo && m < hi).map(x => x[2]);
+        const interno = J.length > 0, spes = interno ? int : est;
+        somma += (t1 - t0) * spes / 2;
+        if (interno && Math.min(...J) < i) continue;   // lo disegna la stanza che viene prima
+        out.push({ a: add(a, mul(u, t0)), b: add(a, mul(u, t1)), sp: spes, est: !interno, man: false, id: `s${s.id}:${k}:${q}`, st: s.id });
+      }
+      sp.push(somma / L);
+    }
+    spLato.set(s.id, sp);
+  });
+  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: m.est ? est : int, est: !!m.est, man: true, id: "m" + m.id, mid: m.id });
+  unisci(out);
+  return { muri: out, spLato };
+}
+/** quali estremi dei muri girano un angolo (si allungano di mezzo spessore, come un muro vero) e quali continuano dritti in un altro pezzo */
+function unisci(M) {
+  const chiave = p => Math.round(p[0] * 50) + "," + Math.round(p[1] * 50), E = new Map();
+  M.forEach((m, i) => { for (const [p, f] of [[m.a, 0], [m.b, 1]]) { const k = chiave(p); (E.get(k) || E.set(k, []).get(k)).push([i, f]); } });
+  M.forEach(m => { m.ea = m.sp / 2; m.eb = m.sp / 2; });
+  for (const L of E.values()) for (const [i, f] of L) for (const [j] of L) {
+    if (i === j) continue;
+    const u = norm(sub(M[i].b, M[i].a)), v = norm(sub(M[j].b, M[j].a));
+    if (Math.abs(cross(u, v)) < .02) { if (f === 0) M[i].ea = 0; else M[i].eb = 0; }   // prosegue dritto in un altro pezzo: niente allungamento
+  }
+}
+
+/** la stanza «calpestabile»: il poligono spostato verso l'interno di mezzo muro per ogni lato. null se non viene un poligono sensato */
+export function netta(pts, spLato) {
+  const n = pts.length; if (n < 3 || !spLato || spLato.length !== n) return null;
+  const sgn = areaSegno(pts) > 0 ? 1 : -1, L = [];
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], u = norm(sub(b, a)), nin = mul(perp(u), sgn); L.push([add(a, mul(nin, spLato[i])), u]); }
+  const Q = [];
+  for (let i = 0; i < n; i++) {
+    const [p1, u1] = L[(i + n - 1) % n], [p2, u2] = L[i];
+    Q.push(incrocio(p1, u1, p2, u2) || p2);
+  }
+  const A0 = area(pts), A1 = areaSegno(Q) * sgn;
+  return A1 > 0 && A1 < A0 && !siIncrocia(Q) ? Q : null;
+}
+
+/* ---------- porte e finestre: il muro su cui stanno ---------- */
+/** il muro più vicino al punto p (entro mezzo spessore + 15 cm): { m, t (metri dall'inizio), L, u (direzione), n (normale), d } */
+export function muroDi(p, M, tol = .15) {
+  let best = null;
+  for (const m of M) {
+    const r = suSegmento(p, m.a, m.b); if (r.d > m.sp / 2 + tol) continue;
+    if (!best || r.d < best.d) { const L = dist(m.a, m.b), u = mul(sub(m.b, m.a), 1 / L); best = { m, t: r.t * L, L, u, n: perp(u), d: r.d, q: r.q }; }
+  }
+  return best;
+}
+/** dove sta davvero ogni apertura: { ap, w (muro), c (centro sul muro), t0, t1 } oppure { ap, orfana: true } */
+export function aperturePosate(piano, M) {
+  return (piano.aperture || []).filter(ap => Number.isFinite(ap.x) && Number.isFinite(ap.y)).map(ap => {
+    const w = muroDi([ap.x, ap.y], M); if (!w) return { ap, orfana: true };
+    const mezza = Math.min(ap.w || .8, w.L) / 2, t = Math.max(mezza, Math.min(w.L - mezza, w.t));
+    return { ap, w, c: add(w.m.a, mul(w.u, t)), t0: t - mezza, t1: t + mezza };
+  });
+}
+
+/* ---------- Mappa 2D → contorno: l'unione delle caselle di una stanza diventa un poligono ---------- */
+export function contornoCelle(celle) {
+  const C = new Set(celle.map(([x, y]) => x + "," + y)), da = new Map(), ha = (x, y) => C.has(x + "," + y);
+  const metti = (a, b) => { const k = a.join(","); (da.get(k) || da.set(k, []).get(k)).push(b); };
+  for (const k of C) {
+    const [x, y] = k.split(",").map(Number);
+    if (!ha(x, y - 1)) metti([x, y], [x + 1, y]);
+    if (!ha(x + 1, y)) metti([x + 1, y], [x + 1, y + 1]);
+    if (!ha(x, y + 1)) metti([x + 1, y + 1], [x, y + 1]);
+    if (!ha(x - 1, y)) metti([x, y + 1], [x, y]);
+  }
+  const giri = [];
+  for (const [k0, L0] of da) while (L0.length) {
+    const giro = [k0.split(",").map(Number)]; let cur = L0.pop(), sic = 0;
+    while (cur.join(",") !== k0 && sic++ < 10000) { giro.push(cur); const L = da.get(cur.join(",")); if (!L?.length) break; cur = L.pop(); }
+    if (giro.length >= 4) giri.push(semplifica(giro, 1e-6));
+  }
+  return giri.sort((a, b) => area(b) - area(a))[0] || null;
+}
