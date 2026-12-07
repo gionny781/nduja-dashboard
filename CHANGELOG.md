@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.12.1
+- 🇮🇹 **🎄 Albero Twinkly fatto di più lampade**: se in Home Assistant unisci le lampade Twinkly in un gruppo di luci (come l'unione nell'app Twinkly), la pagina Natale usa il gruppo come albero, e il selettore che si chiama come il gruppo + «Modalità» per playlist, colore, effetto e spento. Le lampade singole nascoste in Home Assistant non vengono più prese al posto del gruppo.
+- 🇬🇧 **🎄 Twinkly tree made of several lamps**: if you join the Twinkly lamps in a Home Assistant light group (like grouping them in the Twinkly app), the Christmas page uses the group as the tree, and the selector named like the group + «Mode» for playlist, colour, effect and off. Single lamps hidden in Home Assistant are no longer picked instead of the group.
+
 ## 0.8.12
 - 🇮🇹 **👋 Saluto della Home su misura**: in ✏️ Modifica il ⚙️ del saluto apre una finestra con l'anteprima dal vivo. **Misura**: Piccolo (una riga sola: «Buon pomeriggio, Giovanni · 13:20 · 2 in casa · 1 luce»), **Medio** (il nuovo predefinito, più basso: saluto e ora affiancati) o Grande (com'era). **Larghezza**: 1, 2 colonne o tutta la riga. **Cosa mostrare**, ognuno spegnibile: orologio, data, saluto, il tuo nome, chi è in casa, luci accese, porte e finestre aperte, clima acceso, «Spegni tutte le luci», i **Momenti** dentro il saluto e quante scene. Una misura diversa **solo per questo dispositivo** (Grande sul tablet a muro, Piccolo sul telefono) si sceglie lì o in ⚙️ Impostazioni → Questo dispositivo, anche senza essere amministratori.
 - 🇮🇹 **📐 Misura di ogni scheda**: nella Home, nel Clima e nelle Prese ogni scheda ha sulla barra arancione **↔** (Stretta 1 colonna, Media 2, Larga tutta la riga) e **↕** (Compatta: più bassa, il resto scorre dentro). Le strette si mettono una accanto all'altra; sul telefono vanno su una colonna da sole. Nel Clima e nelle Prese ogni stanza è una scheda che si sposta, si allarga e si nasconde con 🙈, come nella Home.

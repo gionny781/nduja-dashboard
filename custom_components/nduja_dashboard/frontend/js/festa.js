@@ -54,10 +54,13 @@ const tipoOk = id => /^(light|switch)\./.test(id);
 /** l'albero: quello scelto («none» = nessuno), altrimenti una luce Twinkly (meglio se si chiama albero), altrimenti una luce «albero» */
 export function albero(soloAuto = false) {
   const c = NC().albero; if (!soloAuto) { if (c === "none") return null; if (c && S[c]) return c; }
+  /* un gruppo di luci fatto di Twinkly (le lampade unite come nell'app Twinkly) viene prima delle singole (0.8.12.1) */
+  const G = Object.keys(S).filter(id => id.startsWith("light.") && !REG[id]?.hidden && (attr(id, "entity_id") || []).some(m => twinkly(m)));
+  if (G.length) return G[0];
   const T = Object.keys(S).filter(id => id.startsWith("light.") && twinkly(id) && !REG[id]?.hidden);
   const nomeAlbero = id => /albero|\btree\b|natal|xmas|christmas/i.test(id + " " + nmHA(id));
   /* senza Twinkly: una luce o una presa che si chiama «albero» (la presa dell'albero) */
-  return T.find(nomeAlbero) || T[0] || [...allEnts("light"), ...allEnts("switch")].find(id => /albero|\btrees?\b/i.test(id + " " + nmHA(id) + " " + (LAYOUT.names?.[id] || ""))) || null;
+  return T.find(nomeAlbero) || T[0] || [...allEnts("light"), ...allEnts("switch")].filter(id => !REG[id]?.hidden).find(id => /albero|\btrees?\b/i.test(id + " " + nmHA(id) + " " + (LAYOUT.names?.[id] || ""))) || null;
 }
 /** la modalità del Twinkly (select con movie, color, effect…): quella scelta, sullo stesso dispositivo o col nome dell'albero */
 export function modoDi(lid) {
@@ -65,7 +68,8 @@ export function modoDi(lid) {
   if (!lid) return null;
   const dev = REG[lid]?.device, base = lid.split(".")[1].replace(/_\d+$/, "");
   const L = Object.keys(S).filter(id => id.startsWith("select.") && Array.isArray(attr(id, "options")));
-  return (dev && L.find(id => REG[id]?.device === dev && (twinkly(id) || /modalit|mode/i.test(id)))) || L.find(id => /^select\./.test(id) && new RegExp("^select\\." + base + "_(modalita|mode)$").test(id)) || null;
+  /* per un gruppo senza dispositivo: un selettore che si chiama come il gruppo + «modalità», anche nascosto quello delle singole no */
+  return (dev && L.find(id => REG[id]?.device === dev && (twinkly(id) || /modalit|mode/i.test(id)))) || L.find(id => !REG[id]?.hidden && new RegExp("^select\\." + base + "_(modalita|mode)$").test(id)) || null;
 }
 /** le altre luci e prese di festa (senza l'albero): trovate da sole + aggiunte a mano − tolte */
 /** quelle che troverei da sola (senza le aggiunte a mano e senza togliere quelle tolte) */
