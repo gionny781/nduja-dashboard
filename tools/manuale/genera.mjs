@@ -4,6 +4,12 @@
 //   node tools/manuale/genera.mjs it         solo l'italiano
 // Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 42 dalla 0.8.13: con 45 e la pagina Carburante l'italiano arriva a 6,05 MB; 45 dalla 0.8.12, prima 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
 //   HTML=1 lascia in tools/manuale/out/ anche l'HTML di stampa e le pagine del PDF in PNG (per controllarle).
+//   SCHERMATE: dalla 0.8.12.2 le schermate stanno in tools/manuale/cache/ (nel repo) e si rifanno solo quando serve:
+//     - quelle che mancano o la cui ricetta (pagina, clic, layout, qualità…) è cambiata;
+//     - quelle delle pagine il cui file js/pages/<id>.js è cambiato dall'ultima volta (git diff);
+//     - quelle scritte in RIFAI=clima,home,misure (nomi delle pagine o delle immagini: anatomia, telefono, modifica…);
+//     - tutte con RIFAI=tutto (consigliato a ogni versione «grande» o se cambia l'aspetto generale: css, core.js, sfondi).
+//     Il PDF si rimonta sempre tutto (indice e numeri di pagina restano giusti).
 // Cosa fa: avvia da solo un piccolo server per il finto Home Assistant, legge l'ordine del menu, fa le schermate (tablet in tema scuro,
 // qualcuna chiara), riempie il modello di stampa (modello.css), stampa il PDF due volte (la prima per sapere su che pagina cade ogni
 // capitolo, la seconda con i numeri giusti nell'indice) e scrive custom_components/nduja_dashboard/frontend/manuale/:
@@ -14,6 +20,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, rmSync } from "node:fs";
 import { join, extname, resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { PAGINE } from "./pagine.mjs";
 import { TESTI } from "./testi.mjs";
@@ -67,6 +74,32 @@ async function apri(lang, s, w, h) {
   return { p, f };
 }
 const jpg = async (p, clip) => "data:image/jpeg;base64," + (await p.screenshot({ type: "jpeg", quality: Q, clip })).toString("base64");
+
+/* ---------- schermate tenute da parte (0.8.12.2): si rifanno solo quelle che servono ---------- */
+const CACHE = join(QUI, "cache"), IDX = join(CACHE, "indice.json");
+const CI = existsSync(IDX) ? JSON.parse(readFileSync(IDX, "utf8")) : { commit: null, voci: {} };
+const RIFAI = new Set(String(process.env.RIFAI || "").split(",").map(x => x.trim()).filter(Boolean));
+const TUTTO = RIFAI.has("tutto");
+const git = (...a) => { try { return execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim(); } catch { return ""; } };
+/* pagine cambiate dall'ultima volta che si sono fatte le schermate */
+if (CI.commit && !TUTTO) for (const f of git("diff", "--name-only", CI.commit, "HEAD", "--", "custom_components/nduja_dashboard/frontend/js/pages").split("\n").filter(Boolean))
+  RIFAI.add(f.split("/").pop().replace(/\.js$/, ""));
+let rifatte = 0, tenute = 0;
+/** nome: «p:clima» o «misure»…; ricetta: tutto quello che decide com'è la schermata; fare(): la fa davvero (dataURL o { img, … }) */
+async function schermata(lang, nome, ricetta, fare) {
+  const k = lang + ":" + nome, firma = createHash("sha1").update(JSON.stringify([ricetta, Q])).digest("hex").slice(0, 12), v = CI.voci[k];
+  const corto = nome.replace(/^p:/, "");
+  if (!TUTTO && v && v.firma === firma && !RIFAI.has(corto) && existsSync(join(CACHE, v.file))) {
+    tenute++; const img = "data:image/jpeg;base64," + readFileSync(join(CACHE, v.file)).toString("base64");
+    return v.extra ? { ...v.extra, img } : img;
+  }
+  const r = await fare(), dataUrl = typeof r === "string" ? r : r.img, file = `${lang}/${nome.replace(/[^a-z0-9-]/gi, "_")}.jpg`;
+  mkdirSync(join(CACHE, lang), { recursive: true });
+  writeFileSync(join(CACHE, file), Buffer.from(dataUrl.split(",")[1], "base64"));
+  const extra = typeof r === "string" ? null : Object.fromEntries(Object.entries(r).filter(([x]) => x !== "img"));
+  CI.voci[k] = { firma, file, ...(extra ? { extra } : {}) }; rifatte++;
+  return r;
+}
 async function scatto(lang, s, w = 1180, h = 820) { const { p } = await apri(lang, s, w, s.alto || h); const d = await jpg(p); await p.close(); return d; }
 
 /** la Home con i riquadri numerati di «Com'è fatta» (le posizioni vengono dagli elementi veri) */
@@ -200,22 +233,23 @@ for (const lang of LINGUE.length ? LINGUE : ["it", "en"]) {
 
   console.log(`== ${lang}: schermate (${V.length} pagine)`);
   const img = {};
-  for (const v of V) { img["p:" + v.id] = await scatto(lang, v.scatto); process.stdout.write("."); }
-  img.anatomia = await anatomia(lang);
-  img.telefono = await scatto(lang, { p: "home", chiaro: true, clic: '#tabbar [data-act="more"]' }, 390, 844);
-  img.benvenuto = await scatto(lang, { p: "benvenuto", lay: '{"configured":false}' });
-  img.modifica = await scatto(lang, { p: "home", clic: '[data-act="edToggle"]' });
+  const sc = (nome, s, w, h) => schermata(lang, nome, [s, w, h], () => scatto(lang, s, w, h));
+  for (const v of V) { img["p:" + v.id] = await sc("p:" + v.id, v.scatto); process.stdout.write("."); }
+  img.anatomia = await schermata(lang, "anatomia", ["anatomia"], () => anatomia(lang));
+  img.telefono = await sc("telefono", { p: "home", chiaro: true, clic: '#tabbar [data-act="more"]' }, 390, 844);
+  img.benvenuto = await sc("benvenuto", { p: "benvenuto", lay: '{"configured":false}' });
+  img.modifica = await sc("modifica", { p: "home", clic: '[data-act="edToggle"]' });
   /* 0.8.12: Clima con quattro termostati piccoli in griglia 2×2, in ✏️ Modifica (P/M/G sui riquadri, ↔ ↕ sulle schede) */
-  img.misure = await scatto(lang, { p: "clima", clic: '[data-act="edToggle"]', scorri: '[data-tri="z:soggiorno"]', lay: JSON.stringify({ configured: true, mode: "auto",
+  img.misure = await sc("misure", { p: "clima", clic: '[data-act="edToggle"]', scorri: '[data-tri="z:soggiorno"]', lay: JSON.stringify({ configured: true, mode: "auto",
     rooms: { "climate.cucina": "soggiorno", "climate.termostato_corridoio": "soggiorno", "climate.radiatore_lavanderia": "soggiorno" },
     riquadri: { clima: { "climate.soggiorno": "s", "climate.cucina": "s", "climate.termostato_corridoio": "s", "climate.radiatore_lavanderia": "s" } } }) });
-  img.aggiungi = await scatto(lang, { p: "impostazioni", ls: { mockNoCar: "1", mockVia: "^(sensor|binary_sensor|calendar)\\.f1_|rain_bird|prato_dietro|orto_gocciolatore|zona_siepe" }, scorri: "#ag1" });
-  img.salvaschermo = await scatto(lang, { p: "impostazioni", ls: { nduja_ssMin: "5", nduja_ssStile: "solare" }, clic: '[data-act="ssProva"] >> nth=0' });
-  img.errore = await scatto(lang, { p: "home", ls: { mockNoData: "1" }, attesa: 16000 });
-  img.esempio = await scatto(lang, { p: "home", sess: { nduja_esempio: "1" }, attesa: 1500 });   // 🏡 casa di esempio, con la fascia in alto
-  img.leggibilita = await scatto(lang, { p: "impostazioni", ls: { nduja_testo: "1", nduja_contrasto: "1" }, scorri: ".dev1l" });
+  img.aggiungi = await sc("aggiungi", { p: "impostazioni", ls: { mockNoCar: "1", mockVia: "^(sensor|binary_sensor|calendar)\\.f1_|rain_bird|prato_dietro|orto_gocciolatore|zona_siepe" }, scorri: "#ag1" });
+  img.salvaschermo = await sc("salvaschermo", { p: "impostazioni", ls: { nduja_ssMin: "5", nduja_ssStile: "solare" }, clic: '[data-act="ssProva"] >> nth=0' });
+  img.errore = await sc("errore", { p: "home", ls: { mockNoData: "1" }, attesa: 16000 });
+  img.esempio = await sc("esempio", { p: "home", sess: { nduja_esempio: "1" }, attesa: 1500 });   // 🏡 casa di esempio, con la fascia in alto
+  img.leggibilita = await sc("leggibilita", { p: "impostazioni", ls: { nduja_testo: "1", nduja_contrasto: "1" }, scorri: ".dev1l" });
   for (const g of ["marketplace", "scarica", "riavvia", "integrazione", "apri"]) img["g-" + g] = await guida(`${g}-${lang}`);
-  console.log(" fatto");
+  console.log(` fatto (${rifatte} rifatte, ${tenute} tenute da prima)`); rifatte = tenute = 0;
 
   const prova = join(OUT, `prova-${lang}.pdf`), fine = join(DEST, `Nduja-manuale-${lang}.pdf`);
   await stampa(html(lang, T, V, img, null, true), prova);
@@ -234,6 +268,8 @@ for (const lang of LINGUE.length ? LINGUE : ["it", "en"]) {
   META[lang] = { byte, pagine, indice: T.capitoli.map(c => c.titolo) };
 }
 writeFileSync(join(DEST, "manuale.json"), JSON.stringify({ versione, data: dataISO, it: META.it, en: META.en }, null, 1) + "\n");
+/* tieni le schermate di questo giro (solo se il manuale è venuto bene) */
+if (!errori) { CI.commit = git("rev-parse", "HEAD") || CI.commit; mkdirSync(CACHE, { recursive: true }); writeFileSync(IDX, JSON.stringify(CI, null, 1) + "\n"); }
 await browser.close(); server.close();
 if (errori) { console.log(`❌ ${errori} problemi: controlla sopra`); process.exit(1); }
 console.log("✅ manuale pronto");

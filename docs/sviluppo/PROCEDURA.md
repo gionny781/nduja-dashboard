@@ -55,6 +55,11 @@ Ogni sessione programmata realizza **una sola scheda** (`docs/sviluppo/<versione
    Se l'anteprima cambia pagine o comandi (pagine nuove, pulsanti, gesti, testi visibili), **rigenera il manuale PDF**: aggiorna
    i testi in `tools/manuale/pagine.mjs` e `testi.mjs` (italiano e inglese), poi `node tools/manuale/genera.mjs` (istruzioni in testa allo script).
    Lo script si ferma se una pagina del menu non ha testo, se una pagina del manuale non sta in un foglio A4 o se un PDF supera i 6 MB.
+   **Solo le schermate che cambiano (dalla 0.8.12.2):** le schermate stanno in `tools/manuale/cache/` e lo script rifà da solo quelle
+   nuove, quelle con la ricetta cambiata e quelle delle pagine il cui `js/pages/<id>.js` è cambiato. Se la tua versione cambia anche
+   altre pagine (per esempio Home, Impostazioni o un modulo condiviso), indicale: `RIFAI=home,impostazioni,modifica node tools/manuale/genera.mjs`.
+   `RIFAI=tutto` solo se cambia l'aspetto generale (css, core.js, sfondi) o a ogni versione «grande» (0.9.0…). Committa anche `tools/manuale/cache/`.
+   Se la versione non cambia pagine né comandi, il manuale **non** si rigenera.
 4. In `ROADMAP.md` spunta le voci fatte.
 5. Fai il commit su `main` con messaggio `<versione>: <titolo>`, che termina con queste due righe:
    ```
