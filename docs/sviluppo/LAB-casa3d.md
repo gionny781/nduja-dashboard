@@ -1,4 +1,4 @@
-# 🧪 Laboratorio · Casa 3D — regole comuni alle 4 parti (0.8.16 → 0.8.19)
+# 🧪 Laboratorio · Casa 3D — regole comuni alle 4 parti (0.8.17 → 0.8.20)
 Richiesta di Giovanni del 6 dicembre: una casa 3D fatta **tutta dentro 'Nduja**, senza app di terze parti: l'utente carica la planimetria, 'Nduja la elabora e crea la casa, poi l'utente la arreda scegliendo i mobili da una libreria di 'Nduja, in totale autonomia. Ispirazione visiva: vista isometrica dall'alto con stanze illuminate, icone dei dispositivi sopra (temperatura, tapparelle, porte, movimento), riquadro «Casa» con riepilogo e «Scene» — **solo l'idea**, niente immagini copiate.
 
 ## Regole fisse
@@ -15,7 +15,7 @@ Richiesta di Giovanni del 6 dicembre: una casa 3D fatta **tutta dentro 'Nduja**,
 7. Se una parte non è pronta, resta su `wip-0.8.1N` e la parte dopo aspetta (controllo della versione all'inizio di ogni attività).
 
 ## Le 4 parti
-- **0.8.16 · Parte 1 — Planimetria e stanze** (`0.8.16.md`)
-- **0.8.17 · Parte 2 — Casa in 3D dal vivo** (`0.8.17.md`)
-- **0.8.18 · Parte 3 — Mobili** (`0.8.18.md`)
-- **0.8.19 · Parte 4 — Bozza con l'IA, più piani, scale** (`0.8.19.md`)
+- **0.8.17 · Parte 1 — Planimetria e stanze** (`0.8.17.md`)
+- **0.8.18 · Parte 2 — Casa in 3D dal vivo** (`0.8.18.md`)
+- **0.8.19 · Parte 3 — Mobili** (`0.8.19.md`)
+- **0.8.20 · Parte 4 — Bozza con l'IA, più piani, scale** (`0.8.20.md`)
