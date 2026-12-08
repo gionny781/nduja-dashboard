@@ -9,13 +9,15 @@
      (a destra con verso = 1, a sinistra con −1), gap = lo spazio tra le due rampe;
    - composta («Su misura», 0.8.20.2): pezzi = [{ t: "r" (rampa) | "p" (pianerottolo), l, g }] uno dopo l'altro; dopo un pianerottolo si va
      g = dritto | destra | sinistra | u_destra | u_sinistra (torna indietro di fianco). La U è una composta già pronta: rampa, pianerottolo, rampa.
+   - botola (0.8.20.3): il buco nel soffitto w × l con la scala retrattile (una scaletta ripida attaccata al coperchio, che scende
+     dal lato dietro della botola verso chi sale); serve di solito per il sottotetto. Niente ringhiera intorno al buco.
    Le misure mancanti si calcolano dall'altezza da salire: alzata di circa 17,5 cm e pedata di 27 cm (2a + p ≈ 62 cm, la regola di Blondel).
    I gradini sono «pieni» (scala in muratura) per dritta ed elle, lastre sospese intorno al palo per la chiocciola. */
 import * as G from "./geometria.js";
 import { inPianta, nelMobile } from "./arreda.js";
 import { t, fnum } from "../core.js";
 
-export const TIPI_SCALA = () => [["dritta", "▮", t("Dritta", "Straight")], ["elle", "⌐", t("A L", "L-shaped")], ["u", "⊔", t("A U", "U-shaped")], ["chiocciola", "◌", t("A chiocciola", "Spiral")], ["composta", "✎", t("Su misura", "Custom")]];
+export const TIPI_SCALA = () => [["dritta", "▮", t("Dritta", "Straight")], ["elle", "⌐", t("A L", "L-shaped")], ["u", "⊔", t("A U", "U-shaped")], ["chiocciola", "◌", t("A chiocciola", "Spiral")], ["composta", "✎", t("Su misura", "Custom")], ["botola", "⊡", t("Botola", "Hatch")]];
 /** dove si va dopo un pianerottolo: [chiave, icona, nome] */
 export const GIRI = () => [["dritto", "⬆", t("Dritto", "Straight on")], ["destra", "↱", t("A destra", "Right")], ["sinistra", "↰", t("A sinistra", "Left")],
   ["u_destra", "⮎", t("Indietro a destra", "Back on the right")], ["u_sinistra", "⮌", t("Indietro a sinistra", "Back on the left")]];
@@ -36,7 +38,9 @@ const num = (v, d, a, b) => { const x = +v; return Number.isFinite(x) && x >= a 
 export const nGradini = h => cl(Math.round(h / ALZ), 3, 30);
 /** le misure della scala, con quelle mancanti calcolate dall'altezza h */
 export function misure(sc, h) {
-  const n = nGradini(h), tipo = ["dritta", "elle", "u", "chiocciola", "composta"].includes(sc.tipo) ? sc.tipo : "dritta", corsa = (n - 1) * PED;
+  const tipo = ["dritta", "elle", "u", "chiocciola", "composta", "botola"].includes(sc.tipo) ? sc.tipo : "dritta";
+  if (tipo === "botola") { const w = num(sc.w, .7, .5, 1.5), l = num(sc.l, 1.2, .6, 2.5), n = cl(Math.round(h / .26), 4, 20); return { tipo, n, h, w, l, run: h * .42, lw: Math.min(w - .1, .5) }; }
+  const n = nGradini(h), corsa = (n - 1) * PED;
   const w = num(sc.w, tipo === "chiocciola" ? .7 : .9, .5, 3), gap = num(sc.gap, .1, 0, 1.5);
   if (tipo === "u") { const m = Math.round(corsa / 2 * 20) / 20, l = num(sc.l, m, .5, 10), l2 = num(sc.l2, m, .5, 10), verso = (sc.verso ?? 1) >= 0 ? 1 : -1;
     return dimensioni({ tipo, n, h, w, gap, l, l2, verso, pezzi: [{ t: "r", l }, { t: "p", l: w, g: verso > 0 ? "u_destra" : "u_sinistra" }, { t: "r", l: l2 }] }); }
@@ -46,7 +50,7 @@ export function misure(sc, h) {
   return { tipo, n, h, w, l: num(sc.l, Math.round(n * PED * 20) / 20, .6, 12) };
 }
 /** quanto è grande l'ingombro (larghezza lungo x e profondità lungo la salita, prima della rotazione) */
-export function ingombro(x) { return x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
+export function ingombro(x) { return x.tipo === "botola" ? [x.w, 2 * Math.max(x.l / 2, x.l / 2 - .06 + x.run)] : x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
 
 /* ---------- scale a pezzi (u e su misura): una «tartaruga» che parte in basso e sale verso l'alto della pianta ---------- */
 const destraDi = u => [-u[1], u[0]], sinistraDi = u => [u[1], -u[0]];
@@ -122,6 +126,17 @@ function formaPezzi(sc, x, alz, P) {
 export function forma(sc, h) {
   const x = misure(sc, h), P = (u, v) => G.pulito(inPianta(sc, u, v)), alz = h / x.n, out = { x, gradini: [], palo: null, alzata: alz };
   if (x.pezzi) return { ...out, ...formaPezzi(sc, x, alz, P) };
+  if (x.tipo === "botola") {
+    /* la botola: il buco l × w; la scaletta parte dal lato dietro (lz = l/2) in alto e scende verso chi sale, inclinata di circa 67° */
+    const w2 = x.w / 2, l2 = x.l / 2, vt = l2 - .06, vf = vt + x.run, lw = x.lw / 2, vy = y => vf - (vf - vt) * y / h;
+    out.pts = [[-w2, -l2], [w2, -l2], [w2, l2], [-w2, l2]].map(q => P(...q));
+    out.scaletta = [[-lw, vt], [lw, vt], [lw, vf], [-lw, vf]].map(q => P(...q));
+    out.pioli = Array.from({ length: x.n - 1 }, (_, i) => { const y = (i + 1) * alz, v = vy(y); return { a: P(-lw, v), b: P(lw, v), y }; });
+    out.montanti = [-lw, lw].map(u => ({ a: P(u, vf), b: P(u, vt) }));
+    out.coperchio = { a: P(-w2, vt - .05), b: P(w2, vt - .05), giu: P(0, vt + .2) };   // dietro la scaletta, come il coperchio a cui è attaccata
+    out.linea = [P(0, vf - .05), P(0, -l2 + .15)]; out.arrivo = [P(-w2, -l2), P(w2, -l2)]; out.pedata = x.run / x.n;
+    return out;
+  }
   if (x.tipo === "dritta") {
     const p = x.l / x.n, w2 = x.w / 2, l2 = x.l / 2;
     for (let i = 0; i < x.n; i++) { const q = [[-w2, l2 - i * p], [w2, l2 - i * p], [w2, l2 - (i + 1) * p], [-w2, l2 - (i + 1) * p]].map(q => P(...q)); out.gradini.push({ pts: q, y0: 0, y1: (i + 1) * alz, bordo: [q[3], q[2]] }); }
@@ -154,6 +169,7 @@ export function forma(sc, h) {
 }
 /** la scala è comoda? Blondel: 2 alzate + 1 pedata tra 60 e 66 cm; alzata al massimo 19 cm (21 per la chiocciola) */
 export function comoda(F) {
+  if (F.x.tipo === "botola") return { ok: true };
   const a = F.alzata, p = F.pedata, sp = F.x.tipo === "chiocciola", b = 2 * a + p;
   if (a > (sp ? .21 : .19)) return { ok: false, msg: t(`Gradini alti ${fnum(a * 100, 1)} cm: troppi pochi gradini per questa altezza.`, `Steps ${fnum(a * 100, 1)} cm high: too few steps for this height.`) };
   if (!sp && p < .22) return { ok: false, msg: t(`Pedata di ${fnum(p * 100, 0)} cm: la rampa è corta, allungala.`, `Tread of ${fnum(p * 100, 0)} cm: the flight is short, make it longer.`) };
@@ -164,7 +180,7 @@ export function comoda(F) {
 /** le scale del piano che si sanno disegnare */
 export const scaleDi = P => (Array.isArray(P?.scale) ? P.scale : []).filter(s => s && Number.isFinite(+s.x) && Number.isFinite(+s.y)).map(s => ({ ...s, x: +s.x, y: +s.y }));
 /** la scala sotto il punto p */
-export function scalaSotto(L, p, h) { for (let i = L.length - 1; i >= 0; i--) if (G.dentro(p, forma(L[i], h).pts)) return L[i]; return null; }
+export function scalaSotto(L, p, h) { for (let i = L.length - 1; i >= 0; i--) { const F = forma(L[i], h); if (G.dentro(p, F.pts) || (F.scaletta && G.dentro(p, F.scaletta))) return L[i]; } return null; }
 /** la maniglia per girarla: davanti al primo gradino */
 export function puntoGira(sc, h, off = .42) { const x = misure(sc, h), [, d] = ingombro(x); return inPianta(sc, 0, d / 2 + off); }
 export { nelMobile as nellaScala };
@@ -185,6 +201,18 @@ function freccia(f, L) {
  */
 export function pianta(sc, h, aSchermo, { cls = "", giu = false, testo = true } = {}) {
   const F = forma(sc, h), f = aSchermo, out = [];
+  if (F.x.tipo === "botola") {
+    /* la botola: il buco (sopra la testa: tratteggiato al piano di sotto), la scaletta con i pioli e la scritta */
+    out.push(`<path class="c3scf ${giu ? "" : "bt"}" d="M${F.pts.map(p => XY(f, p)).join("L")}Z"/>`);
+    if (!giu) {
+      out.push(`<path class="c3scg" d="${F.montanti.map(m => `M${XY(f, m.a)}L${XY(f, m.b)}`).join("")}"/>`);
+      const pi = F.pioli.filter(q => q.y <= CUT).map(q => `M${XY(f, q.a)}L${XY(f, q.b)}`).join(""), ps = F.pioli.filter(q => q.y > CUT).map(q => `M${XY(f, q.a)}L${XY(f, q.b)}`).join("");
+      if (pi) out.push(`<path class="c3scg" d="${pi}"/>`); if (ps) out.push(`<path class="c3scg tr" d="${ps}"/>`);
+    }
+    out.push(freccia(f, giu ? [...F.linea].reverse() : F.linea));
+    if (testo) { const q = f(G.lerp(F.pts[0], F.pts[2], .5)); out.push(`<text class="c3sct" x="${q[0].toFixed(1)}" y="${(q[1] + 4).toFixed(1)}" text-anchor="middle">${t("BOTOLA", "HATCH")}</text>`); }
+    return `<g class="c3sc bot ${giu ? "giu" : ""} ${cls}">${out.join("")}</g>`;
+  }
   out.push(`<path class="c3scf" d="M${F.pts.map(p => XY(f, p)).join("L")}Z"/>`);
   if (F.palo) { const c = f(F.palo.c), k = G.dist(f(F.palo.c), f(G.add(F.palo.c, [F.palo.r, 0]))); out.push(`<circle class="c3scp" cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${Math.max(2, k).toFixed(1)}"/>`); }
   let pieni = "", sopra = "";

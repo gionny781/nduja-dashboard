@@ -59,7 +59,7 @@ if (PASSI === "foto") { await b.close(); process.exit(errori ? 1 : 0); }
 await f.locator('[data-act="edToggle"]').first().click(); await pausa(900);
 await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(600);
 ok(await f.locator(".c3mob").count() === 46, "nella pianta 2D i 46 mobili visti dall'alto");
-ok(await f.locator(".c3mobt").count() === 8 && await f.locator(".c3cats button").count() === 6, "pannello: 6 categorie, 8 mobili nel soggiorno");
+ok(await f.locator(".c3mobt").count() === 15 && await f.locator(".c3cats button").count() === 9, "pannello: 9 categorie, 15 mobili nel soggiorno");
 await foto("61-pianta-mobili");
 
 /* ---------- trascinare un mobile dal pannello: si appoggia al muro (e in angolo) ---------- */
@@ -129,6 +129,7 @@ ok(/Forno/.test(await f.locator(".c3ins .c3chips button.pro").innerText()), "nel
 await foto("65-forno-collegato");
 await f.locator('[data-act="c3mobCat"][data-v="soggiorno"]').click().catch(() => {}); await f.locator('[data-act="c3mobDesel"]').first().click(); await pausa(200);
 await f.locator('[data-act="c3mobCat"][data-v="soggiorno"]').click(); await pausa(200);
+await f.locator('.c3mobt[data-c3mob="tv"]').scrollIntoViewIfNeeded(); await pausa(200);
 await trascina(await centro(f.locator('.c3mobt[data-c3mob="tv"]')), await da2d(5.85, 1.3), 16);
 const tv = (await mobili()).at(-1);
 ok(tv.k === "tv" && /^media_player\..*soggiorno/.test(tv.ent || "") && tv.ent !== "media_player.tv_soggiorno", `TV a parete nel soggiorno: collegata da sola a ${tv.ent} (quella già usata no)`);

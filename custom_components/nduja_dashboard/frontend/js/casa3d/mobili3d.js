@@ -48,7 +48,29 @@ function geometria(f, taglio) {
   if (f.t === "cz") { if (f.y - f.ra * .5 > T) return null; const g = new THREE.CylinderGeometry(f.ra, f.ra, Math.max(.001, f.z1 - f.z0), 22); g.rotateX(Math.PI / 2); g.translate(f.x, f.y, (f.z0 + f.z1) / 2); return { g }; }
   if (f.t === "s") { if (f.y - f.ra * .3 > T) return null; const g = new THREE.SphereGeometry(f.ra, 14, 10); g.translate(f.x, f.y, f.z); return { g }; }
   if (f.t === "o") { if (f.y > T) return null; const g = new THREE.TorusGeometry(f.ra, f.tubo, 8, 32); g.translate(f.x, f.y, f.z); return { g }; }
+  if (f.t === "pz") return prisma(f, T);
   return null;
+}
+/** il prisma con la cima inclinata (mobili sotto il tetto): il profilo di fianco (z, y), tagliato all'altezza T, tirato lungo x */
+function prisma(f, T) {
+  let P = [[f.z0, f.y0], [f.z1, f.y0], [f.z1, f.yf], [f.z0, f.yb]];
+  if (Math.max(f.yb, f.yf) > T) {   /* il profilo tagliato da y ≤ T (Sutherland–Hodgman con un solo lato) */
+    const Q = [];
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], da = a[1] <= T, db = b[1] <= T;
+      if (da) Q.push(a);
+      if (da !== db) { const k = (T - a[1]) / (b[1] - a[1]); Q.push([a[0] + (b[0] - a[0]) * k, T]); }
+    }
+    P = Q;
+  }
+  if (P.length < 3 || Math.max(...P.map(p => p[1])) - f.y0 < .002) return null;
+  const pos = [], x0 = f.x0, x1 = f.x1, v = (x, p) => pos.push(x, p[1], p[0]);
+  for (let i = 1; i < P.length - 1; i++) { v(x0, P[0]); v(x0, P[i]); v(x0, P[i + 1]); v(x1, P[0]); v(x1, P[i + 1]); v(x1, P[i]); }   // i due fianchi
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; v(x0, a); v(x1, a); v(x1, b); v(x0, a); v(x1, b); v(x0, b); }   // il giro
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  const top = P.filter(p => Math.abs(p[1] - T) < 1e-6).map(p => p[0]);
+  return { g, cap: top.length >= 2 ? { t: "b", x0: x0 - .002, x1: x1 + .002, z0: Math.min(...top) - .002, z1: Math.max(...top) + .002 } : null };
 }
 /** unisce le geometrie (stesso materiale) in una sola */
 function unisci(L) {
@@ -60,7 +82,7 @@ function unisci(L) {
 }
 
 /**
- * Un mobile: { g (gruppo già al suo posto), acc: { sch|par|forno|led: [materiali] }, ces (gruppo del cestello) | null, luce: [x,y,z] nel mondo | null, libera() }.
+ * Un mobile: { g (gruppo già al suo posto), acc: { sch|par|forno|led: [materiali] }, ces, ces2 (i gruppi dei cestelli: il secondo nei mobili con due macchine) | null, luce: [x,y,z] nel mondo | null, libera() }.
  * taglio = altezza del taglio dei muri (null = muri interi); MM = materialiMobili().
  */
 export function costruisciMobile(m, MM, { taglio = null, ombre = false } = {}) {
@@ -74,11 +96,11 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false } = {}) {
     if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = MM.fai(r, x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
     return MM.get(r, x.mat);
   };
-  let perno = null;
+  const perni = {};   // per ogni gruppo che gira (ces, ces2): il centro dell'oblò
   for (const f of F) {
     const r = geometria(f, fantasma ? null : T); if (!r) continue;
     const k = f.g || "", M = mat(f.r);
-    if (k && !perno) { const c = F.find(q => q.g === k && q.t === "cz"); perno = c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
+    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
     const key = k + "|" + M.uuid; if (!gruppi.has(key)) gruppi.set(key, { k, M, L: [] }); gruppi.get(key).L.push(r.g);
     if (r.cap) {   /* la sezione scura in cima al pezzo tagliato */
       const c = r.cap, cg = c.t === "b" ? new THREE.BoxGeometry(c.x1 - c.x0, .006, c.z1 - c.z0) : new THREE.CylinderGeometry(c.r, c.r, .006, 24);
@@ -86,18 +108,19 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false } = {}) {
       const Mt = MM.get("taglio"), kt = "|" + Mt.uuid; if (!gruppi.has(kt)) gruppi.set(kt, { k: "", M: Mt, L: [] }); gruppi.get(kt).L.push(cg);
     }
   }
-  let ces = null;
+  const giri = {};
   for (const { k, M, L } of gruppi.values()) {
     const geo = unisci(L); geos.push(geo);
     const mesh = new THREE.Mesh(geo, M); mesh.userData.mobile = m.id;
     mesh.castShadow = ombre && !D.piatto && !fantasma && !M.transparent; mesh.receiveShadow = ombre && !fantasma;
-    if (k) { if (!ces) { ces = new THREE.Group(); ces.position.set(perno[0], perno[1], 0); dentro.add(ces); } geo.translate(-perno[0], -perno[1], 0); ces.add(mesh); }
+    if (k) { const p = perni[k]; if (!giri[k]) { giri[k] = new THREE.Group(); giri[k].position.set(p[0], p[1], 0); dentro.add(giri[k]); } geo.translate(-p[0], -p[1], 0); giri[k].add(mesh); }
     else dentro.add(mesh);
   }
+  const ces = giri.ces || Object.values(giri)[0] || null, ces2 = giri.ces2 || null;
   let luce = null;
   if (D.luce) { const [lx, ly, lz] = D.luce(x.w, x.d, x.h), a = rad(+m.a || 0), u = lx - x.w / 2, v = lz - x.d / 2;
     luce = [m.x + u * Math.cos(a) - v * Math.sin(a), x.q + ly, m.y + u * Math.sin(a) + v * Math.cos(a)]; }
-  return { g, acc, ces, luce, fantasma, libera: () => { geos.forEach(q => q.dispose()); propri.forEach(q => q.dispose()); } };
+  return { g, acc, ces, ces2, luce, fantasma, libera: () => { geos.forEach(q => q.dispose()); propri.forEach(q => q.dispose()); } };
 }
 
 /** tutti i mobili del piano: { gruppo, items: Map(id → { m, D, ...costruisciMobile }), libera() } */

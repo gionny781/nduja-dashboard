@@ -60,6 +60,26 @@ export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0
     const F = forma(sc, h), T = taglio ?? Infinity, mat = ["legno", "metallo"].includes(sc.mat) ? sc.mat : F.x.tipo === "chiocciola" ? "metallo" : "pietra";
     const pieni = { s: liste(), t: liste() }, cap = { s: liste(), t: liste() }, ghost = { s: liste(), t: liste() }, ferro = [], ferroG = [];
     const g = new THREE.Group(); g.userData.scala = sc.id;
+    if (F.x.tipo === "botola") {   /* la scala retrattile: due montanti, i pioli e il coperchio aperto, in legno */
+      const legno = [], legnoG = [], sp = (a, b, s, L1 = legno, L2 = legnoG) => {   /* una barra tagliata tra da e T: sotto piena, sopra fantasma */
+        const A = [...a], B = [...b]; if (Math.max(A[1], B[1]) < da) return;
+        const k = y => (y - A[1]) / (B[1] - A[1] || 1e-9), at = y => { const q = k(y); return [A[0] + (B[0] - A[0]) * q, y, A[2] + (B[2] - A[2]) * q]; };
+        const lo = A[1] < da ? at(da) : A, top = Math.max(A[1], B[1]);
+        if (top <= T) barra(lo, B, s, L1); else if (lo[1] >= T) barra(lo, B, s, L2); else { const m = at(T); barra(lo, m, s, L1); barra(m, B, s, L2); }
+      };
+      for (const m of F.montanti) sp([m.a[0], 0, m.a[1]], [m.b[0], h, m.b[1]], .055);
+      for (const q of F.pioli) sp([q.a[0], q.y, q.a[1]], [q.b[0], q.y, q.b[1]], .035);
+      /* il coperchio: appeso al lato dietro della botola, scende lungo la scaletta */
+      const c = F.coperchio, dir = G.norm(G.sub(c.giu, G.lerp(c.a, c.b, .5))), L = F.x.l * .9, ang = Math.atan2(h * .42, h), dz = Math.sin(ang) * L, dy = Math.cos(ang) * L;
+      const mid = G.lerp(c.a, c.b, .5), fondo = G.add(mid, G.mul(dir, dz + .02)), pz = new THREE.BoxGeometry(G.dist(c.a, c.b) - .02, L, .03);
+      pz.translate(0, -L / 2, 0); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(fondo[0] - mid[0], -dy, fondo[1] - mid[1]).normalize());
+      const yaw = Math.atan2(c.b[0] - c.a[0], c.b[1] - c.a[1]) - Math.PI / 2; pz.rotateY(yaw); pz.applyQuaternion(q); pz.translate(mid[0], h - .01, mid[1]); geos.push(pz);
+      const lm = new THREE.Mesh(pz, h - dy > T ? MS.fantasma() : MS.pedata("legno")); lm.castShadow = ombre; if (!da) g.add(lm);
+      const mat2 = ["legno", "metallo"].includes(sc.mat) ? sc.mat : "legno";
+      if (legno.length) { const gg = unite(legno); geos.push(gg); const m = new THREE.Mesh(gg, MS.pedata(mat2)); m.castShadow = ombre; g.add(m); }
+      if (legnoG.length) { const gg = unite(legnoG); geos.push(gg); const m = new THREE.Mesh(gg, MS.fantasma()); m.renderOrder = 3; g.add(m); }
+      gruppo.add(g); continue;
+    }
     for (const st of F.gradini) {
       const y1 = Math.min(st.y1, T), y0 = Math.max(st.y0, da);   // da = da che altezza (le ultime rampe viste dal buco del piano di sopra)
       if (y1 - y0 > .002) prisma(st.pts, y0, y1, st.y1 > T + .001 ? { s: pieni.s, t: cap.t } : pieni);
@@ -117,7 +137,7 @@ export function ringhiere(L, h, fori, muri, MS, { alt = 2.7, modo = "tagliata" }
   if (!hp) return { gruppo, libera: () => {} };
   const pezzi = [];
   for (const sc of L) {
-    const F = forma(sc, h); if (!fori.some(b => b.length === F.pts.length && b.every((p, i) => G.dist(p, F.pts[i]) < 1e-6))) continue;
+    const F = forma(sc, h); if (F.x.tipo === "botola" || !fori.some(b => b.length === F.pts.length && b.every((p, i) => G.dist(p, F.pts[i]) < 1e-6))) continue;
     const [A1, A2] = F.arrivo, sulMuro = (a, b) => { const c = G.lerp(a, b, .5); return muri.some(m => G.suSegmento(c, m.a, m.b).d < m.sp / 2 + .03); };
     const n = F.pts.length, curvo = F.x.tipo === "chiocciola";
     for (let i = 0; i < n; i++) {

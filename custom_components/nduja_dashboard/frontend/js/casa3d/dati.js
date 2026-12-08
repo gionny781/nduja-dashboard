@@ -12,7 +12,9 @@
          luci: { <entity_id>: { p:[x,y], no } },                            ← 3D (0.8.18): dove sta ogni luce, no = icona nascosta
          mobili: [{ id, k, x, y, a, w, d, h, q, mat, ent }],                ← 3D (0.8.19): i mobili (vedi arreda.js e catalogo.js)
          scale: [{ id, tipo, x, y, a, w, l, l2, r, verso, mat }],           ← 0.8.20: le scale che partono da qui e salgono al piano sopra (scale.js)
-         alt } } }                                                          ← 0.8.20: altezza di questo piano, se diversa da cfg.alt (piani.js)
+         alt,                                                               ← 0.8.20: altezza di questo piano, se diversa da cfg.alt (piani.js)
+         mansarda: { min },                                                 ← 0.8.20.3: sottotetto, soffitto inclinato come il tetto (falde.js)
+         lucernari: [{ id, x, y, w, l, a, ent }] } } }                     ← 0.8.20.3: finestre nel tetto (lucernari.js)
    Ogni stanza può avere ico: { p:[x,y], no:["temp",…] } = dove stanno le sue icone nel 3D e quali sono nascoste (icone.js).
    0.8.20: una stanza può essere all'aperto: fuori = "terrazzo" (balcone, terrazzo, loggia: parapetto sui lati liberi, par = "ringhiera" |
    "muretto" | "vetro" | "no") o "giardino" (niente muri). I muri verso una stanza all'aperto sono muri esterni (geometria.js).
@@ -43,9 +45,10 @@ export const tettoDi = c => { const x = { ...TETTO0, ...(c?.tetto || {}) };
 export function piano(f) {
   const P = D.dati?.piani?.[f] || {};
   return { img: P.img || null, stanze: Array.isArray(P.stanze) ? P.stanze : [], muri: Array.isArray(P.muri) ? P.muri : [], aperture: Array.isArray(P.aperture) ? P.aperture : [],
-    luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {}, mobili: Array.isArray(P.mobili) ? P.mobili : [], scale: Array.isArray(P.scale) ? P.scale : [], alt: P.alt };
+    luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {}, mobili: Array.isArray(P.mobili) ? P.mobili : [], scale: Array.isArray(P.scale) ? P.scale : [], alt: P.alt,
+    mansarda: P.mansarda && typeof P.mansarda === "object" ? P.mansarda : null, lucernari: Array.isArray(P.lucernari) ? P.lucernari.filter(l => l && Number.isFinite(+l.x) && Number.isFinite(+l.y)) : [] };
 }
-export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length && !P.mobili.length && !P.scale.length; };
+export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length && !P.mobili.length && !P.scale.length && !P.lucernari.length; };
 export const nuovoId = () => Math.random().toString(36).slice(2, 9);
 
 /** legge il disegno da Home Assistant (una volta; poi lo tengono aggiornato gli avvisi) */

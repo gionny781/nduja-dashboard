@@ -30,8 +30,8 @@ export function mobileSotto(P, p, marg = 0) {
 /** quanto arriva in alto (da terra), dalle sue forme */
 const CIMA = new Map();
 export function cima(m) {
-  const x = misure(m), k = [m.k, x.w, x.d, x.h].join("|");
-  if (!CIMA.has(k)) { let h = 0; for (const f of forme(m)) h = Math.max(h, f.t === "s" ? f.y + f.ra : f.t === "o" || f.t === "cz" ? (f.y + f.ra) : f.y1); CIMA.set(k, h || x.h); }
+  const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2].join("|");
+  if (!CIMA.has(k)) { let h = 0; for (const f of forme(m)) h = Math.max(h, f.t === "s" ? f.y + f.ra : f.t === "o" || f.t === "cz" ? (f.y + f.ra) : f.t === "pz" ? Math.max(f.yb, f.yf) : f.y1); CIMA.set(k, h || x.h); }
   return x.q + CIMA.get(k);
 }
 
@@ -81,7 +81,7 @@ function separati(A, B) {
   }
   return false;
 }
-const TAVOLI = new Set(["tavolo_rett", "tavolo_tondo", "scrivania", "isola"]);
+const TAVOLI = new Set(["tavolo_rett", "tavolo_tondo", "scrivania", "isola", "penisola"]);
 /** Map(id del mobile → "muro" | id dell'altro mobile): quelli che entrano in un muro o in un altro mobile (alla stessa altezza) */
 export function controlla(P, cfg) {
   const out = new Map(), L = mobiliDi(P).filter(m => !def(m.k).piatto).map(m => ({ m, D: def(m.k), x: misure(m), poly: ingombro(m, undefined, -.012) }));
@@ -110,7 +110,7 @@ function impronte(m) {
   for (const f of forme(m)) {
     if (f.g || f.rz) continue;   // il cestello della lavatrice: dall'alto non si vede
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1;
-    if (f.t === "b") out.push({ tipo: "poly", pts: [[f.x0 - hw, f.z0 - hd], [f.x1 - hw, f.z0 - hd], [f.x1 - hw, f.z1 - hd], [f.x0 - hw, f.z1 - hd]], col, alfa, y: f.y1 });
+    if (f.t === "b" || f.t === "pz") out.push({ tipo: "poly", pts: [[f.x0 - hw, f.z0 - hd], [f.x1 - hw, f.z0 - hd], [f.x1 - hw, f.z1 - hd], [f.x0 - hw, f.z1 - hd]], col, alfa, y: f.t === "pz" ? Math.max(f.yb, f.yf) : f.y1 });
     else if (f.t === "c") out.push({ tipo: "cerchio", c: [f.x - hw, f.z - hd], r: Math.max(f.ra, f.rt), col, alfa, y: f.y1 });
     else if (f.t === "s") out.push({ tipo: "cerchio", c: [f.x - hw, f.z - hd], r: f.ra, col, alfa, y: f.y + f.ra });
     else if (f.t === "cz") out.push({ tipo: "poly", pts: [[f.x - f.ra - hw, f.z0 - hd], [f.x + f.ra - hw, f.z0 - hd], [f.x + f.ra - hw, f.z1 - hd], [f.x - f.ra - hw, f.z1 - hd]], col, alfa, y: f.y + f.ra });
@@ -118,7 +118,7 @@ function impronte(m) {
   return out.sort((a, b) => a.y - b.y);
 }
 const IMP = new Map();
-function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.mat].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
+function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
 /**
  * Il mobile visto dall'alto in SVG. X(p) = punto della pianta → [x, y] sullo schermo; k = pixel per metro.
  * cls: classi in più (sel, sovrap, fantasma…); acceso = il dispositivo collegato è acceso (si illumina).
@@ -155,6 +155,9 @@ export function anteprima(k, mat) {
     if (f.t === "b") {
       const { x0, x1, y0, y1, z0, z1 } = f;
       facce.push({ k: key((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), parti: [[[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]].map((q, i) => ({ q: q.map(p => iso(...p)), l: [.1, 0, -.2][i] })), col, alfa });
+    } else if (f.t === "pz") {   /* cima inclinata: sopra, davanti e il fianco destro (un trapezio) */
+      const { x0, x1, y0, z0, z1, yb, yf } = f;
+      facce.push({ k: key((x0 + x1) / 2, (y0 + Math.max(yb, yf)) / 2, (z0 + z1) / 2), parti: [[[x0, yb, z0], [x1, yb, z0], [x1, yf, z1], [x0, yf, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, yf, z1], [x0, yf, z1]], [[x1, y0, z0], [x1, y0, z1], [x1, yf, z1], [x1, yb, z0]]].map((q, i) => ({ q: q.map(p => iso(...p)), l: [.1, 0, -.2][i] })), col, alfa });
     } else if (f.t === "c") {
       const lato = inviluppo([...giro(18, a => iso(f.x + f.ra * Math.cos(a), f.y0, f.z + f.ra * Math.sin(a))), ...giro(18, a => iso(f.x + f.rt * Math.cos(a), f.y1, f.z + f.rt * Math.sin(a)))]);
       facce.push({ k: key(f.x, (f.y0 + f.y1) / 2, f.z), parti: [{ q: lato, l: -.12 }, { q: giro(24, a => iso(f.x + f.rt * Math.cos(a), f.y1, f.z + f.rt * Math.sin(a))), l: .1 }], col, alfa });

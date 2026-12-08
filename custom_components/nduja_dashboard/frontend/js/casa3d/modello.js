@@ -116,6 +116,23 @@ class Pezzi {
     if (cima) this.quad("t", V3(A1, y1), V3(B1, y1), V3(B2, y1), V3(A2, y1), [0, 1, 0]);
     if (sotto) this.quad("s", V3(A1, y0), V3(B1, y0), V3(B2, y0), V3(A2, y0), [0, -1, 0]);
   }
+  /** come scatola, ma la cima va da ya (in a) a yb (in b): i muri sotto il soffitto inclinato del sottotetto */
+  scatolaInclinata(a, b, sp, y0, ya, yb) {
+    if (Math.abs(ya - yb) < 1e-4) return this.scatola(a, b, sp, y0, ya);
+    if (Math.max(ya, yb) - y0 < 1e-4 || G.dist(a, b) < 1e-4) return;
+    if (ya < y0 || yb < y0) {   /* la cima scende sotto la base: si tiene solo il pezzo sopra */
+      const k = (y0 - ya) / (yb - ya), c = G.lerp(a, b, k);
+      return ya < y0 ? this.scatolaInclinata(c, b, sp, y0, y0, yb) : this.scatolaInclinata(a, c, sp, y0, ya, y0);
+    }
+    const L = G.dist(a, b), u = G.norm(G.sub(b, a)), n = G.mul(G.perp(u), sp / 2);
+    const A1 = G.add(a, n), A2 = G.sub(a, n), B1 = G.add(b, n), B2 = G.sub(b, n);
+    const N = q => [q[0], 0, q[1]], nn = G.norm(n), k = (yb - ya) / L, nl = Math.hypot(k, 1), nt = [-u[0] * k / nl, 1 / nl, -u[1] * k / nl];
+    this.quad("s", V3(A1, y0), V3(B1, y0), V3(B1, yb), V3(A1, ya), N(nn));
+    this.quad("s", V3(A2, y0), V3(B2, y0), V3(B2, yb), V3(A2, ya), N(G.mul(nn, -1)));
+    this.quad("s", V3(A1, y0), V3(A2, y0), V3(A2, ya), V3(A1, ya), N(G.mul(u, -1)));
+    this.quad("s", V3(B1, y0), V3(B2, y0), V3(B2, yb), V3(B1, yb), N(u));
+    this.quad("t", V3(A1, ya), V3(B1, yb), V3(B2, yb), V3(A2, ya), nt);
+  }
   vuoto() { return !this.pos.s.length && !this.pos.t.length; }
   /** BufferGeometry con due gruppi: 0 = lati, 1 = cima */
   geometria() {
@@ -135,8 +152,10 @@ const ruotaY = d => Math.atan2(-d[1], d[0]);   // la rotazione intorno a Y che p
  *               mobili: [{ ap, ante: [{ pivot, aC, delta }], f, porta }], tapp: [{ mesh, ap, h }], sensori: [{ ap, c, porta }],
  *               B (riquadro), H (altezza dei muri), alt, libera() }.
  */
-export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV } = {}) {
+export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV, soffitto = null } = {}) {
   const gruppo = new THREE.Group(), alt = altPiano || +cfg.alt || 2.7, H = altezzaMuri(modo, alt);
+  /* sottotetto (0.8.20.3): i muri finiscono sotto il soffitto inclinato; Hp(p) = quanto può salire un muro nel punto p */
+  const Hp = soffitto ? p => Math.min(H, soffitto(p)) : () => H;
   const geos = [], mats = [], tieni = g => (geos.push(g), g);
   const stanze = new Map(), muriOut = [], mobili = [], tapp = [];
   const R = P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05 && !G.siIncrocia(s.pts));
@@ -171,7 +190,10 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     let t = 0;
     const pieno = (t0, t1, y0, y1, ea, eb, conBs) => {
       const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb));
-      pz.scatola(a, b, m.sp, y0, y1);
+      if (soffitto && y1 >= H - 1e-6) {   /* fino al soffitto: a pezzi di al più 25 cm, la cima segue la falda */
+        const LL = G.dist(a, b), n = Math.max(1, Math.ceil(LL / .25));
+        for (let i = 0; i < n; i++) { const p = G.lerp(a, b, i / n), q = G.lerp(a, b, (i + 1) / n); pz.scatolaInclinata(p, q, m.sp, y0, Hp(p), Hp(q)); }
+      } else pz.scatola(a, b, m.sp, y0, y1);
       if (conBs && y0 === 0 && modo !== "pavimenti") for (const s of [1, -1]) if (s === 1 ? l1 : l2) {
         const off = G.mul(n, s * (m.sp / 2 + .006)); bs.scatola(G.add(a, off), G.add(b, off), .012, 0, Math.min(.08, y1));
       }
@@ -179,7 +201,9 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     for (const h of [...buchi, { t0: L, t1: L }]) {
       if (h.t0 - t > .002) pieno(t, h.t0, 0, H, t === 0 ? m.ea : 0, h.t0 >= L - 1e-6 ? m.eb : 0, true);
       if (h.x) {
-        const ap = h.x.ap, dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto = dav + (+ap.h || (ap.tipo === "porta" ? 2.1 : 1.4));
+        const ap = h.x.ap, dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto0 = dav + (+ap.h || (ap.tipo === "porta" ? 2.1 : 1.4));
+        /* sotto il soffitto inclinato una porta o una finestra troppo alta si ferma 8 cm sotto il soffitto */
+        const Hv = Math.min(Hp(at(h.t0)), Hp(at(h.t1))), alto = soffitto ? Math.min(alto0, Math.max(dav + .3, Hv - .08)) : alto0;
         if (dav > 0) pieno(h.t0, h.t1, 0, Math.min(dav, H), 0, 0, true);   // sotto la finestra
         if (alto < H) pieno(h.t0, h.t1, alto, H, 0, 0, false);              // architrave
         if (modo !== "pavimenti") apertura(h.x, m, u, n, dav, alto, fuori, telai, extra);

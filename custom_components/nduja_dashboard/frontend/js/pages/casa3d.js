@@ -15,6 +15,7 @@ import { PL, bottoneFile } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
 import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeStanza, casaCfg } from "../pianta.js";
 import { elenco as piani, nome as nomePiano, disegnati, altezza, quota, solaio, SOLAIO0 } from "../casa3d/piani.js";
+import { mansarda, altMin, soffitto, abitabile, MIN0 } from "../casa3d/falde.js";
 
 /* lo stile si carica con la pagina: chi non accende il Laboratorio non lo scarica */
 function stile() {
@@ -124,8 +125,11 @@ function schedaCfg() {
     ${cmIn("muroInt", c.muroInt, t("Muri interni", "Inner walls"), t("Tra una stanza e l'altra: le superfici calpestabili tengono conto di tutti e due.", "Between rooms: floor areas take both into account."), 3, 50)}
     ${cmIn("alt", c.alt, piani().length > 1 ? t("Altezza dei piani", "Floor height") : t("Altezza del piano", "Floor height"), t("Dal pavimento al soffitto: l'altezza dei muri nella casa in 3D.", "From floor to ceiling: the height of the walls in the 3D home."), 180, 600)}
     ${piani().length > 1 ? `${cmIn("solaio", c.solaio ?? SOLAIO0, t("Tra un piano e l'altro", "Between floors"), t("Lo spessore del solaio (pavimento e soletta): con le altezze dà quanto salgono le scale.", "The thickness of the floor slab: with the heights it gives how high the stairs climb."), 0, 150)}
-    <label class="fld1"><span>${t("Altezza di questo piano", "This floor's height")} · ${esc(nomePiano(f))}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3altPiano" value="${Math.round(altezza(f) * 100)}" aria-label="${t("Altezza di questo piano", "This floor's height")}"><b>cm</b></span>
-      <small class="muted">${t(`Se è diverso dagli altri (una mansarda, una taverna). Il pavimento sta a ${fnum(quota(f), 2)} m.`, `If it differs from the others (an attic, a basement). Its floor is at ${fnum(quota(f), 2)} m.`)}${+D.dati?.piani?.[f]?.alt ? ` <a class="lnk" data-act="c3altPianoVia">${t("come gli altri", "same as the others")}</a>` : ""}</small></label>` : ""}
+    ${mansarda(f) ? `<label class="fld1"><span>${t("Soffitto massimo", "Maximum ceiling")} · ${esc(nomePiano(f))}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3altPiano" value="${+D.dati?.piani?.[f]?.alt ? Math.round(altezza(f) * 100) : ""}" placeholder="—" aria-label="${t("Soffitto massimo", "Maximum ceiling")}"><b>cm</b></span>
+      <small class="muted">${t(`Lascialo vuoto: nel sottotetto il soffitto sale fino al colmo. Scrivilo solo se c'è un controsoffitto. Il pavimento sta a ${fnum(quota(f), 2)} m.`, `Leave it empty: in the attic the ceiling rises up to the ridge. Only fill it in if there's a false ceiling. Its floor is at ${fnum(quota(f), 2)} m.`)}</small></label>`
+    : `<label class="fld1"><span>${t("Altezza di questo piano", "This floor's height")} · ${esc(nomePiano(f))}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3altPiano" value="${Math.round(altezza(f) * 100)}" aria-label="${t("Altezza di questo piano", "This floor's height")}"><b>cm</b></span>
+      <small class="muted">${t(`Se è diverso dagli altri (una mansarda, una taverna). Il pavimento sta a ${fnum(quota(f), 2)} m.`, `If it differs from the others (an attic, a basement). Its floor is at ${fnum(quota(f), 2)} m.`)}${+D.dati?.piani?.[f]?.alt ? ` <a class="lnk" data-act="c3altPianoVia">${t("come gli altri", "same as the others")}</a>` : ""}</small></label>`}` : ""}
+    ${sottotetto(f, T)}
     <label class="fld1"><span>${t("Dov'è il nord nella pianta", "Where north is on the plan")}</span><span class="c3nord"><span class="seg">${[[0, "↑"], [90, "→"], [180, "↓"], [270, "←"]].map(([k, n]) => `<button class="${nord === k ? "act" : ""}" data-act="c3nordV" data-v="${k}" aria-label="${k}°">${n}</button>`).join("")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3nord" value="${nord}" aria-label="${t("Gradi", "Degrees")}"><b>°</b></span><i class="c3bus" style="--r:${nord}deg" aria-hidden="true">N</i></span>
       <small class="muted">${t("Serve per il sole della casa in 3D: entra dalle finestre giuste e fa le ombre giuste. 0° = il nord è in alto nella pianta.", "Used for the 3D home's sun: it comes in through the right windows and casts the right shadows. 0° = north is at the top of the plan.")}</small></label>
     <div class="fl1">${t("Tetto e intorno · tutta la casa", "Roof and surroundings · whole home")}</div>
@@ -143,6 +147,26 @@ function schedaCfg() {
     ${mappa ? `<div class="fl1">${t("Mappa 2D", "2D map")}</div><button class="btn sm" data-act="c3mappa">🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</button>` : ""}
     ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre, mobili, scale e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows, furniture, stairs and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
 }
+/* il sottotetto (0.8.20.3): il soffitto segue le falde del tetto */
+function sottotetto(f, T) {
+  const man = mansarda(f), sof = man ? soffitto(f) : null, ab = sof ? abitabile(f) : null, nm = piani().length > 1 && !/sottotetto|soffitta|mansarda|attic|loft/i.test(nomePiano(f)) ? " · " + esc(nomePiano(f)) : "";
+  const mq = v => fnum(v, 1) + " m²";
+  return `<div class="li c3mans"><div class="tx"><b>🏠 ${t("Sottotetto", "Attic")}${nm}</b><span style="white-space:normal">${t("Il soffitto segue le falde del tetto: basso vicino ai muri esterni, più alto verso il colmo.", "The ceiling follows the roof slopes: low near the outer walls, higher towards the ridge.")}</span></div>
+    <button class="sw ${man ? "on" : ""}" data-act="c3mans" role="switch" aria-checked="${man}" aria-label="${t("Sottotetto", "Attic")}"><i></i></button></div>
+    ${man ? `<label class="fld1"><span>${t("Altezza dei muretti", "Knee wall height")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3mansMin" value="${Math.round(altMin(f) * 100)}" aria-label="${t("Altezza dei muretti", "Knee wall height")}"><b>cm</b></span>
+      <small class="muted">${t("Dove il tetto appoggia sui muri esterni: lì il soffitto è più basso.", "Where the roof rests on the outer walls: the ceiling is lowest there.")}</small></label>
+      ${T.tipo === "piano" ? `<p class="small c3warn">⚠️ ${t("Con il tetto piano il soffitto resta dritto: scegli «A padiglione» o «A due falde» in «Tetto e intorno».", "With a flat roof the ceiling stays level: choose «Hip» or «Gable» in «Roof and surroundings».")}</p>`
+      : sof ? `<div class="c3num"><b>${fnum(sof.colmo, 2)} m</b><span>${t("al colmo", "at the ridge")}</span>${ab ? `<b>${mq(ab.alta)}</b><span>${t(`abitabili su ${mq(ab.tot)}`, `liveable of ${mq(ab.tot)}`)}</span>` : ""}</div>
+        <small class="muted">${t(`Con la pendenza del tetto (${T.pend}%). Abitabili = dove il soffitto è alto almeno 1,50 m (nella pianta la linea tratteggiata).`, `With the roof pitch (${T.pend}%). Liveable = where the ceiling is at least 1.50 m high (the dashed line on the plan).`)}${sof.cap < sof.colmo ? " " + t(`Il soffitto si ferma a ${fnum(sof.cap, 2)} m: è l'altezza scritta per questo piano.`, `The ceiling stops at ${fnum(sof.cap, 2)} m: the height set for this floor.`) : ""}</small>`
+      : `<small class="muted">${t("Disegna le stanze di questo piano: il soffitto si calcola da lì.", "Draw this floor's rooms: the ceiling is worked out from them.")}</small>`}` : ""}`;
+}
+ACT.c3mans = () => { const f = pianoScelto(); muta(d => { d.piani = d.piani || {}; const P = d.piani[f] = d.piani[f] || {}; if (P.mansarda) delete P.mansarda; else P.mansarda = { min: MIN0 }; }); render(true); };
+CHG.c3mansMin = el => {
+  const v = parseFloat(String(el.value).replace(",", ".")), f = pianoScelto();
+  if (!Number.isFinite(v) || v < 30 || v > 400) { toast(t("Scrivi un numero tra 30 e 400 cm", "Type a number between 30 and 400 cm"), true); return render(true); }
+  muta(d => { const P = d.piani?.[f]; if (!P?.mansarda) return false; const a = Math.round(v) / 100; if (P.mansarda.min === a) return false; P.mansarda = { ...P.mansarda, min: a }; });
+  render(true);
+};
 ACT.c3qSet = el => { const v = el.dataset.v; sSet("c3q", v); if (v === "auto") sSet("c3qAuto", autoIniziale()); render(true); };
 ACT.c3muriSet = el => { sSet("c3muri", el.dataset.v); render(true); };
 ACT.c3rqSw = el => { const k = el.dataset.k; sSet("c3rq_" + k, riquadroAcceso(k) ? "0" : "1"); V3?.aggiornaRiquadri?.(); render(true); };
@@ -157,8 +181,9 @@ CHG.c3pend = el => { const v = parseFloat(String(el.value).replace(",", "."));
 ACT.c3terreno = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; if (d.cfg.terreno === el.dataset.v) return false; d.cfg.terreno = el.dataset.v; });
 CHG.c3altPiano = el => {
   const v = parseFloat(String(el.value).replace(",", ".")), f = pianoScelto();
+  if (!String(el.value).trim() && mansarda(f)) { muta(d => { const P = d.piani?.[f]; if (!P?.alt) return false; delete P.alt; }); return; }   // sottotetto: vuoto = fino al colmo
   if (!Number.isFinite(v) || v < 180 || v > 800) { toast(t("Scrivi un numero tra 180 e 800 cm", "Type a number between 180 and 800 cm"), true); return render(true); }
-  muta(d => { d.piani = d.piani || {}; const P = d.piani[f] = d.piani[f] || {}; const a = Math.round(v) / 100; if (a === +(d.cfg?.alt || CFG0.alt)) { if (!P.alt) return false; delete P.alt; } else P.alt = a; });
+  muta(d => { d.piani = d.piani || {}; const P = d.piani[f] = d.piani[f] || {}; const a = Math.round(v) / 100; if (a === +(d.cfg?.alt || CFG0.alt) && !P.mansarda) { if (!P.alt) return false; delete P.alt; } else P.alt = a; });
 };
 ACT.c3altPianoVia = () => { const f = pianoScelto(); muta(d => { const P = d.piani?.[f]; if (!P?.alt) return false; delete P.alt; }); };
 CHG.c3cfgN = el => {

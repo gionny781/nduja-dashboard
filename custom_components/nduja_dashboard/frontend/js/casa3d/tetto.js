@@ -10,8 +10,7 @@
 import * as THREE from "../vendor/three/three.module.min.js";
 import * as G from "./geometria.js";
 import { tettoDi } from "./dati.js";
-
-const SPORTO = .4, PASSO = .25;
+import { griglia, alChiuso } from "./falde.js";
 
 /* ---------- le tegole, disegnate da noi ---------- */
 const TEX = new Map();
@@ -33,65 +32,13 @@ function texTegole(col) {
   TEX.set(col, tx); return tx;
 }
 
-/** le linee della griglia lungo un asse: i bordi delle stanze (e della gronda), più linee in mezzo ogni al più 25 cm */
-function linee(V, a, b) {
-  const L = [...new Set([a, b, ...V.filter(v => v > a && v < b)].map(v => Math.round(v * 1000) / 1000))].sort((x, y) => x - y), out = [];
-  for (let i = 0; i + 1 < L.length; i++) { const n = Math.max(1, Math.ceil((L[i + 1] - L[i]) / PASSO - 1e-9)); for (let k = 0; k < n; k++) out.push(L[i] + (L[i + 1] - L[i]) * k / n); }
-  out.push(L[L.length - 1]); return out;
-}
-const dentroUna = (p, R) => R.some(s => G.dentro(p, s.pts));
-
 /**
  * Il tetto di un piano. R = stanze al chiuso del piano, S = stanze del piano di sopra (quello che copre), base = quota della cima dei muri,
- * tetto = tettoDi(cfg), maxSu = quanto può salire contro un piano più alto. Restituisce { sopra, sotto, lati: { muro, bordo }, top } in liste di vertici.
+ * tetto = tettoDi(cfg), maxSu = quanto può salire contro un piano più alto. Aggiunge a out { sopra, sotto, muro, bordo, muretto } i vertici.
  */
 function falde(R, S, base, tetto, maxSu, out) {
-  if (!R.length) return;
-  const piano = tetto.tipo === "piano", sp = piano ? .12 : SPORTO, k = tetto.pend / 100;
-  const B = G.riquadro(R.flatMap(s => s.pts)), xs0 = [...R, ...S].flatMap(s => s.pts.map(p => p[0])), ys0 = [...R, ...S].flatMap(s => s.pts.map(p => p[1]));
-  const gableX = B.x1 - B.x0 >= B.y1 - B.y0;   // due falde: il colmo lungo il lato lungo
-  const xs = linee([...xs0, ...xs0.map(v => v - sp), ...xs0.map(v => v + sp)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...ys0.map(v => v - sp), ...ys0.map(v => v + sp)], B.y0 - sp, B.y1 + sp);
-  const nx = xs.length - 1, ny = ys.length - 1, id = (i, j) => j * nx + i;
-  const coperta = new Uint8Array(nx * ny), sopra = new Uint8Array(nx * ny), T = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const c = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
-    sopra[id(i, j)] = S.length && dentroUna(c, S) ? 1 : 0;
-    coperta[id(i, j)] = !sopra[id(i, j)] && dentroUna(c, R) ? 1 : 0;
-  }
-  /* la gronda: le celle libere vicine (entro lo sporto) a una cella coperta; con le due falde solo davanti e dietro (i timpani sono a filo) */
-  const cx = i => (xs[i] + xs[i + 1]) / 2, cy = j => (ys[j] + ys[j + 1]) / 2;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const q = id(i, j); if (coperta[q]) { T[q] = 1; continue; } if (sopra[q]) continue;
-    let vicino = false;
-    for (let jj = 0; jj < ny && !vicino; jj++) { if (Math.abs(cy(jj) - cy(j)) > sp + 1e-6) continue;
-      for (let ii = 0; ii < nx; ii++) { if (Math.abs(cx(ii) - cx(i)) > sp + 1e-6 || !coperta[id(ii, jj)]) continue;
-        if (tetto.tipo === "due_falde" && (gableX ? Math.abs(cx(ii) - cx(i)) > 1e-6 : Math.abs(cy(jj) - cy(j)) > 1e-6)) continue;
-        vicino = true; break; } }
-    if (vicino) T[q] = 1;
-  }
-  if (!T.some(v => v)) return;
-  /* i bordi della superficie: [a, b, contro] (contro = lungo un muro del piano di sopra: lì il tetto sale, niente gronda) */
-  const bordi = [], dentroT = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && T[id(i, j)], suSopra = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && sopra[id(i, j)];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    if (!T[id(i, j)]) continue;
-    if (!dentroT(i, j - 1)) bordi.push([[xs[i], ys[j]], [xs[i + 1], ys[j]], suSopra(i, j - 1), "h"]);
-    if (!dentroT(i, j + 1)) bordi.push([[xs[i + 1], ys[j + 1]], [xs[i], ys[j + 1]], suSopra(i, j + 1), "h"]);
-    if (!dentroT(i - 1, j)) bordi.push([[xs[i], ys[j + 1]], [xs[i], ys[j]], suSopra(i - 1, j), "v"]);
-    if (!dentroT(i + 1, j)) bordi.push([[xs[i + 1], ys[j]], [xs[i + 1], ys[j + 1]], suSopra(i + 1, j), "v"]);
-  }
-  const liberi = bordi.filter(b => !b[2]), perp = liberi.filter(b => b[3] === (gableX ? "h" : "v"));
-  /* l'altezza di ogni nodo */
-  const H = new Float32Array((nx + 1) * (ny + 1)), hid = (i, j) => j * (nx + 1) + i;
-  let top = base;
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const p = [xs[i], ys[j]];
-    let d = Infinity;
-    if (!piano && tetto.tipo === "due_falde") for (const [a, b] of perp) { const lo = Math.min(a[gableX ? 0 : 1], b[gableX ? 0 : 1]), hi = Math.max(a[gableX ? 0 : 1], b[gableX ? 0 : 1]), v = p[gableX ? 0 : 1];
-      if (v < lo - 1e-6 || v > hi + 1e-6) continue; d = Math.min(d, Math.abs(p[gableX ? 1 : 0] - a[gableX ? 1 : 0])); }
-    if (!piano && d === Infinity) for (const [a, b] of liberi) d = Math.min(d, G.suSegmento(p, a, b).d);
-    const h = piano ? base + .04 : Math.min(base + maxSu, base + k * ((d === Infinity ? 0 : d) - sp));
-    H[hid(i, j)] = h; top = Math.max(top, h);
-  }
+  const g = griglia(R, S, base, tetto, maxSu); if (!g) return;
+  const { xs, ys, nx, ny, T, H, id, hid, bordi, top, piano } = g;
   /* superficie (sopra: tegole; sotto: il sottotetto scuro, 6 cm più in basso) */
   const v = (i, j, dy = 0) => [xs[i], H[hid(i, j)] + dy, ys[j]];
   const tri = (L, a, b, c) => L.push(...a, ...b, ...c);
@@ -122,13 +69,14 @@ function geo(pos, uv) {
 }
 
 /**
- * Il tetto di tutta la casa. parti = [{ P, y, alt }] dal piano più basso (vista3d.js), cfg = cfg() della casa.
+ * Il tetto di tutta la casa. parti = [{ P, y, alt }] dal piano più basso (vista3d.js; per un sottotetto alt = l'altezza dei muretti,
+ * così le falde appoggiano lì e combaciano con il soffitto inclinato), cfg = cfg() della casa.
  * Restituisce { gruppo, top (la quota più alta), libera() }.
  */
 export function costruisciTetto(parti, cfg, { ombre = false } = {}) {
   const tetto = tettoDi(cfg), out = { sopra: [], sotto: [], muro: [], bordo: [], muretto: [], top: -Infinity };
   parti.forEach((x, i) => {
-    const R = x.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && !G.fuoriDi(s) && G.area(s.pts) > .05 && !G.siIncrocia(s.pts));
+    const R = alChiuso(x.P);
     const su = parti[i + 1], S = su ? su.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05) : [];
     falde(R, S, x.y + x.alt, tetto, su ? Math.max(.3, su.y + su.alt - (x.y + x.alt) - .15) : 6, out);
   });

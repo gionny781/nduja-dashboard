@@ -130,3 +130,35 @@ niente tocchi sulle stanze, il tetto sopra. Il vecchio ⇕ «uniti senza tetto»
   3D, corrimano, ringhiera del buco e disegno 2D usano gli stessi `gradini` (con `ripiano` per i pianerottoli): niente da cambiare lì.
 - Editor: «A U» e «Su misura» tra i tipi; per la U prima e seconda rampa, spazio tra le rampe, «Torna a destra/sinistra»; per «Su misura» l'elenco
   dei pezzi dal basso (lunghezza, «Poi si va», ×) con «＋ Rampa» e «＋ Pianerottolo». Prove: `casa3d_piani.mjs u`.
+
+**0.8.20.3 · Sottotetto, lucernari, botola e mobili in più (richieste di Giovanni dell'8 dicembre: lo studio nel sottotetto, tetto a 5 falde,
+la lavanderia con lavatrice e asciugatrice affiancate, mobili per ingresso, cucina e soggiorno).**
+- `falde.js` (nuovo, senza three.js): la griglia delle falde tolta da `tetto.js` (`griglia()`, `quotaIn()` sugli stessi triangoli del tetto).
+  Il padiglione ora usa la distanza «a quadretti» dal bordo: nelle case a L o a U le falde si incontrano lungo un compluvio dritto a 45°
+  (prima l'angolo rientrante veniva arrotondato). Vale anche per il tetto della «Completa».
+- Sottotetto: `piani[f].mansarda = { min }` (muretti, 1,20 m di partenza; ⚙️ «🏠 Sottotetto» per il piano scelto, anche con un piano solo).
+  `soffitto(f)` = `{ h(p), min, colmo, max, cap }`: il soffitto parte da `min` sui muri esterni e sale con la pendenza del tetto; con un'altezza
+  del piano scritta (`piani[f].alt`) si ferma lì (controsoffitto). Con il tetto piano niente soffitto inclinato (avviso in ⚙️).
+  - 3D (`modello.js → costruisci({ soffitto })`): i muri pieni fino al soffitto vanno a pezzi di 25 cm con la cima inclinata (`Pezzi.scatolaInclinata`);
+    porte e finestre troppo alte si fermano 8 cm sotto il soffitto. In «Completa» il tetto di quel piano appoggia sui muretti (y + min) ed è la stessa
+    superficie del soffitto (i muri finiscono 7 cm sotto le tegole). Da solo con i muri interi c'è il soffitto appena accennato (`sottotetto3d.js`).
+  - 2D: la linea tratteggiata arancione dei 1,50 m (`curva()`, marching triangles sulla griglia), «m² abitabili» nel riepilogo, in ⚙️ e per stanza
+    (`abitabile(f)`, a campioni di 10 cm sulle superfici calpestabili).
+- Lucernari (`lucernari.js`, 3D in `sottotetto3d.js`): `piani[f].lucernari = [{ id, x, y, w (78), l (118), ent }]`, solo nel sottotetto. Si mettono
+  con ✏️ Finestra → «Lucernario» toccando dentro una stanza; si girano da soli lungo la falda (freccia verso il colmo); si spostano trascinandoli
+  (Finestra o Sposta), scheda con misure, sensore (binary_sensor porta/finestra o cover, per i Velux motorizzati) ed elimina. Aperto: arancione in
+  pianta, vetro alzato nel 3D (girato intorno al lato alto) e l'icona 🪟 come le finestre.
+- Botola (`scale.js`, `tipo: "botola"`): buco `w × l` (70 × 120) nel piano di sopra senza ringhiera, scaletta retrattile in legno o metallo che scende
+  dal lato dietro con pendenza di circa 67° (`run` = 0,42 × altezza) e il coperchio dietro; in pianta il buco tratteggiato, montanti, pioli e «BOTOLA».
+  `scalaSotto` prende anche la scaletta; `comoda` non si applica.
+- Mobili (`catalogo.js`): categorie nuove Lavanderia, Ingresso, «Su misura e sottotetto»; 31 mobili nuovi (lavatrice e asciugatrice affiancate o
+  in colonna nel mobile con cassetti e ante fino al soffitto, colonna a giorno, mobile scope, lavatoio; scarpiera, mobile ingresso, consolle,
+  specchio, appendiabiti, panca; colonna forno, dispensa, frigo da incasso, cappa, penisola, sgabello, mensola, base ad angolo; madia, vetrina,
+  mensole, pouf, divano con chaise longue, stufa, camino; mobili, cassettiere e scaffali su misura; mobile e libreria sotto il tetto).
+  - Forma nuova `pz` (prisma con la cima inclinata, `yb` dietro e `yf` davanti) in `mobili3d.js` (tagliata come le altre), `arreda.js` (cima, pianta,
+    anteprima). Misura `h2` («Altezza dietro») per i mobili sotto il tetto; «📐 Adatta al tetto» e, posandoli nel sottotetto, si adattano da soli
+    (`adattaTetto`). Un mobile che passa il soffitto inclinato ha il bordo rosso («tetto» in `conflitti`).
+  - `lega: "elettro2"`: due elettrodomestici nello stesso mobile (`ent` lavatrice, `ent2` asciugatrice), due cestelli (`ces`, `ces2`) che girano
+    ognuno col suo; duplicando non si copia nessuno dei due.
+- Finto HA: `mockSottotetto` (con `mockPiani`): terzo piano «Sottotetto» con studio, soffitta, ripostiglio, tre lucernari, la botola dal corridoio
+  del primo piano e il mobile della lavanderia nel guardaroba. Prove: `casa3d_sottotetto.mjs` (pianta, lucernari, mobili, botola, tre, completa).

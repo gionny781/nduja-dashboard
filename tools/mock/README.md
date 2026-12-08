@@ -616,3 +616,10 @@ node tools/mock/casa3d_piani.mjs /tmp/c3p tutti          # anche: ia | linee | p
 W=390 H=844 node tools/mock/casa3d_piani.mjs /tmp/c3p dito
 /tmp/hav/bin/python tools/mock/casa3d_ia_ha.py          # backend con Home Assistant vero: casa3d_ia (media, errori) e copie con il disegno
 ```
+**🧪 Casa 3D · sottotetto** (0.8.20.3): con `mockPiani` e `mockSottotetto` c'è un terzo piano «Sottotetto» (tetto a padiglione al 40%, muretti da 1 m):
+studio, soffitta e ripostiglio sopra le stanze chiuse del primo piano, tre lucernari (`binary_sensor.lucernario_studio` aperto), un mobile sotto il tetto
+troppo alto (bordo rosso) e una libreria sotto il tetto; nel corridoio del primo piano la botola con la scala retrattile e nel guardaroba il mobile
+con lavatrice e asciugatrice affiancate (`lav_affiancate`, collegato a «lavatrice» in funzione e «asciugatrice» ferma).
+```bash
+node tools/mock/casa3d_sottotetto.mjs /tmp/c3s tutti      # anche: pianta | lucernari | mobili | botola | tre | completa (separati da virgole); L=1 tema chiaro; W=390 H=844
+```

@@ -9,7 +9,8 @@ import { ACT, CHG, S, VISTE, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, devi
 import { scegli } from "../edit.js";
 import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
 import { CATEGORIE, MAT, def, tipi, misure } from "./catalogo.js";
-import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn } from "./arreda.js";
+import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn, ingombro, cima } from "./arreda.js";
+import { soffitto } from "./falde.js";
 
 /** sel = id del mobile scelto; f = il piano del pannello; ridisegna = come ridisegnare chi mostra il pannello */
 export const A = { sel: null, f: "_", cat: sGet("c3cat") || "soggiorno", ridisegna: null, mangia: 0 };
@@ -20,7 +21,24 @@ const tocco = () => { try { return matchMedia("(pointer: coarse)").matches; } ca
 
 /* ---------- sovrapposizioni (si rifanno solo quando cambia il disegno) ---------- */
 let CC = { d: null, f: null, m: null };
-export function conflitti(f) { if (CC.d !== D.dati || CC.f !== f || !CC.m) CC = { d: D.dati, f, m: controlla(piano(f), cfg()) }; return CC.m; }
+export function conflitti(f) { if (CC.d !== D.dati || CC.f !== f || !CC.m) CC = { d: D.dati, f, m: tetto(f, controlla(piano(f), cfg())) }; return CC.m; }
+/* nel sottotetto: i mobili che passano il soffitto inclinato (→ "tetto"); i mobili «sotto il tetto» hanno il retro più basso (h2) */
+function tetto(f, M) {
+  const sof = soffitto(f); if (!sof) return M;
+  for (const m of mobiliDi(piano(f))) {
+    const Dm = def(m.k); if (M.has(m.id) || Dm.piatto) continue;
+    const x = misure(m), top = cima(m), K = ingombro(m, x, -.03);
+    if (K.some((p, i) => (Dm.h2 ? x.q + (i < 2 ? x.h2 : x.h) : top) > sof.h(p) + .03)) M.set(m.id, "tetto");
+  }
+  return M;
+}
+/** le misure per far stare un mobile «sotto il tetto» sotto la falda: { h (davanti), h2 (dietro) } in metri, o null */
+export function adattaTetto(m, f) {
+  const Dm = def(m.k), sof = soffitto(f); if (!Dm?.h2 || !sof) return null;
+  const x = misure(m), K = ingombro(m, x, -.02), hb = Math.min(sof.h(K[0]), sof.h(K[1])) - x.q - .02, hf = Math.min(sof.h(K[2]), sof.h(K[3])) - x.q - .02;
+  const r = v => Math.round(Math.max(.2, Math.min(3, v)) * 100) / 100;
+  return { h: r(Math.max(hb, hf)), h2: r(Math.min(hb, hf)) };
+}
 
 /* ---------- dispositivi collegati ---------- */
 /** gli elettrodomestici di 'Nduja (pagina Elettrodomestici): [{ id, nome, on }] */
@@ -28,16 +46,20 @@ export const elettro = () => { try { return VISTE.elettroCasa3d?.() || []; } cat
 export const elettroAcceso = id => !!id && !!elettro().find(x => x.id === id)?.on;
 /** il dispositivo collegato è acceso? (per la pianta 2D) */
 export function acceso(m) {
-  const Dm = def(m.k), e = m.ent; if (!Dm?.lega || !e) return false;
+  const Dm = def(m.k), e = m.ent; if (!Dm?.lega || (!e && !m.ent2)) return false;
+  if (Dm.lega === "elettro2") return elettroAcceso(e) || elettroAcceso(m.ent2);
   if (Dm.lega === "elettro") return elettroAcceso(e);
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
 }
-const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne && m.ent).map(m => m.ent));
-/** il dispositivo da proporre per un mobile appena messo (nella sua stanza), o null */
-export function proposta(m, P) {
+const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne).flatMap(m => [m.ent, m.ent2]).filter(Boolean));
+/** il dispositivo da proporre per un mobile appena messo (nella sua stanza), o null; due = per la seconda macchina (elettro2: l'asciugatrice) */
+export function proposta(m, P, due = false) {
   const Dm = def(m.k); if (!Dm?.lega) return null;
-  const U = usati(P, m.id);
-  if (Dm.lega === "elettro") return elettro().find(x => !U.has(x.id) && Dm.tipo?.test(x.id + " " + x.nome))?.id || null;
+  const U = usati(P, m.id), re = due ? Dm.tipo2 : Dm.tipo;
+  if (Dm.lega === "elettro2" && !due && m.ent2) U.add(m.ent2);
+  if (Dm.lega === "elettro2" && due && m.ent) U.add(m.ent);
+  if (Dm.lega === "elettro" || Dm.lega === "elettro2") return re ? elettro().find(x => !U.has(x.id) && re.test(x.id + " " + x.nome))?.id || null : null;
+  if (due) return null;
   const area = stanzaIn(P, [m.x, m.y])?.area; if (!area) return null;
   if (Dm.lega === "media") { const L = inArea(area, "media_player").filter(id => !U.has(id)); return L.find(id => deviceClass(id) === "tv") || L.find(id => /\btv\b|televis/i.test(id + " " + nm(id))) || null; }
   const L = luciContate(area).filter(id => id.startsWith("light.") && !U.has(id));
@@ -66,11 +88,12 @@ function catalogo(L) {
 function ispettore(m, P) {
   const Dm = def(m.k), x = misure(m), C = conflitti(A.f), cz = C.get(m.id), altro = cz && cz !== "muro" ? mobiliDi(P).find(o => o.id === cz) : null;
   const riga = (k, v, n) => `<div class="c3nr"><span>${n}</span><button data-act="c3mobPiu" data-k="${k}" data-d="-0.05" aria-label="${esc(n)} −5 cm">−</button><input inputmode="decimal" data-chg="c3mobNum" data-k="${k}" value="${fnum(v * 100, 0)}" aria-label="${esc(n)} (cm)"><small>cm</small><button data-act="c3mobPiu" data-k="${k}" data-d="0.05" aria-label="${esc(n)} +5 cm">＋</button></div>`;
-  const cambiate = ["w", "d", "h", "q"].some(k => m[k] != null);
+  const cambiate = ["w", "d", "h", "q", "h2"].some(k => m[k] != null);
   return `<div class="c3h"><span class="c3mobi" aria-hidden="true">${anteprima(m.k, x.mat)}</span>${esc(Dm.n)}<button class="x" data-act="c3mobDesel" aria-label="${t("Chiudi", "Close")}">×</button></div>
-    ${cz ? `<p class="small c3warn">⚠️ ${cz === "muro" ? t("Entra in un muro: spostalo o rimpiccioliscilo.", "It goes into a wall: move it or make it smaller.") : t(`Si sovrappone a «${esc(def(altro?.k)?.n || "")}».`, `It overlaps «${esc(def(altro?.k)?.n || "")}».`)}</p>` : ""}
+    ${cz ? `<p class="small c3warn">⚠️ ${cz === "tetto" ? t("Passa il soffitto inclinato: abbassalo o spostalo verso il centro.", "It goes through the sloping ceiling: lower it or move it towards the middle.") : cz === "muro" ? t("Entra in un muro: spostalo o rimpiccioliscilo.", "It goes into a wall: move it or make it smaller.") : t(`Si sovrappone a «${esc(def(altro?.k)?.n || "")}».`, `It overlaps «${esc(def(altro?.k)?.n || "")}».`)}</p>` : ""}
     <div class="c3lbl">${t("Misure", "Size")}</div>
-    ${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}
+    ${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}
+    ${Dm.h2 && soffitto(A.f) ? `<button class="btn sm c3mobr" data-act="c3mobAdatta">📐 ${t("Adatta al tetto", "Fit under the roof")}</button>` : ""}
     ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
     ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
     <div class="c3lbl">${t("Rotazione", "Rotation")}</div>
@@ -82,21 +105,30 @@ function ispettore(m, P) {
 }
 function legame(m, Dm, P) {
   if (!Dm.lega) return "";
+  if (Dm.lega === "elettro2") return `<div class="c3lbl">🫧 ${t("Lavatrice collegata", "Linked washer")}</div>${chipElettro(m, Dm, P, false)}
+    <div class="c3lbl">🌀 ${t("Asciugatrice collegata", "Linked dryer")}</div>${chipElettro(m, Dm, P, true)}
+    <p class="small muted">${t("Mentre lavorano, nel 3D i cestelli girano piano (ognuno il suo).", "While they run, the drums turn slowly in 3D (each its own).")}</p>`;
   const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance") }[Dm.lega];
   const cosa = { media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
     luce: t("Quando è accesa, la lampada si illumina e nel 3D la luce parte da qui.", "When it's on, the lamp lights up and in 3D the light comes from here."),
     elettro: Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega];
   let corpo;
-  if (Dm.lega === "elettro") {
-    /* prima quelli del tipo giusto (forno per il forno…); quelli già su un altro mobile più tenui */
-    const U = usati(P, m.id), pr = !m.ent ? proposta(m, P) : null, tipo = a => Dm.tipo?.test(a.id + " " + a.nome) ? 0 : 1, L = [...elettro()].sort((a, b) => tipo(a) - tipo(b));
-    corpo = L.length ? `<div class="c3chips">${L.map(a => `<button class="${a.id === m.ent ? "pro" : U.has(a.id) ? "usato" : ""}" data-act="c3mobElettro" data-id="${esc(a.id)}" aria-pressed="${a.id === m.ent}" ${U.has(a.id) && a.id !== m.ent ? `title="${t("Già collegato a un altro mobile", "Already linked to another piece")}"` : ""}>${a.id === pr ? "✨ " : ""}${esc(a.nome)}${a.on ? " · " + t("in funzione", "running") : ""}</button>`).join("")}${m.ent ? `<button data-act="c3mobElettro" data-id="">✕ ${t("Nessuno", "None")}</button>` : ""}</div>`
-      : `<p class="small muted">${t("Nella pagina Elettrodomestici non c'è ancora niente da collegare.", "There's nothing to link in the Appliances page yet.")}</p>`;
-  } else {
+  if (Dm.lega === "elettro") corpo = chipElettro(m, Dm, P, false);
+  else {
     const e = m.ent && S[m.ent] ? m.ent : null, pr = !e ? proposta(m, P) : null;
     corpo = `<button class="btn sm c3sens" data-act="c3mobLega">${e ? `${acceso(m) ? "🟢" : "⚪"} ${esc(nm(e))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${pr ? `<button class="btn sm c3pro" data-act="c3mobProp" data-id="${esc(pr)}">✨ ${t("Collega a", "Link to")} «${esc(nm(pr))}»</button>` : ""}`;
   }
   return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>`;
+}
+
+/** i chip degli elettrodomestici di 'Nduja da collegare (due = la seconda macchina del mobile, in m.ent2) */
+function chipElettro(m, Dm, P, due) {
+  /* prima quelli del tipo giusto (forno per il forno…); quelli già su un altro mobile (o sull'altra macchina) più tenui */
+  const k = due ? "ent2" : "ent", cur = m[k], U = usati(P, m.id), re = due ? Dm.tipo2 : Dm.tipo;
+  if (Dm.lega === "elettro2") { const altro = m[due ? "ent" : "ent2"]; if (altro) U.add(altro); }
+  const pr = !cur ? proposta(m, P, due) : null, tipo = a => re?.test(a.id + " " + a.nome) ? 0 : 1, L = [...elettro()].sort((a, b) => tipo(a) - tipo(b)), sl = due ? ` data-slot="2"` : "";
+  return L.length ? `<div class="c3chips">${L.map(a => `<button class="${a.id === cur ? "pro" : U.has(a.id) ? "usato" : ""}" data-act="c3mobElettro"${sl} data-id="${esc(a.id)}" aria-pressed="${a.id === cur}" ${U.has(a.id) && a.id !== cur ? `title="${t("Già collegato a un altro mobile", "Already linked to another piece")}"` : ""}>${a.id === pr ? "✨ " : ""}${esc(a.nome)}${a.on ? " · " + t("in funzione", "running") : ""}</button>`).join("")}${cur ? `<button data-act="c3mobElettro"${sl} data-id="">✕ ${t("Nessuno", "None")}</button>` : ""}</div>`
+    : `<p class="small muted">${t("Nella pagina Elettrodomestici non c'è ancora niente da collegare.", "There's nothing to link in the Appliances page yet.")}</p>`;
 }
 
 /* ================= azioni ================= */
@@ -106,7 +138,7 @@ function mod(fn) {
   const id = A.sel, f = A.f; if (!id) return false;
   return muta(d => { const m = d.piani?.[f]?.mobili?.find(x => x.id === id); if (!m) return false; return fn(m, d.piani[f], d); });
 }
-const LIM = { w: [10, 600], d: [10, 600], h: [1, 300], q: [0, 260] };
+const LIM = { w: [10, 600], d: [10, 600], h: [1, 300], q: [0, 260], h2: [5, 300] };
 ACT.c3mobCat = el => { A.cat = el.dataset.v; sSet("c3cat", A.cat); ridisegna(); };
 ACT.c3mobDesel = () => { A.sel = null; ridisegna(); };
 ACT.c3mobGira = el => mod(m => { m.a = normAng((+m.a || 0) + +el.dataset.v); });
@@ -122,10 +154,11 @@ CHG.c3mobNum = el => {
   if (!Number.isFinite(v) || v < a || v > b) { toast(t(`Scrivi un numero tra ${a} e ${b} cm`, `Type a number between ${a} and ${b} cm`), true); return ridisegna(); }
   mod((m, P, d) => misura(m, P, d, () => { m[k] = Math.round(v) / 100; }));
 };
-ACT.c3mobRimetti = () => mod((m, P, d) => misura(m, P, d, () => { for (const k of ["w", "d", "h", "q"]) delete m[k]; }));
+ACT.c3mobRimetti = () => mod((m, P, d) => misura(m, P, d, () => { for (const k of ["w", "d", "h", "q", "h2"]) delete m[k]; }));
 ACT.c3mobMat = el => mod(m => { m.mat = el.dataset.v; });
+ACT.c3mobAdatta = () => { const f = A.f; if (mod(m => { const r = adattaTetto(m, f); if (!r) return false; m.h = r.h; m.h2 = r.h2; })) toast("📐 " + t("Adattato alla falda", "Fitted to the slope")); };
 ACT.c3mobProp = el => mod(m => { m.ent = el.dataset.id; });
-ACT.c3mobElettro = el => mod(m => { if (el.dataset.id) m.ent = el.dataset.id; else delete m.ent; });
+ACT.c3mobElettro = el => mod(m => { const k = el.dataset.slot === "2" ? "ent2" : "ent"; if (el.dataset.id) m[k] = el.dataset.id; else delete m[k]; });
 ACT.c3mobLega = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
   const media = Dm.lega === "media", sel = A.sel;
@@ -137,7 +170,7 @@ ACT.c3mobLega = () => {
 ACT.c3mobDup = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel); if (!m) return;
   const x = misure(m), id = nuovoId(), p = inPianta(m, x.w + .05, 0);
-  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.ent;   // la copia non prende il dispositivo (una TV accesa non diventa due)
+  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.ent; delete c.ent2;   // la copia non prende il dispositivo (una TV accesa non diventa due)
     d.piani[A.f].mobili.push({ ...c, id, x: +p[0].toFixed(3), y: +p[1].toFixed(3) }); })) { A.sel = id; toast("⧉ " + t("Duplicato", "Duplicated")); }
 };
 ACT.c3mobDel = () => elimina(A.sel);
@@ -160,11 +193,13 @@ export function posa(k, p, f) {
   const P = piano(f);
   let m = { id: nuovoId(), k, x: +p[0].toFixed(3), y: +p[1].toFixed(3), a: 0 };
   const s = aggancia(m, P, cfg(), { libero: true }); m = { ...m, x: s.x, y: s.y, a: s.a };
+  const ad = adattaTetto(m, f); if (ad) m = { ...m, ...ad };   // sotto la falda: alto quanto ci sta, davanti e dietro
   const pr = proposta(m, P); if (pr) m.ent = pr;
+  const pr2 = Dm.lega === "elettro2" ? proposta(m, P, true) : null; if (pr2) m.ent2 = pr2;
   const fatto = muta(d => { d.piani = d.piani || {}; const Q = d.piani[f] = d.piani[f] || {}; for (const L of ["stanze", "muri", "aperture"]) Q[L] = Q[L] || []; Q.mobili = [...(Array.isArray(Q.mobili) ? Q.mobili : []), m]; });
   if (!fatto) return null;
   A.sel = m.id; A.f = f;
-  const nomeE = pr ? (Dm.lega === "elettro" ? elettro().find(a => a.id === pr)?.nome : nm(pr)) || "" : null, uguale = nomeE != null && nomeE.trim().toLowerCase() === Dm.n.toLowerCase();
+  const nomeE = pr || pr2 ? (Dm.lega === "elettro2" ? [pr, pr2].filter(Boolean).map(id => elettro().find(a => a.id === id)?.nome || "").join(" + ") : Dm.lega === "elettro" ? elettro().find(a => a.id === pr)?.nome : nm(pr)) || "" : null, uguale = nomeE != null && nomeE.trim().toLowerCase() === Dm.n.toLowerCase();
   toast(`🛋️ ${Dm.n}${nomeE != null ? " · " + (uguale ? t("collegato", "linked") : t("collegato a ", "linked to ") + nomeE) : ""}`, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
   return m;
 }

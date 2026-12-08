@@ -104,6 +104,7 @@ export function casaFinta(O = {}) {
     "select.casa": st("Inverno", { friendly_name: "Casa", options: ["Inverno", "Settimana corta"] }),
     "climate.camera_ospiti": st("off", { friendly_name: "Clima esterno veranda", current_temperature: 17, temperature: 22, hvac_modes: ["off","cool","heat","fan_only"] }),
     "binary_sensor.finestra_soggiorno": st("on", { device_class: "window", friendly_name: "Finestra soggiorno" }, 1500),
+    "binary_sensor.lucernario_studio": st("on", { device_class: "window", friendly_name: "Lucernario studio" }, 900),
     "binary_sensor.porta_ingresso": st("on", { device_class: "door", friendly_name: "Porta ingresso" }, 1500),
     "sensor.temp_soggiorno": st("22.4", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Temperatura soggiorno", state_class: "measurement" }),
     /* caldaia (0.7.37), dati inventati: caldaia «Ariston» finta (integrazione ariston, dispositivo dev_a) con fiamma, modulazione, mandata e ritorno, pressione, esterna,
@@ -1830,6 +1831,20 @@ export function casaFinta(O = {}) {
         mb("n5", "letto_singolo", 6.65, 1.3, 0, { mat: "tessuto_scuro" }), mb("n6", "scrivania", 9.4, .5, 0, { mat: "bianco" }), mb("n7", "sedia", 9.4, 1.05, 180, { mat: "bianco" }),
         mb("n8", "wc", 12.5, .5, 0), mb("n9", "lavandino", 11.2, .38, 0), mb("n10", "doccia", 12.375, 3.875, 90), mb("n11", "armadio", .45, 7.6, 270, { mat: "bianco" }),
         mb("n12", "tavolo_tondo", 6.6, 8.2, 0, { mat: "bianco" }), mb("n13", "sedia", 6.6, 7.45, 0, { mat: "nero" }), mb("n14", "sedia", 6.6, 8.95, 180, { mat: "nero" }), mb("n15", "pianta", 9.55, 9.55, 0), mb("n16", "pianta", 3.65, 9.55, 0)] };
+    if (!localStorage.getItem("mockSottotetto")) return D0;
+    /* 🏠 sottotetto (0.8.20.3, con mockSottotetto): tetto a padiglione a più falde (la casa a U sopra il primo piano), muretti da 1 m,
+       lo studio con i lucernari (uno aperto), la soffitta e il ripostiglio; dal corridoio del primo piano ci si sale con la botola.
+       Nel guardaroba del primo piano il mobile con lavatrice e asciugatrice affiancate. */
+    D0.cfg.tetto = { tipo: "padiglione", pend: 40, col: "coppi" };
+    const Pr = D0.piani.primo;
+    Pr.scale = [{ id: "bt1", tipo: "botola", x: 8, y: 5, a: 90, mat: "legno" }];
+    Pr.mobili.push(mb("n17", "lav_affiancate", 1.6, 9.525, 180, { ent: "lavatrice", ent2: "asciugatrice" }));
+    D0.piani.sotto = { mansarda: { min: 1 },
+      stanze: [st("tst", "Studio", null, "legno_chiaro", R(0, 0, 10, 5.6)), st("tso", "Soffitta", null, "legno_scuro", R(10, 0, 13, 10)), st("tri", "Ripostiglio", null, "legno_chiaro", R(0, 5.6, 3.2, 10))],
+      muri: [], aperture: [ap("r1", "porta", 10, 2.8, .8, 1, 1), ap("r2", "porta", 1.6, 5.6, .8, -1, 1)],
+      lucernari: [{ id: "lu1", x: 3, y: 1.6, w: .78, l: 1.18 }, { id: "lu2", x: 6.5, y: 1.6, w: .78, l: 1.18, ent: "binary_sensor.lucernario_studio" }, { id: "lu3", x: 11, y: 5, w: .78, l: 1.18 }],
+      mobili: [mb("u1", "mobile_sottotetto", 4.6, .5, 0, { h: 1.6 }), mb("u2", "libreria_sottotetto", 4, 5.25, 180, { h: 1.2, h2: 1.04, w: 1.6 }), mb("u3", "scrivania", 6.5, 2.6, 0, { mat: "bianco" }),
+        mb("u4", "sedia", 6.5, 3.2, 180, { mat: "nero" }), mb("u5", "tappeto", 6.5, 2.9, 0), mb("u6", "poltrona", 2, 2.8, 90, { mat: "tessuto_scuro" }), mb("u7", "lampada_terra", 2, 3.6, 0)] };
     return D0;
   };
   function mockApi(url, o) {
@@ -2338,7 +2353,7 @@ export function casaFinta(O = {}) {
         case "lovelace/dashboards/delete": { localStorage.setItem("mockDash", JSON.stringify(JSON.parse(localStorage.getItem("mockDash") || "[]").filter(d => d.id !== m.dashboard_id))); console.log("WS", JSON.stringify(m)); return null; }
         case "lovelace/config/save": console.log("WS", JSON.stringify(m)); return null;
         /* mockPiani: due piani (prova delle stanze divise per piano) */
-        case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }] : [];
+        case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }, ...(localStorage.getItem("mockSottotetto") ? [{ floor_id: "sotto", name: "Sottotetto", level: 2 }] : [])] : [];
         case "recorder/statistic_during_period": if (EN_AP[m.statistic_id] && PUNTI(EN_AP[m.statistic_id][0])) { const [pw, k] = EN_AP[m.statistic_id], d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1);
             return { change: +(tratto(PUNTI(pw), d0.getTime(), Date.now()).wh / k).toFixed(4) }; }   // elettrodomestici (0.8.11): kWh di oggi dalla potenza finta
           if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)

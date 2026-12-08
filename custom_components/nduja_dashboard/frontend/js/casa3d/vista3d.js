@@ -31,6 +31,9 @@ import { disegnati, quote, altezza, salita, sotto, solaio } from "./piani.js";
 import { scaleDi, forma } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
 import { costruisciTetto } from "./tetto.js";
+import { soffitto } from "./falde.js";
+import { apertura as aperturaLuc } from "./lucernari.js";
+import { costruisciLucernari, costruisciSoffitto } from "./sottotetto3d.js";
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -123,9 +126,11 @@ function misura() {
  * la ringhiera intorno al buco e i mobili, in un gruppo alla quota y.
  */
 function parte(f, y, modo, alta, c, base, spesso = false) {
-  const P = piano(f), alt = altezza(f), giu = sotto(f), Ls = giu ? scaleDi(piano(giu)) : [], hs = giu ? salita(giu) : 0;
+  /* sottotetto (0.8.20.3): i muri salgono fino al soffitto inclinato (nella «Completa» poco sotto le tegole, che stanno sulla stessa superficie) */
+  const sof = soffitto(f), P = piano(f), alt = sof ? sof.max : altezza(f), giu = sotto(f), Ls = giu ? scaleDi(piano(giu)) : [], hs = giu ? salita(giu) : 0;
   const ter = base && ["prato", "cortile"].includes(c.terreno) ? c.terreno : null;
-  const mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()), alt, buchi: Ls.map(sc => forma(sc, hs).pts), terreno: ter, ...(spesso ? { solaio: Math.max(.12, solaio()) } : {}) });
+  const mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()), alt, buchi: Ls.map(sc => forma(sc, hs).pts), terreno: ter, ...(spesso ? { solaio: Math.max(.12, solaio()) } : {}),
+    ...(sof ? { soffitto: V.completa ? p => sof.h(p) - .07 : sof.h } : {}) });
   const taglio = modo === "tagliata" ? mod.H : null;
   const sca = costruisciScale(scaleDi(P), salita(f), V.MS, { taglio, ombre: alta });
   const rin = ringhiere(Ls, hs, mod.fori, G.muri(P, c).muri, V.MS, { alt, modo });
@@ -137,9 +142,13 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   }
   const arr = costruisciArredo(P, V.MM, { taglio, ombre: alta });
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo);
+  /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
+  const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
+  const cielo = sof && modo === "intera" && !V.completa ? costruisciSoffitto(P, sof) : null; if (cielo) g.add(cielo.mesh);
+  for (const it of luc?.items || []) if (it.l.ent) mod.sensori.push({ ap: { ent: it.l.ent }, c: it.c, porta: false });
   for (const x of mod.stanze.values()) { x.y = y; x.f = f; x.H = mod.H; }
   for (const x of mod.sensori) { x.y = y; x.H = mod.H; }
-  return { f, P, y, mod, arr, g, alt, libera: () => { mod.libera(); sca.libera(); rin.libera(); vano?.libera(); } };
+  return { f, P, y, mod, arr, g, alt, sof, luc, libera: () => { mod.libera(); sca.libera(); rin.libera(); vano?.libera(); luc?.libera(); cielo?.libera(); } };
 }
 function ricostruisci() {
   if (!V.renderer) return;
@@ -154,10 +163,10 @@ function ricostruisci() {
   /* in «esplosa» una linea tratteggiata unisce la cima di ogni scala al buco del piano di sopra */
   const linee = esp ? collegamenti(parti) : null; if (linee) gruppo.add(linee);
   /* 🏠 la casa completa: il tetto sopra (tetto.js) */
-  const tetto = completa ? costruisciTetto(parti.map(x => ({ P: x.P, y: x.y, alt: x.alt })), c, { ombre: alta }) : null; if (tetto) gruppo.add(tetto.gruppo);
+  const tetto = completa ? costruisciTetto(parti.map(x => ({ P: x.P, y: x.y, alt: x.sof ? x.sof.min : x.alt })), c, { ombre: alta }) : null; if (tetto) gruppo.add(tetto.gruppo);
   const stanze = new Map(); parti.forEach(x => x.mod.stanze.forEach((v, k) => stanze.set(k, v)));
   const Bs = parti.map(x => x.mod.B), B = { x0: Math.min(...Bs.map(b => b.x0)), y0: Math.min(...Bs.map(b => b.y0)), x1: Math.max(...Bs.map(b => b.x1)), y1: Math.max(...Bs.map(b => b.y1)) };
-  V.mod = { gruppo, stanze, B, muri: parti.flatMap(x => x.mod.muri), mobili: parti.flatMap(x => x.mod.mobili), tapp: parti.flatMap(x => x.mod.tapp), sensori: parti.flatMap(x => x.mod.sensori),
+  V.mod = { gruppo, stanze, B, muri: parti.flatMap(x => x.mod.muri), mobili: parti.flatMap(x => x.mod.mobili), tapp: parti.flatMap(x => x.mod.tapp), luc: parti.flatMap(x => x.luc?.items || []), sensori: parti.flatMap(x => x.mod.sensori),
     H: Math.max(...parti.map(x => x.y + x.mod.H), tetto?.top ?? -Infinity), y0: Math.min(...parti.map(x => x.y)), alt: parti[0].mod.alt, linee, tetto,
     libera: () => { parti.forEach(x => x.libera()); tetto?.libera(); if (linee) { linee.geometry.dispose(); linee.material.dispose(); } } };
   V.parti = parti;
@@ -174,7 +183,7 @@ function ricostruisci() {
   for (const pz of parti) for (const l of luciPiano(pz.P).filter(l => pz.mod.stanze.has(l.st))) {
     const x = pz.mod.stanze.get(l.st), mat = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: .35, emissive: 0x000000 });
     /* una luce collegata a una lampada (parte 3) sta nel paralume: niente lampadina sferica, si accende il paralume */
-    l.hh = l.h ?? hLdi(pz); l.y = pz.y;
+    l.hh = l.h ?? (pz.sof && modo === "intera" ? Math.max(.9, Math.min(hLdi(pz), pz.sof.h(l.p) - .3)) : hLdi(pz)); l.y = pz.y;
     const sf = new THREE.Mesh(sfera, mat); sf.position.set(l.p[0], l.hh + l.y, l.p[1]); sf.visible = !l.lampada; V.gLuci.add(sf);
     const gl = bagliore(x.geo); gl.position.y += l.y; V.gLuci.add(gl);
     let al = null; if (alta && !l.lampada) { al = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAlone(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); al.position.copy(sf.position); al.scale.setScalar(.9); al.visible = false; V.gLuci.add(al); }
@@ -283,6 +292,7 @@ function porte() {
     if (mo.f < 0 || !muovi) { apriAnte(mo, dest); continue; }
     if (Math.abs(mo.f - dest) > .001 && !V.anim.some(a => a.mo === mo && a.dest === dest)) { V.anim = V.anim.filter(a => a.mo !== mo); V.anim.push({ tipo: "anta", mo, da: mo.f, dest, t0: performance.now(), ms: 700 }); }
   }
+  for (const x of V.mod.luc || []) x.pivot.rotation.x = -.5 * aperturaLuc(x.l);   // lucernari: il vetro si alza
   for (const x of V.mod.tapp) {
     const id = x.ap.tap, p = S[id] ? posTapp(id) : 100, h = x.h * (1 - p / 100);
     x.mesh.visible = h > .02; x.mesh.scale.y = Math.max(.001, h); x.mesh.material.map.repeat.set(1, Math.max(.1, h * 12.5));
@@ -635,7 +645,10 @@ function statiMobili() {
       const on = elettroAcceso(e);
       for (const m of it.acc.forno || []) { m.emissive.setRGB(on ? 1 : 0, on ? .42 : 0, on ? .1 : 0); m.emissiveIntensity = on ? 1.4 : 0; }
       for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .2 : 0, on ? .62 : 0, on ? 1 : 0); m.emissiveIntensity = on ? 1.5 : 0; }
-      if (it.ces && on) giri.push(it);
+      if (it.ces && on) giri.push({ ces: it.ces });
+    } else if (Dm.lega === "elettro2") {   /* lavatrice e asciugatrice nello stesso mobile: ognuna il suo cestello */
+      if (it.ces && elettroAcceso(e)) giri.push({ ces: it.ces });
+      if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });
     }
   }
   V.giri = giri;
@@ -645,7 +658,7 @@ function statiMobili() {
    (altrimenti ricontrolla ogni tanto), e non contano per la misura degli fps */
 let giroT = 0, giroPrima = 0;
 const PG = new THREE.Vector3();
-const siVede = it => { it.ces.getWorldPosition(PG); const [x, y, z] = aSchermo(PG); return z < 1 && x > -30 && y > -30 && x < V.W + 30 && y < V.H + 30; };
+const siVede = g => { g.ces.getWorldPosition(PG); const [x, y, z] = aSchermo(PG); return z < 1 && x > -30 && y > -30 && x < V.W + 30 && y < V.H + 30; };
 function giraCestelli() {
   if (giroT) return;
   giroPrima = performance.now();
@@ -653,7 +666,7 @@ function giraCestelli() {
     giroT = 0;
     if (!V.renderer || !V.giri?.length || document.hidden || !V.el?.isConnected || menoMoto()) return;
     const ora = performance.now(), dt = Math.min(.25, (ora - giroPrima) / 1000); giroPrima = ora;
-    for (const it of V.giri) it.ces.rotation.z -= dt * 2.4;
+    for (const x of V.giri) x.ces.rotation.z -= dt * 2.4;
     const vede = V.giri.some(siVede); if (vede) chiedi();
     giroT = setTimeout(passo, vede ? 83 : 400);
   };

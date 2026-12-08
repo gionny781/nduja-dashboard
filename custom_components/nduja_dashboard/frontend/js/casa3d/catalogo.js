@@ -36,6 +36,29 @@ const C = (r, x, z, ra, y0, y1, rt = ra, o) => ({ t: "c", r, x, z, ra, rt, y0, y
 const Cz = (r, x, y, ra, z0, z1, o) => ({ t: "cz", r, x, y, ra, z0, z1, ...o });                        // cilindro sdraiato verso il davanti
 const Sf = (r, x, y, z, ra, o) => ({ t: "s", r, x, y, z, ra, ...o });                                    // sfera
 const An = (r, x, y, z, ra, tubo, o) => ({ t: "o", r, x, y, z, ra, tubo, ...o });                       // anello verso il davanti
+const Pz = (r, x0, x1, y0, z0, z1, yb, yf) => ({ t: "pz", r, x0, x1, y0, z0, z1, yb, yf });               // prisma con la cima inclinata: alto yb dietro (z0), yf davanti (z1)
+/** sposta le forme di dx, dy, dz (per mettere un pezzo dentro un altro mobile) */
+const sposta = (L, dx, dy, dz = 0) => L.map(f => { const g = { ...f };
+  for (const k of ["x0", "x1", "x"]) if (k in g) g[k] += dx; for (const k of ["y0", "y1"]) if (k in g) g[k] += dy; if (g.t !== "b" && g.t !== "c" && "y" in g) g.y += dy;
+  for (const k of ["z0", "z1"]) if (k in g) g[k] += dz; if ((g.t === "c" || g.t === "s" || g.t === "o") && "z" in g) g.z += dz; if (g.t === "pz") { g.yb += dy; g.yf += dy; }
+  if (g.o) g.o = [g.o[0] + dx, g.o[1] + dy]; return g; });
+/** ante sul davanti (z = d): n ante tra x0 e x1, da y0 a y1, con le maniglie verticali vicino a dove si incontrano */
+function ante(x0, x1, y0, y1, d, n = 1, giu = false) {
+  const L = [fessuraO(y0, x0, x1, d), fessuraO(y1, x0, x1, d)], w = (x1 - x0) / n;
+  for (let i = 1; i < n; i++) L.push(fessuraV(x0 + w * i, y0, y1, d));
+  for (let i = 0; i < n; i++) { const sx = n === 1 ? x1 - .05 : i % 2 ? x0 + w * i + .035 : x0 + w * (i + 1) - .045, my = giu ? y0 + .1 : y1 - .1;
+    L.push(B("acc", sx, sx + .012, Math.max(y0 + .03, my - .08), Math.min(y1 - .03, my + .08), d, d + .022)); }
+  return L;
+}
+/** cassetti sul davanti: n cassetti uguali tra y0 e y1, con la maniglia orizzontale */
+function cassetti(x0, x1, y0, y1, d, n = 1) {
+  const L = [], h = (y1 - y0) / n;
+  for (let i = 0; i <= n; i++) L.push(fessuraO(y0 + h * i, x0, x1, d));
+  for (let i = 0; i < n; i++) { const yy = y0 + h * (i + 1) - Math.min(.06, h * .3); L.push(B("acc", x0 + (x1 - x0) * .32, x0 + (x1 - x0) * .68, yy - .007, yy + .007, d, d + .02)); }
+  return L;
+}
+/** una lavatrice o un'asciugatrice da mettere dentro un mobile (bianca, con l'oblò che gira nel gruppo g) */
+function macchina(w, h, d, asciuga, g) { return [B("sed", 0, w, 0, h, 0, d), ...oblo(w, h, d, asciuga, g), ...(asciuga ? [fessuraO(.08, .03, w - .03, d)] : [])]; }
 const gambe = (r, w, d, h, s = .04, m = .05) => [[m, m], [w - m - s, m], [m, d - m - s], [w - m - s, d - m - s]].map(([x, z]) => B(r, x, x + s, 0, h, z, z + s));
 /** fessure e maniglie sul davanti (z = d) */
 const fessuraV = (x, y0, y1, d) => B("ner", x - .003, x + .003, y0, y1, d, d + .003);
@@ -62,17 +85,18 @@ function libri(w, d, y0, y1, seme) {
     L.push(B("lib" + (1 + Math.floor(r() * 4)), x, Math.min(w - .04, x + sp), y0, y0 + hh, d * .15, d - .02)); x += sp + .004; }
   return L;
 }
-function oblo(w, h, d, scuro) {   /* lavatrice e asciugatrice: oblò con il cestello che gira (gruppo «ces») */
+function oblo(w, h, d, scuro, g = "ces") {   /* lavatrice e asciugatrice: oblò con il cestello che gira (gruppo «ces», «ces2» per la seconda macchina di un mobile) */
   const cy = h * .44, R = w * .3;
   /* le pale del cestello girano intorno al centro dell'oblò (o): si vede che gira */
-  return [Cz("ces", w / 2, cy, R * .92, d + .002, d + .006, { g: "ces" }),
-    ...[0, 1, 2].map(i => B("pal", w / 2 - .014, w / 2 + .014, cy + R * .3, cy + R * .84, d + .006, d + .02, { g: "ces", rz: i * 2.0944, o: [w / 2, cy] })),
+  return [Cz("ces", w / 2, cy, R * .92, d + .002, d + .006, { g }),
+    ...[0, 1, 2].map(i => B("pal", w / 2 - .014, w / 2 + .014, cy + R * .3, cy + R * .84, d + .006, d + .02, { g, rz: i * 2.0944, o: [w / 2, cy] })),
     An("acc", w / 2, cy, d + .022, R, .022), Cz("vet", w / 2, cy, R * .96, d + .018, d + .024),
     B(scuro ? "ner" : "pan", .03, w - .03, h - .11, h - .025, d, d + .004), Cz("acc", w * .8, h - .068, .022, d + .004, d + .022)];
 }
 
 /** la libreria: { k: { cat, n, w, d, h (cm), q (cm da terra, per i mobili appesi), mat, mats, muro (va contro il muro), piatto (tappeti), passa (sotto i tavoli),
-    sospeso (appeso o appoggiato sopra un altro mobile), tondo, intero (non si taglia con i muri: lampade e piante), lega (media | luce | elettro), tipo, anim, luce(w,d,h), parti(w,d,h) } } */
+    sospeso (appeso o appoggiato sopra un altro mobile), tondo, intero (non si taglia con i muri: lampade e piante), lega (media | luce | elettro | elettro2),
+    tipo (e tipo2 per la seconda macchina di elettro2), anim, luce(w,d,h), h2 (cm: altezza dietro, per i mobili sotto il tetto), parti(w,d,h,x) } } */
 export const CATALOGO = () => ({
   /* ---------- soggiorno ---------- */
   divano2: { cat: "soggiorno", n: t("Divano 2 posti", "2-seat sofa"), w: 165, d: 90, h: 85, mat: "tessuto_scuro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "nero"], muro: 1, parti: (w, d, h) => divano(w, d, h, 2) },
@@ -156,10 +180,103 @@ export const CATALOGO = () => ({
       B("acc", w / 2 - .012, w / 2 + .012, h - .32, h - .08, .005, .03), B("acc", w / 2 - .012, w / 2 + .012, h - .32, h - .3, .03, .2), C("acc", w / 2, .2, .1, h - .34, h - .315)] },
   vasca: { cat: "bagno", n: t("Vasca", "Bathtub"), w: 170, d: 75, h: 58, mat: "bianco", muro: 1,
     parti: (w, d, h) => [B("cer", 0, w, 0, h, 0, d), B("cer2", .07, w - .07, h - .004, h + .001, .07, d - .07), C("ner", .2, d / 2, .03, h - .002, h + .002), C("acc", .05, d / 2, .016, h, h + .14), B("acc", .04, .2, h + .12, h + .14, d / 2 - .012, d / 2 + .012)] },
-  lavatrice: { cat: "bagno", n: t("Lavatrice", "Washing machine"), w: 60, d: 60, h: 85, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, lega: "elettro", tipo: /lavatric|washer|washing/i, anim: "giro",
+  lavatrice: { cat: "lavanderia", n: t("Lavatrice", "Washing machine"), w: 60, d: 60, h: 85, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, lega: "elettro", tipo: /lavatric|washer|washing/i, anim: "giro",
     parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), ...oblo(w, h, d, false)] },
-  asciugatrice: { cat: "bagno", n: t("Asciugatrice", "Dryer"), w: 60, d: 62, h: 85, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, lega: "elettro", tipo: /asciugatric|dryer/i, anim: "giro",
+  asciugatrice: { cat: "lavanderia", n: t("Asciugatrice", "Dryer"), w: 60, d: 62, h: 85, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, lega: "elettro", tipo: /asciugatric|dryer/i, anim: "giro",
     parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), ...oblo(w, h, d, true), fessuraO(.08, .03, w - .03, d)] },
+  /* ---------- lavanderia (0.8.20.3) ---------- */
+  lav_affiancate: { cat: "lavanderia", n: t("Lavatrice e asciugatrice affiancate", "Washer and dryer side by side"), w: 150, d: 65, h: 240, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    lega: "elettro2", tipo: /lavatric|washer|washing/i, tipo2: /asciugatric|dryer/i, anim: "giro",
+    parti: (w, d, h) => { const zc = .08, yc = Math.min(.5, h * .22), yn = yc + .88, b = w / 2, mw = Math.min(.6, b - .06), md = Math.min(.6, d - .05), L = [B("ner", .02, w - .02, 0, zc, 0, d - .05),
+        B("c", 0, w, zc, yc, 0, d - .01), B("c", 0, w, yc, yn, 0, .02), B("c", 0, .02, yc, yn, 0, d - .01), B("c", w - .02, w, yc, yn, 0, d - .01), B("c", b - .01, b + .01, yc, yn, 0, d - .01), B("c", 0, w, yn - .02, yn, 0, d - .01)];
+      if (h > yn + .1) L.push(B("c", 0, w, yn, h, 0, d - .01), ...ante(0, b, yn, h, d - .01, 2), ...ante(b, w, yn, h, d - .01, 2));
+      L.push(...cassetti(0, b, zc, yc, d - .01, 2), ...cassetti(b, w, zc, yc, d - .01, 2), fessuraV(b, zc, yc, d - .01));
+      L.push(...sposta(macchina(mw, .85, md, false, "ces"), (b - mw) / 2, yc + .005, d - .015 - md), ...sposta(macchina(mw, .85, md, true, "ces2"), b + (b - mw) / 2, yc + .005, d - .015 - md));
+      return L; } },
+  lav_colonna: { cat: "lavanderia", n: t("Colonna lavatrice e asciugatrice", "Washer and dryer column"), w: 70, d: 65, h: 240, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    lega: "elettro2", tipo: /lavatric|washer|washing/i, tipo2: /asciugatric|dryer/i, anim: "giro",
+    parti: (w, d, h) => { const zc = .08, y1 = .42, y2 = y1 + .88, y3 = y2 + .88, mw = Math.min(.6, w - .06), md = Math.min(.6, d - .05), L = [B("ner", .02, w - .02, 0, zc, 0, d - .05), B("c", 0, w, zc, y1, 0, d - .01),
+        ...cassetti(0, w, zc, y1, d - .01, 1), B("c", 0, w, y1, y3, 0, .02), B("c", 0, .02, y1, y3, 0, d - .01), B("c", w - .02, w, y1, y3, 0, d - .01), B("c", 0, w, y2 - .01, y2 + .01, 0, d - .01)];
+      if (h > y3 + .1) L.push(B("c", 0, w, y3, h, 0, d - .01), ...ante(0, w, y3, h, d - .01, w > .8 ? 2 : 1));
+      L.push(...sposta(macchina(mw, .85, md, false, "ces"), (w - mw) / 2, y1 + .005, d - .015 - md), ...sposta(macchina(mw, .85, md, true, "ces2"), (w - mw) / 2, y2 + .015, d - .015 - md));
+      return L; } },
+  lavatoio: { cat: "lavanderia", n: t("Lavatoio", "Utility sink"), w: 60, d: 60, h: 90, mat: "bianco", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [...base(w, d, h), B("lav", .05, w - .05, h - .006, h + .001, .06, d - .06), B("cer2", .07, w - .07, h - .22, h - .006, .08, d - .08), C("acc", w / 2, .06, .016, h, h + .3), B("acc", w / 2 - .012, w / 2 + .012, h + .27, h + .295, .06, .22)] },
+  colonna_giorno: { cat: "lavanderia", n: t("Colonna a giorno", "Open column"), w: 45, d: 40, h: 240, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => { const L = [B("c", 0, w, 0, h, 0, .02), B("c", 0, .02, 0, h, 0, d), B("c", w - .02, w, 0, h, 0, d), B("c", 0, w, 0, .08, 0, d - .03)], n = Math.max(2, Math.round(h / .34));
+      for (let i = 1; i <= n; i++) L.push(B("c", .02, w - .02, .08 + (h - .1) * i / n, .08 + (h - .1) * i / n + .02, .02, d)); return L; } },
+  mobile_scope: { cat: "lavanderia", n: t("Mobile scope", "Broom cupboard"), w: 60, d: 60, h: 240, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .02, w - .02, 0, .08, 0, d - .05), B("c", 0, w, .08, h, 0, d), ...ante(0, w, .08, h * .78, d, w > .7 ? 2 : 1, true), ...ante(0, w, h * .78, h, d, w > .7 ? 2 : 1)] },
+  /* ---------- ingresso (0.8.20.3) ---------- */
+  scarpiera: { cat: "ingresso", n: t("Scarpiera", "Shoe cabinet"), w: 80, d: 30, h: 110, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .02, w - .02, 0, .06, 0, d - .03), B("c", 0, w, .06, h, 0, d), ...cassetti(.01, w - .01, .06, h - .03, d, 3)] },
+  mobile_ingresso: { cat: "ingresso", n: t("Mobile ingresso", "Hall cabinet"), w: 120, d: 40, h: 85, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [...gambe("ner", w, d, .14, .03, .04), B("c", 0, w, .14, h, 0, d), ...cassetti(.01, w - .01, h - .17, h - .02, d, 1), ...ante(.01, w - .01, .16, h - .17, d, Math.max(2, Math.round(w / .5)))] },
+  consolle: { cat: "ingresso", n: t("Consolle", "Console table"), w: 100, d: 35, h: 80, mat: "legno", mats: ["legno", "bianco", "nero", "metallo"], muro: 1,
+    parti: (w, d, h) => [...gambe("c", w, d, h - .04, .035, .03), B("c", 0, w, h - .04, h, 0, d), B("c", .05, w - .05, .2, .22, .05, d - .05)] },
+  specchio: { cat: "ingresso", n: t("Specchio", "Mirror"), w: 70, d: 3, h: 90, q: 110, mat: "legno", mats: ["legno", "nero", "bianco", "metallo"], muro: 1, sospeso: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), B("vet", .04, w - .04, .04, h - .04, d, d + .004)] },
+  appendiabiti: { cat: "ingresso", n: t("Appendiabiti", "Coat stand"), w: 50, d: 50, h: 180, mat: "legno", mats: ["legno", "nero", "bianco", "metallo"], intero: 1, tondo: 1,
+    parti: (w, d, h) => { const c = w / 2; return [C("c", c, c, w * .42, 0, .03, w * .38), C("c", c, c, .02, .03, h), ...[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2, ex = c + Math.cos(a) * w * .22, ez = c + Math.sin(a) * w * .22; return Sf("c", ex, h - .14 + (i % 2) * .05, ez, .025); }), Sf("c", c, h, c, .03)]; } },
+  panca: { cat: "ingresso", n: t("Panca", "Bench"), w: 100, d: 40, h: 45, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [...gambe("c", w, d, h - .05, .04, .03), B("c", 0, w, h - .05, h - .02, 0, d), B("a", .02, w - .02, h - .02, h + .03, .02, d - .02), B("c", .04, w - .04, .12, .14, .04, d - .04)] },
+  /* ---------- cucina, in più (0.8.20.3) ---------- */
+  colonna_forno: { cat: "cucina", n: t("Colonna forno", "Oven column"), w: 60, d: 60, h: 220, mat: "bianco", mats: ["legno", "bianco", "nero"], muro: 1, lega: "elettro", tipo: /forno|oven/i,
+    parti: (w, d, h) => [B("ner", .01, w - .01, 0, .1, 0, d - .07), B("c", 0, w, .1, h, 0, d - .025), ...cassetti(.01, w - .01, .1, .8, d - .025, 2), B("ner", .02, w - .02, .82, 1.42, d - .025, d - .012),
+      B("forno", .07, w - .07, .9, 1.3, d - .012, d - .006), B("acc", w * .15, w * .85, 1.34, 1.358, d - .012, d + .01), B("pan", .03, w - .03, 1.37, 1.41, d - .012, d - .008), ...ante(.01, w - .01, 1.44, h, d - .025, 1, true)] },
+  colonna_dispensa: { cat: "cucina", n: t("Colonna dispensa", "Pantry column"), w: 60, d: 60, h: 220, mat: "bianco", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .01, w - .01, 0, .1, 0, d - .07), B("c", 0, w, .1, h, 0, d - .025), ...ante(.01, w - .01, .1, h * .6, d - .025, w > .7 ? 2 : 1, true), ...ante(.01, w - .01, h * .6, h, d - .025, w > .7 ? 2 : 1)] },
+  frigo_incasso: { cat: "cucina", n: t("Frigo da incasso", "Built-in fridge"), w: 60, d: 60, h: 220, mat: "bianco", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .01, w - .01, 0, .1, 0, d - .07), B("c", 0, w, .1, h, 0, d - .025), ...ante(.01, w - .01, .1, 1.0, d - .025, 1), ...ante(.01, w - .01, 1.0, h - .45, d - .025, 1, true), ...ante(.01, w - .01, h - .45, h, d - .025, 1)] },
+  cappa: { cat: "cucina", n: t("Cappa", "Cooker hood"), w: 90, d: 50, h: 90, q: 150, mat: "metallo", mats: ["metallo", "bianco", "nero"], muro: 1, sospeso: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, .08, 0, d), Pz("c", w * .15, w * .85, .08, 0, d, .22, .12), B("c", w * .36, w * .64, .22, h, 0, Math.min(.3, d * .6)), B("ner", .03, w - .03, -.003, 0, .03, d - .03)] },
+  penisola: { cat: "cucina", n: t("Penisola con piano snack", "Peninsula with breakfast bar"), w: 180, d: 90, h: 90, mat: "bianco", mats: ["legno", "bianco", "nero"],
+    parti: (w, d, h) => { const L = [B("ner", .03, w - .03, 0, .1, 0, d - .35), B("c", 0, w, .1, h - .04, 0, d - .3), B("pia", 0, w, h - .04, h, 0, d)], n = Math.max(1, Math.round(w / .6));
+      for (let i = 1; i < n; i++) L.push(fessuraV(w * i / n, .12, h - .06, 0)); return L; } },
+  sgabello: { cat: "cucina", n: t("Sgabello", "Bar stool"), w: 40, d: 40, h: 75, mat: "legno", mats: ["legno", "nero", "bianco", "metallo"], passa: 1, tondo: 1,
+    parti: (w, d, h) => { const c = w / 2; return [C("ner", c, c, w * .4, 0, .02, w * .36), C("ner", c, c, .025, .02, h - .05), C("ner", c, c, w * .3, h * .35, h * .35 + .015), C("c", c, c, w / 2, h - .05, h)]; } },
+  mensola: { cat: "cucina", n: t("Mensola", "Shelf"), w: 80, d: 25, h: 3, q: 150, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1, sospeso: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d)] },
+  base_angolo: { cat: "cucina", n: t("Base ad angolo", "Corner base unit"), w: 90, d: 90, h: 90, mat: "bianco", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .01, w - .01, 0, .1, 0, .53), B("ner", .01, .53, 0, .1, .53, d - .01), B("c", 0, w, .1, h - .04, 0, .575), B("c", 0, .575, .1, h - .04, .575, d), B("pia", 0, w, h - .04, h, 0, .6), B("pia", 0, .6, h - .04, h, .6, d),
+      ...ante(.6, w, .12, h - .06, .575, 1), ...sposta(ante(0, .575, .12, h - .06, 0, 1), 0, 0, d)] },
+  /* ---------- soggiorno, in più (0.8.20.3) ---------- */
+  madia: { cat: "soggiorno", n: t("Madia", "Sideboard"), w: 180, d: 45, h: 80, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => [...gambe("ner", w, d, .12, .03, .05), B("c", 0, w, .12, h, 0, d), ...ante(.01, w - .01, .13, h - .01, d, Math.max(2, Math.round(w / .6)))] },
+  vetrina: { cat: "soggiorno", n: t("Vetrina", "Display cabinet"), w: 90, d: 40, h: 190, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => { const L = [B("c", 0, w, 0, .08, 0, d), B("c", 0, w, h - .03, h, 0, d), B("c", 0, .025, .08, h, 0, d), B("c", w - .025, w, .08, h, 0, d), B("c", 0, w, .08, h, 0, .02)];
+      for (const y of [.5, .9, 1.3]) if (y < h - .2) { L.push(B("vet", .025, w - .025, y, y + .01, .02, d - .02), B("lib3", w * .3, w * .45, y + .01, y + .2, d * .3, d * .6)); }
+      L.push(B("vet", .025, w - .025, .08, h - .03, d - .012, d), fessuraV(w / 2, .08, h - .03, d), B("acc", w / 2 - .03, w / 2 - .018, h * .45, h * .55, d, d + .02)); return L; } },
+  mensole_parete: { cat: "soggiorno", n: t("Mensole a parete", "Wall shelves"), w: 120, d: 25, h: 80, q: 120, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1, sospeso: 1,
+    parti: (w, d, h) => [0, .5, 1].flatMap((k, i) => [B("c", 0, w, k * (h - .03), k * (h - .03) + .03, 0, d), ...(i < 2 ? libri(w * .6, d, k * (h - .03) + .03, k * (h - .03) + .03 + (h - .09) / 2, i + 3) : [])]) },
+  pouf: { cat: "soggiorno", n: t("Pouf", "Pouf"), w: 50, d: 50, h: 42, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "nero"], tondo: 1,
+    parti: (w, d, h) => [C("c", w / 2, w / 2, w / 2, 0, h - .03, w / 2), C("a", w / 2, w / 2, w / 2 - .02, h - .03, h, w / 2 - .04)] },
+  divano_chaise: { cat: "soggiorno", n: t("Divano con chaise longue", "Sofa with chaise longue"), w: 260, d: 160, h: 85, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => { const dd = Math.min(.95, d * .6), L = divano(w, dd, h, 3), sb = Math.min(.22, dd * .26), ys = Math.min(.42, h * .5);
+      L.push(B("c", w - .75, w - .17, .08, ys, dd, d), B("a", w - .74, w - .18, ys, ys + .1, dd - .03, d - .03), B("c", w - .17, w, .08, Math.min(h, ys + .2), dd, d), ...gambe("ner", .6, d - dd, .08, .04, .04).map(f => sposta([f], w - .77, 0, dd)[0]));
+      void sb; return L; } },
+  stufa: { cat: "soggiorno", n: t("Stufa", "Stove"), w: 50, d: 50, h: 110, mat: "nero", mats: ["nero", "bianco", "metallo"], muro: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), B("fuoco", w * .15, w * .85, h * .3, h * .72, d, d + .006), B("forno", w * .2, w * .8, h * .34, h * .5, d + .006, d + .008), B("ner", w * .1, w * .9, h - .02, h, .03, d - .03), C("ner", w / 2, .12, .05, h, h + .45)] },
+  camino: { cat: "soggiorno", n: t("Camino", "Fireplace"), w: 120, d: 40, h: 110, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => [B("c", 0, w * .18, 0, h - .08, 0, d), B("c", w * .82, w, 0, h - .08, 0, d), B("c", 0, w, h - .3, h - .08, 0, d), B("a", -.03, w + .03, h - .08, h, 0, d + .04), B("fuoco", w * .18, w * .82, 0, h - .3, 0, d * .6),
+      B("forno", w * .25, w * .75, .02, .12, d * .2, d * .5)] },
+  /* ---------- su misura e sottotetto (0.8.20.3) ---------- */
+  mobile_misura: { cat: "misura", n: t("Mobile con ante su misura", "Custom cabinet with doors"), w: 100, d: 50, h: 90, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .01, w - .01, 0, .06, 0, d - .04), B("c", 0, w, .06, h, 0, d), ...ante(.01, w - .01, .07, h - .01, d, Math.max(1, Math.round(w / .5)), h > 1.2)] },
+  cassettiera_misura: { cat: "misura", n: t("Mobile a cassetti su misura", "Custom chest of drawers"), w: 100, d: 50, h: 90, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => [B("ner", .01, w - .01, 0, .06, 0, d - .04), B("c", 0, w, .06, h, 0, d), ...cassetti(.01, w - .01, .07, h - .01, d, Math.max(1, Math.round((h - .07) / .22)))] },
+  scaffale_misura: { cat: "misura", n: t("Scaffale a giorno su misura", "Custom open shelving"), w: 100, d: 40, h: 200, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h) => { const L = [B("c", 0, w, 0, h, 0, .015), B("c", 0, .025, 0, h, 0, d), B("c", w - .025, w, 0, h, 0, d), B("c", 0, w, 0, .025, 0, d), B("c", 0, w, h - .025, h, 0, d)], n = Math.max(1, Math.round(h / .38));
+      for (let i = 1; i < n; i++) L.push(B("c", .025, w - .025, h * i / n, h * i / n + .02, .015, d)); return L; } },
+  mobile_sottotetto: { cat: "misura", n: t("Mobile sotto il tetto", "Under-roof cabinet"), w: 120, d: 70, h: 130, h2: 50, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h, x) => { const hb = Math.min(h, x?.h2 ?? .5), L = [B("ner", .01, w - .01, 0, .06, 0, d - .04), Pz("c", 0, w, .06, 0, d, hb, h)], n = Math.max(1, Math.round(w / .5));
+      L.push(fessuraO(.07, .01, w - .01, d)); for (let i = 1; i < n; i++) L.push(fessuraV(w * i / n, .07, h - .03, d));
+      for (let i = 0; i < n; i++) { const sx = w * (i + .5) / n; L.push(B("acc", sx - .04, sx + .04, Math.min(h - .1, .5) - .007, Math.min(h - .1, .5) + .007, d, d + .02)); }
+      return L; } },
+  libreria_sottotetto: { cat: "misura", n: t("Libreria sotto il tetto", "Under-roof bookcase"), w: 120, d: 40, h: 130, h2: 70, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
+    parti: (w, d, h, x) => { const hb = Math.min(h, x?.h2 ?? .7), L = [B("c", 0, w, 0, .02, 0, d), Pz("c", 0, .025, .02, 0, d, hb, h), Pz("c", w - .025, w, .02, 0, d, hb, h), Pz("c", .025, w - .025, Math.min(hb, h) - .02, 0, d, hb, h), B("c", 0, w, 0, Math.min(hb, h), 0, .012)];
+      for (let y = .36; y < Math.min(hb, h) - .1; y += .34) L.push(B("c", .025, w - .025, y, y + .02, .012, d), ...libri(w, d, y - .32, y, Math.round(y * 10)));
+      return L; } },
   /* ---------- luci e decoro ---------- */
   lampada_terra: { cat: "decoro", n: t("Lampada da terra", "Floor lamp"), w: 45, d: 45, h: 165, intero: 1, mat: "metallo", mats: ["metallo", "nero", "bianco", "legno"], lega: "luce", luce: (w, d, h) => [w / 2, h - .16, d / 2],
     parti: (w, d, h) => { const r = Math.min(w, d) / 2; return [C("c", w / 2, d / 2, r * .62, 0, .025, r * .58), C("c", w / 2, d / 2, .012, .025, h - .25), C("par", w / 2, d / 2, r * .95, h - .32, h, r * .7)]; } },
@@ -181,7 +298,8 @@ function letto(w, d, h) {
 
 /** le categorie del pannello: [chiave, icona, nome] */
 export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living room")], ["camera", "🛏️", t("Camera", "Bedroom")], ["tavoli", "🪑", t("Tavoli e studio", "Tables and study")],
-  ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno e lavanderia", "Bath and laundry")], ["decoro", "🪴", t("Luci e decoro", "Lights and decor")]];
+  ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno", "Bathroom")], ["lavanderia", "🧺", t("Lavanderia", "Laundry")], ["ingresso", "🚪", t("Ingresso", "Hallway")],
+  ["decoro", "🪴", t("Luci e decoro", "Lights and decor")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */
@@ -191,8 +309,9 @@ const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) :
 /** le misure di un mobile in metri (quelle scelte, altrimenti quelle della libreria) e il materiale */
 export function misure(m) {
   const D = def(m.k) || { w: 50, d: 50, h: 50 }, w = num(m.w, .1, 6, D.w / 100);
-  return { w, d: D.tondo ? w : num(m.d, .1, 6, D.d / 100), h: num(m.h, .01, 3, D.h / 100), q: D.sospeso ? num(m.q, 0, 2.6, (D.q || 0) / 100) : 0,
-    mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco" };
+  const h = num(m.h, .01, 3, D.h / 100);
+  return { w, d: D.tondo ? w : num(m.d, .1, 6, D.d / 100), h, q: D.sospeso ? num(m.q, 0, 2.6, (D.q || 0) / 100) : 0,
+    mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}) };
 }
 /** le forme del mobile con le sue misure */
-export function forme(m) { const D = def(m.k); if (!D) return []; const x = misure(m); try { return D.parti(x.w, x.d, x.h); } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }
+export function forme(m) { const D = def(m.k); if (!D) return []; const x = misure(m); try { return D.parti(x.w, x.d, x.h, x); } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }
