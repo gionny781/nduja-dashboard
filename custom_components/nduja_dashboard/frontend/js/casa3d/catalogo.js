@@ -96,7 +96,7 @@ function oblo(w, h, d, scuro, g = "ces") {   /* lavatrice e asciugatrice: oblò 
 }
 
 /** la libreria: { k: { cat, n, w, d, h (cm), q (cm da terra, per i mobili appesi), mat, mats, muro (va contro il muro), piatto (tappeti), passa (sotto i tavoli),
-    sospeso (appeso o appoggiato sopra un altro mobile), tondo, intero (non si taglia con i muri: lampade e piante), alSoffitto (posato è alto fino al soffitto; sospeso: appeso sotto il soffitto), strutt (può stare dentro i muri: pilastri), lega (media | luce | elettro | elettro2 | caldo),
+    sospeso (appeso o appoggiato sopra un altro mobile), tondo, intero (non si taglia con i muri: lampade e piante), alSoffitto (posato è alto fino al soffitto; sospeso: appeso sotto il soffitto), strutt (può stare dentro i muri: pilastri), lega (media | luce | elettro | elettro2 | caldo | clima),
     tipo (e tipo2 per la seconda macchina di elettro2), anim, luce(w,d,h), h2 (cm: altezza dietro, per i mobili sotto il tetto), parti(w,d,h,x) } } */
 export const CATALOGO = () => ({
   /* ---------- soggiorno ---------- */
@@ -310,6 +310,11 @@ export const CATALOGO = () => ({
     parti: (w, d, h) => { const L = [C("rad", .025, d / 2, .016, 0, h), C("rad", w - .025, d / 2, .016, 0, h)];
       for (let y = .05, k = 0; y < h - .03; y += k % 5 === 4 ? .09 : .045, k++) L.push(B("rad", .02, w - .02, y, y + .022, d / 2 - .011, d / 2 + .011));
       return L; } },
+  /* condizionatore (0.8.20.10): lo split a muro, collegato al clima della stanza: la spia e il bagliore sono azzurri quando raffresca,
+     arancioni quando scalda; l'aletta si apre quando lavora (vista3d.js → statiMobili) */
+  condizionatore: { cat: "caldo", n: t("Condizionatore (split)", "Air conditioner (split)"), w: 90, d: 22, h: 30, q: 215, mat: "bianco", mats: ["bianco", "nero", "metallo"], muro: 1, sospeso: 1, intero: 1, lega: "clima",
+    parti: (w, d, h) => [B("c", 0, w, .05, h, 0, d - .02), B("c", .01, w - .01, .07, h - .01, d - .02, d), B("a", .02, w - .02, 0, .05, 0, d - .05), B("ner", .04, w - .04, .045, .06, d - .06, d - .035),
+      B("led", w - .09, w - .04, h - .08, h - .07, d, d + .003), B("led", .04, w - .04, .062, .07, d - .05, d - .04)] },
   /* ---------- luci (0.8.20.9: lampadari, plafoniere, faretti, applique, strisce LED) ---------- */
   lampadario: { cat: "luci", n: t("Lampadario", "Chandelier"), w: 70, d: 70, h: 70, q: 195, mat: "metallo", mats: ["metallo", "nero", "legno", "bianco"], sospeso: 1, tondo: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, h * .38, d / 2],
     parti: (w, d, h) => { const c = w / 2, r = w * .36, L = [C("c", c, c, .012, h * .45, h), C("c", c, c, .06, h - .02, h, .07), C("c", c, c, .05, h * .32, h * .48, .035)];
@@ -349,7 +354,7 @@ function letto(w, d, h) {
 /** le categorie del pannello: [chiave, icona, nome] */
 export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living room")], ["camera", "🛏️", t("Camera", "Bedroom")], ["tavoli", "🪑", t("Tavoli e studio", "Tables and study")],
   ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno", "Bathroom")], ["lavanderia", "🧺", t("Lavanderia", "Laundry")], ["ingresso", "🚪", t("Ingresso", "Hallway")],
-  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🔥", t("Riscaldamento", "Heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
+  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */

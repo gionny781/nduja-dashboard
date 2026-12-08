@@ -27,15 +27,18 @@ export function quote() {
   const L = veri(), q = new Map(); if (!L.length) return q;
   let b = L.findIndex(f => (FLOORS[f]?.level ?? 0) >= 0); if (b < 0) b = L.length - 1;
   q.set(L[b], 0);
-  for (let i = b + 1; i < L.length; i++) q.set(L[i], q.get(L[i - 1]) + altezza(L[i - 1]) + solaio());
-  for (let i = b - 1; i >= 0; i--) q.set(L[i], q.get(L[i + 1]) - altezza(L[i]) - solaio());
+  /* un piano di Home Assistant ancora da disegnare non occupa posto: niente buco tra i piani disegnati (0.8.20.10) */
+  const alto = f => pianoVuoto(f) ? 0 : altezza(f) + solaio();
+  for (let i = b + 1; i < L.length; i++) q.set(L[i], q.get(L[i - 1]) + alto(L[i - 1]));
+  for (let i = b - 1; i >= 0; i--) q.set(L[i], q.get(L[i + 1]) - alto(L[i]));
   for (const f of elenco()) if (!q.has(f)) q.set(f, 0);
   return q;
 }
 export const quota = f => quote().get(f) ?? 0;
 /** il piano subito sopra / sotto (tra quelli di Home Assistant), o null */
-export function sopra(f) { const L = veri(), i = L.indexOf(f); return i >= 0 && i + 1 < L.length ? L[i + 1] : null; }
-export function sotto(f) { const L = veri(), i = L.indexOf(f); return i > 0 ? L[i - 1] : null; }
+const pieni = f => veri().filter(x => x === f || !pianoVuoto(x));   // i piani ancora da disegnare si saltano (tranne f stesso)
+export function sopra(f) { const L = pieni(f), i = L.indexOf(f); return i >= 0 && i + 1 < L.length ? L[i + 1] : null; }
+export function sotto(f) { const L = pieni(f), i = L.indexOf(f); return i > 0 ? L[i - 1] : null; }
 /** quanto sale una scala che parte dal piano f: fino al pavimento del piano sopra, altrimenti fino al soffitto (sottotetto) */
 export function salita(f) { const s = sopra(f); return s ? quota(s) - quota(f) : altezza(f) + solaio(); }
 /** i piani con qualcosa disegnato (per la vista «Tutti i piani») */

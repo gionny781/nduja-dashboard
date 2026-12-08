@@ -40,7 +40,8 @@ export const TESTI_C3 = {
           "**🧱 Muro**: un muro in più, interno o esterno. **🚪 Porta** e **🪟 Finestra**: tocca un muro. La finestra può anche essere una **portafinestra** o un **lucernario** (capitolo 6).",
           "Con **🚪 Porta** scegli prima **Porta**, **Scorrevole** (anta di legno o di vetro che scorre lungo il muro, col sensore si apre davvero nel 3D) o **Arco**: un passaggio in muratura senza porta, a tutto sesto, ribassato o dritto; l'altezza è quella in chiave.",
           "**✋ Sposta**: tocca una stanza, un lato, un angolo, una porta per sceglierli e spostarli; nella scheda nome, area di Home Assistant, pavimento, sensore della porta, tapparella. **🗑 Cancella** toglie quello che tocchi.",
-          "**💡 Icone 3D**: trascina le luci dove stanno davvero e decidi dove stanno le icone di ogni stanza nel 3D.",
+          "**📍 Dispositivi**: trascina le luci dove stanno davvero; dal pannello metti **condizionatori, sensori, telecamere, prese, serrature…** di ogni stanza e trascinali dove sono, all'altezza giusta: nella pianta e nel 3D li vedi lì col loro stato (il clima azzurro o arancione con la temperatura) e toccandoli li comandi. Decidi anche dove stanno le icone di ogni stanza nel 3D.",
+          "**Porte e finestre** col sensore si aprono e si chiudono nel 3D come quelle vere; senza sensore nella scheda scegli se stanno **aperte o chiuse**.",
         ] },
         { nota: "**Stanze staccate?** Se le hai ricalcate sul filo interno dei muri, tra una stanza e l'altra resta uno spazio e vengono due muri esterni grossi. Il riepilogo lo dice: tocca **🧲 Unisci le stanze vicine** e i lati che si guardano a meno di 45 cm si incontrano a metà strada." },
         { h: "Collegare le stanze a Home Assistant" },
@@ -52,13 +53,13 @@ export const TESTI_C3 = {
         { h: "Le scale" },
         { ul: [
           "Con **🪜 Scale** tocca dove parte la scala: sale fino al pavimento del piano di sopra, dove si apre il **buco con la ringhiera**. Trascinala per spostarla, la maniglia ↻ la gira.",
-          "Tipi: **dritta**, **a L**, **a U** (rampa, pianerottolo, rampa che torna indietro), **a chiocciola** e **✎ su misura** (rampe e pianerottoli uno dopo l'altro, come la tua) e **⊡ botola** (la scala retrattile per il sottotetto).",
-          "I gradini si calcolano dall'altezza da salire; se la scala è scomoda (gradini troppo alti, pedata corta) te lo dico.",
+          "Tipi: **dritta**, **a L**, **a U** (rampa, pianerottolo, rampa che torna indietro), **a chiocciola** e **✎ su misura** (rampe e pianerottoli uno dopo l'altro, come la tua) e **⊡ botola** (la scala retrattile per il sottotetto). **▤ Gradini**: pochi gradini a scelta (1, 2, 3…), con alzata e pedata, e se vuoi il **pianerottolo** in cima; non arrivano al piano di sopra (un dislivello in casa, l'ingresso, una pedana).",
+          "I gradini si calcolano dall'altezza da salire, ma puoi anche **scegliere quanti sono** (↺ per tornare al calcolo); se la scala è scomoda (gradini troppo alti, pedata corta) te lo dico.",
         ] },
         { h: "Altezze" },
         { p: "In ⚙️ l'**altezza dei piani**, quella di un piano diverso dagli altri e lo spessore **tra un piano e l'altro**: da qui vengono quanto salgono le scale e dove sta ogni piano nella casa completa." },
-        { h: "Terrazzi e giardini" },
-        { p: "Una stanza può essere **all'aperto**: in ✋ Sposta, scheda della stanza, «Dove». Un **terrazzo** ha il parapetto sui lati liberi (ringhiera, muretto o vetro) e niente tetto sopra; un **giardino** non ha muri. In ⚙️ anche il **prato o il cortile** intorno alla casa." },
+        { h: "Balconi, terrazzi, verande e giardini" },
+        { p: "Una stanza può essere **all'aperto**: in ✋ Sposta, scheda della stanza, «Dove». Un **terrazzo o balcone** ha il parapetto sui lati liberi (ringhiera, muretto o vetro) e niente tetto sopra; una **veranda** è chiusa e coperta come una stanza ma i lati liberi sono **vetrate** (sopra ci va il tetto, conta nei m²); un **giardino** non ha muri. In ⚙️ anche il **prato o il cortile** intorno alla casa." },
       ] },
       { id: "sottotetto", icona: "🏠", titolo: "Sottotetto, lucernari e botola", blocchi: [
         { p: "Se l'ultimo piano è sotto il tetto (una mansarda, uno studio, la soffitta), in ⚙️ → «Questo piano» accendi **🏠 Sottotetto**: il soffitto segue le falde del tetto, basso sui **muretti** e più alto verso il **colmo**." },
@@ -73,7 +74,7 @@ export const TESTI_C3 = {
         { img: "sottotetto3d", cap: "Lo stesso sottotetto in 3D: i muri seguono la falda, i mobili sotto il tetto sono tagliati in diagonale." },
       ] },
       { id: "mobili", icona: "🛋️", titolo: "Arredare", blocchi: [
-        { p: "Più di 80 mobili disegnati da 'Nduja, divisi per soggiorno, camera (anche consolle trucco e armadio a muro), tavoli e studio, cucina, bagno, lavanderia, ingresso, **luci** (lampadario, plafoniera, sospensione, applique, faretti, striscia LED, lampade), **riscaldamento** (termosifoni, termoarredo, stufa, camino), decoro, **pilastri e travi** (alti fino al soffitto da soli, anche dentro i muri), **su misura e sottotetto**." },
+        { p: "Più di 80 mobili disegnati da 'Nduja, divisi per soggiorno, camera (anche consolle trucco e armadio a muro), tavoli e studio, cucina, bagno, lavanderia, ingresso, **luci** (lampadario, plafoniera, sospensione, applique, faretti, striscia LED, lampade), **clima e riscaldamento** (condizionatore che si colora quando raffresca o scalda, termosifoni, termoarredo, stufa, camino), decoro, **pilastri e travi** (alti fino al soffitto da soli, anche dentro i muri), **su misura e sottotetto**." },
         { img: "mobili", cap: "✏️ Modifica → 🛋️ Mobili: le categorie e il catalogo." },
         { ul: [
           "**Trascina** un mobile dal pannello sulla pianta (col dito: tienilo premuto un attimo), oppure **toccalo**: va al centro della vista. Vicino a un muro **si appoggia da solo**, anche in un angolo.",
@@ -151,7 +152,8 @@ export const TESTI_C3 = {
           "**🧱 Wall**: an extra wall, inner or outer. **🚪 Door** and **🪟 Window**: tap a wall. The window can also be a **French window** or a **roof window** (chapter 6).",
           "With **🚪 Door** first pick **Door**, **Sliding door** (a wood or glass panel sliding along the wall; with a sensor it really opens in 3D) or **Arch**: a masonry opening with no door, round, segmental or plain; the height is the one at the top.",
           "**✋ Move**: tap a room, a side, a corner, a door to select and move them; in the card name, Home Assistant area, floor, door sensor, cover. **🗑 Erase** removes what you tap.",
-          "**💡 3D icons**: drag the lights to where they really are and choose where each room's icons go in 3D.",
+          "**📍 Devices**: drag the lights to where they really are; from the panel put each room's **air conditioners, sensors, cameras, plugs, locks…** and drag them where they are, at the right height: on the plan and in 3D you see them there with their state (climate blue or orange with the temperature) and tapping them controls them. You also choose where each room's icons go in 3D.",
+          "**Doors and windows** with a sensor open and close in 3D like the real ones; without a sensor, in their card you choose whether they stay **open or closed**.",
         ] },
         { nota: "**Rooms apart?** If you traced them along the inner face of the walls, there's a gap between rooms and you get two thick outer walls. The summary says so: tap **🧲 Join neighbouring rooms** and the sides facing each other less than 45 cm apart meet halfway." },
         { h: "Linking rooms to Home Assistant" },
@@ -163,13 +165,13 @@ export const TESTI_C3 = {
         { h: "Stairs" },
         { ul: [
           "With **🪜 Stairs** tap where the stairs start: they go up to the floor above, where the **opening with a railing** appears. Drag them to move them, the ↻ handle turns them.",
-          "Types: **straight**, **L-shaped**, **U-shaped** (flight, landing, flight coming back), **spiral**, **✎ custom** (flights and landings one after another, like yours) and **⊡ hatch** (the folding ladder for the attic).",
-          "Steps are worked out from the height to climb; if the stairs are uncomfortable (steps too high, short tread) I tell you.",
+          "Types: **straight**, **L-shaped**, **U-shaped** (flight, landing, flight coming back), **spiral**, **✎ custom** (flights and landings one after another, like yours) and **⊡ hatch** (the folding ladder for the attic). **▤ Steps**: a few steps of your choice (1, 2, 3…), with rise and tread, and if you like a **landing** on top; they don't reach the floor above (a step inside the home, the entrance, a platform).",
+          "Steps are worked out from the height to climb, but you can also **choose how many** (↺ to go back to the calculation); if the stairs are uncomfortable (steps too high, short tread) I tell you.",
         ] },
         { h: "Heights" },
         { p: "In ⚙️ the **floor height**, the height of a floor that differs from the others and the thickness **between floors**: they give how high the stairs climb and where each floor sits in the whole home." },
-        { h: "Terraces and gardens" },
-        { p: "A room can be **outdoors**: in ✋ Move, the room's card, «Where». A **terrace** has a parapet on its free sides (railing, low wall or glass) and no roof above; a **garden** has no walls. In ⚙️ there's also the **lawn or courtyard** around the home." },
+        { h: "Balconies, terraces, conservatories and gardens" },
+        { p: "A room can be **outdoors**: in ✋ Move, the room's card, «Where». A **terrace or balcony** has a parapet on its free sides (railing, low wall or glass) and no roof above; a **conservatory** is closed and covered like a room but its free sides are **glass** (the roof goes over it, it counts in the m²); a **garden** has no walls. In ⚙️ there's also the **lawn or courtyard** around the home." },
       ] },
       { id: "sottotetto", icona: "🏠", titolo: "Attic, roof windows and hatch", blocchi: [
         { p: "If the top floor is under the roof (a loft, a study, the attic), in ⚙️ → «This floor» turn on **🏠 Attic**: the ceiling follows the roof slopes, low on the **knee walls** and higher towards the **ridge**." },
@@ -184,7 +186,7 @@ export const TESTI_C3 = {
         { img: "sottotetto3d", cap: "The same attic in 3D: walls follow the slope, the under-roof furniture is cut diagonally." },
       ] },
       { id: "mobili", icona: "🛋️", titolo: "Furnishing", blocchi: [
-        { p: "More than 80 pieces drawn by 'Nduja, by living room, bedroom (vanity table and built-in wardrobe too), tables and study, kitchen, bathroom, laundry, hallway, **lights** (chandelier, ceiling light, pendant, wall light, spotlights, LED strip, lamps), **heating** (radiators, towel radiator, stove, fireplace), decor, **pillars and beams** (up to the ceiling on their own, inside walls too), **custom and under the roof**." },
+        { p: "More than 80 pieces drawn by 'Nduja, by living room, bedroom (vanity table and built-in wardrobe too), tables and study, kitchen, bathroom, laundry, hallway, **lights** (chandelier, ceiling light, pendant, wall light, spotlights, LED strip, lamps), **climate and heating** (air conditioner glowing when cooling or heating, radiators, towel radiator, stove, fireplace), decor, **pillars and beams** (up to the ceiling on their own, inside walls too), **custom and under the roof**." },
         { img: "mobili", cap: "✏️ Edit → 🛋️ Furniture: the categories and the catalogue." },
         { ul: [
           "**Drag** a piece from the panel onto the plan (with a finger: press and hold a moment), or **tap it**: it goes to the middle of the view. Near a wall it **leans against it by itself**, corners too.",

@@ -21,14 +21,14 @@ import { momentiBottoni } from "../momenti.js";
 import * as G from "./geometria.js";
 import { D, piano, cfg, muta } from "./dati.js";
 import { costruisci, materiali, liberaMateriali, apriAnte, bagliore } from "./modello.js";
-import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta } from "./icone.js";
+import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta, dispPiano, attivoDisp, testoDisp } from "./icone.js";
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, scalda } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo } from "./arredaui.js";
 import { misure } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi } from "./piani.js";
-import { scaleDi, forma } from "./scale.js";
+import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
 import { costruisciTetto } from "./tetto.js";
 import { soffitto } from "./falde.js";
@@ -127,7 +127,7 @@ function misura() {
  */
 function parte(f, y, modo, alta, c, base, spesso = false) {
   /* sottotetto (0.8.20.3): i muri salgono fino al soffitto inclinato (nella «Completa» poco sotto le tegole, che stanno sulla stessa superficie) */
-  const sof = soffitto(f), P = piano(f), alt = sof ? sof.max : altezza(f), giu = sotto(f), Ls = giu ? scaleDi(piano(giu)) : [], hs = giu ? salita(giu) : 0;
+  const sof = soffitto(f), P = piano(f), alt = sof ? sof.max : altezza(f), giu = sotto(f), Ls = giu ? scaleDi(piano(giu)).filter(saleSu) : [], hs = giu ? salita(giu) : 0;
   const ter = base && ["prato", "cortile"].includes(c.terreno) ? c.terreno : null;
   const mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()), alt, buchi: Ls.map(sc => forma(sc, hs).pts), terreno: ter, ...(spesso ? { solaio: Math.max(.12, solaio()) } : {}),
     ...(sof ? { soffitto: V.completa ? sof.hc : sof.h } : {}) });
@@ -215,7 +215,7 @@ function collegamenti(parti) {
   for (let i = 1; i < parti.length; i++) {
     const su = parti[i], giu = parti.find(x => x.f === sotto(su.f)); if (!giu) continue;
     const h = salita(giu.f);
-    for (const sc of scaleDi(giu.P)) { const F = forma(sc, h); for (const p of F.arrivo) pos.push(p[0], giu.y + h, p[1], p[0], su.y, p[1]); }
+    for (const sc of scaleDi(giu.P).filter(saleSu)) { const F = forma(sc, h); for (const p of F.arrivo) pos.push(p[0], giu.y + h, p[1], p[0], su.y, p[1]); }
   }
   if (!pos.length) return null;
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -290,7 +290,8 @@ function luciVere() {
 function porte() {
   const muovi = !menoMoto();
   for (const mo of V.mod.mobili) {
-    const e = mo.ap.ent, dest = e && S[e] ? (isOn(e) ? 1 : 0) : mo.porta ? .92 : 0;
+    /* col sensore: aperta o chiusa come quella vera; senza: come scelto nella scheda (ap.fisso), altrimenti le porte aperte e le finestre chiuse */
+    const e = mo.ap.ent, fx = mo.ap.fisso, dest = e && S[e] ? (isOn(e) ? 1 : 0) : fx === "chiusa" ? 0 : fx === "aperta" ? (mo.porta ? .92 : 1) : mo.porta ? .92 : 0;
     if (mo.f < 0 || !muovi) { apriAnte(mo, dest); continue; }
     if (Math.abs(mo.f - dest) > .001 && !V.anim.some(a => a.mo === mo && a.dest === dest)) { V.anim = V.anim.filter(a => a.mo !== mo); V.anim.push({ tipo: "anta", mo, da: mo.f, dest, t0: performance.now(), ms: 700 }); }
   }
@@ -312,13 +313,20 @@ function icone() {
     ANC.push({ v: v3(l.p[0], l.hh + l.y + .24, l.p[1]), st: l.st, y: l.y });
     out.push(`<button class="c3li c33l ${isOn(l.id) ? "on" : ""} ${ok(l.id) ? "" : "dis"}" data-k="${ANC.length - 1}" data-act="c3luce" data-id="${l.id}" data-c3lp="${l.id}" title="${esc(nm(l.id))}" aria-label="${esc(nm(l.id))}: ${isOn(l.id) ? t("accesa", "on") : t("spenta", "off")}">${iconaPiccola(l.id)}</button>`);
   }
+  /* 📍 i dispositivi messi dove stanno (0.8.20.10), all'altezza scelta, su ogni piano mostrato */
+  const messi = new Set();
+  for (const pz of V.parti || []) for (const x of dispPiano(piano(pz.f))) {
+    messi.add(x.id); const v = testoDisp(x.id), hh = Math.min(x.h, (pz.mod?.H ?? 2.7) + .15);
+    ANC.push({ v: v3(x.p[0], hh + (pz.y || 0), x.p[1]), st: x.st, y: pz.y || 0 });
+    out.push(`<button class="c33d ${attivoDisp(x.id) ? "on" : ""} ${ok(x.id) ? "" : "dis"} ${x.id.startsWith("climate.") ? "cl-" + (x.ic === "🔥" ? "caldo" : x.ic === "❄️" ? "freddo" : "aria") : ""}" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${esc(x.id)}" data-c3lp="${esc(x.id)}" title="${esc(nm(x.id))}" aria-label="${esc(nm(x.id))}${v ? " " + esc(v) : ""}"><i>${x.ic}</i>${v ? `<b>${esc(v)}</b>` : ""}</button>`);
+  }
   for (const [id, x] of V.mod.stanze) {
     const s = x.s, d = datiStanza(s), p = posIcone(s), nome = esc(s.nome || (d.a ? AREAS[d.a].name : t("Stanza", "Room")));
     const B = x.B, y = x.y || 0; ANC.push({ v: v3(p[0], .06 + y, p[1]), st: id, y, box: [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(q => v3(q[0], y, q[1])) });
     const ch = [];
     if (d.T != null || d.H != null) { const src = roomTempSrc(d.a)?.[0]; ch.push(`<button class="c33c" data-act="room" data-id="${d.a}" ${src ? `data-c3lp="${src}"` : ""}>${d.T != null ? `🌡️ ${fnum(d.T)}°` : ""}${d.T != null && d.H != null ? " · " : ""}${d.H != null ? `💧 ${Math.round(d.H)}%` : ""}</button>`); }
     if (d.C?.v != null) ch.push(`<button class="c33c co2 ${livelloCo2(d.C.v)}" data-act="c3mi" data-id="${d.C.id}" data-c3lp="${d.C.id}">CO₂ ${Math.round(d.C.v)}</button>`);
-    if (d.clima) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
+    if (d.clima && !messi.has(d.clima)) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
     if (d.pres) ch.push(`<button class="c33c pr" data-act="c3mi" data-id="${d.pres.on[0]}" data-c3lp="${d.pres.on[0]}" title="${esc(d.pres.on.map(nm).join(", "))}">${d.pres.ic || "🚶"}</button>`);
     if (d.tapp) ch.push(`<button class="c33c tp" data-act="c3tapp" data-ids="${d.tapp.L.join(",")}" data-c3lp="${d.tapp.L[0]}" title="${t("Tapparelle", "Covers")}: ${d.tapp.media}%" aria-label="${t("Tapparelle", "Covers")} ${d.tapp.media}%">🪟 ${d.tapp.media}%</button>`);
     out.push(`<div class="c33s ${d.pres ? "pres" : ""}" data-k="${ANC.length - 1}" data-st="${esc(id)}">${d.pres ? `<i class="c33al" aria-hidden="true"></i>` : ""}
@@ -651,6 +659,9 @@ function statiMobili() {
     } else if (Dm.lega === "caldo") {   /* termosifoni: rosso caldo mentre il termostato o la valvola scaldano */
       const on = scalda(e);
       for (const m of it.acc.rad || []) { m.emissive.setRGB(on ? 1 : 0, on ? .28 : 0, on ? .08 : 0); m.emissiveIntensity = on ? .55 : 0; }
+    } else if (Dm.lega === "clima") {   /* condizionatore: azzurro quando raffresca, arancione quando scalda, bianco con la sola ventola */
+      const k = climaModo(e), c = k === "freddo" ? [.25, .7, 1] : k === "caldo" ? [1, .45, .12] : k === "aria" ? [.85, .9, 1] : [0, 0, 0];
+      for (const m of it.acc.led || []) { m.emissive.setRGB(...c); m.emissiveIntensity = k ? 1.6 : 0; }
     } else if (Dm.lega === "elettro2") {   /* lavatrice e asciugatrice nello stesso mobile: ognuna il suo cestello */
       if (it.ces && elettroAcceso(e)) giri.push({ ces: it.ces });
       if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });

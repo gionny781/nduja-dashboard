@@ -204,11 +204,20 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     /* da che parte ci sono le stanze (per il battiscopa e per capire qual è il «fuori» dei muri esterni: un terrazzo è fuori) */
     const mezzo = at(L / 2), lato = s => dentroStanza(G.add(mezzo, G.mul(n, s * (m.sp / 2 + .2))));
     const l1 = lato(1), l2 = lato(-1), fuori = l1 && !l2 ? G.mul(n, -1) : l2 && !l1 ? n : null;
-    const pz = new Pezzi(), bs = new Pezzi(), telai = new Pezzi(), extra = [];   // extra: ante e tapparelle di questo muro (sbiadiscono con lui)
+    const pz = new Pezzi(), bs = new Pezzi(), telai = new Pezzi(), extra = [], vfe = new Pezzi(), vvt = new Pezzi();   // vfe, vvt: telaio e vetri delle verande   // extra: ante e tapparelle di questo muro (sbiadiscono con lui)
     const buchi = (vani.get(m) || []).map(x => ({ x, t0: x.t0, t1: x.t1 })).sort((a, b) => a.t0 - b.t0);
     let t = 0;
     const pieno = (t0, t1, y0, y1, ea, eb, conBs) => {
       const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb)), yb = y0 === 0 && modo !== "pavimenti" ? -giuMuri : y0;
+      if (m.vetrata && modo !== "pavimenti") {   /* veranda (0.8.20.10): profili sotto e sopra, montanti ogni metro circa, il vetro in mezzo */
+        const top = Math.min(y1, soffitto ? Math.min(Hp(a), Hp(b)) : y1), LL = G.dist(a, b); if (top - y0 < .01 || LL < .01) return;
+        if (y0 === 0) vfe.scatola(a, b, m.sp, yb, Math.min(top, .07));
+        if (y1 >= H - 1e-6) vfe.scatola(a, b, m.sp, Math.max(y0, top - .06), top);
+        const k = Math.max(1, Math.ceil(LL / 1.1));
+        for (let i = 0; i <= k; i++) { const c = G.lerp(a, b, i / k), d = G.mul(u, .025); vfe.scatola(G.sub(c, d), G.add(c, d), m.sp, y0, top); }
+        vvt.scatola(a, b, .02, Math.max(y0, y0 === 0 ? .07 : y0), top);
+        return;
+      }
       if (soffitto && y1 >= H - 1e-6) {   /* fino al soffitto: a pezzi di al più 25 cm, la cima segue la falda */
         const LL = G.dist(a, b), n = Math.max(1, Math.ceil(LL / .25));
         for (let i = 0; i < n; i++) { const p = G.lerp(a, b, i / n), q = G.lerp(a, b, (i + 1) / n); pz.scatolaInclinata(p, q, m.sp, yb, Hp(p), Hp(q)); }
@@ -238,6 +247,8 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     const pezzi = [];
     if (!pz.vuoto()) { const mesh = new THREE.Mesh(tieni(pz.geometria()), [M.muro, M.taglio]); mesh.castShadow = ombre && modo !== "pavimenti"; mesh.receiveShadow = ombre; pezzi.push(mesh); }
     if (!bs.vuoto()) pezzi.push(new THREE.Mesh(tieni(bs.geometria()), [M.battiscopa, M.battiscopa]));
+    if (!vfe.vuoto()) { const mf = new THREE.Mesh(tieni(vfe.geometria()), [M.ferro, M.taglio]); mf.castShadow = ombre; pezzi.push(mf); }
+    if (!vvt.vuoto()) pezzi.push(new THREE.Mesh(tieni(vvt.geometria()), [M.vetro, M.vetro]));
     if (!telai.vuoto()) { const mt = new THREE.Mesh(tieni(telai.geometria()), [M.telaio, M.telaio]); mt.castShadow = ombre; pezzi.push(mt); }
     pezzi.forEach(x => gruppo.add(x));
     if (pezzi.length) muriOut.push({ pezzi: [...pezzi, ...extra], est: m.est, fuori });

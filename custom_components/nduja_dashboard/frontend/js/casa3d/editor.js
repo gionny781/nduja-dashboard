@@ -14,11 +14,11 @@ import { iconaPiccola } from "../luce.js";
 import * as G from "./geometria.js";
 import { D, piano, cfg, muta, provvisorio, istantanea, passo, rimetti, annulla, ripeti, puoAnnullare, puoRipetere, nuovoId, suCambio } from "./dati.js";
 import { PL, pannelloImg, pannelloScala, bordiImg, gestoImg, disegnoImg, defsImg, scalaAttiva, lega } from "./planimetria.js";
-import { luciPiano, posIcone, TIPI, nascosta } from "./icone.js";
+import { luciPiano, posIcone, TIPI, nascosta, candidati, dispPiano, tipoDisp, iconaDisp, attivoDisp, testoDisp } from "./icone.js";
 import { def } from "./catalogo.js";
 import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
-import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, TIPI_SCALA, MAT_SCALA, GIRI } from "./scale.js";
+import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI } from "./scale.js";
 import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
 import { soffitto, curva, abitabile, mansarda } from "./falde.js";
@@ -29,7 +29,7 @@ export const E = { f: "_", tool: "sposta", sel: null, vert: null, bozza: null, g
 lega(E);
 const STRUMENTI = () => [
   ["img", "🖼️", t("Planimetria", "Floor plan")], ["scala", "📏", t("Scala", "Scale")], ["rett", "▭", t("Stanza", "Room")], ["libera", "⬠", t("Forma libera", "Free shape")],
-  ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["mobili", "🛋️", t("Mobili", "Furniture")], ["scalini", "🪜", t("Scale", "Stairs")], ["icone", "💡", t("Icone 3D", "3D icons")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
+  ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["mobili", "🛋️", t("Mobili", "Furniture")], ["scalini", "🪜", t("Scale", "Stairs")], ["icone", "📍", t("Dispositivi", "Devices")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
 export const PAV = () => [["legno_chiaro", t("Legno chiaro", "Light wood")], ["legno_scuro", t("Legno scuro", "Dark wood")], ["piastrella", t("Piastrella", "Tiles")], ["marmo", t("Marmo", "Marble")], ["moquette", t("Moquette", "Carpet")],
   ["cotto", t("Cotto", "Terracotta")], ["pietra", t("Pietra", "Stone")], ["prato", t("Prato", "Lawn")]];
 const APERTURE = () => ({ porta: [t("Porta", "Door"), .8, 2.1, 0], scorrevole: [t("Scorrevole", "Sliding door"), .9, 2.1, 0], arco: [t("Arco", "Arch"), 1, 2.3, 0],
@@ -153,7 +153,7 @@ function disegna() {
   if (mod && E.fantasma) out.push(piantaMobile(E.fantasma, aSchermo, E.v.k, "fantasma"));
   /* scale (0.8.20): quelle che partono da qui («SU») e il buco di quelle che arrivano dal piano di sotto («GIÙ») */
   const hs = salita(E.f), selS = mod && E.tool === "scalini" && E.sel?.tipo === "scala" ? E.sel.id : null, testo = E.v.k > 22;
-  if (giu) { const hg = salita(giu); for (const sc of scaleDi(piano(giu))) out.push(piantaScala(sc, hg, aSchermo, { giu: true, testo })); }
+  if (giu) { const hg = salita(giu); for (const sc of scaleDi(piano(giu)).filter(saleSu)) out.push(piantaScala(sc, hg, aSchermo, { giu: true, testo })); }
   for (const sc of scaleDi(P)) out.push(piantaScala(sc, hs, aSchermo, { cls: sc.id === selS ? "sel" : "", testo }));
   /* sottotetto (0.8.20.3): la linea tratteggiata dove il soffitto è alto 1,50 m (fuori da lì non è abitabile) */
   const sof = soffitto(E.f), L15 = sof ? curva(sof) : [];
@@ -161,6 +161,7 @@ function disegna() {
   /* muri (tagliati dove ci sono porte e finestre), parapetti dei terrazzi e aperture */
   out.push(`<path class="c3muro" d="${pezziMuro(c).join("")}"/>`);
   const par = c.muri.filter(m => m.par); if (par.length) out.push(`<path class="c3par" d="${par.map(m => rettMuro(m.a, m.b, m.sp, m.ea, m.eb)).join("")}"/>`);
+  const vet = c.muri.filter(m => m.vetrata); if (vet.length) out.push(`<path class="c3vet" d="${vet.map(m => rettMuro(m.a, m.b, m.sp, m.ea, m.eb)).join("")}"/>`);
   for (const x of c.pos) out.push(apertura(x));
   /* lucernari (0.8.20.3): le finestre nel tetto del sottotetto, lungo la falda */
   if (sof) for (const l of lucernariDi(P)) out.push(piantaLuc(l, sof, aSchermo, mod && E.sel?.tipo === "lucernario" && E.sel.id === l.id ? "sel" : ""));
@@ -208,7 +209,7 @@ function rettMuro(a, b, sp, ea = 0, eb = 0) {
 function pezziMuro(c) {
   const out = [];
   for (const m of c.muri) {
-    if (m.par) continue;   // i parapetti a parte, più chiari
+    if (m.par || m.vetrata) continue;   // i parapetti e le vetrate delle verande a parte, più chiari
     const L = G.dist(m.a, m.b), u = G.mul(G.sub(m.b, m.a), 1 / L);
     const buchi = c.pos.filter(x => x.w?.m === m).map(x => [x.t0, x.t1]).sort((a, b) => a[0] - b[0]);
     let t = 0;
@@ -271,13 +272,13 @@ function coloreLuci(L) {
 function sopra(c) {
   const ov = E.el.querySelector(".c3ov");
   if (E.modifica) { if (ov.firstChild) ov.innerHTML = ""; return; }
-  const out = [];
+  const out = [], messi = new Set(Object.keys(c.P.disp || {}));
   for (const [, x] of c.st) {
     /* quanto c'è da dire dipende dallo spazio: tutto, solo nome e temperatura, solo il nome, niente */
     const B = G.riquadro(x.s.pts), w = (B.x1 - B.x0) * E.v.k, r = x.r * E.v.k;
     const liv = r >= 44 && w >= 120 ? 3 : r >= 28 && w >= 92 ? 2 : r >= 12 && w >= 52 ? 1 : 0; if (!liv) continue;
     const p = aSchermo(x.et), a = x.s.area && AREAS[x.s.area] ? x.s.area : null, nome = esc(x.s.nome || (a ? AREAS[a].name : t("Stanza", "Room")));
-    const T = a && liv > 1 ? roomTemp(a) : null, Hm = a && liv > 1 ? roomHum(a) : null, pr = a && liv > 1 ? roomPresence(a) : null, C = a && liv > 1 ? inArea(a, "climate").find(climaLavora) : null;
+    const T = a && liv > 1 ? roomTemp(a) : null, Hm = a && liv > 1 ? roomHum(a) : null, pr = a && liv > 1 ? roomPresence(a) : null, C = a && liv > 1 ? inArea(a, "climate").find(id => climaLavora(id) && !messi.has(id)) : null;
     const icone = `${C ? `<i title="${esc(nm(C))}">${["cool", "dry"].includes(S[C].state) ? "❄️" : "🔥"}</i>` : ""}${pr?.on.length ? `<i title="${esc(pr.on.map(nm).join(", "))}">${pr.ic}</i>` : ""}`;
     /* la riga delle misure deve stare nella stanza: prima tutto, poi senza i m², poi solo la temperatura */
     const tt = T != null ? fnum(T) + "°" : "", hh = Hm != null ? Math.round(Hm) + "%" : "", largo = q => q.length * 6.4 + 20 + (C ? 17 : 0) + (pr?.on.length ? 17 : 0) <= w - 6;
@@ -289,8 +290,14 @@ function sopra(c) {
     out.push(`<div class="c3lb l${liv}" style="left:${p[0].toFixed(0)}px;top:${p[1].toFixed(0)}px;max-width:${Math.max(48, Math.round(w - 6))}px">${a ? `<button class="c3nm" data-act="room" data-id="${a}">${nome}</button>` : `<span class="c3nm">${nome}</span>`}
       ${info || icone ? `<span class="c3in">${info}${icone}</span>` : ""}${luci ? `<span class="c3ch">${luci}</span>` : ""}</div>`);
   }
+  /* 📍 i dispositivi messi dove stanno (0.8.20.10): l'icona col suo stato e il valore; toccandola si apre il dispositivo */
+  if (E.v.k > 14) for (const x of dispPiano(c.P)) {
+    const q = aSchermo(x.p), v = testoDisp(x.id);
+    out.push(`<button class="c3dv ${attivoDisp(x.id) ? "on" : ""} ${ok(x.id) ? "" : "dis"} ${x.id.startsWith("climate.") ? "cl-" + (x.ic === "🔥" ? "caldo" : x.ic === "❄️" ? "freddo" : "aria") : ""}" style="left:${q[0].toFixed(0)}px;top:${q[1].toFixed(0)}px" data-act="c3mi" data-id="${esc(x.id)}" data-c3lp="${esc(x.id)}" title="${esc(nm(x.id))}" aria-label="${esc(nm(x.id))}${v ? " " + esc(v) : ""}"><i>${x.ic}</i>${v ? `<b>${esc(v)}</b>` : ""}</button>`);
+  }
   patch(ov, out.join(""));
 }
+ACT.c3mi = el => moreInfo(el.dataset.id);
 ACT.c3luce = el => { const id = el.dataset.id; if (!ok(id)) return; svc(id.split(".")[0], "toggle", {}, { entity_id: id }); };
 ACT.c3zoom = el => zoom(+el.dataset.v);
 ACT.c3ridisegna = () => ridisegna();
@@ -310,7 +317,7 @@ function barra() {
 </div>`);
 }
 ACT.c3tool = el => { finisciBozza(false); const prima = E.tool; E.tool = el.dataset.v; sSet("c3tool", E.tool); E.fantasma = null;
-  if (!["sposta", "cancella"].includes(E.tool) || prima === "icone" || ["luce", "icone", "scala"].includes(E.sel?.tipo)) E.sel = null; PL.modo = null; ridisegna(); };
+  if (!["sposta", "cancella"].includes(E.tool) || prima === "icone" || ["luce", "icone", "scala", "disp"].includes(E.sel?.tipo)) E.sel = null; PL.modo = null; ridisegna(); };
 ACT.c3annulla = () => { finisciBozza(false); if (annulla()) { verificaSel(); toast("↶ " + t("Annullato", "Undone")); } };
 ACT.c3ripeti = () => { if (ripeti()) { verificaSel(); toast("↷ " + t("Rifatto", "Redone")); } };
 ACT.c3riprova = () => { import("./dati.js").then(m => m.salvaOra()); };
@@ -339,13 +346,13 @@ function aiuto() {
       : t("Trascina un mobile dal pannello sulla pianta. Tocca un mobile già messo per spostarlo, girarlo o cambiarlo.", "Drag a piece from the panel onto the plan. Tap a piece already placed to move, turn or change it."),
     scalini: E.sel?.tipo === "scala" ? t("Trascina la scala per spostarla, la maniglia ↻ per girarla. Con due dita sposti la vista.", "Drag the stairs to move them, the ↻ handle to turn them. Two fingers move the view.")
       : `${t("Tocca dove va la scala (sale al piano di sopra).", "Tap where the stairs go (they lead to the floor above).")} <span class="seg c3seg">${TIPI_SCALA().map(([k, , n]) => `<button class="${tipoScala() === k ? "act" : ""}" data-act="c3tipoScala" data-v="${k}">${n}</button>`).join("")}</span>`,
-    icone: E.sel ? "" : t("Trascina le luci 💡 dove stanno davvero e i nomi delle stanze dove vuoi le icone nel 3D. Toccali per nasconderli.", "Drag the lights 💡 to where they really are and the room names to where you want the icons in 3D. Tap them to hide them."),
+    icone: E.sel ? "" : t("Trascina luci 💡 e dispositivi dove stanno davvero (i dispositivi si aggiungono dal pannello); i nomi delle stanze dove vuoi le loro icone nel 3D.", "Drag lights 💡 and devices to where they really are (add devices from the panel); room names to where you want their icons in 3D."),
   }[E.tool] || "";
   patch(el, `<div class="c3ai">${T}</div><span class="c3sv ${D.stato}" ${D.stato === "errore" ? 'data-act="c3riprova" role="button"' : ""}>${SALVA()[D.stato] || ""}</span>`);
 }
 const tipoFin = () => ["portafinestra", "lucernario"].includes(sGet("c3tipoFin")) ? sGet("c3tipoFin") : "finestra";
 const lucernario = () => E.tool === "finestra" && tipoFin() === "lucernario";
-const tipoScala = () => ["elle", "u", "chiocciola", "composta", "botola"].includes(sGet("c3tipoScala")) ? sGet("c3tipoScala") : "dritta";
+const tipoScala = () => ["elle", "u", "chiocciola", "composta", "gradini", "botola"].includes(sGet("c3tipoScala")) ? sGet("c3tipoScala") : "dritta";
 ACT.c3tipoScala = el => { sSet("c3tipoScala", el.dataset.v); ridisegna(); };
 ACT.c3angoli = el => { sSet("c3angoli", el.dataset.v); ridisegna(); };
 ACT.c3tipoMuro = el => { sSet("c3muroEst", el.dataset.v); ridisegna(); };
@@ -357,7 +364,7 @@ function ispettore() {
   if (!E.modifica) { if (el.firstChild) el.innerHTML = ""; el.hidden = true; return; }
   const c = conti(), s = E.sel;
   let h = "";
-  if (E.tool === "icone") h = E.sel?.tipo === "luce" ? insLuce(c, E.sel.id) : E.sel?.tipo === "icone" && c.st.has(E.sel.id) ? insIcone(c.st.get(E.sel.id).s) : riepilogoIcone(c);
+  if (E.tool === "icone") h = E.sel?.tipo === "luce" ? insLuce(c, E.sel.id) : E.sel?.tipo === "disp" ? insDisp(c, E.sel.id) : E.sel?.tipo === "icone" && c.st.has(E.sel.id) ? insIcone(c.st.get(E.sel.id).s) : riepilogoIcone(c);
   else if (E.tool === "mobili") h = pannello(E.f);
   else if (E.tool === "scalini") { const sc = E.sel?.tipo === "scala" ? scaleDi(c.P).find(x => x.id === E.sel.id) : null; h = sc ? insScala(sc) : riepilogoScale(c); }
   else if (E.tool === "img") h = pannelloImg(E);
@@ -427,7 +434,8 @@ function insStanza(x) {
     ${prop ? `<button class="btn sm c3pro" data-act="c3areaChip" data-id="${prop}">✨ ${t("Collega a", "Link to")} «${esc(AREAS[prop].name)}»</button>` : ""}
     <p class="small muted c3sp">${t("Con l'area la pianta mostra le luci, la temperatura e chi c'è.", "With the area the plan shows lights, temperature and presence.")}</p>
     <div class="c3lbl">${t("Dove", "Where")}</div>
-    <div class="seg c3seg2">${[["", "🏠 " + t("Dentro", "Indoors")], ["terrazzo", "🌿 " + t("Terrazzo o balcone", "Terrace or balcony")], ["giardino", "🌳 " + t("Giardino", "Garden")]].map(([k, n]) => `<button class="${(G.fuoriDi(s) || "") === k ? "act" : ""}" data-act="c3fuori" data-v="${k}">${n}</button>`).join("")}</div>
+    <div class="seg c3seg2">${[["", "🏠 " + t("Dentro", "Indoors")], ["veranda", "🪟 " + t("Veranda", "Conservatory")], ["terrazzo", "🌿 " + t("Terrazzo o balcone", "Terrace or balcony")], ["giardino", "🌳 " + t("Giardino", "Garden")]].map(([k, n]) => `<button class="${(G.verandaDi(s) ? "veranda" : G.fuoriDi(s) || "") === k ? "act" : ""}" data-act="c3fuori" data-v="${k}">${n}</button>`).join("")}</div>
+    ${G.verandaDi(s) ? `<p class="small muted">${t("Chiusa e coperta come una stanza (ha il tetto e conta nei m²), ma i lati liberi sono vetrate. Verso la casa resta il muro esterno; porte scorrevoli e finestre si mettono anche sulle vetrate.", "Closed and covered like a room (it has the roof and counts in the m²), but the open sides are glass. Towards the house the outer wall stays; sliding doors and windows can go on the glass too.")}</p>` : ""}
     ${G.fuoriDi(s) === "terrazzo" ? `<div class="c3lbl">${t("Parapetto sui lati liberi", "Railing on the open sides")}</div>
       <div class="seg c3seg2">${[["ringhiera", t("Ringhiera", "Railing")], ["muretto", t("Muretto", "Low wall")], ["vetro", t("Vetro", "Glass")], ["no", t("Niente", "None")]].map(([k, n]) => `<button class="${(s.par || "ringhiera") === k ? "act" : ""}" data-act="c3par" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
     ${G.fuoriDi(s) ? `<p class="small muted">${t("Il muro verso la casa resta un muro esterno; i lati liberi hanno il parapetto (alto 1 m) o niente (giardino).", "The wall towards the house stays an outer wall; the open sides get the railing (1 m high) or nothing (garden).")}</p>` : ""}
@@ -460,7 +468,10 @@ function insApertura(a, c) {
     ${arco ? "" : `<div class="row c3rw"><button class="btn sm" data-act="c3verso">⇅ ${sc ? t("Scorre dall'altra parte del muro", "Slides on the other side of the wall") : porta || a.tipo === "portafinestra" ? t("Apre dall'altra parte", "Opens the other way") : t("Gira", "Flip")}</button>${porta ? `<button class="btn sm" data-act="c3cern">⇆ ${sc ? t("Scorre verso l'altro lato", "Slides towards the other side") : t("Cardini dall'altro lato", "Hinges on the other side")}</button>` : ""}</div>`}
     ${arco ? "" : `<div class="c3lbl">${t("Sensore di apertura", "Opening sensor")}</div>
     <button class="btn sm c3sens" data-act="c3sensore">${a.ent && S[a.ent] ? `${isOn(a.ent) ? "🟠" : "⚪"} ${esc(nm(a.ent))}` : "＋ " + t("Collega un sensore (facoltativo)", "Link a sensor (optional)")}</button>
-    <p class="small muted">${t("Col sensore, quando è aperta la vedi arancione (e nel 3D si apre). Trascinala lungo il muro per spostarla.", "With a sensor, it shows orange when open (and opens in 3D). Drag it along the wall to move it.")}</p>`}
+    ${a.ent && S[a.ent] ? `<p class="small muted">${t("Nel 3D si apre e si chiude da sola come quella vera (e nella pianta è arancione quando è aperta).", "In 3D it opens and closes by itself like the real one (and it's orange on the plan when open).")}</p>`
+      : `<div class="c3lbl">${t("Senza sensore, nel 3D sta", "Without a sensor, in 3D it's")}</div><div class="seg c3seg2">${[["", t("Come di solito", "As usual")], ["aperta", t("Aperta", "Open")], ["chiusa", t("Chiusa", "Closed")]].map(([k, n]) => `<button class="${(a.fisso || "") === k ? "act" : ""}" data-act="c3fisso" data-v="${k}">${n}</button>`).join("")}</div>
+      <p class="small muted">${t("Di solito le porte senza sensore stanno aperte (per guardare da una stanza all'altra) e le finestre chiuse.", "Usually doors without a sensor stay open (to look from room to room) and windows closed.")}</p>`}
+    <p class="small muted">${t("Trascinala lungo il muro per spostarla.", "Drag it along the wall to move it.")}</p>`}
     ${porta ? "" : `<div class="c3lbl">${t("Tapparella", "Roller shutter")}</div>
     <button class="btn sm c3sens" data-act="c3tapCol">${a.tap && S[a.tap] ? `🪟 ${esc(nm(a.tap))}` : "＋ " + t("Collega una tapparella (facoltativo)", "Link a roller shutter (optional)")}</button>
     <p class="small muted">${t("Nel 3D la vedi scendere davanti alla finestra.", "In 3D you see it come down in front of the window.")}</p>`}
@@ -472,7 +483,8 @@ ACT.c3areaChip = el => modSel(o => { const a = el.dataset.id; o.area = a; if (!o
 CHG.c3nome = el => modSel(o => { const v = el.value.trim().slice(0, 40); if (v === (o.nome || "")) return false; o.nome = v; if (!o.area) { const p = areaDalNome(v, E.f, o.id); if (p) o.area = p; } if (!o.pavScelto) o.pav = pavDalNome(v); });
 CHG.c3area = el => modSel(o => { o.area = el.value || null; });
 ACT.c3pav = el => modSel(o => { o.pav = el.dataset.v; o.pavScelto = true; });
-ACT.c3fuori = el => modSel(o => { const v = el.dataset.v || null; if ((G.fuoriDi(o) || null) === v) return false; if (v) o.fuori = v; else delete o.fuori;
+ACT.c3fuori = el => modSel(o => { let v = el.dataset.v || null; const ver = v === "veranda"; if (ver) v = null;
+  if ((G.fuoriDi(o) || null) === v && G.verandaDi(o) === ver) return false; if (v) o.fuori = v; else delete o.fuori; if (ver) o.vetrata = true; else delete o.vetrata;
   if (!o.pavScelto) o.pav = v === "terrazzo" ? "cotto" : v === "giardino" ? "prato" : pavDalNome(o.nome || ""); });
 ACT.c3par = el => modSel(o => { if ((o.par || "ringhiera") === el.dataset.v) return false; o.par = el.dataset.v; });
 /* ⧉ un piano nuovo parte dalle forme delle stanze del piano di sotto */
@@ -489,6 +501,7 @@ CHG.c3lungMuro = el => { const L = parseFloat(String(el.value).replace(",", ".")
   modSel(o => { const u = G.norm(G.sub(o.b, o.a)); o.b = G.pulito(G.add(o.a, G.mul(u, L))); }); };
 ACT.c3tipoAp = el => modSel(o => { const A = APERTURE()[el.dataset.v]; if (o.tipo === el.dataset.v) return false; o.tipo = el.dataset.v; o.w = A[1]; o.h = A[2]; o.dav = A[3];
   if (o.tipo === "scorrevole") o.mat = o.mat || "legno"; else delete o.mat; if (o.tipo === "arco") { o.arco = o.arco || "tondo"; delete o.ent; } else delete o.arco; });
+ACT.c3fisso = el => modSel(o => { const v = el.dataset.v || null; if ((o.fisso || null) === v) return false; if (v) o.fisso = v; else delete o.fisso; });
 ACT.c3arco = el => modSel(o => { if ((o.arco || "tondo") === el.dataset.v) return false; o.arco = el.dataset.v; });
 ACT.c3scMatAp = el => modSel(o => { if ((o.mat || "legno") === el.dataset.v) return false; o.mat = el.dataset.v; });
 ACT.c3num = el => modSel(o => { const k = el.dataset.k, A = APERTURE()[o.tipo]; const v = (o[k] ?? A[{ w: 1, h: 2, dav: 3 }[k]]) + +el.dataset.d; o[k] = Math.round(cl(v, k === "dav" ? 0 : .3, k === "w" ? 6 : 3.5) * 100) / 100; });
@@ -507,7 +520,7 @@ ACT.c3tapCol = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id =
 ACT.c3togliVert = () => { const i = E.vert; modSel(o => { if (o.pts.length <= 3 || i == null) return false; o.pts.splice(i, 1); }); E.vert = null; };
 ACT.c3elimina = () => elimina(E.sel);
 function elimina(s) {
-  if (!s || s.tipo === "luce" || s.tipo === "icone") return;
+  if (!s || s.tipo === "luce" || s.tipo === "icone" || s.tipo === "disp") return;
   if (s.tipo === "lucernario") { if (muta(d => { const P = pianoDi(d), i = (P.lucernari || []).findIndex(x => x.id === s.id); if (i < 0) return false; P.lucernari.splice(i, 1); })) { E.sel = null; toast("🗑 " + t("Lucernario eliminato", "Roof window deleted"), false, [t("Annulla", "Undo"), () => ACT.c3annulla()]); } return; }
   if (s.tipo === "scala") { if (muta(d => { const P = pianoDi(d), i = (P.scale || []).findIndex(x => x.id === s.id); if (i < 0) return false; P.scale.splice(i, 1); })) { E.sel = null; toast("🗑 " + t("Scala eliminata", "Stairs deleted"), false, [t("Annulla", "Undo"), () => ACT.c3annulla()]); } return; }
   const nome = s.tipo === "stanza" ? t("Stanza eliminata", "Room deleted") : s.tipo === "muro" ? t("Muro eliminato", "Wall deleted") : t("Eliminata", "Deleted");
@@ -1003,6 +1016,10 @@ function segniIcone(c) {
     const tutte = TIPI().every(([k]) => nascosta(s, k));
     out.push(`<g class="c3icS ${on ? "sel" : ""} ${tutte ? "via" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})"><rect x="${-w / 2}" y="-14" width="${w}" height="28" rx="14"/><text y="5" text-anchor="middle">▣ ${esc(nome)}</text></g>`);
   }
+  for (const x of dispPiano(c.P)) {
+    const q = aSchermo(x.p), on = sel?.tipo === "disp" && sel.id === x.id;
+    out.push(`<g class="c3icD ${on ? "sel" : ""} ${attivoDisp(x.id) ? "acc" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})"><circle r="15"/><text y="5" text-anchor="middle">${x.ic}</text></g>`);
+  }
   for (const l of luciPiano(c.P)) {
     const q = aSchermo(l.p), on = sel?.tipo === "luce" && sel.id === l.id, col = isOn(l.id) ? `rgb(${(attr(l.id, "rgb_color") || [255, 196, 110]).join(",")})` : "#8e8e93";
     out.push(`<g class="c3icL ${on ? "sel" : ""} ${l.no ? "via" : ""} ${isOn(l.id) ? "acc" : ""} ${l.lampada ? "lamp" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})" style="--lc:${col}"><circle r="15"/><text y="5" text-anchor="middle">💡</text></g>`);
@@ -1014,6 +1031,8 @@ function colpitoIcona(p, s) {
   const c = conti(), R = Math.max(toccoR(), 18 / E.v.k);
   const L = luciPiano(c.P).filter(l => !l.lampada).map(l => [l, G.dist(p, l.p)]).filter(x => x[1] < R).sort((a, b) => a[1] - b[1])[0];
   if (L) return { tipo: "luce", id: L[0].id, p: L[0].p };
+  const Dv = dispPiano(c.P).map(x => [x, G.dist(p, x.p)]).filter(x => x[1] < R).sort((a, b) => a[1] - b[1])[0];
+  if (Dv) return { tipo: "disp", id: Dv[0].id, p: Dv[0].p };
   for (const [, x] of c.st) { const q = aSchermo(posIcone(x.s)), nome = x.s.nome || "", w = Math.min(170, nome.length * 7.2 + 34) / 2 + 6;
     if (Math.abs(s.x - q[0]) < w && Math.abs(s.y - q[1]) < 20) return { tipo: "icone", id: x.s.id, p: posIcone(x.s) }; }
   return null;
@@ -1023,16 +1042,58 @@ function muoviIcona(g, p) {
   D.dati = JSON.parse(g.snap);
   provvisorio(d => { const P = pianoDi(d);
     if (E.sel.tipo === "luce") { P.luci = P.luci || {}; P.luci[E.sel.id] = { ...(P.luci[E.sel.id] || {}), p: q }; }
+    else if (E.sel.tipo === "disp") { P.disp = P.disp || {}; P.disp[E.sel.id] = { ...(P.disp[E.sel.id] || {}), p: q }; }
     else { const st = P.stanze.find(x => x.id === E.sel.id); if (st) st.ico = { ...(st.ico || {}), p: q }; } });
 }
 function riepilogoIcone(c) {
   const L = luciPiano(c.P), senza = [...c.st.values()].filter(x => !x.s.area || !AREAS[x.s.area]).length;
-  return `<div class="c3h">💡 ${t("Icone della casa in 3D", "3D home icons")}</div>
+  return `<div class="c3h">📍 ${t("Dispositivi e icone", "Devices and icons")}</div>
     <div class="c3num"><b>${L.length}</b><span>${L.length === 1 ? t("luce", "light") : t("luci", "lights")}</span><b>${c.st.size}</b><span>${t("stanze", "rooms")}</span></div>
     ${L.some(l => l.lampada) ? `<p class="small muted">${t("Le luci collegate a una lampada (🛋️ Mobili) stanno nella lampada: si spostano con lei.", "Lights linked to a lamp (🛋️ Furniture) sit in the lamp: they move with it.")}</p>` : ""}
     <p class="small muted">${t("Ogni luce parte vicino al nome della sua stanza: trascinala dove sta la lampada vera, così nel 3D illumina dal punto giusto. Le icone della stanza (temperatura, tapparelle, movimento…) stanno sul suo nome: spostalo dove dà meno fastidio.", "Each light starts near its room's name: drag it to where the real lamp is, so in 3D it lights from the right spot. The room's icons (temperature, covers, motion…) sit on its name: move it where it's least in the way.")}</p>
-    ${senza ? `<p class="small muted">${t(`${senza} stanze senza area di Home Assistant: non hanno luci né icone. Collegale con ✋ Sposta.`, `${senza} rooms without a Home Assistant area: they have no lights or icons. Link them with ✋ Move.`)}</p>` : ""}`;
+    ${senza ? `<p class="small muted">${t(`${senza} stanze senza area di Home Assistant: non hanno luci né icone. Collegale con ✋ Sposta.`, `${senza} rooms without a Home Assistant area: they have no lights or icons. Link them with ✋ Move.`)}</p>` : ""}
+    ${aggiungiDisp(c)}`;
 }
+/** 📍 i dispositivi delle stanze ancora da mettere: un tocco e vanno nella stanza, poi si trascinano dove stanno */
+function aggiungiDisp(c) {
+  const messi = new Set(Object.keys(c.P.disp || {})), gruppi = [];
+  for (const [, x] of c.st) {
+    const a = x.s.area && AREAS[x.s.area] ? x.s.area : null; if (!a) continue;
+    const L = candidati(a).filter(id => !messi.has(id)); if (!L.length) continue;
+    const vedi = E.dispTutti === x.s.id ? L : L.slice(0, 8);
+    gruppi.push(`<div class="c3lbl">${esc(x.s.nome || AREAS[a].name)}</div><div class="c3chips">${vedi.map(id => `<button data-act="c3dispMetti" data-id="${esc(id)}" data-st="${esc(x.s.id)}" title="${esc(id)}">${iconaDisp(id)} ${esc(nm(id))}</button>`).join("")}${L.length > vedi.length ? `<button data-act="c3dispTutti" data-st="${esc(x.s.id)}">+${L.length - vedi.length}</button>` : ""}</div>`);
+  }
+  const n = dispPiano(c.P).length;
+  return `<div class="c3lbl" style="margin-top:14px">📍 ${t("Metti i dispositivi dove sono", "Put devices where they are")}${n ? ` · ${n} ${t("messi", "placed")}` : ""}</div>
+    <p class="small muted">${t("Condizionatori, sensori, telecamere, prese, serrature… della stanza: toccane uno, va nella stanza; poi trascinalo dove sta. Nella pianta e nel 3D lo vedi lì, col suo stato, e toccandolo lo comandi.", "Air conditioners, sensors, cameras, plugs, locks… of the room: tap one, it goes in the room; then drag it to where it is. On the plan and in 3D you see it there with its state, and tapping it controls it.")}</p>
+    ${gruppi.join("") || `<p class="small muted">${t("Nessun dispositivo da mettere (servono stanze collegate a un'area).", "No devices to place (rooms need a linked area).")}</p>`}`;
+}
+function insDisp(c, id) {
+  const x = dispPiano(c.P).find(o => o.id === id); if (!x) return riepilogoIcone(c);
+  const st = x.st ? c.st.get(x.st)?.s : null, H = [[.1, t("A terra", "Floor")], [1.1, t("A metà", "Middle")], [2.15, t("In alto", "High")], [2.6, t("Soffitto", "Ceiling")]];
+  return `<div class="c3h">${x.ic} ${esc(nm(id))}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
+    <p class="small muted" style="margin-top:0">${esc(st?.nome || t("Fuori dalle stanze", "Outside the rooms"))}${testoDisp(id) ? " · " + esc(testoDisp(id)) : ""}</p>
+    <div class="c3lbl">${t("Altezza nel 3D", "Height in 3D")}</div>
+    <div class="seg c3seg2">${H.map(([h, n]) => `<button class="${Math.abs(x.h - h) < .06 ? "act" : ""}" data-act="c3dispH" data-v="${h}">${n}</button>`).join("")}</div>
+    <div class="c3nr"><span>${t("Da terra", "From the floor")}</span><button data-act="c3dispHd" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3dispHV" value="${fnum(x.h * 100, 0)}"><small>cm</small><button data-act="c3dispHd" data-d="0.05" aria-label="+">＋</button></div>
+    <button class="btn sm" data-act="c3mi" data-id="${esc(id)}">⚙️ ${t("Apri il dispositivo", "Open the device")}</button>
+    <button class="btn sm bad c3del" data-act="c3dispVia">🗑 ${t("Togli dalla pianta", "Remove from the plan")}</button>
+    <p class="small muted">${t("Trascina il pallino dove sta davvero. Toglierlo dalla pianta non tocca Home Assistant.", "Drag the dot to where it really is. Removing it from the plan doesn't touch Home Assistant.")}</p>`;
+}
+const modDisp = fn => { const id = E.sel?.id; if (E.sel?.tipo !== "disp") return; muta(d => { const P = pianoDi(d); P.disp = P.disp || {}; const o = { ...(P.disp[id] || {}) }; if (fn(o) === false) return false; P.disp[id] = o; }); };
+ACT.c3dispMetti = el => {
+  const id = el.dataset.id, c = conti(), x = c.st.get(el.dataset.st); if (!x || !S[id]) return;
+  /* nella stanza, un po' sotto il nome; se ce ne sono già altri, accanto */
+  const qui = dispPiano(c.P).filter(o => o.st === x.s.id).length, et = posIcone(x.s), B = G.riquadro(x.s.pts);
+  let p = G.pulito([et[0] + ((qui % 4) - 1.5) * .45, et[1] + .55 + Math.floor(qui / 4) * .45]); if (!G.dentro(p, x.s.pts)) p = G.pulito([(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2]);
+  muta(d => { const P = pianoDi(d); P.disp = { ...(P.disp || {}), [id]: { p, h: tipoDisp(id)?.h ?? 1.2 } }; });
+  E.sel = { tipo: "disp", id }; ridisegna(); toast(`📍 ${nm(id)}: ${t("trascinalo dove sta", "drag it to where it is")}`);
+};
+ACT.c3dispTutti = el => { E.dispTutti = el.dataset.st; ridisegna(); };
+ACT.c3dispH = el => modDisp(o => { o.h = +el.dataset.v; });
+ACT.c3dispHd = el => modDisp(o => { const x = dispPiano(piano(E.f)).find(q => q.id === E.sel.id); o.h = Math.round(Math.max(0, Math.min(4, (x?.h ?? 1.2) + +el.dataset.d)) * 100) / 100; });
+CHG.c3dispHV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return ridisegna(); modDisp(o => { o.h = Math.round(Math.max(0, Math.min(400, v))) / 100; }); };
+ACT.c3dispVia = () => { const id = E.sel?.id; if (E.sel?.tipo !== "disp") return; muta(d => { const P = pianoDi(d); if (!P.disp?.[id]) return false; const o = { ...P.disp }; delete o[id]; P.disp = o; }); E.sel = null; ridisegna(); };
 function insLuce(c, id) {
   const l = luciPiano(c.P).find(x => x.id === id); if (!l) return riepilogoIcone(c);
   const st = c.st.get(l.st)?.s;
@@ -1107,7 +1168,7 @@ function nuovaScala(p) {
   const id = nuovoId(), pg = passoGriglia(), tipo = tipoScala();
   muta(d => { const P = pianoDi(d); P.scale = [...(P.scale || []), { id, tipo, x: +(Math.round(p[0] / pg) * pg).toFixed(3), y: +(Math.round(p[1] / pg) * pg).toFixed(3), a: 0 }]; });
   E.sel = { tipo: "scala", id };
-  toast("🪜 " + (pianoSopra(E.f) ? t(`Scala messa: sale a «${nomePiano(pianoSopra(E.f))}».`, `Stairs placed: they go up to «${nomePiano(pianoSopra(E.f))}».`) : t("Scala messa. Non c'è un piano sopra in Home Assistant: sale fino al soffitto.", "Stairs placed. There's no floor above in Home Assistant: they go up to the ceiling.")),
+  toast("🪜 " + (tipo === "gradini" ? t("Gradini messi: scegli quanti sono e se in cima c'è il pianerottolo.", "Steps placed: choose how many and whether there's a landing on top.") : pianoSopra(E.f) ? t(`Scala messa: sale a «${nomePiano(pianoSopra(E.f))}».`, `Stairs placed: they go up to «${nomePiano(pianoSopra(E.f))}».`) : t("Scala messa. Non c'è un piano sopra in Home Assistant: sale fino al soffitto.", "Stairs placed. There's no floor above in Home Assistant: they go up to the ceiling.")),
     false, [t("Annulla", "Undo"), () => ACT.c3annulla()]);
 }
 function muoviScala(g, p) {
@@ -1135,7 +1196,7 @@ function tastoScala(e, k, mod) {
   return false;
 }
 function riepilogoScale(c) {
-  const su = pianoSopra(E.f), giu = pianoSotto(E.f), L = scaleDi(c.P), arrivano = giu ? scaleDi(piano(giu)).length : 0;
+  const su = pianoSopra(E.f), giu = pianoSotto(E.f), L = scaleDi(c.P), arrivano = giu ? scaleDi(piano(giu)).filter(saleSu).length : 0;
   return `<div class="c3h">🪜 ${t("Scale", "Stairs")}</div>
     <p class="small">${su ? t(`Le scale di questo piano salgono a «${esc(nomePiano(su))}» (${fnum(salita(E.f), 2)} m): lì, nello stesso punto, si apre il buco nel pavimento con la ringhiera.`, `This floor's stairs go up to «${esc(nomePiano(su))}» (${fnum(salita(E.f), 2)} m): there, in the same spot, the floor opens with a railing.`)
       : t("Sopra questo piano Home Assistant non ha altri piani: una scala qui sale fino al soffitto (per esempio al sottotetto). I piani si aggiungono in Home Assistant (Impostazioni → Aree e zone → Piani).", "Home Assistant has no floor above this one: stairs here go up to the ceiling (to an attic, say). Floors are added in Home Assistant (Settings → Areas & zones → Floors).")}</p>
@@ -1145,13 +1206,18 @@ function riepilogoScale(c) {
 }
 function insScala(sc) {
   const h = salita(E.f), F = formaScala(sc, h), x = F.x, cm_ = v => fnum(v * 100, 0), su = pianoSopra(E.f), co = comoda(F);
-  const num = (k, v, n, min, max) => `<div class="c3nr"><span>${n}</span><button data-act="c3scNum" data-k="${k}" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3scNumV" data-k="${k}" data-min="${min}" data-max="${max}" value="${cm_(v)}"><small>cm</small><button data-act="c3scNum" data-k="${k}" data-d="0.05" aria-label="+">＋</button></div>`;
+  const num = (k, v, n, min, max, st = .05) => `<div class="c3nr"><span>${n}</span><button data-act="c3scNum" data-k="${k}" data-d="${-st}" aria-label="−">−</button><input inputmode="decimal" data-chg="c3scNumV" data-k="${k}" data-min="${min}" data-max="${max}" value="${cm_(v)}"><small>cm</small><button data-act="c3scNum" data-k="${k}" data-d="${st}" aria-label="+">＋</button></div>`;
+  const grd = x.tipo === "gradini", nGr = `<div class="c3nr"><span>${t("Gradini", "Steps")}</span><button data-act="c3scN" data-d="-1" aria-label="−">−</button><input inputmode="numeric" data-chg="c3scNV" value="${x.n}"><small>${grd || Number.isFinite(+sc.n) ? "" : t("auto", "auto")}</small><button data-act="c3scN" data-d="1" aria-label="+">＋</button></div>`;
   /* il buco al piano di sopra si apre solo se la scala cade tutta dentro una stanza di quel piano */
-  const sopra = su ? piano(su).stanze.filter(o => o.pts?.length >= 3) : [], buco = !su || !sopra.length || sopra.some(o => F.pts.every(q => G.dentro(q, o.pts)) && !o.pts.some(q => G.dentro(q, F.pts)));
+  const sopra = su && !grd ? piano(su).stanze.filter(o => o.pts?.length >= 3) : [], buco = grd || !su || !sopra.length || sopra.some(o => F.pts.every(q => G.dentro(q, o.pts)) && !o.pts.some(q => G.dentro(q, F.pts)));
   return `<div class="c3h">🪜 ${t("Scala", "Stairs")}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     <div class="seg c3seg2">${TIPI_SCALA().map(([k, , n]) => `<button class="${x.tipo === k ? "act" : ""}" data-act="c3scTipo" data-v="${k}">${n}</button>`).join("")}</div>
     ${x.tipo === "chiocciola" ? num("r", x.r, t("Raggio", "Radius"), .5, 2) : num("w", x.w, x.pezzi ? t("Larghezza delle rampe", "Flight width") : x.tipo === "botola" ? t("Larghezza della botola", "Hatch width") : t("Larghezza", "Width"), .5, x.tipo === "botola" ? 1.5 : 3)}
     ${x.tipo === "botola" ? num("l", x.l, t("Lunghezza della botola", "Hatch length"), .6, 2.5) : ""}
+    ${x.tipo !== "botola" ? nGr : ""}${!grd && Number.isFinite(+sc.n) ? `<button class="btn sm" data-act="c3scNauto">↺ ${t("Gradini calcolati dall'altezza", "Steps worked out from the height")}</button>` : ""}
+    ${grd ? `${num("alz", x.alz, t("Alzata (altezza di un gradino)", "Rise (height of one step)"), 5, 30, .01)}${num("ped", x.ped, t("Pedata (profondità)", "Tread (depth)"), 15, 100, .01)}
+      <div class="c3lbl">${t("In cima", "At the top")}</div><div class="seg c3seg2"><button class="${x.pl > 0 ? "" : "act"}" data-act="c3scPl" data-v="0">${t("Solo gradini", "Steps only")}</button><button class="${x.pl > 0 ? "act" : ""}" data-act="c3scPl" data-v="1">▭ ${t("Pianerottolo", "Landing")}</button></div>
+      ${x.pl > 0 ? num("pl", x.pl, t("Profondità del pianerottolo", "Landing depth"), 30, 800) : ""}` : ""}
     ${["dritta", "elle", "u"].includes(x.tipo) ? num("l", x.l, x.tipo === "dritta" ? t("Lunghezza", "Length") : t("Prima rampa", "First flight"), .5, 12) : ""}
     ${["elle", "u"].includes(x.tipo) ? num("l2", x.l2, t("Seconda rampa", "Second flight"), .3, 10) : ""}
     ${x.pezzi && x.pezzi.some(z => z.g?.startsWith("u_")) ? num("gap", x.gap, t("Spazio tra le rampe", "Gap between flights"), 0, 1.5) : ""}
@@ -1162,7 +1228,7 @@ function insScala(sc) {
     ${x.tipo === "botola" ? `<div class="c3num"><b>${x.n - 1}</b><span>${t("pioli", "rungs")}</span><b>${fnum(x.run, 2)} m</b><span>${t("di spazio davanti", "of room in front")}</span></div>
       <p class="small muted">${t("La scaletta retrattile scende dal lato dietro della botola: davanti serve spazio libero per aprirla e salire.", "The folding ladder comes down from the back edge of the hatch: you need free room in front to open it and climb.")}</p>`
     : `<div class="c3num"><b>${x.n}</b><span>${t("gradini", "steps")}</span><b>${fnum(F.alzata * 100, 1)} cm</b><span>${t("alzata", "rise")}</span><b>${fnum(F.pedata * 100, 0)} cm</b><span>${t("pedata", "tread")}</span></div>`}
-    <p class="small muted">${su ? t(`Sale a «${esc(nomePiano(su))}»: ${fnum(h, 2)} m.`, `Goes up to «${esc(nomePiano(su))}»: ${fnum(h, 2)} m.`) : t(`Sale fino al soffitto: ${fnum(h, 2)} m.`, `Goes up to the ceiling: ${fnum(h, 2)} m.`)} ${t("L'altezza da salire viene dai piani (⚙️).", "The height to climb comes from the floors (⚙️).")}</p>
+    <p class="small muted">${grd ? t(`Salgono di ${fnum(x.h * 100, 0)} cm in tutto${x.pl > 0 ? ", poi il pianerottolo" : ""}. Non arrivano al piano di sopra: un dislivello in casa, l'ingresso, una pedana.`, `They rise ${fnum(x.h * 100, 0)} cm in all${x.pl > 0 ? ", then the landing" : ""}. They don't reach the floor above: a step inside the home, the entrance, a platform.`) : su ? t(`Sale a «${esc(nomePiano(su))}»: ${fnum(h, 2)} m.`, `Goes up to «${esc(nomePiano(su))}»: ${fnum(h, 2)} m.`) : t(`Sale fino al soffitto: ${fnum(h, 2)} m.`, `Goes up to the ceiling: ${fnum(h, 2)} m.`)} ${t("L'altezza da salire viene dai piani (⚙️).", "The height to climb comes from the floors (⚙️).")}</p>
     ${co.ok ? "" : `<p class="small c3warn">⚠️ ${esc(co.msg)}</p>`}
     ${buco ? "" : `<p class="small c3warn">⚠️ ${t(`Al piano «${esc(nomePiano(su))}» la scala non cade dentro una sola stanza: disegna lì una stanza che la contenga tutta (il corridoio, il disimpegno…), così si apre il buco nel pavimento.`, `On «${esc(nomePiano(su))}» the stairs don't fall inside a single room: draw a room there that contains them completely (the corridor, the landing…), so the floor opens.`)}</p>`}
     <div class="row c3rw"><button class="btn sm" data-act="c3scGira">↻ 90°</button><button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina", "Delete")}</button></div>`;
@@ -1173,7 +1239,14 @@ ACT.c3scTipo = el => modScala(sc => {
   if (v === "composta") { const x = misureScala(sc, salita(E.f));
     sc.pezzi = x.pezzi ? x.pezzi.map(z => ({ ...z })) : x.tipo === "elle" ? [{ t: "r", l: x.l }, { t: "p", l: x.w, g: x.verso > 0 ? "destra" : "sinistra" }, { t: "r", l: x.l2 }] : x.tipo === "dritta" ? [{ t: "r", l: x.l }] : undefined;
     if (!sc.pezzi) delete sc.pezzi; sc.tipo = v; delete sc.l; delete sc.l2; delete sc.r; return; }
+  if (sc.tipo === "gradini" || v === "gradini") for (const k of ["n", "alz", "ped", "pl"]) delete sc[k];
   sc.tipo = v; delete sc.l; delete sc.l2; delete sc.w; delete sc.r; delete sc.pezzi; });
+/* il numero di gradini scelto a mano (per i «gradini» da 1 a 20, per le scale da 2 a 40; «auto» = dall'altezza) */
+const modN = v => modScala(sc => { const x = misureScala(sc, salita(E.f)), g = x.tipo === "gradini", n = Math.round(cl(v, g ? 1 : 2, g ? 20 : 40)); if (n === x.n && Number.isFinite(+sc.n)) return false; sc.n = n; });
+ACT.c3scN = el => { const sc = E.sel?.tipo === "scala" ? scaleDi(piano(E.f)).find(o => o.id === E.sel.id) : null; if (sc) modN(misureScala(sc, salita(E.f)).n + +el.dataset.d); };
+CHG.c3scNV = el => { const v = parseInt(el.value, 10); if (!Number.isFinite(v)) return ridisegna(); modN(v); };
+ACT.c3scNauto = () => modScala(sc => { if (!Number.isFinite(+sc.n)) return false; delete sc.n; });
+ACT.c3scPl = el => modScala(sc => { const on = el.dataset.v === "1", x = misureScala(sc, salita(E.f)); if (on === x.pl > 0) return false; sc.pl = on ? Math.max(.8, x.w) : 0; });
 /* ✎ scala su misura: i pezzi dal basso, uno dopo l'altro */
 function pezziScala(x) {
   const P = x.pezzi, nR = P.filter(z => z.t === "r").length;
@@ -1197,7 +1270,7 @@ ACT.c3scPzGira = el => modPezzi(P => { const z = P[+el.dataset.i]; if (!z || z.t
 ACT.c3scVerso = el => modScala(sc => { const v = +el.dataset.v; if ((sc.verso ?? 1) === v) return false; sc.verso = v; });
 ACT.c3scMat = el => modScala(sc => { sc.mat = el.dataset.v; });
 ACT.c3scGira = () => modScala(sc => { sc.a = normAng((+sc.a || 0) + 90); });
-const LIM_SC = { w: [.5, 3], l: [.5, 12], l2: [.3, 10], r: [.5, 2], gap: [0, 1.5] };
+const LIM_SC = { w: [.4, 8], l: [.5, 12], l2: [.3, 10], r: [.5, 2], gap: [0, 1.5], alz: [.05, .3], ped: [.15, 1], pl: [.3, 8] };
 ACT.c3scNum = el => modScala(sc => { const k = el.dataset.k, x = misureScala(sc, salita(E.f)); sc[k] = Math.round(cl((x[k] ?? 0) + +el.dataset.d, ...LIM_SC[k]) * 100) / 100; });
 CHG.c3scNumV = el => { const v = parseFloat(String(el.value).replace(",", ".")), k = el.dataset.k; if (!Number.isFinite(v) || !LIM_SC[k]) return ridisegna();
   modScala(sc => { sc[k] = Math.round(cl(v / 100, ...LIM_SC[k]) * 100) / 100; }); };

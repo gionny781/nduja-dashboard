@@ -4,7 +4,7 @@
    - Le icone della stanza (nome, temperatura, umidità, CO₂, clima acceso, movimento, tapparelle): un gruppo al centro della stanza,
      spostabile, e ogni tipo si può nascondere. Salvate nella stanza: ico = { p, no: ["temp", …] }.
    - Le porte e le finestre con un sensore (in arancione quando sono aperte) e le tapparelle collegate alle finestre. */
-import { S, AREAS, VISTE, t, ok, attr, deviceClass, inArea, allEnts, areaOf, luciContate, roomTemp, roomHum, roomPresence, climaLavora, val } from "../core.js";
+import { S, AREAS, VISTE, t, ok, attr, deviceClass, inArea, allEnts, areaOf, luciContate, roomTemp, roomHum, roomPresence, climaLavora, val, fnum, unit, isOn, nm } from "../core.js";
 import * as G from "./geometria.js";
 import { def, misure } from "./catalogo.js";
 import { mobiliDi } from "./arreda.js";
@@ -87,3 +87,74 @@ export function datiStanza(s) {
   const TL = vedi("tapp") ? tapparelle(a).filter(ok) : [];
   return { a, T, H, C, clima, pres: pr?.on?.length ? pr : null, tapp: TL.length ? { L: TL, media: Math.round(TL.reduce((x, id) => x + posTapp(id), 0) / TL.length) } : null };
 }
+
+/* ---------- 📍 i dispositivi messi dove stanno davvero (0.8.20.10): piani[f].disp[id] = { p:[x,y], h (metri da terra) } ----------
+   Solo quelli che l'utente mette a mano (dallo strumento «📍 Dispositivi»): clima, ventilatori, sensori, telecamere, prese, serrature…
+   Le luci hanno già il loro posto (piani[f].luci) e le lampade della libreria. */
+const BIN = { motion: "🚶", occupancy: "🚶", presence: "🚶", smoke: "💨", moisture: "💧", gas: "⚠️", carbon_monoxide: "⚠️", vibration: "📳", sound: "🔊", door: "🚪", window: "🪟", garage_door: "🚗" };
+const SEN = { temperature: "🌡️", humidity: "💧", carbon_dioxide: "🫧", pm25: "🌫️", pm10: "🌫️", illuminance: "🔆", power: "⚡", volatile_organic_compounds: "🫧", aqi: "🌫️" };
+/** che tipo di dispositivo è: { ic, h (altezza di partenza), val (si mostra il valore) } o null se non si mette */
+export function tipoDisp(id) {
+  const d = id.split(".")[0], dc = deviceClass(id);
+  if (d === "climate") return { ic: "❄️", h: 2.15 };
+  if (d === "fan") return { ic: "🌀", h: 2.5 };
+  if (d === "humidifier") return { ic: "💦", h: .9 };
+  if (d === "media_player") return { ic: dc === "speaker" || /speaker|echo|alexa|sonos|nest|home ?pod/i.test(id + " " + nm(id)) ? "🔊" : "📺", h: 1.1 };
+  if (d === "camera") return { ic: "📷", h: 2.4 };
+  if (d === "vacuum") return { ic: "🤖", h: .1 };
+  if (d === "lock") return { ic: "🔒", h: 1.05 };
+  if (d === "valve") return { ic: "🚰", h: .3 };
+  if (d === "water_heater") return { ic: "♨️", h: 1.6 };
+  if (d === "siren") return { ic: "🔔", h: 2.4 };
+  if (d === "alarm_control_panel") return { ic: "🛡️", h: 1.5 };
+  if (d === "switch") return { ic: "🔌", h: .3 };
+  if (d === "cover") return { ic: dc === "garage" ? "🚗" : dc === "gate" ? "🚧" : "🪟", h: 1.2 };
+  if (d === "binary_sensor" && BIN[dc]) return { ic: BIN[dc], h: dc === "smoke" || dc === "motion" || dc === "occupancy" || dc === "presence" ? 2.3 : dc === "moisture" ? .05 : 1.2 };
+  if (d === "sensor" && SEN[dc]) return { ic: SEN[dc], h: 1.5, val: true };
+  return null;
+}
+/** i dispositivi di un'area che si possono mettere sulla pianta (le luci no: hanno già il loro posto) */
+export function candidati(area) {
+  if (!area) return [];
+  /* in ordine di quanto serve vederli sulla pianta: clima, sensori, sicurezza, poi il resto */
+  return ["climate", "fan", "humidifier", "sensor", "binary_sensor", "camera", "lock", "alarm_control_panel", "siren", "water_heater", "media_player", "vacuum", "valve", "cover", "switch"]
+    .flatMap(d => inArea(area, d)).filter(id => S[id] && tipoDisp(id) && !(id.startsWith("cover.") && !["garage", "gate", "door"].includes(deviceClass(id))));
+}
+/** i dispositivi messi sul piano: [{ id, p, h, ic, st (la stanza in cui cadono) }] */
+export function dispPiano(P) {
+  const D = P.disp && typeof P.disp === "object" ? P.disp : {}, R = stanzeValide(P), out = [];
+  for (const [id, o] of Object.entries(D)) {
+    if (!S[id] || !Array.isArray(o?.p) || !o.p.every(Number.isFinite)) continue;
+    const T = tipoDisp(id) || { ic: "•", h: 1.2 }, s = R.filter(r => G.dentro(o.p, r.pts)).sort((a, b) => G.area(a.pts) - G.area(b.pts))[0];
+    out.push({ id, p: o.p, h: Number.isFinite(+o.h) ? +o.h : T.h, ic: iconaDisp(id), st: s?.id || null });
+  }
+  return out;
+}
+/** l'icona di adesso (il clima: ❄️ freddo, 🔥 caldo, ⏻ spento) */
+export function iconaDisp(id) {
+  const T = tipoDisp(id); if (!T) return "•";
+  if (id.startsWith("climate.")) { const s = S[id]?.state, a = attr(id, "hvac_action"); if (s === "off" || !ok(id)) return "❄️"; return a === "heating" || s === "heat" ? "🔥" : a === "fan" || s === "fan_only" ? "🌀" : "❄️"; }
+  if (id.startsWith("lock.")) return S[id]?.state === "unlocked" ? "🔓" : "🔒";
+  return T.ic;
+}
+/** acceso / attivo (per colorare l'icona) */
+export function attivoDisp(id) {
+  if (!S[id] || !ok(id)) return false;
+  const d = id.split(".")[0], st = S[id].state;
+  if (d === "climate") return st !== "off";
+  if (d === "media_player") return !["off", "standby", "idle", "unavailable", "unknown"].includes(st);
+  if (d === "lock") return st === "unlocked";
+  if (d === "cover") return st === "open" || st === "opening";
+  if (d === "vacuum") return st === "cleaning";
+  if (d === "camera") return st === "recording" || st === "streaming";
+  if (d === "sensor") return false;
+  return isOn(id);
+}
+/** il testo corto accanto all'icona: la temperatura del clima, il valore del sensore */
+export function testoDisp(id) {
+  if (!S[id] || !ok(id)) return "";
+  if (id.startsWith("climate.")) { const c = attr(id, "current_temperature"); return c != null && !isNaN(+c) ? fnum(c) + "°" : ""; }
+  if (id.startsWith("sensor.")) { const v = val(id), u = unit(id); return v == null ? "" : (u === "°C" || u === "°F" ? fnum(v) + "°" : Math.round(v) + (u === "%" ? "%" : u ? " " + u : "")); }
+  return "";
+}
+

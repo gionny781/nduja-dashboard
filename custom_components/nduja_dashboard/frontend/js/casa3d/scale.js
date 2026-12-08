@@ -11,13 +11,18 @@
      g = dritto | destra | sinistra | u_destra | u_sinistra (torna indietro di fianco). La U è una composta già pronta: rampa, pianerottolo, rampa.
    - botola (0.8.20.3): il buco nel soffitto w × l con la scala retrattile (una scaletta ripida attaccata al coperchio, che scende
      dal lato dietro della botola verso chi sale); serve di solito per il sottotetto. Niente ringhiera intorno al buco.
+   - gradini (0.8.20.10): pochi gradini a scelta (n, alzata alz, pedata ped) e, se pl > 0, il pianerottolo in cima profondo pl; non arriva al
+     piano di sopra (niente buco): un dislivello in casa, i gradini dell'ingresso, una pedana. Alta n × alz.
+   Tutte le scale (tranne la botola) possono avere il numero di gradini scelto (n); senza, si calcola dall'altezza.
    Le misure mancanti si calcolano dall'altezza da salire: alzata di circa 17,5 cm e pedata di 27 cm (2a + p ≈ 62 cm, la regola di Blondel).
    I gradini sono «pieni» (scala in muratura) per dritta ed elle, lastre sospese intorno al palo per la chiocciola. */
 import * as G from "./geometria.js";
 import { inPianta, nelMobile } from "./arreda.js";
 import { t, fnum } from "../core.js";
 
-export const TIPI_SCALA = () => [["dritta", "▮", t("Dritta", "Straight")], ["elle", "⌐", t("A L", "L-shaped")], ["u", "⊔", t("A U", "U-shaped")], ["chiocciola", "◌", t("A chiocciola", "Spiral")], ["composta", "✎", t("Su misura", "Custom")], ["botola", "⊡", t("Botola", "Hatch")]];
+export const TIPI_SCALA = () => [["dritta", "▮", t("Dritta", "Straight")], ["elle", "⌐", t("A L", "L-shaped")], ["u", "⊔", t("A U", "U-shaped")], ["chiocciola", "◌", t("A chiocciola", "Spiral")], ["composta", "✎", t("Su misura", "Custom")], ["gradini", "▤", t("Gradini", "Steps")], ["botola", "⊡", t("Botola", "Hatch")]];
+/** la scala sale al piano di sopra (e lì apre il buco)? I «gradini» no */
+export const saleSu = sc => sc?.tipo !== "gradini";
 /** dove si va dopo un pianerottolo: [chiave, icona, nome] */
 export const GIRI = () => [["dritto", "⬆", t("Dritto", "Straight on")], ["destra", "↱", t("A destra", "Right")], ["sinistra", "↰", t("A sinistra", "Left")],
   ["u_destra", "⮎", t("Indietro a destra", "Back on the right")], ["u_sinistra", "⮌", t("Indietro a sinistra", "Back on the left")]];
@@ -36,11 +41,17 @@ const num = (v, d, a, b) => { const x = +v; return Number.isFinite(x) && x >= a 
 
 /** quanti gradini (alzate) per salire h metri */
 export const nGradini = h => cl(Math.round(h / ALZ), 3, 30);
+/** il numero di gradini scelto a mano (sc.n), se c'è */
+const nScelto = (sc, a, b) => { const n = Math.round(+sc.n); return Number.isFinite(n) && n >= a && n <= b ? n : null; };
 /** le misure della scala, con quelle mancanti calcolate dall'altezza h */
 export function misure(sc, h) {
-  const tipo = ["dritta", "elle", "u", "chiocciola", "composta", "botola"].includes(sc.tipo) ? sc.tipo : "dritta";
+  const tipo = ["dritta", "elle", "u", "chiocciola", "composta", "gradini", "botola"].includes(sc.tipo) ? sc.tipo : "dritta";
   if (tipo === "botola") { const w = num(sc.w, .7, .5, 1.5), l = num(sc.l, 1.2, .6, 2.5), n = cl(Math.round(h / .26), 4, 20); return { tipo, n, h, w, l, run: h * .42, lw: Math.min(w - .1, .5) }; }
-  const n = nGradini(h), corsa = (n - 1) * PED;
+  if (tipo === "gradini") {
+    const n = nScelto(sc, 1, 20) ?? 3, alz = num(sc.alz, .17, .05, .3), ped = num(sc.ped, .3, .15, 1), pl = num(sc.pl, 0, 0, 8), w = num(sc.w, 1, .4, 8);
+    return { tipo, n, h: n * alz, w, alz, ped, pl, l: pl > 0 ? (n - 1) * ped + pl : n * ped };
+  }
+  const n = nScelto(sc, 2, 40) ?? nGradini(h), corsa = (n - 1) * PED;
   const w = num(sc.w, tipo === "chiocciola" ? .7 : .9, .5, 3), gap = num(sc.gap, .1, 0, 1.5);
   if (tipo === "u") { const m = Math.round(corsa / 2 * 20) / 20, l = num(sc.l, m, .5, 10), l2 = num(sc.l2, m, .5, 10), verso = (sc.verso ?? 1) >= 0 ? 1 : -1;
     return dimensioni({ tipo, n, h, w, gap, l, l2, verso, pezzi: [{ t: "r", l }, { t: "p", l: w, g: verso > 0 ? "u_destra" : "u_sinistra" }, { t: "r", l: l2 }] }); }
@@ -50,7 +61,7 @@ export function misure(sc, h) {
   return { tipo, n, h, w, l: num(sc.l, Math.round(n * PED * 20) / 20, .6, 12) };
 }
 /** quanto è grande l'ingombro (larghezza lungo x e profondità lungo la salita, prima della rotazione) */
-export function ingombro(x) { return x.tipo === "botola" ? [x.w, 2 * Math.max(x.l / 2, x.l / 2 - .06 + x.run)] : x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
+export function ingombro(x) { return x.tipo === "gradini" ? [x.w, x.l] : x.tipo === "botola" ? [x.w, 2 * Math.max(x.l / 2, x.l / 2 - .06 + x.run)] : x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
 
 /* ---------- scale a pezzi (u e su misura): una «tartaruga» che parte in basso e sale verso l'alto della pianta ---------- */
 const destraDi = u => [-u[1], u[0]], sinistraDi = u => [u[1], -u[0]];
@@ -124,7 +135,7 @@ function formaPezzi(sc, x, alz, P) {
  *   arrivo: [a, b] (il bordo dove si arriva), alzata, pedata }
  */
 export function forma(sc, h) {
-  const x = misure(sc, h), P = (u, v) => G.pulito(inPianta(sc, u, v)), alz = h / x.n, out = { x, gradini: [], palo: null, alzata: alz };
+  const x = misure(sc, h), P = (u, v) => G.pulito(inPianta(sc, u, v)), alz = x.h / x.n, out = { x, gradini: [], palo: null, alzata: alz };
   if (x.pezzi) return { ...out, ...formaPezzi(sc, x, alz, P) };
   if (x.tipo === "botola") {
     /* la botola: il buco l × w; la scaletta parte dal lato dietro (lz = l/2) in alto e scende verso chi sale, inclinata di circa 67° */
@@ -137,7 +148,14 @@ export function forma(sc, h) {
     out.linea = [P(0, vf - .05), P(0, -l2 + .15)]; out.arrivo = [P(-w2, -l2), P(w2, -l2)]; out.pedata = x.run / x.n;
     return out;
   }
-  if (x.tipo === "dritta") {
+  if (x.tipo === "gradini") {
+    /* dal basso della pianta (lz = l/2) verso l'alto: i gradini e, in cima, il pianerottolo (alto quanto l'ultimo gradino) */
+    const w2 = x.w / 2, l2 = x.l / 2, k = x.pl > 0 ? x.n - 1 : x.n;
+    for (let i = 0; i < k; i++) { const q = [[-w2, l2 - i * x.ped], [w2, l2 - i * x.ped], [w2, l2 - (i + 1) * x.ped], [-w2, l2 - (i + 1) * x.ped]].map(q => P(...q)); out.gradini.push({ pts: q, y0: 0, y1: (i + 1) * alz, bordo: [q[3], q[2]] }); }
+    if (x.pl > 0) { const z0 = l2 - k * x.ped; out.gradini.push({ pts: [[-w2, z0], [w2, z0], [w2, -l2], [-w2, -l2]].map(q => P(...q)), y0: 0, y1: x.n * alz, ripiano: true, bordo: k ? null : [P(-w2, z0), P(w2, z0)] }); }
+    out.pts = [[-w2, -l2], [w2, -l2], [w2, l2], [-w2, l2]].map(q => P(...q));
+    out.linea = [P(0, l2 - .08), P(0, x.pl > 0 ? l2 - k * x.ped - Math.min(.3, x.pl / 2) : -l2 + .08)]; out.arrivo = [P(-w2, -l2), P(w2, -l2)]; out.pedata = x.ped;
+  } else if (x.tipo === "dritta") {
     const p = x.l / x.n, w2 = x.w / 2, l2 = x.l / 2;
     for (let i = 0; i < x.n; i++) { const q = [[-w2, l2 - i * p], [w2, l2 - i * p], [w2, l2 - (i + 1) * p], [-w2, l2 - (i + 1) * p]].map(q => P(...q)); out.gradini.push({ pts: q, y0: 0, y1: (i + 1) * alz, bordo: [q[3], q[2]] }); }
     out.pts = [[-w2, -l2], [w2, -l2], [w2, l2], [-w2, l2]].map(q => P(...q));
@@ -170,6 +188,7 @@ export function forma(sc, h) {
 /** la scala è comoda? Blondel: 2 alzate + 1 pedata tra 60 e 66 cm; alzata al massimo 19 cm (21 per la chiocciola) */
 export function comoda(F) {
   if (F.x.tipo === "botola") return { ok: true };
+  if (F.x.tipo === "gradini") return F.alzata > .19 ? { ok: false, msg: t(`Gradini alti ${fnum(F.alzata * 100, 1)} cm: scomodi (meglio al massimo 17–18 cm).`, `Steps ${fnum(F.alzata * 100, 1)} cm high: uncomfortable (better 17–18 cm at most).`) } : { ok: true };
   const a = F.alzata, p = F.pedata, sp = F.x.tipo === "chiocciola", b = 2 * a + p;
   if (a > (sp ? .21 : .19)) return { ok: false, msg: t(`Gradini alti ${fnum(a * 100, 1)} cm: troppi pochi gradini per questa altezza.`, `Steps ${fnum(a * 100, 1)} cm high: too few steps for this height.`) };
   if (!sp && p < .22) return { ok: false, msg: t(`Pedata di ${fnum(p * 100, 0)} cm: la rampa è corta, allungala.`, `Tread of ${fnum(p * 100, 0)} cm: the flight is short, make it longer.`) };
@@ -224,6 +243,6 @@ export function pianta(sc, h, aSchermo, { cls = "", giu = false, testo = true } 
   if (pieni) out.push(`<path class="c3scg" d="${pieni}"/>`);
   if (sopra) out.push(`<path class="c3scg tr" d="${sopra}"/>`);
   out.push(freccia(f, giu ? [...F.linea].reverse() : F.linea));
-  if (testo) { const q = f(lungo(giu ? [...F.linea].reverse() : F.linea, .5)); out.push(`<text class="c3sct" x="${q[0].toFixed(1)}" y="${(q[1] + 4).toFixed(1)}" text-anchor="middle">${giu ? t("GIÙ", "DOWN") : t("SU", "UP")}</text>`); }
-  return `<g class="c3sc ${giu ? "giu" : ""} ${cls}">${out.join("")}</g>`;
+  if (testo) { const q = f(lungo(giu ? [...F.linea].reverse() : F.linea, .5)); out.push(`<text class="c3sct" x="${q[0].toFixed(1)}" y="${(q[1] + 4).toFixed(1)}" text-anchor="middle">${giu ? t("GIÙ", "DOWN") : F.x.tipo === "gradini" ? "+" + fnum(F.x.h * 100, 0) : t("SU", "UP")}</text>`); }
+  return `<g class="c3sc ${giu ? "giu" : ""} ${F.x.tipo === "gradini" ? "grd" : ""} ${cls}">${out.join("")}</g>`;
 }

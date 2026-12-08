@@ -97,7 +97,7 @@ export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0
         curva.push(new THREE.Vector3(p[0], yy, p[1]));
       }
       if (curva.length > 2 && T === Infinity && !da) { const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curva), curva.length * 3, .022, 6, false); ferro.push(tg); }
-    } else if (T === Infinity && !da) {
+    } else if (T === Infinity && !da && F.x.tipo !== "gradini") {
       /* corrimano a 90 cm sopra lo spigolo dei gradini, sui due lati di ogni rampa */
       const rampe = []; let cur = [];
       for (const st of F.gradini) { if (st.ripiano) { if (cur.length) rampe.push(cur); cur = []; continue; } cur.push(st); }

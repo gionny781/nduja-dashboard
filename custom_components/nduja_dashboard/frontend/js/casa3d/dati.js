@@ -10,6 +10,7 @@
          muri: [{ id, a:[x,y], b:[x,y], est }],                            ← muri disegnati a mano (gli altri vengono dalle stanze)
          aperture: [{ id, tipo:"porta"|"finestra"|"portafinestra", x, y, w, verso, cern, h, dav, ent, tap }],   ← tap = tapparella collegata (3D)
          luci: { <entity_id>: { p:[x,y], no } },                            ← 3D (0.8.18): dove sta ogni luce, no = icona nascosta
+         disp: { <entity_id>: { p:[x,y], h } },                             ← 0.8.20.10: clima, sensori, prese… messi dove stanno (icone.js)
          mobili: [{ id, k, x, y, a, w, d, h, q, mat, ent }],                ← 3D (0.8.19): i mobili (vedi arreda.js e catalogo.js)
          scale: [{ id, tipo, x, y, a, w, l, l2, r, verso, mat }],           ← 0.8.20: le scale che partono da qui e salgono al piano sopra (scale.js)
          alt,                                                               ← 0.8.20: altezza di questo piano, se diversa da cfg.alt (piani.js)
@@ -46,6 +47,7 @@ export function piano(f) {
   const P = D.dati?.piani?.[f] || {};
   return { img: P.img || null, stanze: Array.isArray(P.stanze) ? P.stanze : [], muri: Array.isArray(P.muri) ? P.muri : [], aperture: Array.isArray(P.aperture) ? P.aperture : [],
     luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {}, mobili: Array.isArray(P.mobili) ? P.mobili : [], scale: Array.isArray(P.scale) ? P.scale : [], alt: P.alt,
+    disp: P.disp && typeof P.disp === "object" && !Array.isArray(P.disp) ? P.disp : {},
     mansarda: P.mansarda && typeof P.mansarda === "object" ? P.mansarda : null, lucernari: Array.isArray(P.lucernari) ? P.lucernari.filter(l => l && Number.isFinite(+l.x) && Number.isFinite(+l.y)) : [] };
 }
 export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length && !P.mobili.length && !P.scale.length && !P.lucernari.length; };

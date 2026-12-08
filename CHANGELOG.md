@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.20.10
+- 🇮🇹 🏠 Casa 3D, **la «Completa» non si stacca più**: un piano di Home Assistant che nella Casa 3D non è disegnato (per esempio «Esterno» o «Giardino») lasciava un piano di vuoto tra quelli disegnati; ora non occupa posto e le scale salgono al primo piano disegnato.
+- 🇮🇹 🪜 **▤ Gradini**: pochi gradini a scelta (1, 2, 3…) con alzata, pedata e, se serve, il **pianerottolo** in cima, senza buco al piano di sopra (dislivelli, ingresso, pedane). In tutte le scale ora si può **scegliere il numero di gradini**.
+- 🇮🇹 📍 Lo strumento **📍 Dispositivi** (era «💡 Icone 3D»): oltre alle luci si mettono **condizionatori, sensori, telecamere, prese, serrature, ventilatori…** di ogni stanza dove stanno davvero e all'altezza giusta; nella pianta e nel 3D si vedono lì col loro stato e toccandoli si comandano.
+- 🇮🇹 ❄️ Nuovo mobile **condizionatore (split)**: collegato al clima della stanza, azzurro quando raffresca e arancione quando scalda.
+- 🇮🇹 🪟 **Verande**: una stanza chiusa e coperta con le vetrate sui lati liberi (in ✋ Sposta, «Dove»), accanto a terrazzi, balconi e giardini.
+- 🇮🇹 🚪 Porte e finestre **senza sensore**: nella scheda si sceglie se nel 3D stanno aperte o chiuse (col sensore si aprono e si chiudono come quelle vere).
+- 🇬🇧 🏠 3D home, **the «Whole» view no longer comes apart**: a Home Assistant floor not drawn in the 3D home (say «Outdoor» or «Garden») left a floor's worth of empty space between the drawn ones; now it takes no room and stairs go up to the first drawn floor.
+- 🇬🇧 🪜 **▤ Steps**: a few steps of your choice (1, 2, 3…) with rise, tread and, if needed, a **landing** on top, no hole in the floor above (level changes, entrances, platforms). All stairs can now **set the number of steps**.
+- 🇬🇧 📍 The **📍 Devices** tool (was «💡 3D icons»): besides lights you place each room's **air conditioners, sensors, cameras, plugs, locks, fans…** where they really are and at the right height; on the plan and in 3D they show there with their state and tapping them controls them.
+- 🇬🇧 ❄️ New **air conditioner (split)** piece: linked to the room's climate, blue when cooling and orange when heating.
+- 🇬🇧 🪟 **Conservatories**: a closed, covered room with glass on its free sides (in ✋ Move, «Where»), alongside terraces, balconies and gardens.
+- 🇬🇧 🚪 Doors and windows **without a sensor**: in their card you choose whether they stay open or closed in 3D (with a sensor they open and close like the real ones).
+
 ## 0.8.20.9
 - 🇮🇹 🏠 Casa 3D: **porte scorrevoli** (anta di legno o di vetro che scorre lungo il muro, col sensore si apre nel 3D) e **archi in muratura** (passaggi senza porta, a tutto sesto, ribassati o dritti): con 🚪 Porta scegli Porta, Scorrevole o Arco.
 - 🇮🇹 🛋️ Mobili nuovi: categoria **💡 Luci** (lampadario, plafoniera, sospensione, applique, faretti, striscia LED, oltre alle lampade), categoria **🔥 Riscaldamento** (termosifone, termosifone in ghisa, termoarredo del bagno, con stufa e camino) — collegati al termostato o alla valvola si colorano di caldo quando scaldano —, in camera **consolle trucco** con lo specchio e **armadio a muro**, categoria **🏛️ Pilastri e travi** (pilastro, colonna tonda, trave a vista: alti fino al soffitto da soli, possono stare dentro i muri; intonaco, cemento, pietra, mattoni o legno).

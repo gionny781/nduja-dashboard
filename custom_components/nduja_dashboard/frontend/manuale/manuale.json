@@ -28,11 +28,11 @@
   ]
  },
  "casa3d": {
-  "versione": "0.8.20.9",
+  "versione": "0.8.20.10",
   "data": "2026-12-08",
   "it": {
-   "byte": 1283739,
-   "pagine": 14,
+   "byte": 1301209,
+   "pagine": 16,
    "indice": [
     "Cos'è la Casa 3D",
     "Planimetria e scala",
@@ -46,8 +46,8 @@
    ]
   },
   "en": {
-   "byte": 1252998,
-   "pagine": 14,
+   "byte": 1268267,
+   "pagine": 16,
    "indice": [
     "What the 3D home is",
     "Floor plan and scale",

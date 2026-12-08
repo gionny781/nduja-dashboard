@@ -1,6 +1,6 @@
 """Costanti di 'Nduja Dashboard."""
 DOMAIN = "nduja_dashboard"
-VERSION = "0.8.20.9"
+VERSION = "0.8.20.10"
 PANEL_URL = "nduja"
 STATIC_URL = f"/{DOMAIN}_static"
 

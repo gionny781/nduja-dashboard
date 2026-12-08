@@ -205,3 +205,16 @@ quando il `climate` collegato ha `hvac_action` heating/preheating (o `switch`/`i
 appesa a `q` = soffitto − h), `strutt` = niente bordo rosso dentro i muri né tra loro. Materiali nuovi intonaco, cemento, pietra, mattoni. 81 mobili.
 Prova: `tools/mock/casa3d_porte.mjs`.
 
+**0.8.20.10 · Piani non disegnati, gradini, dispositivi, verande** (Giovanni: la «Completa» con i piani alti sospesi; «scale con 2/3 gradini e
+pianerottolo», «luci, condizionatori, tutto quello che è nella stanza dove si trova», «balconi terrazzi e verande», «porte e finestre chiuse o aperte
+in base al sensore»). piani.js: in `quote()` un piano vuoto (`pianoVuoto`) non aggiunge altezza; `sopra`/`sotto` saltano i piani vuoti tranne
+quello chiesto (così le scale salgono al primo disegnato e chi disegna un piano vuoto vede ancora quello di sotto). scale.js: tipo `gradini`
+(n 1–20, `alz`, `ped`, `pl` = pianerottolo in cima), alto n·alz, `saleSu()` = false (niente buco, filtrato in editor e vista3d, niente corrimano);
+`sc.n` sceglie i gradini anche delle altre scale (`forma` usa `x.h / x.n`). icone.js: `piani[f].disp[id] = { p, h }`, `tipoDisp`/`candidati`/
+`dispPiano` (clima, ventilatori, umidificatori, sensori di temperatura/umidità/CO₂/PM, movimento/fumo/allagamento, telecamere, serrature, prese,
+media, aspirapolvere, cancelli e garage); strumento «📍 Dispositivi» (era «💡 Icone 3D», chiave `icone`), segnalini `.c3dv` nella pianta dal vivo e
+`.c33d` nel 3D (il clima messo non si ripete sul nome della stanza). Catalogo: `condizionatore` (lega `clima`, `climaModo()`, `intero`), categoria
+«Clima e riscaldamento». Verande: `stanza.vetrata` (geometria.js `verandaDi`, muri `vetrata` spessi `VETRATA`; verso la casa muro esterno,
+modello.js telaio e vetri al posto del muro pieno, pianta `.c3vet`). Aperture: `ap.fisso` aperta|chiusa senza sensore (vista3d `porte()`).
+Prove: `casa3d_gradini.mjs`, `casa3d_dispositivi.mjs`.
+

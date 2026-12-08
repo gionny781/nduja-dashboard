@@ -107,8 +107,12 @@ const TOL = .03;
 export const FUORI = ["terrazzo", "giardino"];
 /** la stanza è all'aperto? "terrazzo" | "giardino" | null */
 export const fuoriDi = s => FUORI.includes(s?.fuori) ? s.fuori : null;
+/** la stanza è una veranda (0.8.20.10)? Chiusa e coperta (fa parte della casa e del tetto), ma i lati liberi sono vetrate */
+export const verandaDi = s => !!s?.vetrata && !fuoriDi(s);
 /** il parapetto dei terrazzi: spessore e altezza (metri) */
 export const PARAPETTO = { sp: .12, h: 1 };
+/** lo spessore delle vetrate delle verande (il telaio) */
+export const VETRATA = .1;
 /** pezzi di muro di tutto il piano: [{ a, b, sp, est, man (disegnato a mano), id, par }] e lo spessore medio di ogni lato di ogni stanza */
 export function muri(piano, cfg) {
   const est = +cfg.muroEst || .3, int = +cfg.muroInt || .1, R = (piano.stanze || []).filter(s => Array.isArray(s.pts) && s.pts.length >= 3);
@@ -132,15 +136,18 @@ export function muri(piano, cfg) {
       for (let q = 0; q + 1 < T.length; q++) {
         const t0 = T[q], t1 = T[q + 1]; if (t1 - t0 < .005) continue;
         const m = (t0 + t1) / 2, J = sopra.filter(([lo, hi]) => m > lo && m < hi).map(x => x[2]);
-        const Jin = J.filter(j => !fuoriDi(R[j])), Jout = J.length - Jin.length;
-        /* int = muro interno; est = esterno disegnato da questa stanza; altro = esterno disegnato dalla stanza vicina; par = parapetto; null = niente */
-        const tipo = !fi ? (Jin.length ? "int" : "est") : Jin.length ? "altro" : Jout ? null : fi === "terrazzo" && s.par !== "no" ? "par" : null;
-        const spes = tipo === "int" ? int : tipo === "est" || tipo === "altro" ? est : tipo === "par" ? PARAPETTO.sp : 0;
+        const Jin = J.filter(j => !fuoriDi(R[j])), Jout = J.length - Jin.length, ve = verandaDi(s);
+        /* la casa e la veranda: tra loro il muro esterno della casa; tra due verande una vetrata interna */
+        const Jcasa = Jin.filter(j => !verandaDi(R[j])), Jver = Jin.length - Jcasa.length;
+        /* int = muro interno; est = esterno disegnato da questa stanza; altro = esterno disegnato dalla stanza vicina; par = parapetto; vet = vetrata
+           della veranda; null = niente */
+        const tipo = ve ? (Jcasa.length ? "altro" : Jver ? "int" : "vet") : !fi ? (Jcasa.length ? "int" : "est") : Jin.length ? "altro" : Jout ? null : fi === "terrazzo" && s.par !== "no" ? "par" : null;
+        const spes = tipo === "int" ? int : tipo === "est" || tipo === "altro" ? est : tipo === "par" ? PARAPETTO.sp : tipo === "vet" ? VETRATA : 0;
         somma += (t1 - t0) * spes / 2;
         if (!tipo || tipo === "altro") continue;
-        if (tipo === "int" && Math.min(...Jin) < i) continue;   // lo disegna la stanza che viene prima
+        if (tipo === "int" && Math.min(...(ve ? Jin.filter(j => verandaDi(R[j])) : Jcasa)) < i) continue;   // lo disegna la stanza che viene prima
         out.push({ a: add(a, mul(u, t0)), b: add(a, mul(u, t1)), sp: spes, est: tipo !== "int", man: false, id: `s${s.id}:${k}:${q}`, st: s.id,
-          ...(tipo === "par" ? { par: ["muretto", "vetro"].includes(s.par) ? s.par : "ringhiera" } : {}) });
+          ...(tipo === "par" ? { par: ["muretto", "vetro"].includes(s.par) ? s.par : "ringhiera" } : {}), ...(tipo === "vet" || (tipo === "int" && ve) ? { vetrata: true } : {}) });
       }
       sp.push(somma / L);
     }
