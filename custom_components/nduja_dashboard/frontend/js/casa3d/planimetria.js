@@ -9,6 +9,7 @@
 import { ACT, CHG, t, esc, fnum, toast, render } from "../core.js";
 import * as G from "./geometria.js";
 import { D, piano, muta, provvisorio, istantanea, passo, rimetti, caricaFile, urlFile, fileMancante } from "./dati.js";
+import { pannelloBozza } from "./bozza.js";
 
 /** stato del pannello: modo = null | "raddrizza" | "ritaglia"; sposta = trascinare la planimetria; sc = la scala che si sta segnando (pixel dell'immagine) */
 export const PL = { modo: null, sposta: false, sc: { a: null, b: null }, dr: { a: null, b: null }, m: "", adatta: true, carico: false, snap: null };
@@ -168,6 +169,7 @@ export function pannelloImg(E) {
     ${manca ? `<p class="small c3warn">⚠️ ${t("Il file della planimetria non si trova più in Home Assistant: caricala di nuovo.", "The floor plan file is no longer in Home Assistant: load it again.")}</p>` : ""}
     ${img.scala ? `<p class="small muted">📏 ${t("Scala", "Scale")}: 1 m = ${fnum(1 / img.s, 0)} px · <a class="lnk" data-act="c3tool" data-v="scala">${t("rifalla", "redo it")}</a></p>`
       : `<p class="small c3warn">📏 ${t("Scala non ancora segnata: le misure non sono quelle vere.", "Scale not set yet: measurements aren't the real ones.")} <button class="btn sm pri" data-act="c3tool" data-v="scala">${t("Segna la scala", "Set the scale")}</button></p>`}
+    ${pannelloBozza(E.f)}
     <div class="c3lbl">${t("Ruota e raddrizza", "Rotate and straighten")}</div>
     <div class="row c3rw"><button class="btn sm" data-act="c3ruota" data-v="-90">↺ 90°</button><button class="btn sm" data-act="c3ruota" data-v="90">↻ 90°</button><button class="btn sm" data-act="c3modoImg" data-v="raddrizza">📐 ${t("Con un muro", "With a wall")}</button></div>
     ${rng("fine", fine, -20, 20, .1, t("Di poco", "Fine"), (fine > 0 ? "+" : "") + fnum(fine, 1) + "°")}

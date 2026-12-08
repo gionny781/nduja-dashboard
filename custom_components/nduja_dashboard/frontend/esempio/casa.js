@@ -1788,8 +1788,11 @@ export function casaFinta(O = {}) {
     const st = (id, nome, area, pav, pts) => ({ id, nome, area, pav, pts });
     const mb = (id, k, x, y, a, x2 = {}) => ({ id, k, x, y, a, ...x2 });
     const ap = (id, tipo, x, y, w, verso = 1, cern = 1, x2 = {}) => ({ id, tipo, x, y, w, h: tipo === "porta" ? 2.1 : tipo === "portafinestra" ? 2.3 : 1.4, dav: tipo === "finestra" ? .9 : 0, verso, cern, ...x2 });
-    return { v: 1, cfg: { muroEst: .3, muroInt: .1, alt: 2.7 }, piani: { [localStorage.getItem("mockPiani") ? "terra" : "_"]: {
-      img: { file: "demo.svg", w: 1500, h: 1200, x: 6.5, y: 5, s: .01, rot: 0, crop: [40, 20, 1460, 1130], con: 1, lum: 1, op: .9, vedi: true, scala: { a: [700, 40], b: [1120, 40], m: 4.2 } },
+    const due = !!localStorage.getItem("mockPiani"), img = { file: "demo.svg", w: 1500, h: 1200, x: 6.5, y: 5, s: .01, rot: 0, crop: [40, 20, 1460, 1130], con: 1, lum: 1, op: .9, vedi: true, scala: { a: [700, 40], b: [1120, 40], m: 4.2 } };
+    /* mockCasa3dSoloImg (0.8.20): solo la planimetria con la scala, per provare la bozza automatica */
+    if (localStorage.getItem("mockCasa3dSoloImg")) return { v: 1, cfg: { muroEst: .3, muroInt: .1, alt: 2.7 }, piani: { [due ? "terra" : "_"]: { img } } };
+    const D0 = { v: 1, cfg: { muroEst: .3, muroInt: .1, alt: 2.7 }, piani: { [due ? "terra" : "_"]: {
+      img,
       stanze: [st("sog", "Soggiorno", "soggiorno", "legno_scuro", R(0, 0, 6, 5.6)), st("cuc", "Cucina", "cucina", "piastrella", R(6, 0, 10.2, 4.4)), st("lav", "Lavanderia", "lavanderia", "piastrella", R(10.2, 0, 13, 4.4)),
         st("cor", "Corridoio", "corridoio", "marmo", R(6, 4.4, 13, 5.6)), st("cam", "Camera", null, "legno_chiaro", R(0, 5.6, 5.2, 10)), st("bag", "Bagno", null, "piastrella", R(5.2, 5.6, 8, 10)), st("stu", "Studio", null, "legno_chiaro", R(8, 5.6, 13, 10))],
       muri: [],
@@ -1809,6 +1812,25 @@ export function casaFinta(O = {}) {
         mb("b1", "vasca", 5.625, 8.95, 270), mb("b2", "doccia", 7.5, 9.4, 180), mb("b3", "wc", 7.64, 8.35, 90), mb("b4", "bidet", 7.675, 7.8, 90), mb("b5", "lavandino", 5.85, 5.88, 0, { mat: "legno" }),
         mb("s1", "scrivania", 10.5, 9.5, 180), mb("s2", "sedia", 10.5, 8.95, 0, { mat: "nero" }), mb("s3", "libreria", 8.225, 7.4, 270, { mat: "bianco" }), mb("s4", "poltrona", 11.9, 6.55, 45, { mat: "tessuto_scuro" }),
         mb("s5", "lampada_terra", 12.55, 5.95, 0, { mat: "nero" }), mb("s6", "pianta", 12.5, 9.5, 0)] } } };
+    if (!due) return D0;
+    /* 🪜 due piani (0.8.20, con mockPiani): nello studio una scala a L sale al primo piano (la poltrona e la lampada si spostano);
+       il primo piano ha le camere, un bagno, il disimpegno con il buco della scala e un terrazzo con la ringhiera */
+    const T = D0.piani.terra;
+    T.mobili = T.mobili.map(m => m.id === "s4" ? { ...m, x: 10.9, y: 7.7 } : m.id === "s5" ? { ...m, x: 10.5, y: 6.95 } : m);
+    T.scale = [{ id: "sc1", tipo: "elle", x: 11.525, y: 7.325, a: 0, w: .9, l: 2.25, l2: 1.75, verso: -1, mat: "legno" }];
+    D0.piani.primo = {
+      stanze: [st("pcm", "Camera padronale", null, "legno_chiaro", R(0, 0, 6, 5.6)), st("pct", "Cameretta", null, "legno_chiaro", R(6, 0, 10.2, 4.4)), st("pbg", "Bagno", null, "piastrella", R(10.2, 0, 13, 4.4)),
+        st("pco", "Corridoio", "corridoio", "marmo", R(6, 4.4, 13, 5.6)), st("pds", "Disimpegno", null, "marmo", R(10, 5.6, 13, 10)), st("pgu", "Guardaroba", null, "legno_chiaro", R(0, 5.6, 3.2, 10)),
+        { ...st("pte", "Terrazzo", null, "cotto", R(3.2, 5.6, 10, 10)), fuori: "terrazzo", par: "ringhiera" }],
+      muri: [],
+      aperture: [ap("q1", "porta", 6, 5, .8, -1, 1), ap("q2", "porta", 8, 4.4, .8, -1, 1), ap("q3", "porta", 11.6, 4.4, .7, -1, -1), ap("q4", "porta", 11.5, 5.6, .9, 1, 1),
+        ap("q5", "porta", 1.6, 5.6, .8, 1, 1), ap("q6", "portafinestra", 4.6, 5.6, 1.2, 1, 1), ap("q7", "portafinestra", 8, 5.6, 1.4, 1, 1),
+        ap("g1", "finestra", 3, 0, 1.4), ap("g2", "finestra", 8.1, 0, 1.2), ap("g3", "finestra", 13, 2.2, .8), ap("g4", "finestra", 13, 7.8, 1), ap("g5", "finestra", 0, 7.8, .8)],
+      mobili: [mb("n1", "letto_matrimoniale", 3, 1.2, 0, { mat: "tessuto_chiaro" }), mb("n2", "comodino", 1.7, .4, 0), mb("n3", "comodino", 4.3, .4, 0), mb("n4", "cassettiera", 5.4, 3.2, 90, { mat: "bianco" }),
+        mb("n5", "letto_singolo", 6.65, 1.3, 0, { mat: "tessuto_scuro" }), mb("n6", "scrivania", 9.4, .5, 0, { mat: "bianco" }), mb("n7", "sedia", 9.4, 1.05, 180, { mat: "bianco" }),
+        mb("n8", "wc", 12.5, .5, 0), mb("n9", "lavandino", 11.2, .38, 0), mb("n10", "doccia", 12.375, 3.875, 90), mb("n11", "armadio", .45, 7.6, 270, { mat: "bianco" }),
+        mb("n12", "tavolo_tondo", 6.6, 8.2, 0, { mat: "bianco" }), mb("n13", "sedia", 6.6, 7.45, 0, { mat: "nero" }), mb("n14", "sedia", 6.6, 8.95, 180, { mat: "nero" }), mb("n15", "pianta", 9.55, 9.55, 0), mb("n16", "pianta", 3.65, 9.55, 0)] };
+    return D0;
   };
   function mockApi(url, o) {
     if (/\/api\/calendars\/calendar\.[\w]+\?/.test(String(url))) return Promise.resolve(calendarioREST(String(url)));
@@ -2009,12 +2031,32 @@ export function casaFinta(O = {}) {
     if (m.domain === "ai_task") return { response: { conversation_id: "ia" + Date.now(), data: tx } };
     return { response: { response: { response_type: "action_done", speech: { plain: { speech: tx, extra_data: null } }, language: it ? "it" : "en", data: { targets: [], success: [], failed: [] } }, conversation_id: "ia" + Date.now(), continue_conversation: false } };
   }
+  /* 🧪 Casa 3D: il disegno del finto Home Assistant (mockCasa3d, o la casa di esempio con mockCasa3dDemo) */
+  const c3leggi = () => JSON.parse(localStorage.getItem("mockCasa3d") || "null") || (localStorage.getItem("mockCasa3dDemo") ? { rev: 1, dati: CASA3D_DEMO() } : { rev: 0, dati: {} });
+  /* la risposta finta dell'IA per esempio/planimetria.svg ritagliata come nella casa di esempio (40,20 → 1460,1130): millesimi, con qualche
+     centimetro di errore (come un'IA vera) e i nomi in maiuscolo come sulla pianta */
+  function iaBozza(v, it) {
+    if (v === "rotta") return "Ecco le stanze: soggiorno, cucina… (non riesco a dare le coordinate)";
+    if (v === "vuota") return JSON.stringify({ stanze: [], porte: [], finestre: [], quota: null });
+    const px = v === "pixel", W = 1420, H = 1110, rumore = (i => () => ((i = (i * 9301 + 49297) % 233280) / 233280 - .5) * 7)(7);
+    /* «pixel»: un'IA che risponde in pixel dell'immagine mandata (qui 1420 × 1110, la planimetria ritagliata) invece che in millesimi */
+    const N = (x, y) => px ? [Math.round(x * 100 + 100 - 40 + rumore()), Math.round(y * 100 + 100 - 20 + rumore())] : [Math.round((x * 100 + 100 - 40) / W * 1000 + rumore()), Math.round((y * 100 + 100 - 20) / H * 1000 + rumore())];
+    const R = (n, x0, y0, x1, y1) => ({ nome: n, punti: [N(x0, y0), N(x1, y0), N(x1, y1), N(x0, y1)] });
+    const A = (x, y, w) => { const p = N(x, y); return { x: p[0], y: p[1], larghezza: Math.round(px ? w * 100 : w * 100 / W * 1000) }; };
+    return "```json\n" + JSON.stringify({
+      stanze: [R(it ? "SOGGIORNO" : "LIVING ROOM", 0, 0, 6, 5.6), R(it ? "Cucina" : "Kitchen", 6, 0, 10.2, 4.4), R(it ? "Lavanderia" : "Laundry", 10.2, 0, 13, 4.4), R(it ? "Disimpegno" : "Hallway", 6, 4.4, 13, 5.6),
+        R(it ? "Camera" : "Bedroom", 0, 5.6, 5.2, 10), R(it ? "Bagno" : "Bathroom", 5.2, 5.6, 8, 10), R(it ? "Studio" : "Study", 8, 5.6, 13, 10)],
+      porte: [A(0, 2.8, 1), A(6, 3.2, .8), A(6, 5, .8), A(9, 4.4, .8), A(11, 4.4, .8), A(4.2, 5.6, .8), A(7, 5.6, .7), A(9, 5.6, .8)],
+      finestre: [A(3, 0, 1.6), A(8.1, 0, 1.2), A(13, 2.2, .8), A(2.6, 10, 1.4), A(0, 7.8, 1), A(6.6, 10, .6), A(10.5, 10, 1.4), A(13, 7.8, 1)],
+      quota: { da: N(6, -.4), a: N(10.2, -.4), metri: 4.2 } }) + "\n```";
+  }
   const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
   const copieLeggi = () => { const d = JSON.parse(localStorage.getItem("mockCopie") || "{}"); return { versione: d.versione ?? null, copie: d.copie || [], dati: d.dati || {}, chi: d.chi || [] }; };
   const copieScrivi = d => localStorage.setItem("mockCopie", JSON.stringify(d));
   const ordJ = x => Array.isArray(x) ? x.map(ordJ) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ordJ(x[k])])) : x;
-  const istantanea = () => { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");
-    return { layout: JSON.parse(JSON.stringify(LAYOUT || {})), casa: Object.fromEntries(Object.entries(C).filter(([k]) => !COPIE_ESCLUSE.includes(k)).map(([k, v]) => [k, v.dati || {}])) }; };
+  const istantanea = () => { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), c3 = c3leggi().dati;
+    return { layout: JSON.parse(JSON.stringify(LAYOUT || {})), casa: Object.fromEntries(Object.entries(C).filter(([k]) => !COPIE_ESCLUSE.includes(k)).map(([k, v]) => [k, v.dati || {}])),
+      ...(c3?.piani && Object.keys(c3.piani).length ? { casa3d: JSON.parse(JSON.stringify(c3)) } : {}) }; };
   const impronta = j => { let a = 5381, b = 52711; for (let i = 0; i < j.length; i++) { const c = j.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return (a >>> 0).toString(16) + (b >>> 0).toString(16); };
   async function compresso(j) { try { const r = new Blob([j]).stream().pipeThrough(new CompressionStream("deflate")); return (await new Response(r).arrayBuffer()).byteLength; } catch { return j.length; } }
   function copiePota(d) {
@@ -2063,6 +2105,8 @@ export function casaFinta(O = {}) {
             C[k] = { rev: x.rev + 1, dati: JSON.parse(JSON.stringify(nuovi)) }; cambiate.push(k); }
           localStorage.setItem("mockCasa", JSON.stringify(C));
           cambiate.forEach(k => setTimeout(() => window.mockCasaEv?.({ sezione: k, rev: C[k].rev }), 30)); }
+        if (snap.casa3d && JSON.stringify(ordJ(snap.casa3d)) !== JSON.stringify(ordJ(c3leggi().dati))) { const x = c3leggi(), C3 = { rev: x.rev + 1, dati: JSON.parse(JSON.stringify(snap.casa3d)) };
+          localStorage.setItem("mockCasa3d", JSON.stringify(C3)); cambiate.push("casa3d"); setTimeout(() => window.mockCasa3dEv?.({ rev: C3.rev }), 30); }
         console.log("COPIA ripristina", m.copia || "file", JSON.stringify(cambiate)); return { ok: true, prima: prima?.id || null, casa: cambiate };
       }
     }
@@ -2228,12 +2272,21 @@ export function casaFinta(O = {}) {
            mockNoCasa3d = Home Assistant non ancora riavviato dopo l'aggiornamento */
         case "nduja_dashboard/casa3d_get": case "nduja_dashboard/casa3d_set": {
           if (localStorage.getItem("mockNoCasa3d")) throw { code: "unknown_command", message: "Unknown command." };
-          let C = JSON.parse(localStorage.getItem("mockCasa3d") || "null");
-          if (!C) C = localStorage.getItem("mockCasa3dDemo") ? { rev: 1, dati: CASA3D_DEMO() } : { rev: 0, dati: {} };
+          let C = c3leggi();
           if (m.type.endsWith("get")) return C;
           if (m.rev != null && m.rev !== C.rev) throw { code: "conflict", message: "rev " + C.rev };
           C = { rev: C.rev + 1, dati: m.dati }; localStorage.setItem("mockCasa3d", JSON.stringify(C)); console.log("CASA3D salvato", C.rev, JSON.stringify(m.dati).length + " byte");
           setTimeout(() => window.mockCasa3dEv?.({ rev: C.rev }), 30); return { rev: C.rev }; }
+        /* ✨ bozza della Casa 3D con l'IA (0.8.20): un'IA finta che «legge» esempio/planimetria.svg; mockIABozza = "vuota" | "rotta" | "pixel" | "lenta" */
+        case "nduja_dashboard/casa3d_ia": {
+          if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
+          if (!/^ai_task\./.test(m.entity_id || "") || !ENT[m.entity_id]) throw { code: "not_found", message: m.entity_id };
+          if (typeof m.immagine !== "string" || m.immagine.length < 100 || !/^\/9j\//.test(m.immagine)) throw { code: "invalid_format", message: "serve un'immagine JPG o PNG" };
+          const v = localStorage.getItem("mockIABozza") || "";
+          console.log("CASA3D IA", m.entity_id, Math.round(m.immagine.length * .75 / 1024) + " kB", (m.istruzioni || "").slice(0, 60).replace(/\n/g, " "));
+          await new Promise(r => setTimeout(r, v === "lenta" ? 2500 : 600));
+          if (v === "chiave") throw { code: "home_assistant_error", message: "Error generating content: 400 API key expired. Please renew the API key." };
+          return { data: iaBozza(v, /Leggi la planimetria/.test(m.istruzioni || "")) }; }
         case "nduja_dashboard/pausa": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };   // Python della 0.7.10.x (non riavviato)
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.pause || { rev: 0, dati: {} }, d = { ...x.dati };

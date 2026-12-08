@@ -99,16 +99,24 @@ export function puntoEtichetta(P) {
 
 /* ---------- muri ----------
    Per ogni lato di ogni stanza cerco i lati delle altre stanze sulla stessa retta (paralleli, a meno di TOL) e che si sovrappongono:
-   quei tratti sono muri interni (una volta sola, li disegna la stanza che viene prima), il resto del lato è muro esterno. */
+   quei tratti sono muri interni (una volta sola, li disegna la stanza che viene prima), il resto del lato è muro esterno.
+   Stanze all'aperto (0.8.20, s.fuori): tra una stanza e un terrazzo o un giardino c'è un muro esterno (lo disegna la stanza);
+   i lati liberi di un terrazzo hanno il parapetto (sottile e basso, par = ringhiera | muretto | vetro), quelli di un giardino niente;
+   tra due spazi all'aperto niente. */
 const TOL = .03;
-/** pezzi di muro di tutto il piano: [{ a, b, sp, est, man (disegnato a mano), id }] e lo spessore medio di ogni lato di ogni stanza */
+export const FUORI = ["terrazzo", "giardino"];
+/** la stanza è all'aperto? "terrazzo" | "giardino" | null */
+export const fuoriDi = s => FUORI.includes(s?.fuori) ? s.fuori : null;
+/** il parapetto dei terrazzi: spessore e altezza (metri) */
+export const PARAPETTO = { sp: .12, h: 1 };
+/** pezzi di muro di tutto il piano: [{ a, b, sp, est, man (disegnato a mano), id, par }] e lo spessore medio di ogni lato di ogni stanza */
 export function muri(piano, cfg) {
   const est = +cfg.muroEst || .3, int = +cfg.muroInt || .1, R = (piano.stanze || []).filter(s => Array.isArray(s.pts) && s.pts.length >= 3);
   const out = [], spLato = new Map();
   R.forEach((s, i) => {
-    const sp = [];
+    const sp = [], fi = fuoriDi(s);
     for (const [a, b, k] of lati(s.pts)) {
-      const L = dist(a, b); if (L < .01) { sp.push(est / 2); continue; }
+      const L = dist(a, b); if (L < .01) { sp.push(fi ? 0 : est / 2); continue; }
       const u = mul(sub(b, a), 1 / L), tagli = [0, L], sopra = [];
       R.forEach((o, j) => {
         if (j === i) return;
@@ -124,10 +132,15 @@ export function muri(piano, cfg) {
       for (let q = 0; q + 1 < T.length; q++) {
         const t0 = T[q], t1 = T[q + 1]; if (t1 - t0 < .005) continue;
         const m = (t0 + t1) / 2, J = sopra.filter(([lo, hi]) => m > lo && m < hi).map(x => x[2]);
-        const interno = J.length > 0, spes = interno ? int : est;
+        const Jin = J.filter(j => !fuoriDi(R[j])), Jout = J.length - Jin.length;
+        /* int = muro interno; est = esterno disegnato da questa stanza; altro = esterno disegnato dalla stanza vicina; par = parapetto; null = niente */
+        const tipo = !fi ? (Jin.length ? "int" : "est") : Jin.length ? "altro" : Jout ? null : fi === "terrazzo" && s.par !== "no" ? "par" : null;
+        const spes = tipo === "int" ? int : tipo === "est" || tipo === "altro" ? est : tipo === "par" ? PARAPETTO.sp : 0;
         somma += (t1 - t0) * spes / 2;
-        if (interno && Math.min(...J) < i) continue;   // lo disegna la stanza che viene prima
-        out.push({ a: add(a, mul(u, t0)), b: add(a, mul(u, t1)), sp: spes, est: !interno, man: false, id: `s${s.id}:${k}:${q}`, st: s.id });
+        if (!tipo || tipo === "altro") continue;
+        if (tipo === "int" && Math.min(...Jin) < i) continue;   // lo disegna la stanza che viene prima
+        out.push({ a: add(a, mul(u, t0)), b: add(a, mul(u, t1)), sp: spes, est: tipo !== "int", man: false, id: `s${s.id}:${k}:${q}`, st: s.id,
+          ...(tipo === "par" ? { par: ["muretto", "vetro"].includes(s.par) ? s.par : "ringhiera" } : {}) });
       }
       sp.push(somma / L);
     }
@@ -160,7 +173,7 @@ export function netta(pts, spLato) {
     Q.push(incrocio(p1, u1, p2, u2) || p2);
   }
   const A0 = area(pts), A1 = areaSegno(Q) * sgn;
-  return A1 > 0 && A1 < A0 && !siIncrocia(Q) ? Q : null;
+  return A1 > 0 && A1 <= A0 + 1e-9 && !siIncrocia(Q) ? Q : null;
 }
 
 /* ---------- porte e finestre: il muro su cui stanno ---------- */
@@ -168,6 +181,7 @@ export function netta(pts, spLato) {
 export function muroDi(p, M, tol = .15) {
   let best = null;
   for (const m of M) {
+    if (m.par) continue;   // niente porte e finestre sui parapetti
     const r = suSegmento(p, m.a, m.b); if (r.d > m.sp / 2 + tol) continue;
     if (!best || r.d < best.d) { const L = dist(m.a, m.b), u = mul(sub(m.b, m.a), 1 / L); best = { m, t: r.t * L, L, u, n: perp(u), d: r.d, q: r.q }; }
   }

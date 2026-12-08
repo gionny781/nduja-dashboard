@@ -372,7 +372,9 @@ ACT.cfgImport = () => {
       const casa = d.layout && d.casa && typeof d.casa === "object" && !Array.isArray(d.casa) ? d.casa : null;
       if (!confirm(casa ? t("Sostituire tutte le scelte della plancia e i dati della casa (Colpo d'occhio, Faccende, Bacheca, Liste…) con quelli del file? Prima faccio una copia di sicurezza di adesso.", "Replace every dashboard choice and the home data (At a glance, Chores, Board, Lists…) with the file's? First I make a safety copy of now.")
         : t("Sostituire tutte le scelte della plancia con quelle del file? Prima faccio una copia di sicurezza di adesso.", "Replace every dashboard choice with the file's? First I make a safety copy of now."))) return;
-      await ws({ type: "nduja_dashboard/copie_ripristina", dati: casa ? { layout: l, casa } : { layout: l } });   // fa prima la copia «prima dell'importazione»
+      /* 🧪 il disegno della Casa 3D (0.8.20), se il file lo ha: torna anche lui */
+      const c3 = d.layout && d.casa3d && typeof d.casa3d === "object" && !Array.isArray(d.casa3d) ? { casa3d: d.casa3d } : {};
+      await ws({ type: "nduja_dashboard/copie_ripristina", dati: casa ? { layout: l, casa, ...c3 } : { layout: l, ...c3 } });   // fa prima la copia «prima dell'importazione»
       mettiLayout(l); if (casa) casaRicarica();
       toast("⬆️ " + t("Impostazioni importate", "Settings imported")); go("home");
     } catch (e) { toast(t("Non importato: ", "Not imported: ") + (e.message || e), true); }

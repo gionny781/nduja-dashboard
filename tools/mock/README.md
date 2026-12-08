@@ -606,3 +606,13 @@ misure, materiale, duplica, elimina, ↶, sovrapposizioni, collegamenti proposti
 ```bash
 node tools/mock/casa3d_mobili.mjs /tmp/cm tutti            # anche: foto | dito (con W=390 H=844: tocco per posare, tocco lungo per trascinare); L=1 tema chiaro
 ```
+**🧪 Casa 3D · parte 4** (0.8.20): bozza automatica, più piani, scale, rifiniture. Con `mockPiani` la casa di esempio ha due piani: al piano terra
+una scala a L nello studio, al primo piano camere, bagno, disimpegno con il buco della scala e un terrazzo con la ringhiera. `mockCasa3dSoloImg`
+(con `mockCasa3dDemo`) = solo la planimetria con la scala, per la bozza. L'IA finta (`ai_task.gemini_finto`, comando `nduja_dashboard/casa3d_ia`)
+«legge» `esempio/planimetria.svg` e risponde un JSON con qualche centimetro di errore e i nomi in maiuscolo; `mockIABozza` = `rotta` (niente JSON),
+`vuota`, `pixel` (coordinate in pixel invece che in millesimi), `lenta`, `chiave` (chiave scaduta). Le copie finte contengono anche il disegno.
+```bash
+node tools/mock/casa3d_piani.mjs /tmp/c3p tutti          # anche: ia | linee | piani | scale | foto | copie (separati da virgole); L=1 tema chiaro
+W=390 H=844 node tools/mock/casa3d_piani.mjs /tmp/c3p dito
+/tmp/hav/bin/python tools/mock/casa3d_ia_ha.py          # backend con Home Assistant vero: casa3d_ia (media, errori) e copie con il disegno
+```

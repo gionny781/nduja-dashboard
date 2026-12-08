@@ -14,10 +14,20 @@ essere raggiungibile da internet senza accesso. Si caricano e si leggono solo at
   GET  /api/nduja_dashboard/casa3d/file/<nome>      qualsiasi utente collegato
 La plancia ricodifica l'immagine prima di mandarla (raddrizzata secondo l'EXIF, senza i dati della foto come la posizione GPS).
 Le planimetrie non più usate dal disegno salvato si cancellano da sole dopo un giorno (così «Annulla» fa in tempo a rimetterle).
+Dalla 0.8.20 restano anche quelle usate da una copia di sicurezza (copie.py: il disegno ora è nelle copie e ripristinandolo torna
+la sua planimetria).
+
+✨ Bozza con l'IA (0.8.20): casa3d_ia (solo amministratori) manda la planimetria all'IA di Home Assistant (ai_task.generate_data con
+l'immagine allegata) e restituisce la risposta. ai_task accetta solo allegati che stanno nella cartella dei media: l'immagine resta lì
+il tempo della domanda (media/nduja/casa3d_ia/) e poi si cancella, anche se l'IA sbaglia o non risponde.
 """
 from __future__ import annotations
 
+import asyncio
+import base64
+import binascii
 import json
+import logging
 import re
 import secrets
 import time
@@ -29,9 +39,12 @@ from aiohttp import web
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 STORE_CASA3D = f"{DOMAIN}.casa3d"
 EVENT_CASA3D = f"{DOMAIN}_casa3d_updated"
@@ -43,6 +56,9 @@ URL_FILE = f"/api/{DOMAIN}/casa3d/file"
 NOME = re.compile(r"^[a-z0-9_-]{1,40}-[0-9a-f]{16}\.(jpg|png|webp)$")
 PIANO = re.compile(r"^[a-z0-9_]{1,40}$")
 TIPI = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+IA_MAX = 6 * 1024 * 1024          # l'immagine per l'IA (la plancia la rimpicciolisce prima: di solito 200-600 kB)
+IA_TEMPO = 120                    # secondi al massimo per la risposta dell'IA
+IA_SOTTO = ("nduja", "casa3d_ia")  # dove sta l'immagine, nei media, durante la domanda
 
 
 def _cartella(hass: HomeAssistant) -> Path:
@@ -60,13 +76,30 @@ def _tipo(inizio: bytes) -> str | None:
     return None
 
 
-def _usati(dati: dict[str, Any]) -> set[str]:
-    """I file delle planimetrie usati dal disegno salvato."""
+def usati(dati: Any) -> set[str]:
+    """I file delle planimetrie usati da un disegno."""
     out = set()
+    if not isinstance(dati, dict):
+        return out
     for p in (dati.get("piani") or {}).values():
         f = ((p or {}).get("img") or {}).get("file") if isinstance(p, dict) else None
         if isinstance(f, str):
             out.add(f)
+    return out
+
+
+_usati = usati
+
+
+async def _usati_tutti(hass: HomeAssistant) -> set[str]:
+    """Le planimetrie del disegno salvato e quelle delle copie di sicurezza (che possono rimetterle)."""
+    out = usati(_dati(hass)["dati"])
+    copie = hass.data.get(DOMAIN, {}).get("copie")
+    if copie is not None:
+        try:
+            out |= await copie.async_file_casa3d()
+        except Exception:  # noqa: BLE001 - nel dubbio non cancello niente di più, ma il caricamento deve andare avanti
+            _LOGGER.exception("'Nduja: planimetrie delle copie non lette")
     return out
 
 
@@ -136,8 +169,7 @@ class CaricaView(HomeAssistantView):
         if not ext:
             return self.json_message("solo immagini JPG, PNG o WebP", status_code=415)
         nome = f"{piano.replace('_', '-')}-{secrets.token_hex(8)}.{ext}"
-        usati = _usati(_dati(self.hass)["dati"])
-        await self.hass.async_add_executor_job(_scrivi, _cartella(self.hass), nome, corpo, usati)
+        await self.hass.async_add_executor_job(_scrivi, _cartella(self.hass), nome, corpo, await _usati_tutti(self.hass))
         return self.json({"file": nome, "byte": len(corpo)})
 
 
@@ -207,6 +239,27 @@ async def ws_casa3d_set(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"rev": rev})
 
 
+async def async_rimetti(hass: HomeAssistant, dati: dict[str, Any], user_id: str | None) -> bool:
+    """Rimette il disegno di una copia di sicurezza (copie.py). False se era già uguale."""
+    data = hass.data.get(DOMAIN, {})
+    store = data.get("casa3d_store")
+    if store is None:
+        return False
+    prima = _dati(hass)
+    if prima["dati"] == dati:
+        return False
+    rev = prima["rev"] + 1
+    data["casa3d"] = {"rev": rev, "dati": dati}
+    await store.async_save(data["casa3d"])
+    hass.bus.async_fire(EVENT_CASA3D, {"rev": rev, "user_id": user_id})
+    return True
+
+
+def disegno(hass: HomeAssistant) -> dict[str, Any]:
+    """Il disegno salvato (per le copie di sicurezza)."""
+    return _dati(hass)["dati"]
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/casa3d_subscribe"})
 @callback
 def ws_casa3d_subscribe(hass: HomeAssistant, connection, msg) -> None:
@@ -220,6 +273,81 @@ def ws_casa3d_subscribe(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"])
 
 
+def _scrivi_ia(cartella: Path, nome: str, corpo: bytes) -> Path:
+    cartella.mkdir(parents=True, exist_ok=True)
+    adesso = time.time()
+    for f in cartella.iterdir():   # avanzi di domande interrotte (Home Assistant riavviato a metà)
+        try:
+            if f.is_file() and adesso - f.stat().st_mtime > 3600:
+                f.unlink()
+        except OSError:
+            pass
+    p = cartella / nome
+    p.write_bytes(corpo)
+    return p
+
+
+def _togli(p: Path) -> None:
+    try:
+        p.unlink()
+    except OSError:
+        pass
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/casa3d_ia",
+    vol.Required("entity_id"): vol.All(str, vol.Match(r"^ai_task\.[a-z0-9_]+$")),
+    vol.Required("istruzioni"): vol.All(str, vol.Length(min=10, max=12000)),
+    vol.Required("immagine"): vol.All(str, vol.Length(max=IA_MAX * 4 // 3 + 8)),
+})
+@websocket_api.async_response
+async def ws_casa3d_ia(hass: HomeAssistant, connection, msg) -> None:
+    """La planimetria all'IA (ai_task con l'immagine allegata): restituisce {"data": la risposta}."""
+    from .telecamere import cartella_media
+
+    eid = msg["entity_id"]
+    if hass.states.get(eid) is None:
+        connection.send_error(msg["id"], "not_found", eid)
+        return
+    try:
+        corpo = base64.b64decode(msg["immagine"], validate=True)
+    except (binascii.Error, ValueError):
+        connection.send_error(msg["id"], "invalid_format", "immagine non valida")
+        return
+    ext = _tipo(corpo[:16])
+    if ext not in ("jpg", "png") or len(corpo) > IA_MAX:
+        connection.send_error(msg["id"], "invalid_format", "serve un'immagine JPG o PNG (al massimo 6 MB)")
+        return
+    m = cartella_media(hass)
+    if m is None:
+        connection.send_error(msg["id"], "no_media", "Home Assistant non ha una cartella dei media")
+        return
+    chiave, media = m
+    nome = f"pianta-{secrets.token_hex(8)}.{ext}"
+    try:
+        percorso = await hass.async_add_executor_job(_scrivi_ia, media.joinpath(*IA_SOTTO), nome, corpo)
+    except OSError as err:
+        connection.send_error(msg["id"], "save_failed", str(err))
+        return
+    errore = None
+    try:
+        r = await asyncio.wait_for(hass.services.async_call("ai_task", "generate_data", {
+            "task_name": "'Nduja · Casa 3D", "instructions": msg["istruzioni"], "entity_id": eid,
+            "attachments": [{"media_content_id": f"media-source://media_source/{chiave}/" + "/".join([*IA_SOTTO, nome]), "media_content_type": TIPI[ext]}],
+        }, blocking=True, return_response=True), IA_TEMPO)
+    except asyncio.TimeoutError:
+        errore = ("timeout", f"l'IA non ha risposto in {IA_TEMPO} s")
+    except (HomeAssistantError, vol.Invalid) as err:
+        errore = ("ia", str(err) or type(err).__name__)
+    finally:
+        await hass.async_add_executor_job(_togli, percorso)   # prima di rispondere: l'immagine non resta nei media
+    if errore:
+        connection.send_error(msg["id"], *errore)
+        return
+    connection.send_result(msg["id"], {"data": (r or {}).get("data")})
+
+
 async def async_setup_casa3d(hass: HomeAssistant) -> None:
     """Carica il disegno e registra comandi e indirizzi una volta sola (anche se l'integrazione si ricarica)."""
     data = hass.data.setdefault(DOMAIN, {})
@@ -231,7 +359,7 @@ async def async_setup_casa3d(hass: HomeAssistant) -> None:
     data["casa3d_comandi"] = True
     hass.http.register_view(CaricaView(hass))
     hass.http.register_view(FileView(hass))
-    for c in (ws_casa3d_get, ws_casa3d_set, ws_casa3d_subscribe):
+    for c in (ws_casa3d_get, ws_casa3d_set, ws_casa3d_subscribe, ws_casa3d_ia):
         websocket_api.async_register_command(hass, c)
 
 

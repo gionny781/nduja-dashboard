@@ -10,14 +10,19 @@
          muri: [{ id, a:[x,y], b:[x,y], est }],                            ← muri disegnati a mano (gli altri vengono dalle stanze)
          aperture: [{ id, tipo:"porta"|"finestra"|"portafinestra", x, y, w, verso, cern, h, dav, ent, tap }],   ← tap = tapparella collegata (3D)
          luci: { <entity_id>: { p:[x,y], no } },                            ← 3D (0.8.18): dove sta ogni luce, no = icona nascosta
-         mobili: [{ id, k, x, y, a, w, d, h, q, mat, ent }] } } }           ← 3D (0.8.19): i mobili (vedi arreda.js e catalogo.js)
+         mobili: [{ id, k, x, y, a, w, d, h, q, mat, ent }],                ← 3D (0.8.19): i mobili (vedi arreda.js e catalogo.js)
+         scale: [{ id, tipo, x, y, a, w, l, l2, r, verso, mat }],           ← 0.8.20: le scale che partono da qui e salgono al piano sopra (scale.js)
+         alt } } }                                                          ← 0.8.20: altezza di questo piano, se diversa da cfg.alt (piani.js)
    Ogni stanza può avere ico: { p:[x,y], no:["temp",…] } = dove stanno le sue icone nel 3D e quali sono nascoste (icone.js).
+   0.8.20: una stanza può essere all'aperto: fuori = "terrazzo" (balcone, terrazzo, loggia: parapetto sui lati liberi, par = "ringhiera" |
+   "muretto" | "vetro" | "no") o "giardino" (niente muri). I muri verso una stanza all'aperto sono muri esterni (geometria.js).
    cfg.nord = dove punta il nord nella pianta, in gradi (0 = in alto): serve per il sole del 3D.
+   cfg.solaio = spessore tra un piano e l'altro (0.8.20, piani.js); cfg.terreno = "no" | "prato" | "cortile": il terreno intorno alla casa nel 3D.
    Ogni cambiamento è un passo: «Annulla» e «Ripeti» tornano indietro e avanti, e il disegno si salva da solo poco dopo.
    Se un altro dispositivo salva nel frattempo, Home Assistant rifiuta («conflict»): rileggo e avviso. */
 import { ws, conn, t, toast, render, tokenHA } from "../core.js";
 
-export const CFG0 = { muroEst: .3, muroInt: .1, alt: 2.7, nord: 0 };
+export const CFG0 = { muroEst: .3, muroInt: .1, alt: 2.7, nord: 0, solaio: .3, terreno: "no" };
 export const D = { dati: null, rev: 0, caricato: false, errore: null, stato: "ok", modificato: 0 };   // stato: ok | salvo | errore
 const PRIMA = [], DOPO = [], MAX = 80;
 let attesa = null, inVolo = false, ancora = false, sub = null;
@@ -34,9 +39,9 @@ export const cfg = () => D.dati?.cfg || CFG0;
 export function piano(f) {
   const P = D.dati?.piani?.[f] || {};
   return { img: P.img || null, stanze: Array.isArray(P.stanze) ? P.stanze : [], muri: Array.isArray(P.muri) ? P.muri : [], aperture: Array.isArray(P.aperture) ? P.aperture : [],
-    luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {}, mobili: Array.isArray(P.mobili) ? P.mobili : [] };
+    luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {}, mobili: Array.isArray(P.mobili) ? P.mobili : [], scale: Array.isArray(P.scale) ? P.scale : [], alt: P.alt };
 }
-export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length && !P.mobili.length; };
+export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length && !P.mobili.length && !P.scale.length; };
 export const nuovoId = () => Math.random().toString(36).slice(2, 9);
 
 /** legge il disegno da Home Assistant (una volta; poi lo tengono aggiornato gli avvisi) */

@@ -87,7 +87,7 @@ const NOMI = () => ({
 });
 const nomeSezione = s => ({ colpo: t("Colpo d'occhio (viste di ognuno)", "At a glance (everyone's views)") }[s] || (PAGES[s] ? PAGES[s].icon + " " + PAGES[s].title : s));
 /** elenco leggibile di cosa cambia passando da adesso alla copia: [testo, quanti] */
-function differenze(copia, casaOra) {
+function differenze(copia, casaOra, casa3dOra) {
   const N = NOMI(), out = new Map(), altre = new Set();
   const ogg = x => x && typeof x === "object" && !Array.isArray(x);
   /* quante voci cambiano dentro una scelta fatta di voci (nomi, stanze, pagine…); una scelta che manca conta come vuota */
@@ -104,6 +104,8 @@ function differenze(copia, casaOra) {
   if (altre.size) R.push([t("Altre scelte della plancia", "Other dashboard choices"), altre.size]);
   if (copia.casa && casaOra) for (const s of [...new Set([...Object.keys(copia.casa), ...Object.keys(casaOra)])].sort())
     if (!["pause", "irrigazione", "riassunto", "distacco"].includes(s) && !uguale(casaOra[s] || {}, copia.casa[s] || {})) R.push([nomeSezione(s), 0, true]);
+  /* 🧪 il disegno della Casa 3D (0.8.20): solo con il Laboratorio acceso; una copia senza disegno lo lascia com'è */
+  if (copia.casa3d && casa3dOra && !uguale(copia.casa3d, casa3dOra)) R.push(["🏠 " + t("Casa 3D (il disegno)", "3D home (the drawing)"), 0, true]);
   return R;
 }
 function conferma() {
@@ -129,10 +131,11 @@ Object.assign(ACT, {
     const c = trova(el.dataset.id); if (!c) return;
     CP.conferma = { copia: c, diff: [], carica: true }; render(true);
     try {
-      const [x, casa] = await Promise.all([contenuto(c.id), ws({ type: "nduja_dashboard/casa_get" }).catch(() => null)]);
+      const [x, casa, c3] = await Promise.all([contenuto(c.id), ws({ type: "nduja_dashboard/casa_get" }).catch(() => null),
+        LAYOUT.lab?.casa3d ? ws({ type: "nduja_dashboard/casa3d_get" }).catch(() => null) : null]);
       if (CP.conferma?.copia !== c) return;
       const ora = casa?.sezioni ? Object.fromEntries(Object.entries(casa.sezioni).map(([k, v]) => [k, v.dati || {}])) : null;
-      CP.conferma = { copia: c, diff: differenze(x, ora), carica: false };
+      CP.conferma = { copia: c, diff: differenze(x, ora, c3 ? c3.dati || {} : null), carica: false };
     } catch (e) { CP.conferma = null; toast(t("Non riesco a leggere la copia: ", "I can't read the copy: ") + (e.message || e.code), true); }
     render(true);
   },
@@ -152,7 +155,7 @@ Object.assign(ACT, {
     const c = trova(el.dataset.id); if (!c) return;
     try {
       const x = await contenuto(c.id);
-      const dati = { nduja: UI.version, esportato: new Date().toISOString(), copia: { data: c.ts, motivo: c.motivo, versione: c.versione }, layout: x.layout, casa: x.casa };
+      const dati = { nduja: UI.version, esportato: new Date().toISOString(), copia: { data: c.ts, motivo: c.motivo, versione: c.versione }, layout: x.layout, casa: x.casa, ...(x.casa3d ? { casa3d: x.casa3d } : {}) };
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(dati, null, 2)], { type: "application/json" }));
       const d = new Date(c.ts), p = n => String(n).padStart(2, "0");
       a.download = `nduja-dashboard-copia-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;

@@ -5,7 +5,8 @@
    non regge o lo si sceglie, la pianta pulita in 2D della parte 1 (editor.js, modo «vista»).
    In ✏️ Modifica: gli strumenti per disegnarla (editor.js) e la planimetria con la scala (planimetria.js).
    Il disegno sta in Home Assistant (casa3d.py, dati.js); in ⚙️ spessori dei muri e altezza del piano (tutta la casa),
-   angoli e aggancio mentre disegni (questo dispositivo), e «Parti dalla Mappa 2D» per usare le stanze già messe nella Mappa. */
+   angoli e aggancio mentre disegni (questo dispositivo), e «Parti dalla Mappa 2D» per usare le stanze già messe nella Mappa.
+   Parte 4 (0.8.20): più piani (piani.js: quota e altezza di ognuno, solaio), «▦ Tutti» i piani nella 3D, il terreno intorno alla casa. */
 import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, t, esc, fnum, sGet, sSet, toast, render, openSheet, closeSheet } from "../core.js";
 import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0 } from "../casa3d/dati.js";
 import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome } from "../casa3d/editor.js";
@@ -13,6 +14,7 @@ import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso }
 import { PL, bottoneFile } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
 import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeStanza, casaCfg } from "../pianta.js";
+import { elenco as piani, nome as nomePiano, disegnati, altezza, quota, solaio, SOLAIO0 } from "../casa3d/piani.js";
 
 /* lo stile si carica con la pagina: chi non accende il Laboratorio non lo scarica */
 function stile() {
@@ -22,20 +24,16 @@ function stile() {
 }
 stile();
 
-/* ---------- piani: quelli di Home Assistant (un disegno per piano), «_» se non ce ne sono ---------- */
-function piani() {
-  const F = Object.keys(FLOORS).sort((a, b) => (FLOORS[a].level ?? 0) - (FLOORS[b].level ?? 0));
-  const L = F.length ? F : ["_"];
-  for (const k of Object.keys(D.dati?.piani || {})) if (!L.includes(k) && !pianoVuoto(k)) L.push(k);   // un piano tolto da Home Assistant: il disegno resta
-  return L;
-}
-const nomePiano = f => FLOORS[f]?.name || (f === "_" ? t("Casa", "Home") : t("Piano tolto", "Removed floor"));
+/* ---------- piani: quelli di Home Assistant (un disegno per piano), «_» se non ce ne sono (piani.js) ---------- */
 function pianoScelto() {
   const L = piani(), s = sGet("c3piano");
   if (L.includes(s)) return s;
   return L.find(f => !pianoVuoto(f)) || L.find(f => (FLOORS[f]?.level ?? 0) === 0) || L[0];
 }
-ACT.c3piano = el => { sSet("c3piano", el.dataset.v); E.sel = null; E.bozza = null; render(true); };
+ACT.c3piano = el => { sSet("c3piano", el.dataset.v); sSet("c3tutti", "0"); E.sel = null; E.bozza = null; render(true); };
+/* «▦ Tutti»: nella casa in 3D tutti i piani disegnati, uno sopra l'altro (questo dispositivo) */
+const tuttiPossibile = () => disegnati().length > 1;
+ACT.c3tutti = () => { sSet("c3tutti", "1"); render(true); };
 
 /* ---------- la pagina ---------- */
 export function pagina() {
@@ -44,9 +42,9 @@ export function pagina() {
   if (D.errore) return `<div class="g"><section class="card"><div class="ch"><h2>🏠 ${t("Casa 3D", "3D home")}</h2></div>
     <p class="note1">⚠️ ${D.errore?.code === "unknown_command" ? t("Riavvia Home Assistant per finire l'aggiornamento di 'Nduja: serve per salvare il disegno.", "Restart Home Assistant to finish updating 'Nduja: it's needed to save the drawing.") : t("Non riesco a leggere il disegno: ", "Can't read the drawing: ") + esc(D.errore?.message || D.errore?.code || "")}</p>
     <button class="btn sm" data-act="c3ricarica">↻ ${t("Riprova", "Retry")}</button></section></div>`;
-  const L = piani(), f = pianoScelto(), vuoto = pianoVuoto(f);
-  const seg = L.length > 1 ? `<div class="seg">${L.map(k => `<button class="${k === f ? "act" : ""}" data-act="c3piano" data-v="${esc(k)}">${esc(nomePiano(k))}</button>`).join("")}</div>` : "";
-  const tre = !UI.edit && !vuoto && qualita() !== "2d";
+  const L = piani(), f = pianoScelto(), vuoto = pianoVuoto(f), tre = !UI.edit && !vuoto && qualita() !== "2d" && webgl();
+  const tutti = tre && tuttiPossibile() && sGet("c3tutti") === "1";
+  const seg = L.length > 1 ? `<div class="seg c3pseg">${L.map(k => `<button class="${k === f && !tutti ? "act" : ""}" data-act="c3piano" data-v="${esc(k)}">${esc(nomePiano(k))}</button>`).join("")}${tre && tuttiPossibile() ? `<button class="${tutti ? "act" : ""}" data-act="c3tutti" title="${t("Tutti i piani, uno sopra l'altro", "All floors, one above the other")}">▦ ${t("Tutti", "All")}</button>` : ""}</div>` : "";
   const s3 = !UI.edit && !vuoto && webgl() ? `<div class="seg c3s3" role="group" aria-label="${t("Vista", "View")}">${[["3d", "3D"], ["2d", "2D"]].map(([k, n]) => `<button class="${(k === "3d") === tre ? "act" : ""}" data-act="c3tre" data-v="${k}" aria-pressed="${(k === "3d") === tre}">${n}</button>`).join("")}</div>` : "";
   const testa = `<div class="ch c3testa"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="c3lab" title="${t("Funzione in prova, visibile solo a te", "Feature being tested, visible only to you")}">🧪 ${t("in prova", "preview")}</span>${seg}</div>
     <span class="row" style="gap:6px">${s3}${UI.edit || !vuoto ? `<button class="btn sm" data-act="c3cfg" aria-label="${t("Impostazioni della Casa 3D", "3D home settings")}">⚙️</button>` : ""}</span></div>`;
@@ -83,7 +81,8 @@ export function dopo() {
   const el3 = document.getElementById("c33w");
   if (el3) {
     if (E.el) smonta();
-    vista3d().then(m => { if (m && el3.isConnected && UI.page === "casa3d") { if (!m.monta(el3, pianoScelto())) render(true); } });
+    const tutti = tuttiPossibile() && sGet("c3tutti") === "1";
+    vista3d().then(m => { if (m && el3.isConnected && UI.page === "casa3d") { if (!m.monta(el3, tutti ? "*" : pianoScelto())) render(true); } });
     return;
   }
   if (V3?.V.el) V3.smonta();
@@ -110,6 +109,8 @@ function schedaCfg() {
       ${auto ? " " + t(`In automatico qui uso «${NQ[auto]}»: se la casa va a scatti scendo da solo.`, `Automatic here uses «${NQ[auto]}»: if the home stutters I step down by myself.`) : ""}</small>
     <div class="c3cf"><span>${t("Muri", "Walls")}</span><div class="seg">${[["tagliata", t("Tagliata", "Cut away")], ["intera", t("Intera", "Full")], ["pavimenti", t("Solo pavimenti", "Floors only")]].map(([k, n]) => `<button class="${M === k ? "act" : ""}" data-act="c3muriSet" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("Tagliata: i muri a mezza altezza, come un plastico. Intera: muri fino al soffitto, quelli davanti a te diventano trasparenti. Solo pavimenti: le stanze senza muri.", "Cut away: half-height walls, like a model. Full: walls up to the ceiling, the ones in front of you become see-through. Floors only: rooms without walls.")}</small>
+    <div class="c3cf"><span>${t("Intorno", "Around")}</span><div class="seg">${[["no", t("Niente", "Nothing")], ["prato", "🌳 " + t("Prato", "Lawn")], ["cortile", "▦ " + t("Cortile", "Courtyard")]].map(([k, n]) => `<button class="${(c.terreno || "no") === k ? "act" : ""}" data-act="c3terreno" data-v="${k}">${n}</button>`).join("")}</div></div>
+    <small class="muted">${t("Il terreno intorno alla casa nella 3D (tutta la casa). Terrazzi e giardini si disegnano come stanze: in ✏️ tocca una stanza e scegli «Dove».", "The ground around the home in 3D (whole home). Terraces and gardens are drawn as rooms: in ✏️ tap a room and choose «Where».")}</small>
     <div class="fl1">${t("Riquadri sopra la casa · questo dispositivo", "Panels over the home · this device")}</div>
     <div class="stack">${sw("casa", "🏠 " + t("Casa", "Home"), t("Luci accese, tapparelle, temperatura media e clima.", "Lights on, covers, average temperature and climate."))}${sw("scene", "✨ " + t("Momenti", "Moments"), t("I pulsanti dei momenti (o le scene di Home Assistant).", "The moments' buttons (or Home Assistant scenes)."))}</div>
     <small class="muted">${t("Si spostano trascinandoli dal titolo e si richiudono con ▾.", "Move them by dragging the title; collapse them with ▾.")}</small>` : "";
@@ -118,7 +119,10 @@ function schedaCfg() {
     <div class="fl1">${t("Muri, altezza e sole · tutta la casa", "Walls, height and sun · whole home")}</div>
     ${cmIn("muroEst", c.muroEst, t("Muri esterni", "Outer walls"), t("Lo spessore dei muri verso fuori.", "The thickness of the walls facing outside."), 5, 80)}
     ${cmIn("muroInt", c.muroInt, t("Muri interni", "Inner walls"), t("Tra una stanza e l'altra: le superfici calpestabili tengono conto di tutti e due.", "Between rooms: floor areas take both into account."), 3, 50)}
-    ${cmIn("alt", c.alt, t("Altezza del piano", "Floor height"), t("Dal pavimento al soffitto: l'altezza dei muri nella casa in 3D.", "From floor to ceiling: the height of the walls in the 3D home."), 180, 600)}
+    ${cmIn("alt", c.alt, piani().length > 1 ? t("Altezza dei piani", "Floor height") : t("Altezza del piano", "Floor height"), t("Dal pavimento al soffitto: l'altezza dei muri nella casa in 3D.", "From floor to ceiling: the height of the walls in the 3D home."), 180, 600)}
+    ${piani().length > 1 ? `${cmIn("solaio", c.solaio ?? SOLAIO0, t("Tra un piano e l'altro", "Between floors"), t("Lo spessore del solaio (pavimento e soletta): con le altezze dà quanto salgono le scale.", "The thickness of the floor slab: with the heights it gives how high the stairs climb."), 0, 150)}
+    <label class="fld1"><span>${t("Altezza di questo piano", "This floor's height")} · ${esc(nomePiano(f))}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3altPiano" value="${Math.round(altezza(f) * 100)}" aria-label="${t("Altezza di questo piano", "This floor's height")}"><b>cm</b></span>
+      <small class="muted">${t(`Se è diverso dagli altri (una mansarda, una taverna). Il pavimento sta a ${fnum(quota(f), 2)} m.`, `If it differs from the others (an attic, a basement). Its floor is at ${fnum(quota(f), 2)} m.`)}${+D.dati?.piani?.[f]?.alt ? ` <a class="lnk" data-act="c3altPianoVia">${t("come gli altri", "same as the others")}</a>` : ""}</small></label>` : ""}
     <label class="fld1"><span>${t("Dov'è il nord nella pianta", "Where north is on the plan")}</span><span class="c3nord"><span class="seg">${[[0, "↑"], [90, "→"], [180, "↓"], [270, "←"]].map(([k, n]) => `<button class="${nord === k ? "act" : ""}" data-act="c3nordV" data-v="${k}" aria-label="${k}°">${n}</button>`).join("")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3nord" value="${nord}" aria-label="${t("Gradi", "Degrees")}"><b>°</b></span><i class="c3bus" style="--r:${nord}deg" aria-hidden="true">N</i></span>
       <small class="muted">${t("Serve per il sole della casa in 3D: entra dalle finestre giuste e fa le ombre giuste. 0° = il nord è in alto nella pianta.", "Used for the 3D home's sun: it comes in through the right windows and casts the right shadows. 0° = north is at the top of the plan.")}</small></label>
     ${UI.edit ? `<div class="fl1">${t("Mentre disegni · questo dispositivo", "While drawing · this device")}</div>
@@ -127,7 +131,7 @@ function schedaCfg() {
     <div class="c3cf"><span>${t("Aggancio", "Snap")}</span><div class="seg">${[["1", "1 cm"], ["5", "5 cm"], ["10", "10 cm"]].map(([k, n]) => `<button class="${Pg === k ? "act" : ""}" data-act="c3passo" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I punti si fermano a questi passi (e sugli angoli e i muri vicini).", "Points stop at these steps (and on nearby corners and walls).")}</small>
     ${mappa ? `<div class="fl1">${t("Mappa 2D", "2D map")}</div><button class="btn sm" data-act="c3mappa">🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</button>` : ""}
-    ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
+    ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre, mobili, scale e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows, furniture, stairs and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
 }
 ACT.c3qSet = el => { const v = el.dataset.v; sSet("c3q", v); if (v === "auto") sSet("c3qAuto", autoIniziale()); render(true); };
 ACT.c3muriSet = el => { sSet("c3muri", el.dataset.v); render(true); };
@@ -136,6 +140,13 @@ const nordOk = v => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const n =
 ACT.c3nordV = el => nordOk(+el.dataset.v);
 CHG.c3nord = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return render(true); nordOk(v); };
 ACT.c3cfg = () => openSheet(schedaCfg);
+ACT.c3terreno = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; if (d.cfg.terreno === el.dataset.v) return false; d.cfg.terreno = el.dataset.v; });
+CHG.c3altPiano = el => {
+  const v = parseFloat(String(el.value).replace(",", ".")), f = pianoScelto();
+  if (!Number.isFinite(v) || v < 180 || v > 800) { toast(t("Scrivi un numero tra 180 e 800 cm", "Type a number between 180 and 800 cm"), true); return render(true); }
+  muta(d => { d.piani = d.piani || {}; const P = d.piani[f] = d.piani[f] || {}; const a = Math.round(v) / 100; if (a === +(d.cfg?.alt || CFG0.alt)) { if (!P.alt) return false; delete P.alt; } else P.alt = a; });
+};
+ACT.c3altPianoVia = () => { const f = pianoScelto(); muta(d => { const P = d.piani?.[f]; if (!P?.alt) return false; delete P.alt; }); };
 CHG.c3cfgN = el => {
   const v = parseFloat(String(el.value).replace(",", ".")), min = +el.dataset.min, max = +el.dataset.max, k = el.dataset.k;
   if (!Number.isFinite(v) || v < min || v > max) { toast(t(`Scrivi un numero tra ${min} e ${max} cm`, `Type a number between ${min} and ${max} cm`), true); return render(true); }
@@ -188,4 +199,4 @@ ACT.c3mappaOk = () => {
 };
 
 /* lo strumento scelto l'ultima volta su questo dispositivo */
-{ const v = sGet("c3tool"); if (["img", "scala", "rett", "libera", "muro", "porta", "finestra", "icone", "sposta", "cancella"].includes(v)) E.tool = v; }
+{ const v = sGet("c3tool"); if (["img", "scala", "rett", "libera", "muro", "porta", "finestra", "mobili", "scalini", "icone", "sposta", "cancella"].includes(v)) E.tool = v; }

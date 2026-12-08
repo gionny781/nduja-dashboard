@@ -69,3 +69,41 @@ Richiesta di Giovanni del 6 dicembre: una casa 3D fatta **tutta dentro 'Nduja**,
 - **Per la parte 4:** le **scale** non sono nella libreria (le fa la parte 4 con i piani); la bozza con l'IA può riempire `mobili` con i tipi di
   `catalogo.js` (le misure di partenza vanno bene, poi `aggancia(..., { libero: true })` li appoggia ai muri). Le copie di sicurezza devono
   includere anche i mobili (stanno già in `piani[f]`).
+
+**0.8.20 · Parte 4 — fatta.** Dove sta e come è fatta:
+- `js/casa3d/piani.js` (senza three.js): ordine dei piani (`elenco`, come i `FLOORS` di Home Assistant; i piani tolti con un disegno restano in fondo),
+  altezza di ogni piano (`piani[f].alt`, altrimenti `cfg.alt`), solaio (`cfg.solaio`, 30 cm), quote dei pavimenti (`quote`: il primo piano a livello ≥ 0
+  sta a 0 m, gli altri salgono o scendono), `sopra`/`sotto`, `salita(f)` = quanto sale una scala che parte da f (fino al piano sopra, o al soffitto).
+- `js/casa3d/scale.js` (senza three.js): `piani[f].scale = [{ id, tipo: dritta|elle|chiocciola, x, y, a, w, l, l2, r, verso, mat }]` nel piano da cui
+  parte la scala; misure mancanti calcolate dall'altezza (alzata ≈ 17,5 cm, pedata 27 cm); `forma(sc, h)` = ingombro, gradini (con il bordo per il
+  disegno), palo, linea di salita, bordo di arrivo; `comoda()` = Blondel (2a + p 60–66 cm, alzata ≤ 19 cm, 21 per la chiocciola); `pianta()` = disegno
+  2D («SU» nel piano di partenza, gradini sopra 1,20 m tratteggiati; «GIÙ» tratteggiato nel piano di sopra).
+- `js/casa3d/scale3d.js` (three.js): gradini pieni (dritta, L) o lastre intorno al palo (chiocciola), corrimano (a elica per la chiocciola), tagliati come
+  i muri in «Tagliata» con il pezzo sopra il taglio trasparente; `ringhiere()` intorno al buco del piano di sopra (non dal lato dove si arriva né lungo i muri);
+  con un piano da solo, nel buco si vedono gli ultimi 75 cm della scala che sale (`da`).
+- `modello.js`: il buco nel pavimento (`buchi`, solo se l'ingombro cade tutto dentro una stanza: altrimenti nel pannello della scala c'è l'avviso),
+  pavimenti all'aperto `cotto`, `pietra`, `prato`, parapetti dei terrazzi (ringhiera, muretto, vetro; 1 m), terreno intorno (`cfg.terreno` = prato | cortile,
+  solo sotto il piano a quota 0), spessore del solaio quando i piani sono uno sopra l'altro.
+- `geometria.js → muri()`: stanze all'aperto `fuori: "terrazzo" | "giardino"` (+ `par` = ringhiera | muretto | vetro | no). Tra una stanza e uno spazio
+  all'aperto c'è un muro esterno (lo disegna la stanza), sui lati liberi di un terrazzo il parapetto (`par` nel muro, spessore 12 cm), tra due spazi
+  all'aperto e intorno a un giardino niente. Niente porte o finestre sui parapetti (`muroDi`).
+- `vista3d.js`: «▦ Tutti» (`f = "*"`, scelta del dispositivo `c3tutti`): un gruppo per piano (`parte()`), alla sua quota, staccati di `max(2,2 m, 0,9 × alt)`
+  («esplosa», ⇕ `c3unita`) con le linee tratteggiate dalla cima delle scale al buco; luci, icone, sensori e stanze di tutti i piani in un solo `V.mod`
+  (ogni voce ha la sua `y`); le icone coperte dai pavimenti dei piani di sopra si nascondono (`coperte()`, raggi solo quando la telecamera si muove);
+  «Arreda» solo con un piano. 📷 `ACT.c3foto`: la vista a 2-3× con cielo e nomi delle stanze, PNG, scheda con anteprima, «Scarica» e «Condividi».
+- `editor.js`: strumento «🪜 Scale» (tocco = nuova scala del tipo scelto, trascina, maniglia ↻ a 15°, R, frecce, Canc; ispettore con tipo, misure,
+  verso, materiale, gradini/alzata/pedata e avvisi), «Dove» nell'ispettore della stanza (dentro, terrazzo, giardino) e parapetto, il piano di sotto in
+  trasparenza (`.c3sotto`), «⧉ Parti dalle stanze di …» per un piano vuoto, la bozza in viola sopra la planimetria.
+- `bozza.js`: ✨ IA (`casa3d_ia` nel backend: ai_task.generate_data con l'immagine nei media `nduja/casa3d_ia/` solo durante la domanda; la plancia
+  manda la parte ritagliata, 1200–1600 px, chiede un JSON in millesimi e capisce anche se l'IA risponde in pixel; nomi in maiuscolo sistemati;
+  quota letta → scala proposta) e 〰 linee scure nel browser (griglia in metri da 2,5 cm, apertura morfologica di 6 cm, fasce orizzontali e verticali,
+  buchi 0,5–1,3 m = porte, fino a 3 m nei muri spessi = finestre, riconosciute dalle righe del vetro; spazi chiusi = stanze). Pulizia comune `pulisci()`.
+  La bozza resta in pixel dell'immagine finché non si conferma: «Usa la bozza» / «Sostituisci il disegno» / «＋ Aggiungi» / «Lascia stare»; un passo solo di ↶.
+- Copie di sicurezza (`copie.py`): `casa3d` nella copia solo se c'è un disegno (le copie di chi non usa la Casa 3D restano identiche); ripristino →
+  `casa3d.async_rimetti` (rev + avviso alle plance aperte); copia senza `casa3d` = disegno lasciato com'è; le planimetrie usate da una copia non si
+  cancellano (`_usati_tutti`). Il file scaricato da una copia ha anche `casa3d` e «Importa le impostazioni» lo rimette. Nella conferma del ripristino
+  la riga «🏠 Casa 3D (il disegno)» compare solo con il Laboratorio acceso.
+- Prove: `node tools/mock/casa3d_piani.mjs <cartella> tutti|ia|linee|piani|scale|foto|copie|dito` (dito con `W=390 H=844`; `L=1`) e
+  `/tmp/hav/bin/python tools/mock/casa3d_ia_ha.py` (backend con Home Assistant vero: IA finta, media, copie). Mock: `mockPiani` + `mockCasa3dDemo` =
+  casa a due piani con la scala a L e il terrazzo; `mockCasa3dSoloImg` = solo la planimetria; `mockIABozza` = rotta | vuota | pixel | lenta | chiave.
+- **Uscita pubblica**: cosa manca e i testi pronti (README, manuale, Novità) sono in `docs/sviluppo/casa3d-uscita.md`. La decide Giovanni.

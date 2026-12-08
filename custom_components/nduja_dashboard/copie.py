@@ -17,6 +17,10 @@ Store «nduja_dashboard.copie» (in .storage, quindi anche nei backup di Home As
   "dati": { h: {"z": JSON compresso con zlib in base64, "byte": byte compressi, "grezzi": byte del JSON} },
   "chi": [nomi di chi ha cambiato qualcosa dopo l'ultima copia] }
 Le copie con lo stesso contenuto condividono gli stessi dati (h = impronta del contenuto), così non gonfiano lo spazio.
+
+0.8.20: se c'è un disegno della 🧪 Casa 3D (casa3d.py), la copia lo contiene («casa3d»: stanze, muri, porte, mobili, scale…; le
+planimetrie sono file e restano in /config/nduja_dashboard/casa3d finché una copia le usa). Ripristinando una copia che lo contiene il
+disegno torna com'era; una copia senza («casa3d» assente: fatta prima della 0.8.20 o senza disegno) lo lascia com'è.
 """
 from __future__ import annotations
 
@@ -39,6 +43,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, VERSION
+from . import casa3d as C3
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,12 +99,16 @@ class Copie:
     def istantanea(self) -> dict[str, Any]:
         """Le scelte di adesso: layout e sezioni della casa (meno quelle escluse)."""
         casa = self._dati.get("casa", {})
-        return {"layout": copy.deepcopy(self._dati.get("layout", {})),
-                "casa": {k: copy.deepcopy((v or {}).get("dati", {})) for k, v in casa.items() if k not in ESCLUSE}}
+        out = {"layout": copy.deepcopy(self._dati.get("layout", {})),
+               "casa": {k: copy.deepcopy((v or {}).get("dati", {})) for k, v in casa.items() if k not in ESCLUSE}}
+        disegno = C3.disegno(self.hass)
+        if isinstance(disegno, dict) and disegno.get("piani"):   # solo se c'è: le copie di chi non la usa restano identiche a prima
+            out["casa3d"] = copy.deepcopy(disegno)
+        return out
 
     @staticmethod
     def _vuota(snap: dict[str, Any]) -> bool:
-        return not snap.get("layout") and not any(snap.get("casa", {}).values())
+        return not snap.get("layout") and not any(snap.get("casa", {}).values()) and not snap.get("casa3d")
 
     # ---------- chi ha cambiato qualcosa ----------
     @callback
@@ -181,6 +190,18 @@ class Copie:
     async def async_contenuto(self, c: dict[str, Any]) -> dict[str, Any]:
         return await self.hass.async_add_executor_job(_espandi, self.d["dati"][c["h"]]["z"])
 
+    async def async_file_casa3d(self) -> set[str]:
+        """Le planimetrie usate dai disegni delle copie (così non si cancellano finché una copia può rimetterle)."""
+        cache = self.__dict__.setdefault("_file_c3", {})
+        out: set[str] = set()
+        for c in self.d["copie"]:
+            h = c.get("h")
+            if h not in cache and h in self.d["dati"]:
+                snap = await self.hass.async_add_executor_job(_espandi, self.d["dati"][h]["z"])
+                cache[h] = C3.usati(snap.get("casa3d"))
+            out |= cache.get(h, set())
+        return out
+
     async def async_elimina(self, cid: str) -> bool:
         async with self.lock:
             n = len(self.d["copie"])
@@ -206,6 +227,11 @@ class Copie:
                 if not isinstance(dati, dict) or len(_json(dati)) > self.max_sezione:
                     raise vol.Invalid(nome)
             out["casa"] = {k: v for k, v in casa.items() if k not in ESCLUSE}
+        if "casa3d" in snap:
+            d3 = snap["casa3d"]
+            if not isinstance(d3, dict) or not isinstance(d3.get("piani", {}), dict) or len(_json(d3)) > C3.DATI_MAX:
+                raise vol.Invalid("casa3d")
+            out["casa3d"] = d3
         return out
 
     async def async_applica(self, snap: dict[str, Any], user_id: str | None) -> list[str]:
@@ -215,8 +241,9 @@ class Copie:
         data["layout"] = copy.deepcopy(snap["layout"])
         await data["store"].async_save(data["layout"])
         self.hass.bus.async_fire(self.evento_layout, {})
+        casa3d = "casa3d" in snap and await C3.async_rimetti(self.hass, copy.deepcopy(snap["casa3d"]), user_id)
         if "casa" not in snap:
-            return []
+            return ["casa3d"] if casa3d else []
         casa, cambiate = data["casa"], []
         for nome in sorted(set(snap["casa"]) | {k for k in casa if k not in ESCLUSE}):
             if nome in ESCLUSE:
@@ -233,7 +260,7 @@ class Copie:
             await data["casa_store"].async_save(casa)
             for nome in cambiate:
                 self.hass.bus.async_fire(self.evento_casa, {"sezione": nome, "rev": casa[nome]["rev"], "user_id": user_id})
-        return cambiate
+        return cambiate + (["casa3d"] if casa3d else [])
 
     # ---------- da soli: aggiornamento e copia di ogni giorno ----------
     async def async_avvio(self) -> None:

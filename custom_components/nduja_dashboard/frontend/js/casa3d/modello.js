@@ -6,7 +6,9 @@
      e finestre (sopra la porta l'architrave, sotto la finestra il davanzale), il battiscopa dalla parte delle stanze e la sezione scura
      in cima, come un plastico tagliato;
    - porte e finestre: stipiti, ante che girano davvero (vista3d.js le apre quando il sensore dice «aperta»), vetri e tapparelle.
-   Ogni muro è un oggetto a parte: nella vista «Intera» i muri esterni dalla parte di chi guarda diventano trasparenti. */
+   Ogni muro è un oggetto a parte: nella vista «Intera» i muri esterni dalla parte di chi guarda diventano trasparenti.
+   0.8.20: terrazzi e giardini (pavimenti all'aperto: cotto, pietra, prato; parapetti a ringhiera, muretto o vetro), il buco nel pavimento
+   dove arriva una scala dal piano di sotto e, facoltativo, il terreno intorno alla casa (prato o cortile). */
 import * as THREE from "../vendor/three/three.module.min.js";
 import * as G from "./geometria.js";
 
@@ -31,7 +33,18 @@ const MOTIVI = {
       while (y < n) { const x2 = x + (r() - .5) * n * .25, y2 = y + n * (.1 + r() * .15); g.quadraticCurveTo((x + x2) / 2 + (r() - .5) * n * .1, (y + y2) / 2, x2, y2); x = x2; y = y2; } g.stroke(); }
     g.strokeStyle = "rgba(90,88,96,.3)"; g.lineWidth = n / 400; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * q, 0); g.lineTo(k * q, n); g.moveTo(0, k * q); g.lineTo(n, k * q); g.stroke(); } }],
   moquette: [.6, (g, n) => { const r = caso(3); g.fillStyle = "#6b7a97"; g.fillRect(0, 0, n, n); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? "255,255,255" : "20,26,40"},${.05 + r() * .08})`; g.fillRect(r() * n, r() * n, 2, 2); } }],
+  /* 0.8.20, all'aperto: cotto (quadrotte da 30 cm), pietra (lastre sfalsate da 40 × 60), prato (fili d'erba di tanti verdi) */
+  cotto: [1.2, (g, n) => { const r = caso(17), q = n / 4; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = rgb("#b8643c", (r() - .5) * 30); g.fillRect(i * q, j * q, q, q);
+      g.fillStyle = `rgba(255,220,180,${r() * .08})`; g.fillRect(i * q + q * .1, j * q + q * .1, q * .5, q * .4); }
+    g.strokeStyle = "rgba(230,214,190,.85)"; g.lineWidth = n / 160; for (let k = 0; k <= 4; k++) { g.beginPath(); g.moveTo(k * q, 0); g.lineTo(k * q, n); g.moveTo(0, k * q); g.lineTo(n, k * q); g.stroke(); } }],
+  pietra: [2.4, (g, n) => { const r = caso(29), h = n / 6, L = n / 4; for (let j = 0; j < 6; j++) { const off = j % 2 ? L / 2 : 0; for (let x = -off; x < n; x += L) { g.fillStyle = rgb("#b9b2a5", (r() - .5) * 26); g.fillRect(x, j * h, L, h);
+      for (let v = 0; v < 18; v++) { g.fillStyle = `rgba(${r() < .5 ? "255,255,255" : "60,56,50"},${.05 + r() * .06})`; g.fillRect(x + r() * L, j * h + r() * h, 3, 3); } } }
+    g.strokeStyle = "rgba(90,86,80,.55)"; g.lineWidth = n / 300; for (let j = 0; j <= 6; j++) { g.beginPath(); g.moveTo(0, j * h); g.lineTo(n, j * h); g.stroke(); const off = j % 2 ? L / 2 : 0; for (let x = -off; x < n; x += L) { g.beginPath(); g.moveTo(x, j * h); g.lineTo(x, j * h + h); g.stroke(); } } }],
+  prato: [1.6, (g, n) => { const r = caso(41); g.fillStyle = "#5d8f3e"; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < .5 ? "40,80,30" : "140,180,80"},${.08 + r() * .1})`; const x = r() * n, y = r() * n, w = n * (.04 + r() * .08); g.beginPath(); g.ellipse(x, y, w, w * .7, r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 3200; i++) { const x = r() * n, y = r() * n, l = 3 + r() * 6; g.strokeStyle = `rgba(${r() < .5 ? "38,84,30" : "150,196,92"},${.25 + r() * .35})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - l); g.stroke(); } }],
 };
+export const PAV_FUORI = ["cotto", "pietra", "prato"];
 function assi(g, n, base, seme) {
   const r = caso(seme), h = n / 12, L = n / 2;   // 2,4 m: 12 file da 20 cm, assi da 1,2 m
   for (let j = 0; j < 12; j++) {
@@ -69,6 +82,7 @@ export function materiali() {
     vetro: new THREE.MeshStandardMaterial({ color: 0xa9dcff, roughness: .08, metalness: .1, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide }),
     tapp: new THREE.MeshStandardMaterial({ map: texLamelle(), roughness: .7, color: 0xffffff }),
     lampada: std(0x8d929c, { roughness: .4 }),
+    ferro: std(0x2c3038, { roughness: .45, metalness: .55 }), muretto: std(0xe4dfd6),
     pav: {},
   };
   return M;
@@ -76,7 +90,7 @@ export function materiali() {
 export function liberaMateriali(M) {
   for (const [k, m] of Object.entries(M)) { if (k === "pav") Object.values(m).forEach(x => x.dispose()); else m.dispose?.(); }
 }
-function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" ? 1 : .72, metalness: 0 })); }
+export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" || K === "prato" ? 1 : K === "cotto" || K === "pietra" ? .85 : .72, metalness: 0 })); }
 
 /* ================= scatole: geometria fatta a mano (niente librerie in più) ================= */
 const V3 = (p, y) => [p[0], y, p[1]];   // [x, y] del disegno + altezza → punto 3D
@@ -121,18 +135,21 @@ const ruotaY = d => Math.atan2(-d[1], d[0]);   // la rotazione intorno a Y che p
  *               mobili: [{ ap, ante: [{ pivot, aC, delta }], f, porta }], tapp: [{ mesh, ap, h }], sensori: [{ ap, c, porta }],
  *               B (riquadro), H (altezza dei muri), alt, libera() }.
  */
-export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4 } = {}) {
-  const gruppo = new THREE.Group(), alt = +cfg.alt || 2.7, H = altezzaMuri(modo, alt);
+export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV } = {}) {
+  const gruppo = new THREE.Group(), alt = altPiano || +cfg.alt || 2.7, H = altezzaMuri(modo, alt);
   const geos = [], mats = [], tieni = g => (geos.push(g), g);
   const stanze = new Map(), muriOut = [], mobili = [], tapp = [];
   const R = P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05 && !G.siIncrocia(s.pts));
-  const dentroStanza = p => R.some(s => G.dentro(p, s.pts));
+  const Rin = R.filter(s => !G.fuoriDi(s));
+  const dentroStanza = p => Rin.some(s => G.dentro(p, s.pts));
 
-  /* ---------- pavimenti ---------- */
+  /* ---------- pavimenti (con il buco dove arriva una scala dal piano di sotto, se cade tutto dentro la stanza) ---------- */
+  const fori = [];
   for (const s of R) {
     const sh = new THREE.Shape(s.pts.map(p => new THREE.Vector2(p[0], -p[1])));
-    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: SP_PAV, bevelEnabled: false, curveSegments: 1 }));
-    g.rotateX(-Math.PI / 2); g.translate(0, -SP_PAV, 0);
+    for (const b of buchi) if (b.every(p => G.dentro(p, s.pts)) && !s.pts.some(p => G.dentro(p, b))) { sh.holes.push(new THREE.Path(b.map(p => new THREE.Vector2(p[0], -p[1])))); fori.push(b); }
+    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: solaio, bevelEnabled: false, curveSegments: 1 }));
+    g.rotateX(-Math.PI / 2); g.translate(0, -solaio, 0);
     const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), M.bordo]); m.receiveShadow = ombre; m.userData = { stanza: s.id };
     gruppo.add(m);
     const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2);
@@ -144,8 +161,9 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4 } = {}) {
   const vani = new Map(); for (const x of pos) if (!x.orfana) (vani.get(x.w.m) || vani.set(x.w.m, []).get(x.w.m)).push(x);
   for (const m of muri) {
     const L = G.dist(m.a, m.b); if (L < .01) continue;
+    if (m.par) { parapetto(m, L); continue; }
     const u = G.mul(G.sub(m.b, m.a), 1 / L), n = G.perp(u), at = t => G.add(m.a, G.mul(u, t));
-    /* da che parte ci sono le stanze (per il battiscopa e per capire qual è il «fuori» dei muri esterni) */
+    /* da che parte ci sono le stanze (per il battiscopa e per capire qual è il «fuori» dei muri esterni: un terrazzo è fuori) */
     const mezzo = at(L / 2), lato = s => dentroStanza(G.add(mezzo, G.mul(n, s * (m.sp / 2 + .2))));
     const l1 = lato(1), l2 = lato(-1), fuori = l1 && !l2 ? G.mul(n, -1) : l2 && !l1 ? n : null;
     const pz = new Pezzi(), bs = new Pezzi(), telai = new Pezzi(), extra = [];   // extra: ante e tapparelle di questo muro (sbiadiscono con lui)
@@ -219,10 +237,43 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4 } = {}) {
     }
   }
 
-  /* ---------- riquadro della casa ---------- */
+  /* ---------- parapetti dei terrazzi: ringhiera (montanti sottili e corrimano), muretto o vetro; alti 1 m (anche con i muri tagliati) ---------- */
+  function parapetto(m, L) {
+    const hp = modo === "pavimenti" ? .04 : Math.min(G.PARAPETTO.h, alt), u = G.mul(G.sub(m.b, m.a), 1 / L);
+    const a = G.sub(m.a, G.mul(u, m.ea)), b = G.add(m.b, G.mul(u, m.eb)), pezzi = [];
+    if (m.par === "muretto" || modo === "pavimenti") {
+      const pz = new Pezzi(); pz.scatola(a, b, m.sp, 0, hp); pezzi.push(new THREE.Mesh(tieni(pz.geometria()), [M.muretto, M.muretto]));
+    } else {
+      const fe = new Pezzi(), LL = G.dist(a, b);
+      fe.scatola(a, b, .05, hp - .045, hp);                                   // corrimano
+      if (m.par === "vetro") {
+        for (const t of [0, LL]) { const c = G.add(a, G.mul(u, Math.min(LL - .02, Math.max(.02, t)))); fe.scatola(G.sub(c, G.mul(u, .02)), G.add(c, G.mul(u, .02)), .04, 0, hp); }
+        const vt = new Pezzi(); vt.scatola(a, b, .02, .04, hp - .045);
+        const v = new THREE.Mesh(tieni(vt.geometria()), [M.vetro, M.vetro]); pezzi.push(v);
+      } else {
+        fe.scatola(a, b, .03, .07, .1);                                       // traverso basso
+        const k = Math.max(2, Math.round(LL / .11));
+        for (let i = 0; i <= k; i++) { const c = G.add(a, G.mul(u, LL * i / k)), w = i % 12 === 0 || i === k ? .022 : .009;   // montanti (ogni tanto uno più grosso)
+          fe.scatola(G.sub(c, G.mul(u, w)), G.add(c, G.mul(u, w)), i % 12 === 0 || i === k ? .04 : .018, i % 12 === 0 || i === k ? 0 : .1, hp - .045); }
+      }
+      const mf = new THREE.Mesh(tieni(fe.geometria()), [M.ferro, M.ferro]); mf.castShadow = ombre; pezzi.unshift(mf);
+    }
+    pezzi.forEach(x => { x.receiveShadow = ombre; gruppo.add(x); });
+    muriOut.push({ pezzi, est: true, fuori: null, par: true });
+  }
+
+  /* ---------- il terreno intorno alla casa (facoltativo, solo al piano terra): prato o cortile, un po' più grande della casa ---------- */
   const tutti = [...R.flatMap(s => s.pts), ...P.muri.flatMap(m => [m.a, m.b])];
   const B = tutti.length ? G.riquadro(tutti) : { x0: 0, y0: 0, x1: 8, y1: 6 };
-  return { gruppo, stanze, muri: muriOut, mobili, tapp, sensori, B, H, alt, libera: () => { geos.forEach(g => g.dispose()); mats.forEach(m => { m.map?.dispose(); m.dispose(); }); } };
+  if (terreno && tutti.length) {
+    const mg = 3.5, x0 = B.x0 - mg, x1 = B.x1 + mg, y0 = B.y0 - mg, y1 = B.y1 + mg, rr = 1.2, sh = new THREE.Shape();
+    sh.moveTo(x0 + rr, -y0); sh.lineTo(x1 - rr, -y0); sh.quadraticCurveTo(x1, -y0, x1, -y0 - rr); sh.lineTo(x1, -y1 + rr); sh.quadraticCurveTo(x1, -y1, x1 - rr, -y1);
+    sh.lineTo(x0 + rr, -y1); sh.quadraticCurveTo(x0, -y1, x0, -y1 + rr); sh.lineTo(x0, -y0 - rr); sh.quadraticCurveTo(x0, -y0, x0 + rr, -y0);
+    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false, curveSegments: 6 })); g.rotateX(-Math.PI / 2); g.translate(0, -SP_PAV - .155, 0);
+    const tm = new THREE.Mesh(g, [matPav(M, terreno === "cortile" ? "pietra" : "prato", aniso), M.terra || (M.terra = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 }))]);
+    tm.receiveShadow = ombre; tm.userData.terreno = true; gruppo.add(tm);
+  }
+  return { gruppo, stanze, muri: muriOut, mobili, tapp, sensori, B, H, alt, fori, libera: () => { geos.forEach(g => g.dispose()); mats.forEach(m => { m.map?.dispose(); m.dispose(); }); } };
 }
 
 /** posizione di un'anta: f = 0 chiusa … 1 aperta */
