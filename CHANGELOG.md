@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.18
+- 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
+- 🇬🇧 🧪 Work on an upcoming feature, not visible yet.
+
 ## 0.8.17
 - 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
 - 🇮🇹 In fondo a ⚙️ Impostazioni c'è il numero della versione di 'Nduja installata.

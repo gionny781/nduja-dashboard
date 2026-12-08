@@ -1,0 +1,239 @@
+/* 'Nduja Dashboard — 🧪 Casa 3D (parte 2): il modello in 3D costruito dal disegno della parte 1 (solo geometria, niente stati).
+   Sistema: metri; nel disegno x verso destra e y verso il basso, qui X = x, Z = y e Y verso l'alto (il pavimento è a Y = 0).
+   - pavimenti: una lastra per stanza (lungo la mezzeria dei muri), col materiale scelto; i motivi (parquet, piastrelle, marmo, moquette)
+     sono disegnati qui su un <canvas>, in metri veri;
+   - muri: i pezzi ricavati da geometria.js (G.muri), alzati all'altezza del piano o «tagliati» a mezza altezza, con i buchi di porte
+     e finestre (sopra la porta l'architrave, sotto la finestra il davanzale), il battiscopa dalla parte delle stanze e la sezione scura
+     in cima, come un plastico tagliato;
+   - porte e finestre: stipiti, ante che girano davvero (vista3d.js le apre quando il sensore dice «aperta»), vetri e tapparelle.
+   Ogni muro è un oggetto a parte: nella vista «Intera» i muri esterni dalla parte di chi guarda diventano trasparenti. */
+import * as THREE from "../vendor/three/three.module.min.js";
+import * as G from "./geometria.js";
+
+export const MODI = ["tagliata", "intera", "pavimenti"];
+/** quanto sono alti i muri nei tre modi */
+export const altezzaMuri = (modo, alt) => modo === "intera" ? alt : modo === "pavimenti" ? .04 : Math.min(alt * .5, 1.35);
+const SP_PAV = .12, TELAIO = .045;
+
+/* ================= motivi dei pavimenti (disegnati da noi, in metri) ================= */
+function caso(seme) { let s = seme >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const TEX = new Map();
+function tela(px, disegna) { const c = document.createElement("canvas"); c.width = c.height = px; disegna(c.getContext("2d"), px); return c; }
+const rgb = (h, d = 0) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + d))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+/** [lato del motivo in metri, disegno] */
+const MOTIVI = {
+  /* parquet: assi da 20 × 120 cm sfalsate, ognuna col suo tono e le venature */
+  legno_chiaro: [2.4, (g, n) => assi(g, n, "#c8a477", 11)], legno_scuro: [2.4, (g, n) => assi(g, n, "#7d5b40", 23)],
+  piastrella: [1.2, (g, n) => { const r = caso(5), q = n / 2; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = rgb("#c7d0d8", (r() - .5) * 10); g.fillRect(i * q, j * q, q, q); }
+    g.strokeStyle = "rgba(80,92,108,.55)"; g.lineWidth = n / 240; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * q, 0); g.lineTo(k * q, n); g.moveTo(0, k * q); g.lineTo(n, k * q); g.stroke(); } }],
+  marmo: [1.6, (g, n) => { const r = caso(9), q = n / 2; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = rgb("#e7e3db", (r() - .5) * 8); g.fillRect(i * q, j * q, q, q); }
+    for (let v = 0; v < 7; v++) { g.strokeStyle = `rgba(130,124,132,${.12 + r() * .18})`; g.lineWidth = n / 300 + r() * n / 260; g.beginPath(); let x = r() * n, y = 0; g.moveTo(x, y);
+      while (y < n) { const x2 = x + (r() - .5) * n * .25, y2 = y + n * (.1 + r() * .15); g.quadraticCurveTo((x + x2) / 2 + (r() - .5) * n * .1, (y + y2) / 2, x2, y2); x = x2; y = y2; } g.stroke(); }
+    g.strokeStyle = "rgba(90,88,96,.3)"; g.lineWidth = n / 400; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * q, 0); g.lineTo(k * q, n); g.moveTo(0, k * q); g.lineTo(n, k * q); g.stroke(); } }],
+  moquette: [.6, (g, n) => { const r = caso(3); g.fillStyle = "#6b7a97"; g.fillRect(0, 0, n, n); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? "255,255,255" : "20,26,40"},${.05 + r() * .08})`; g.fillRect(r() * n, r() * n, 2, 2); } }],
+};
+function assi(g, n, base, seme) {
+  const r = caso(seme), h = n / 12, L = n / 2;   // 2,4 m: 12 file da 20 cm, assi da 1,2 m
+  for (let j = 0; j < 12; j++) {
+    const off = r() * L;
+    for (let x = -off; x < n; x += L) {
+      g.fillStyle = rgb(base, (r() - .5) * 26); g.fillRect(x, j * h, L, h);
+      g.strokeStyle = "rgba(40,24,10,.10)"; g.lineWidth = 1;
+      for (let v = 0; v < 4; v++) { const y = j * h + h * (.15 + r() * .7); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + L * .3, y + (r() - .5) * h * .3, x + L * .6, y + (r() - .5) * h * .3, x + L, y); g.stroke(); }
+      g.fillStyle = "rgba(40,24,10,.35)"; g.fillRect(x, j * h, 1.5, h);
+    }
+    g.fillStyle = "rgba(40,24,10,.32)"; g.fillRect(0, j * h, n, 1.5);
+  }
+}
+/** la texture di un pavimento (una per tipo, condivisa; si ripete ogni «lato» metri) */
+export function texPavimento(k, aniso = 4) {
+  const M = MOTIVI[k] ? k : "legno_chiaro";
+  if (TEX.has(M)) return TEX.get(M);
+  const [lato, fn] = MOTIVI[M], tx = new THREE.CanvasTexture(tela(512, fn));
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1 / lato, 1 / lato); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = aniso;
+  TEX.set(M, tx); return tx;
+}
+/** le lamelle della tapparella */
+function texLamelle() {
+  if (TEX.has("_tapp")) return TEX.get("_tapp");
+  const tx = new THREE.CanvasTexture(tela(64, (g, n) => { g.fillStyle = "#9aa0a8"; g.fillRect(0, 0, n, n); g.fillStyle = "rgba(30,34,42,.45)"; for (let y = 0; y < n; y += 8) g.fillRect(0, y, n, 1.5); }));
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; TEX.set("_tapp", tx); return tx;
+}
+
+/* ================= materiali (uno per tipo, condivisi) ================= */
+export function materiali() {
+  const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, metalness: 0, ...o });
+  const M = {
+    muro: std(0xe9e5de), taglio: std(0x353a45, { roughness: .8 }), bordo: std(0x2a2e37), battiscopa: std(0xf3f1ec, { roughness: .6 }),
+    telaio: std(0xf4f2ee, { roughness: .55 }), anta: std(0xcdb89a, { roughness: .65 }),
+    vetro: new THREE.MeshStandardMaterial({ color: 0xa9dcff, roughness: .08, metalness: .1, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide }),
+    tapp: new THREE.MeshStandardMaterial({ map: texLamelle(), roughness: .7, color: 0xffffff }),
+    lampada: std(0x8d929c, { roughness: .4 }),
+    pav: {},
+  };
+  return M;
+}
+export function liberaMateriali(M) {
+  for (const [k, m] of Object.entries(M)) { if (k === "pav") Object.values(m).forEach(x => x.dispose()); else m.dispose?.(); }
+}
+function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" ? 1 : .72, metalness: 0 })); }
+
+/* ================= scatole: geometria fatta a mano (niente librerie in più) ================= */
+const V3 = (p, y) => [p[0], y, p[1]];   // [x, y] del disegno + altezza → punto 3D
+class Pezzi {
+  constructor() { this.pos = { s: [], t: [] }; this.nor = { s: [], t: [] }; }
+  /* un quadrilatero (p0 p1 p2 p3 in giro) che guarda verso n; g = "s" lati, "t" cima */
+  quad(g, p0, p1, p2, p3, n) {
+    const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+    const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const giro = c[0] * n[0] + c[1] * n[1] + c[2] * n[2] < 0 ? [p0, p3, p2, p1] : [p0, p1, p2, p3];
+    for (const i of [0, 1, 2, 0, 2, 3]) { this.pos[g].push(...giro[i]); this.nor[g].push(...n); }
+  }
+  /** una scatola lungo il segmento a→b (del disegno), larga sp, da y0 a y1 */
+  scatola(a, b, sp, y0, y1, { cima = true, sotto = false } = {}) {
+    if (y1 - y0 < 1e-4 || G.dist(a, b) < 1e-4) return;
+    const u = G.norm(G.sub(b, a)), n = G.mul(G.perp(u), sp / 2);
+    const A1 = G.add(a, n), A2 = G.sub(a, n), B1 = G.add(b, n), B2 = G.sub(b, n);
+    const N = q => [q[0], 0, q[1]], nn = G.norm(n);
+    this.quad("s", V3(A1, y0), V3(B1, y0), V3(B1, y1), V3(A1, y1), N(nn));
+    this.quad("s", V3(A2, y0), V3(B2, y0), V3(B2, y1), V3(A2, y1), N(G.mul(nn, -1)));
+    this.quad("s", V3(A1, y0), V3(A2, y0), V3(A2, y1), V3(A1, y1), N(G.mul(u, -1)));
+    this.quad("s", V3(B1, y0), V3(B2, y0), V3(B2, y1), V3(B1, y1), N(u));
+    if (cima) this.quad("t", V3(A1, y1), V3(B1, y1), V3(B2, y1), V3(A2, y1), [0, 1, 0]);
+    if (sotto) this.quad("s", V3(A1, y0), V3(B1, y0), V3(B2, y0), V3(A2, y0), [0, -1, 0]);
+  }
+  vuoto() { return !this.pos.s.length && !this.pos.t.length; }
+  /** BufferGeometry con due gruppi: 0 = lati, 1 = cima */
+  geometria() {
+    const g = new THREE.BufferGeometry(), ns = this.pos.s.length / 3, nt = this.pos.t.length / 3;
+    g.setAttribute("position", new THREE.Float32BufferAttribute([...this.pos.s, ...this.pos.t], 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute([...this.nor.s, ...this.nor.t], 3));
+    g.addGroup(0, ns, 0); g.addGroup(ns, nt, 1); g.computeBoundingSphere(); return g;
+  }
+}
+const ruotaY = d => Math.atan2(-d[1], d[0]);   // la rotazione intorno a Y che porta +X sulla direzione d (del disegno)
+
+/* ================= la casa ================= */
+/**
+ * Costruisce il piano P (dati.js) con le misure cfg. modo = tagliata | intera | pavimenti; ombre = muri e pavimenti fanno e prendono ombra.
+ * Restituisce { gruppo, stanze: Map(id → { s, centro, B, geo (contorno per i bagliori), mesh }),
+ *               muri: [{ pezzi (muro, battiscopa, telai, ante, tapparelle), est, fuori: verso l'esterno [x,y] | null }],
+ *               mobili: [{ ap, ante: [{ pivot, aC, delta }], f, porta }], tapp: [{ mesh, ap, h }], sensori: [{ ap, c, porta }],
+ *               B (riquadro), H (altezza dei muri), alt, libera() }.
+ */
+export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4 } = {}) {
+  const gruppo = new THREE.Group(), alt = +cfg.alt || 2.7, H = altezzaMuri(modo, alt);
+  const geos = [], mats = [], tieni = g => (geos.push(g), g);
+  const stanze = new Map(), muriOut = [], mobili = [], tapp = [];
+  const R = P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05 && !G.siIncrocia(s.pts));
+  const dentroStanza = p => R.some(s => G.dentro(p, s.pts));
+
+  /* ---------- pavimenti ---------- */
+  for (const s of R) {
+    const sh = new THREE.Shape(s.pts.map(p => new THREE.Vector2(p[0], -p[1])));
+    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: SP_PAV, bevelEnabled: false, curveSegments: 1 }));
+    g.rotateX(-Math.PI / 2); g.translate(0, -SP_PAV, 0);
+    const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), M.bordo]); m.receiveShadow = ombre; m.userData = { stanza: s.id };
+    gruppo.add(m);
+    const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2);
+    stanze.set(s.id, { s, centro: G.puntoEtichetta(s.pts), B: G.riquadro(s.pts), geo, mesh: m });
+  }
+
+  /* ---------- muri con i buchi ---------- */
+  const { muri } = G.muri(P, cfg), pos = G.aperturePosate(P, muri);
+  const vani = new Map(); for (const x of pos) if (!x.orfana) (vani.get(x.w.m) || vani.set(x.w.m, []).get(x.w.m)).push(x);
+  for (const m of muri) {
+    const L = G.dist(m.a, m.b); if (L < .01) continue;
+    const u = G.mul(G.sub(m.b, m.a), 1 / L), n = G.perp(u), at = t => G.add(m.a, G.mul(u, t));
+    /* da che parte ci sono le stanze (per il battiscopa e per capire qual è il «fuori» dei muri esterni) */
+    const mezzo = at(L / 2), lato = s => dentroStanza(G.add(mezzo, G.mul(n, s * (m.sp / 2 + .2))));
+    const l1 = lato(1), l2 = lato(-1), fuori = l1 && !l2 ? G.mul(n, -1) : l2 && !l1 ? n : null;
+    const pz = new Pezzi(), bs = new Pezzi(), telai = new Pezzi(), extra = [];   // extra: ante e tapparelle di questo muro (sbiadiscono con lui)
+    const buchi = (vani.get(m) || []).map(x => ({ x, t0: x.t0, t1: x.t1 })).sort((a, b) => a.t0 - b.t0);
+    let t = 0;
+    const pieno = (t0, t1, y0, y1, ea, eb, conBs) => {
+      const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb));
+      pz.scatola(a, b, m.sp, y0, y1);
+      if (conBs && y0 === 0 && modo !== "pavimenti") for (const s of [1, -1]) if (s === 1 ? l1 : l2) {
+        const off = G.mul(n, s * (m.sp / 2 + .006)); bs.scatola(G.add(a, off), G.add(b, off), .012, 0, Math.min(.08, y1));
+      }
+    };
+    for (const h of [...buchi, { t0: L, t1: L }]) {
+      if (h.t0 - t > .002) pieno(t, h.t0, 0, H, t === 0 ? m.ea : 0, h.t0 >= L - 1e-6 ? m.eb : 0, true);
+      if (h.x) {
+        const ap = h.x.ap, dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto = dav + (+ap.h || (ap.tipo === "porta" ? 2.1 : 1.4));
+        if (dav > 0) pieno(h.t0, h.t1, 0, Math.min(dav, H), 0, 0, true);   // sotto la finestra
+        if (alto < H) pieno(h.t0, h.t1, alto, H, 0, 0, false);              // architrave
+        if (modo !== "pavimenti") apertura(h.x, m, u, n, dav, alto, fuori, telai, extra);
+      }
+      t = Math.max(t, h.t1);
+    }
+    const pezzi = [];
+    if (!pz.vuoto()) { const mesh = new THREE.Mesh(tieni(pz.geometria()), [M.muro, M.taglio]); mesh.castShadow = ombre && modo !== "pavimenti"; mesh.receiveShadow = ombre; pezzi.push(mesh); }
+    if (!bs.vuoto()) pezzi.push(new THREE.Mesh(tieni(bs.geometria()), [M.battiscopa, M.battiscopa]));
+    if (!telai.vuoto()) { const mt = new THREE.Mesh(tieni(telai.geometria()), [M.telaio, M.telaio]); mt.castShadow = ombre; pezzi.push(mt); }
+    pezzi.forEach(x => gruppo.add(x));
+    if (pezzi.length) muriOut.push({ pezzi: [...pezzi, ...extra], est: m.est, fuori });
+  }
+  /* i sensori delle porte e delle finestre (anche senza muri, in «Solo pavimenti»): per le icone arancioni */
+  const sensori = pos.filter(x => !x.orfana && x.ap.ent).map(x => ({ ap: x.ap, c: x.c, porta: x.ap.tipo === "porta" }));
+
+  /* ---------- porte, finestre, tapparelle ---------- */
+  function apertura(x, m, u, n, dav, alto, fuori, telai, extra) {
+    const ap = x.ap, y1 = Math.min(alto, H), cA = G.add(m.a, G.mul(u, x.t0)), cB = G.add(m.a, G.mul(u, x.t1)), w = x.t1 - x.t0;
+    if (y1 - dav < .05) return;
+    /* stipiti, traverso e davanzale */
+    telai.scatola(cA, G.add(cA, G.mul(u, TELAIO)), m.sp + .02, dav, y1);
+    telai.scatola(G.sub(cB, G.mul(u, TELAIO)), cB, m.sp + .02, dav, y1);
+    if (alto <= H) telai.scatola(cA, cB, m.sp + .02, alto - TELAIO, alto);
+    if (dav > 0) { const fx = fuori ? G.mul(fuori, .03) : [0, 0]; telai.scatola(G.add(cA, fx), G.add(cB, fx), m.sp + .06, dav - .03, dav + .02); }
+    /* le ante: la porta una, le finestre due se sono larghe; girano intorno al cardine verso la parte giusta (come nella pianta) */
+    const vers = (ap.verso || 1) >= 0 ? 1 : -1, apre = G.mul(n, vers), luce = w - 2 * TELAIO, hh = Math.max(.05, Math.min(alto - TELAIO, H) - dav - (dav > 0 ? .02 : .01));
+    const porta = ap.tipo === "porta", nAnte = porta ? 1 : w > .9 ? 2 : 1;
+    const cardini = porta ? [(ap.cern || 1) >= 0 ? [cB, -1] : [cA, 1]] : nAnte === 2 ? [[cA, 1], [cB, -1]] : [[cA, 1]];
+    const lw = luce / nAnte, ante = [];
+    for (const [c0, s] of cardini) {
+      const Hc = G.add(c0, G.mul(u, s * TELAIO)), dirC = G.mul(u, s), pivot = new THREE.Group();
+      pivot.position.set(Hc[0], dav + (dav > 0 ? .02 : .005), Hc[1]);
+      const sp = porta ? .04 : .03, box = tieni(new THREE.BoxGeometry(lw, hh, sp)); box.translate(lw / 2, hh / 2, 0);
+      const anta = new THREE.Mesh(box, porta ? M.anta : M.vetro); anta.castShadow = ombre && porta; pivot.add(anta); extra.push(anta);
+      if (!porta) {   /* il telaio dell'anta della finestra: quattro listelli sottili */
+        const tg = new Pezzi(), q = .035;
+        tg.scatola([0, 0], [lw, 0], sp + .01, 0, q); tg.scatola([0, 0], [lw, 0], sp + .01, hh - q, hh);
+        tg.scatola([0, 0], [q, 0], sp + .01, 0, hh); tg.scatola([lw - q, 0], [lw, 0], sp + .01, 0, hh);
+        const mt = new THREE.Mesh(tieni(tg.geometria()), [M.telaio, M.telaio]); pivot.add(mt); extra.push(mt);
+      }
+      const aC = ruotaY(dirC), aO = ruotaY(apre); let delta = aO - aC; while (delta > Math.PI) delta -= 2 * Math.PI; while (delta < -Math.PI) delta += 2 * Math.PI;
+      pivot.rotation.y = aC; gruppo.add(pivot); ante.push({ pivot, aC, delta: delta * (porta ? 1 : .8) });
+    }
+    mobili.push({ ap, ante, f: -1, porta });
+    /* tapparella collegata: dalla parte di fuori, scende dall'alto */
+    if (ap.tap && !porta) {
+      const fx = fuori ? G.mul(fuori, m.sp / 2 + .02) : [0, 0], cc = G.add(G.lerp(cA, cB, .5), fx), tw = w - .02, top = Math.min(alto, H);
+      const geo = tieni(new THREE.BoxGeometry(tw, 1, .03)); geo.translate(0, -.5, 0);
+      /* materiale suo: le lamelle restano alte 8 cm mentre la tapparella scende (vista3d.js cambia map.repeat) */
+      const mat = M.tapp.clone(); mat.map = M.tapp.map.clone(); mat.map.needsUpdate = true; mats.push(mat);
+      const ms = new THREE.Mesh(geo, mat); ms.position.set(cc[0], top, cc[1]); ms.rotation.y = ruotaY(u); ms.castShadow = ombre;
+      ms.visible = false; gruppo.add(ms); extra.push(ms);
+      tapp.push({ mesh: ms, ap, h: Math.max(.05, top - dav) });
+    }
+  }
+
+  /* ---------- riquadro della casa ---------- */
+  const tutti = [...R.flatMap(s => s.pts), ...P.muri.flatMap(m => [m.a, m.b])];
+  const B = tutti.length ? G.riquadro(tutti) : { x0: 0, y0: 0, x1: 8, y1: 6 };
+  return { gruppo, stanze, muri: muriOut, mobili, tapp, sensori, B, H, alt, libera: () => { geos.forEach(g => g.dispose()); mats.forEach(m => { m.map?.dispose(); m.dispose(); }); } };
+}
+
+/** posizione di un'anta: f = 0 chiusa … 1 aperta */
+export function apriAnte(mo, f) { mo.f = f; for (const a of mo.ante) a.pivot.rotation.y = a.aC + a.delta * f; }
+
+/* ================= bagliore delle luci sul pavimento: un cerchio sfumato che resta dentro la stanza ================= */
+const VS = `varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const FS = `uniform vec2 c; uniform float r; uniform vec3 col; uniform float k; varying vec2 vW;
+  void main(){ float d = distance(vW, c) / r; float a = k * pow(max(0.0, 1.0 - d), 1.6); gl_FragColor = vec4(col * a, 1.0); }`;
+export function bagliore(geo) {
+  const mat = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Vector2() }, r: { value: 2 }, col: { value: new THREE.Color() }, k: { value: 0 } },
+    vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.Mesh(geo, mat); m.position.y = .004; m.renderOrder = 2; m.visible = false; return m;
+}

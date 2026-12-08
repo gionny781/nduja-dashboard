@@ -36,7 +36,8 @@ export const fpsMisurati = () => +(sGet("liteFps") || 0);
 /** sotto questa soglia la plancia «va a scatti» (regolabile in ⚙️ → Questo dispositivo) */
 export const sogliaFps = () => Math.min(55, Math.max(15, +(sGet("liteSoglia") || 40)));
 
-const libera = () => document.visibilityState === "visible" && !UI.ss && !UI.sheet && !document.body.classList.contains("ss-on");
+/* UI.fluiditaPropria: una pagina che misura e regola da sola la sua grafica (la casa in 3D): mentre è aperta la misura aspetta */
+const libera = () => document.visibilityState === "visible" && !UI.ss && !UI.sheet && !UI.fluiditaPropria && !document.body.classList.contains("ss-on");
 function contaFotogrammi(ms) {
   return new Promise(res => {
     let n = 0, t0 = 0;

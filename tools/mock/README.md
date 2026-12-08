@@ -593,3 +593,9 @@ node tools/mock/film.mjs /tmp 1280          # serie → «Sulla TV», in riprodu
 node tools/mock/casa3d.mjs /tmp/casa3d tutti        # anche: spento | demo | mappa | tocco (con W=390); L=1 tema chiaro
 /tmp/hav/bin/python tools/mock/casa3d_ha.py         # backend con il Home Assistant vero (permessi, file, pulizia)
 ```
+**🧪 Casa 3D · parte 2** (0.8.18): la casa in 3D sulla casa di esempio (`mockCasa3dDemo`): modello, luci vere, icone, porte che si aprono col sensore
+(`mockStati` su `binary_sensor.porta_ingresso`), gesti, viste, riquadri, livelli (anche la discesa automatica sotto i 30 fps, con `simulaFps`),
+✏️ «💡 Icone 3D», tapparella collegata, uscita dalla pagina. `SOLE="35,210"` = altezza e direzione del sole (altrimenti l'ora vera).
+```bash
+SOLE=30,200 node tools/mock/casa3d_3d.mjs /tmp/c3 tutti   # anche: foto | gif (GIF della rotazione) | dito (con W=390: un dito, due dita, tocco lungo)
+```

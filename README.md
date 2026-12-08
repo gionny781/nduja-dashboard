@@ -315,7 +315,7 @@
 ## Licenza / License
 MIT © gionny781
 
-'Nduja Dashboard è sotto licenza **MIT** (`LICENSE`). Include [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0): vedi [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+'Nduja Dashboard è sotto licenza **MIT** (`LICENSE`). Include [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0) e [three.js](https://github.com/mrdoob/three.js) (MIT): vedi [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 Disegni, animazioni e immagini sono fatti per 'Nduja; le schermate usano una casa inventata, senza dati personali.
-'Nduja Dashboard is **MIT** licensed (`LICENSE`). It bundles [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0): see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+'Nduja Dashboard is **MIT** licensed (`LICENSE`). It bundles [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0) and [three.js](https://github.com/mrdoob/three.js) (MIT): see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 Drawings, animations and pictures are made for 'Nduja; the screenshots use a made-up home, with no personal data.

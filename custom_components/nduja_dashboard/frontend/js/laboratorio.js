@@ -10,8 +10,8 @@ import { cambia } from "./edit.js";
 
 /** [chiave, icona, nome, cosa fa] delle funzioni in prova */
 const FUNZIONI = () => [["casa3d", "🏠", t("Casa 3D (in prova)", "3D home (preview)"),
-  t("Carichi la planimetria, segni la scala e disegni stanze, muri, porte e finestre; poi la pianta mostra le luci e le temperature delle stanze. Compare nel menu come «Casa 3D», solo per gli amministratori.",
-    "Load the floor plan, set the scale and draw rooms, walls, doors and windows; then the plan shows the rooms' lights and temperatures. It appears in the menu as «3D home», for admins only.")]];
+  t("Carichi la planimetria, segni la scala e disegni stanze, muri, porte e finestre; poi vedi la casa in 3D con le luci vere, le porte che si aprono e le icone delle stanze da toccare. Compare nel menu come «Casa 3D», solo per gli amministratori.",
+    "Load the floor plan, set the scale and draw rooms, walls, doors and windows; then you see the home in 3D with the real lights, doors that open and room icons to tap. It appears in the menu as «3D home», for admins only.")]];
 export const labAcceso = k => LAYOUT.lab?.[k] === true;
 const qualcosaAcceso = () => FUNZIONI().some(([k]) => labAcceso(k));
 

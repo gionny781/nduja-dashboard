@@ -1,12 +1,15 @@
-/* 'Nduja Dashboard — 🧪 pagina «🏠 Casa 3D» (Laboratorio, parte 1 di 4: planimetria, scala, stanze, porte e finestre).
-   Esiste solo con il Laboratorio acceso (laboratorio.js), solo per gli amministratori, e si scarica solo quando la si apre.
-   Fuori da ✏️ Modifica: la pianta pulita della casa con luci, temperature, clima e presenza delle stanze (editor.js, modo «vista»).
+/* 'Nduja Dashboard — 🧪 pagina «🏠 Casa 3D» (Laboratorio; parte 1 di 4: planimetria, scala, stanze, porte e finestre;
+   parte 2: la casa in 3D dal vivo). Esiste solo con il Laboratorio acceso (laboratorio.js), solo per gli amministratori, e si scarica
+   solo quando la si apre.
+   Fuori da ✏️ Modifica: la casa in 3D con luci, icone e riquadri (casa3d/vista3d.js, con three.js scaricato solo qui); se il dispositivo
+   non regge o lo si sceglie, la pianta pulita in 2D della parte 1 (editor.js, modo «vista»).
    In ✏️ Modifica: gli strumenti per disegnarla (editor.js) e la planimetria con la scala (planimetria.js).
    Il disegno sta in Home Assistant (casa3d.py, dati.js); in ⚙️ spessori dei muri e altezza del piano (tutta la casa),
    angoli e aggancio mentre disegni (questo dispositivo), e «Parti dalla Mappa 2D» per usare le stanze già messe nella Mappa. */
 import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, t, esc, fnum, sGet, sSet, toast, render, openSheet, closeSheet } from "../core.js";
 import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0 } from "../casa3d/dati.js";
 import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome } from "../casa3d/editor.js";
+import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso } from "../casa3d/livello.js";
 import { PL } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
 import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeStanza, casaCfg } from "../pianta.js";
@@ -43,10 +46,13 @@ export function pagina() {
     <button class="btn sm" data-act="c3ricarica">↻ ${t("Riprova", "Retry")}</button></section></div>`;
   const L = piani(), f = pianoScelto(), vuoto = pianoVuoto(f);
   const seg = L.length > 1 ? `<div class="seg">${L.map(k => `<button class="${k === f ? "act" : ""}" data-act="c3piano" data-v="${esc(k)}">${esc(nomePiano(k))}</button>`).join("")}</div>` : "";
+  const tre = !UI.edit && !vuoto && qualita() !== "2d";
+  const s3 = !UI.edit && !vuoto && webgl() ? `<div class="seg c3s3" role="group" aria-label="${t("Vista", "View")}">${[["3d", "3D"], ["2d", "2D"]].map(([k, n]) => `<button class="${(k === "3d") === tre ? "act" : ""}" data-act="c3tre" data-v="${k}" aria-pressed="${(k === "3d") === tre}">${n}</button>`).join("")}</div>` : "";
   const testa = `<div class="ch c3testa"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="c3lab" title="${t("Funzione in prova, visibile solo a te", "Feature being tested, visible only to you")}">🧪 ${t("in prova", "preview")}</span>${seg}</div>
-    <span class="row" style="gap:6px">${UI.edit ? `<button class="btn sm" data-act="c3cfg" aria-label="${t("Impostazioni della Casa 3D", "3D home settings")}">⚙️</button>` : ""}</span></div>`;
+    <span class="row" style="gap:6px">${s3}${UI.edit || !vuoto ? `<button class="btn sm" data-act="c3cfg" aria-label="${t("Impostazioni della Casa 3D", "3D home settings")}">⚙️</button>` : ""}</span></div>`;
   if (vuoto && !UI.edit) return `<div class="g"><section class="card c3card">${testa}${benvenuto(f)}</section></div>`;
-  return `<div class="g"><section class="card c3card">${testa}<div class="c3w" id="c3w" data-f="${esc(f)}" data-keep></div></section></div>`;
+  if (tre) return `<div class="g"><section class="card c3card">${testa}<figure class="c33w" id="c33w" data-keep></figure></section></div>`;
+  return `<div class="g"><section class="card c3card">${testa}<div class="c3w" id="c3w" data-keep></div></section></div>`;
 }
 function benvenuto(f) {
   const mappa = haMappa(f);
@@ -65,33 +71,69 @@ ACT.c3inizia = el => {
   if (v === "img") ACT.c3carica();   // nello stesso tocco: i browser aprono la scelta del file solo così
 };
 ACT.c3ricarica = () => { D.caricato = false; D.errore = null; render(true); };
+/* la vista 3D (vista3d.js e three.js) si scarica solo la prima volta che serve */
+let V3 = null, V3carico = null;
+function vista3d() {
+  if (V3) return Promise.resolve(V3);
+  return V3carico || (V3carico = import("../casa3d/vista3d.js").then(m => (V3 = m))
+    .catch(e => { console.error("nduja casa3d 3D", e); V3carico = null; sSet("c3qAuto", "2d"); toast(t("Non riesco a caricare la casa in 3D: ti mostro la pianta 2D.", "Can't load the 3D home: showing the 2D plan."), true); render(true); }));
+}
 export function dopo() {
+  const el3 = document.getElementById("c33w");
+  if (el3) {
+    if (E.el) smonta();
+    vista3d().then(m => { if (m && el3.isConnected && UI.page === "casa3d") { if (!m.monta(el3, pianoScelto())) render(true); } });
+    return;
+  }
+  if (V3?.V.el) V3.smonta();
   const el = document.getElementById("c3w");
   if (!el) { if (E.el) smonta(); return; }
-  monta(el, el.dataset.f);
+  monta(el, pianoScelto());   /* il piano non sta in un attributo: il contenitore data-keep non si aggiorna */
   statiCambiati();
 }
-/* uscendo dalla pagina: smonto l'editor e salvo subito quello che resta */
-HOOKS.push(() => { if (UI.page !== "casa3d" && E.el) { smonta(); import("../casa3d/dati.js").then(m => m.salvaOra()); } });
-export function chiudi() { if (E.el) smonta(); }
+/* uscendo dalla pagina: smonto l'editor (e la 3D, che libera la scheda video) e salvo subito quello che resta */
+HOOKS.push(() => { if (UI.page !== "casa3d") { if (E.el) { smonta(); import("../casa3d/dati.js").then(m => m.salvaOra()); } if (V3?.V.el) V3.smonta(); } });
+export function chiudi() { if (E.el) smonta(); if (V3?.V.el) V3.smonta(); }
+ACT.c3tre = el => { if (el.dataset.v === "2d") sSet("c3q", "2d"); else { sSet("c3q", "auto"); if (sGet("c3qAuto") === "2d") sSet("c3qAuto", autoIniziale()); } render(true); };
 
 /* ---------- ⚙️ impostazioni della pagina ---------- */
 const cmIn = (k, v, n, d, min, max) => `<label class="fld1"><span>${n}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3cfgN" data-k="${k}" data-min="${min}" data-max="${max}" value="${Math.round(v * 100)}"><b>cm</b></span><small class="muted">${d}</small></label>`;
 function schedaCfg() {
   const c = cfg(), f = pianoScelto(), mappa = haMappa(f), A = String(angoli()), Pg = String(Math.round(passoGriglia() * 100));
+  const Q = qualitaScelta(), auto = Q === "auto" ? qualita() : null, M = modoMuri(), nord = Math.round(+c.nord || 0);
+  const NQ = { alta: t("Alta", "High"), semplice: t("Semplice", "Simple"), "2d": "2D" };
+  const sw = (k, n, d) => `<div class="li"><div class="tx"><b>${n}</b><span style="white-space:normal">${d}</span></div><button class="sw ${riquadroAcceso(k) ? "on" : ""}" data-act="c3rqSw" data-k="${k}" role="switch" aria-checked="${riquadroAcceso(k)}" aria-label="${esc(n)}"><i></i></button></div>`;
+  const vista = webgl() ? `<div class="fl1">${t("Vista 3D · questo dispositivo", "3D view · this device")}</div>
+    <div class="c3cf"><span>${t("Grafica", "Graphics")}</span><div class="seg">${[["auto", t("Automatica", "Automatic")], ["alta", NQ.alta], ["semplice", NQ.semplice], ["2d", "2D"]].map(([k, n]) => `<button class="${Q === k ? "act" : ""}" data-act="c3qSet" data-v="${k}">${n}</button>`).join("")}</div></div>
+    <small class="muted">${t("Alta: ombre del sole, una luce vera per ogni lampadina e gli aloni (PC). Semplice: senza ombre e con una luce per stanza (tablet e telefoni). 2D: la pianta vista dall'alto.", "High: sun shadows, a real light for each bulb and glows (PC). Simple: no shadows and one light per room (tablets and phones). 2D: the plan seen from above.")}
+      ${auto ? " " + t(`In automatico qui uso «${NQ[auto]}»: se la casa va a scatti scendo da solo.`, `Automatic here uses «${NQ[auto]}»: if the home stutters I step down by myself.`) : ""}</small>
+    <div class="c3cf"><span>${t("Muri", "Walls")}</span><div class="seg">${[["tagliata", t("Tagliata", "Cut away")], ["intera", t("Intera", "Full")], ["pavimenti", t("Solo pavimenti", "Floors only")]].map(([k, n]) => `<button class="${M === k ? "act" : ""}" data-act="c3muriSet" data-v="${k}">${n}</button>`).join("")}</div></div>
+    <small class="muted">${t("Tagliata: i muri a mezza altezza, come un plastico. Intera: muri fino al soffitto, quelli davanti a te diventano trasparenti. Solo pavimenti: le stanze senza muri.", "Cut away: half-height walls, like a model. Full: walls up to the ceiling, the ones in front of you become see-through. Floors only: rooms without walls.")}</small>
+    <div class="fl1">${t("Riquadri sopra la casa · questo dispositivo", "Panels over the home · this device")}</div>
+    <div class="stack">${sw("casa", "🏠 " + t("Casa", "Home"), t("Luci accese, tapparelle, temperatura media e clima.", "Lights on, covers, average temperature and climate."))}${sw("scene", "✨ " + t("Momenti", "Moments"), t("I pulsanti dei momenti (o le scene di Home Assistant).", "The moments' buttons (or Home Assistant scenes)."))}</div>
+    <small class="muted">${t("Si spostano trascinandoli dal titolo e si richiudono con ▾.", "Move them by dragging the title; collapse them with ▾.")}</small>` : "";
   return `<div class="sh-head"><div><h3>⚙️ ${t("Casa 3D", "3D home")}</h3><div class="small muted">🧪 ${t("Funzione in prova", "Feature being tested")}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <div class="fl1">${t("Muri e altezza · tutta la casa", "Walls and height · whole home")}</div>
+    ${vista}
+    <div class="fl1">${t("Muri, altezza e sole · tutta la casa", "Walls, height and sun · whole home")}</div>
     ${cmIn("muroEst", c.muroEst, t("Muri esterni", "Outer walls"), t("Lo spessore dei muri verso fuori.", "The thickness of the walls facing outside."), 5, 80)}
     ${cmIn("muroInt", c.muroInt, t("Muri interni", "Inner walls"), t("Tra una stanza e l'altra: le superfici calpestabili tengono conto di tutti e due.", "Between rooms: floor areas take both into account."), 3, 50)}
-    ${cmIn("alt", c.alt, t("Altezza del piano", "Floor height"), t("Dal pavimento al soffitto: servirà per la casa in 3D.", "From floor to ceiling: it will be used for the 3D house."), 180, 600)}
-    <div class="fl1">${t("Mentre disegni · questo dispositivo", "While drawing · this device")}</div>
+    ${cmIn("alt", c.alt, t("Altezza del piano", "Floor height"), t("Dal pavimento al soffitto: l'altezza dei muri nella casa in 3D.", "From floor to ceiling: the height of the walls in the 3D home."), 180, 600)}
+    <label class="fld1"><span>${t("Dov'è il nord nella pianta", "Where north is on the plan")}</span><span class="c3nord"><span class="seg">${[[0, "↑"], [90, "→"], [180, "↓"], [270, "←"]].map(([k, n]) => `<button class="${nord === k ? "act" : ""}" data-act="c3nordV" data-v="${k}" aria-label="${k}°">${n}</button>`).join("")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3nord" value="${nord}" aria-label="${t("Gradi", "Degrees")}"><b>°</b></span><i class="c3bus" style="--r:${nord}deg" aria-hidden="true">N</i></span>
+      <small class="muted">${t("Serve per il sole della casa in 3D: entra dalle finestre giuste e fa le ombre giuste. 0° = il nord è in alto nella pianta.", "Used for the 3D home's sun: it comes in through the right windows and casts the right shadows. 0° = north is at the top of the plan.")}</small></label>
+    ${UI.edit ? `<div class="fl1">${t("Mentre disegni · questo dispositivo", "While drawing · this device")}</div>
     <div class="c3cf"><span>${t("Angoli", "Angles")}</span><div class="seg">${[["90", "90°"], ["45", "45°"], ["0", t("Liberi", "Free")]].map(([k, n]) => `<button class="${A === k ? "act" : ""}" data-act="c3angoli" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I muri e le forme libere vanno dritti a questi angoli; «Liberi» per le pareti storte.", "Walls and free shapes snap to these angles; «Free» for slanted walls.")}</small>
     <div class="c3cf"><span>${t("Aggancio", "Snap")}</span><div class="seg">${[["1", "1 cm"], ["5", "5 cm"], ["10", "10 cm"]].map(([k, n]) => `<button class="${Pg === k ? "act" : ""}" data-act="c3passo" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I punti si fermano a questi passi (e sugli angoli e i muri vicini).", "Points stop at these steps (and on nearby corners and walls).")}</small>
     ${mappa ? `<div class="fl1">${t("Mappa 2D", "2D map")}</div><button class="btn sm" data-act="c3mappa">🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</button>` : ""}
-    ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows and floor plan. ↶ Undo puts it back.")}</small>`}`;
+    ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
 }
+ACT.c3qSet = el => { const v = el.dataset.v; sSet("c3q", v); if (v === "auto") sSet("c3qAuto", autoIniziale()); render(true); };
+ACT.c3muriSet = el => { sSet("c3muri", el.dataset.v); render(true); };
+ACT.c3rqSw = el => { const k = el.dataset.k; sSet("c3rq_" + k, riquadroAcceso(k) ? "0" : "1"); V3?.aggiornaRiquadri?.(); render(true); };
+const nordOk = v => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const n = ((Math.round(v) % 360) + 360) % 360; if (d.cfg.nord === n) return false; d.cfg.nord = n; });
+ACT.c3nordV = el => nordOk(+el.dataset.v);
+CHG.c3nord = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return render(true); nordOk(v); };
 ACT.c3cfg = () => openSheet(schedaCfg);
 CHG.c3cfgN = el => {
   const v = parseFloat(String(el.value).replace(",", ".")), min = +el.dataset.min, max = +el.dataset.max, k = el.dataset.k;
@@ -145,4 +187,4 @@ ACT.c3mappaOk = () => {
 };
 
 /* lo strumento scelto l'ultima volta su questo dispositivo */
-{ const v = sGet("c3tool"); if (["img", "scala", "rett", "libera", "muro", "porta", "finestra", "sposta", "cancella"].includes(v)) E.tool = v; }
+{ const v = sGet("c3tool"); if (["img", "scala", "rett", "libera", "muro", "porta", "finestra", "icone", "sposta", "cancella"].includes(v)) E.tool = v; }

@@ -12,13 +12,14 @@ import { iconaPiccola } from "../luce.js";
 import * as G from "./geometria.js";
 import { D, piano, cfg, muta, provvisorio, istantanea, passo, rimetti, annulla, ripeti, puoAnnullare, puoRipetere, nuovoId, suCambio } from "./dati.js";
 import { PL, pannelloImg, pannelloScala, bordiImg, gestoImg, disegnoImg, defsImg, scalaAttiva, lega } from "./planimetria.js";
+import { luciPiano, posIcone, TIPI, nascosta } from "./icone.js";
 
 /* ================= stato dell'editor ================= */
 export const E = { f: "_", tool: "sposta", sel: null, vert: null, bozza: null, guide: [], lente: null, el: null, svg: null, W: 0, H: 0, v: null, modifica: false, ultimoTipo: "mouse" };
 lega(E);
 const STRUMENTI = () => [
   ["img", "🖼️", t("Planimetria", "Floor plan")], ["scala", "📏", t("Scala", "Scale")], ["rett", "▭", t("Stanza", "Room")], ["libera", "⬠", t("Forma libera", "Free shape")],
-  ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
+  ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["icone", "💡", t("Icone 3D", "3D icons")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
 export const PAV = () => [["legno_chiaro", t("Legno chiaro", "Light wood")], ["legno_scuro", t("Legno scuro", "Dark wood")], ["piastrella", t("Piastrella", "Tiles")], ["marmo", t("Marmo", "Marble")], ["moquette", t("Moquette", "Carpet")]];
 const APERTURE = () => ({ porta: [t("Porta", "Door"), .8, 2.1, 0], finestra: [t("Finestra", "Window"), 1.2, 1.4, .9], portafinestra: [t("Portafinestra", "French window"), 1.2, 2.3, 0] });
 export const angoli = () => ({ "90": 90, "45": 45, "0": 0 }[sGet("c3angoli")] ?? 90);
@@ -131,8 +132,9 @@ function disegna() {
   if (mod) {
     const sm = E.sel?.tipo === "muro" ? c.muri.find(m => m.mid === E.sel.id) : null;
     if (sm) out.push(`<path class="c3selm" d="${rettMuro(sm.a, sm.b, sm.sp, sm.ea, sm.eb)}"/>`);
-    for (const [, x] of c.st) out.push(etichetta(x));
+    if (E.tool !== "icone") for (const [, x] of c.st) out.push(etichetta(x));   // con «Icone 3D» al loro posto ci sono i nomi da trascinare
   }
+  if (mod && E.tool === "icone") out.push(...segniIcone(c));
   if (mod) out.push(...maniglie(c), ...bozza(), ...guide());
   out.push(...gestoImg(E, aSchermo, P.img));
   E.svg.querySelector(".c3g").innerHTML = out.join("");
@@ -252,12 +254,14 @@ function barra() {
     <div class="c3az"><button class="c3tb2" data-act="c3annulla" ${puoAnnullare() ? "" : "disabled"} title="${t("Annulla", "Undo")}" aria-label="${t("Annulla", "Undo")}">↶</button><button class="c3tb2" data-act="c3ripeti" ${puoRipetere() ? "" : "disabled"} title="${t("Ripeti", "Redo")}" aria-label="${t("Ripeti", "Redo")}">↷</button>
 </div>`);
 }
-ACT.c3tool = el => { finisciBozza(false); E.tool = el.dataset.v; sSet("c3tool", E.tool); if (!["sposta", "cancella"].includes(E.tool)) E.sel = null; PL.modo = null; ridisegna(); };
+ACT.c3tool = el => { finisciBozza(false); const prima = E.tool; E.tool = el.dataset.v; sSet("c3tool", E.tool);
+  if (!["sposta", "cancella"].includes(E.tool) || prima === "icone" || ["luce", "icone"].includes(E.sel?.tipo)) E.sel = null; PL.modo = null; ridisegna(); };
 ACT.c3annulla = () => { finisciBozza(false); if (annulla()) { verificaSel(); toast("↶ " + t("Annullato", "Undone")); } };
 ACT.c3ripeti = () => { if (ripeti()) { verificaSel(); toast("↷ " + t("Rifatto", "Redone")); } };
 ACT.c3riprova = () => { import("./dati.js").then(m => m.salvaOra()); };
 function verificaSel() { const P = piano(E.f), s = E.sel; if (!s) return;
-  const c = s.tipo === "stanza" ? P.stanze : s.tipo === "muro" ? P.muri : s.tipo === "apertura" ? P.aperture : []; if (!c.some(x => x.id === s.id)) E.sel = null; }
+  if (s.tipo === "luce") { if (!luciPiano(P).some(l => l.id === s.id)) E.sel = null; return; }
+  const c = s.tipo === "stanza" || s.tipo === "icone" ? P.stanze : s.tipo === "muro" ? P.muri : s.tipo === "apertura" ? P.aperture : []; if (!c.some(x => x.id === s.id)) E.sel = null; }
 
 function aiuto() {
   const el = E.el.querySelector(".c3aiuto"); if (!E.modifica) { if (el.firstChild) el.innerHTML = ""; return; }
@@ -274,6 +278,7 @@ function aiuto() {
     finestra: `${t("Tocca un muro per metterci una finestra.", "Tap a wall to put a window on it.")} <span class="seg c3seg">${[["finestra", APERTURE().finestra[0]], ["portafinestra", APERTURE().portafinestra[0]]].map(([k, n]) => `<button class="${tipoFin() === k ? "act" : ""}" data-act="c3tipoFin" data-v="${k}">${n}</button>`).join("")}</span>`,
     sposta: E.sel ? "" : t("Tocca una stanza, un muro, una porta o una finestra per sceglierla e spostarla. Con due dita sposti la vista.", "Tap a room, wall, door or window to select and move it. Two fingers move the view."),
     cancella: t("Tocca quello che vuoi togliere. ↶ lo rimette.", "Tap what you want to remove. ↶ puts it back."),
+    icone: E.sel ? "" : t("Trascina le luci 💡 dove stanno davvero e i nomi delle stanze dove vuoi le icone nel 3D. Toccali per nasconderli.", "Drag the lights 💡 to where they really are and the room names to where you want the icons in 3D. Tap them to hide them."),
   }[E.tool] || "";
   patch(el, `<div class="c3ai">${T}</div><span class="c3sv ${D.stato}" ${D.stato === "errore" ? 'data-act="c3riprova" role="button"' : ""}>${SALVA()[D.stato] || ""}</span>`);
 }
@@ -288,7 +293,8 @@ function ispettore() {
   if (!E.modifica) { if (el.firstChild) el.innerHTML = ""; el.hidden = true; return; }
   const c = conti(), s = E.sel;
   let h = "";
-  if (E.tool === "img") h = pannelloImg(E);
+  if (E.tool === "icone") h = E.sel?.tipo === "luce" ? insLuce(c, E.sel.id) : E.sel?.tipo === "icone" && c.st.has(E.sel.id) ? insIcone(c.st.get(E.sel.id).s) : riepilogoIcone(c);
+  else if (E.tool === "img") h = pannelloImg(E);
   else if (E.tool === "scala") h = pannelloScala(E);
   else if (s?.tipo === "stanza" && c.st.has(s.id)) h = insStanza(c.st.get(s.id));
   else if (s?.tipo === "muro") { const m = c.P.muri.find(x => x.id === s.id); if (m) h = insMuro(m); }
@@ -355,7 +361,10 @@ function insApertura(a, c) {
     <div class="row c3rw"><button class="btn sm" data-act="c3verso">⇅ ${porta || a.tipo === "portafinestra" ? t("Apre dall'altra parte", "Opens the other way") : t("Gira", "Flip")}</button>${porta ? `<button class="btn sm" data-act="c3cern">⇆ ${t("Cardini dall'altro lato", "Hinges on the other side")}</button>` : ""}</div>
     <div class="c3lbl">${t("Sensore di apertura", "Opening sensor")}</div>
     <button class="btn sm c3sens" data-act="c3sensore">${a.ent && S[a.ent] ? `${isOn(a.ent) ? "🟠" : "⚪"} ${esc(nm(a.ent))}` : "＋ " + t("Collega un sensore (facoltativo)", "Link a sensor (optional)")}</button>
-    <p class="small muted">${t("Col sensore, quando è aperta la vedi arancione. Trascinala lungo il muro per spostarla.", "With a sensor, it shows orange when open. Drag it along the wall to move it.")}</p>
+    <p class="small muted">${t("Col sensore, quando è aperta la vedi arancione (e nel 3D si apre). Trascinala lungo il muro per spostarla.", "With a sensor, it shows orange when open (and opens in 3D). Drag it along the wall to move it.")}</p>
+    ${porta ? "" : `<div class="c3lbl">${t("Tapparella", "Roller shutter")}</div>
+    <button class="btn sm c3sens" data-act="c3tapCol">${a.tap && S[a.tap] ? `🪟 ${esc(nm(a.tap))}` : "＋ " + t("Collega una tapparella (facoltativo)", "Link a roller shutter (optional)")}</button>
+    <p class="small muted">${t("Nel 3D la vedi scendere davanti alla finestra.", "In 3D you see it come down in front of the window.")}</p>`}
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina", "Delete")}</button>`;
 }
 const modSel = fn => { const s = E.sel; if (!s) return; muta(d => { const P = d.piani[E.f]; const L = s.tipo === "stanza" ? P?.stanze : s.tipo === "muro" ? P?.muri : P?.aperture; const o = L?.find(x => x.id === s.id); if (!o) return false; return fn(o, P); }); };
@@ -377,10 +386,14 @@ ACT.c3sensore = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id 
   scegli({ titolo: "🚪 " + t("Sensore di apertura", "Opening sensor"), sotto: t("Quando è aperto, la porta o la finestra si vede arancione.", "When it's open, the door or window shows orange."), auto: false, nessuno: true, attuale: a.ent || "",
     filtro: id => id.startsWith("binary_sensor.") && OPENING.includes(deviceClass(id)),
     onPick: id => { E.sel = s; modSel(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } }); };
+ACT.c3tapCol = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id === s?.id); if (!a) return;
+  scegli({ titolo: "🪟 " + t("Tapparella della finestra", "Window's roller shutter"), sotto: t("Nella casa in 3D scende e sale davanti a questa finestra.", "In the 3D home it goes down and up in front of this window."), auto: false, nessuno: true, attuale: a.tap || "",
+    filtro: id => id.startsWith("cover.") && !["garage", "gate", "door"].includes(deviceClass(id)),
+    onPick: id => { E.sel = s; modSel(o => { if (!id || id === "none") delete o.tap; else o.tap = id; }); } }); };
 ACT.c3togliVert = () => { const i = E.vert; modSel(o => { if (o.pts.length <= 3 || i == null) return false; o.pts.splice(i, 1); }); E.vert = null; };
 ACT.c3elimina = () => elimina(E.sel);
 function elimina(s) {
-  if (!s) return;
+  if (!s || s.tipo === "luce" || s.tipo === "icone") return;
   const nome = s.tipo === "stanza" ? t("Stanza eliminata", "Room deleted") : s.tipo === "muro" ? t("Muro eliminato", "Wall deleted") : t("Eliminata", "Deleted");
   const ok_ = muta(d => {
     const P = d.piani[E.f]; if (!P) return false;
@@ -528,7 +541,7 @@ function gesti(tela) {
     const g = G1; G1 = null; E.lente = null;
     if (e.type === "pointercancel") { annullaGesto(g); ridisegna(); return; }
     const p = xy(e);
-    if (g.modo === "pan") { salvaVista(); if (!g.mosso && !E.modifica) toccoVista(aMondo(p.x, p.y)); else if (!g.mosso && E.tool === "sposta") { E.sel = null; E.vert = null; } ridisegna(); return; }
+    if (g.modo === "pan") { salvaVista(); if (!g.mosso && !E.modifica) toccoVista(aMondo(p.x, p.y)); else if (!g.mosso && ["sposta", "icone"].includes(E.tool)) { E.sel = null; E.vert = null; } ridisegna(); return; }
     fine(g, aMondo(p.x, p.y), p); ridisegna();
   };
   tela.addEventListener("pointerup", su); tela.addEventListener("pointercancel", su);
@@ -561,6 +574,7 @@ function inizio(g, p, s) {
   }
   if (E.tool === "porta" || E.tool === "finestra") { g.modo = E.tool; E.bozza = { tipo: E.tool, p }; posaApertura(p); E.lente = g.tipo === "touch" ? s : null; return; }
   if (E.tool === "cancella") { g.modo = "cancella"; return; }
+  if (E.tool === "icone") { const h = colpitoIcona(p, s); if (!h) { g.modo = "pan"; return; } E.sel = h; g.modo = "icona"; g.snap = istantanea(); g.p0 = p; g.da = h.p; return; }
   if (E.tool === "sposta") return inizioSposta(g, p, s);
   g.modo = "pan";
 }
@@ -569,6 +583,7 @@ function muovi(g, p, s) {
   if (g.modo === "libera") { const b = E.bozza, r = aggancia(p, { da: b.pts.at(-1), primo: b.pts.length >= 3 ? b.pts[0] : null }); b.cur = r.p; b.chiude = !!r.chiude; E.lente = g.tipo === "touch" ? s : null; return; }
   if (g.modo === "porta" || g.modo === "finestra") { E.bozza.p = p; posaApertura(p); E.lente = g.tipo === "touch" ? s : null; return; }
   if (g.modo === "cancella") return;
+  if (g.modo === "icona") { if (g.mosso) muoviIcona(g, p); return; }
   if (g.modo?.startsWith("img") || g.modo?.startsWith("scala") || g.modo?.startsWith("crop") || g.modo?.startsWith("dritto")) { if (g.mosso || g.modo !== "imgSposta") PL.muovi(E, g, p); E.lente = g.tipo === "touch" && g.modo !== "imgSposta" ? s : null; return; }
   if (g.modo && g.mosso) muoviSposta(g, p, s);
 }
@@ -597,6 +612,7 @@ function fine(g, p, s) {
     E.sel = { tipo: "apertura", id }; return;
   }
   if (g.modo === "cancella") { if (!g.mosso) { const h = colpito(p); if (h) elimina(h.sel); } return; }
+  if (g.modo === "icona") { if (g.mosso) { D.dati = JSON.parse(JSON.stringify(D.dati)); passo(g.snap); } return; }
   if (g.modo?.startsWith("img") || g.modo?.startsWith("scala") || g.modo?.startsWith("crop") || g.modo?.startsWith("dritto")) { PL.fine(E, g, p); return; }
   if (E.tool === "sposta") fineSposta(g, p);
 }
@@ -809,6 +825,67 @@ function toccoVista(p) {
   const c = conti(), x = [...c.st.values()].filter(x => G.dentro(p, x.s.pts)).sort((a, b) => a.lorda - b.lorda)[0];
   if (x?.s.area && AREAS[x.s.area]) ACT.room({ dataset: { id: x.s.area } });
 }
+
+/* ================= 💡 Icone 3D: dove stanno le luci e le icone delle stanze nella casa in 3D ================= */
+function segniIcone(c) {
+  const out = [], sel = E.sel;
+  for (const [, x] of c.st) {
+    const s = x.s, q = aSchermo(posIcone(s)), nome = s.nome || t("Stanza", "Room"), w = Math.min(170, nome.length * 7.2 + 34), on = sel?.tipo === "icone" && sel.id === s.id;
+    const tutte = TIPI().every(([k]) => nascosta(s, k));
+    out.push(`<g class="c3icS ${on ? "sel" : ""} ${tutte ? "via" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})"><rect x="${-w / 2}" y="-14" width="${w}" height="28" rx="14"/><text y="5" text-anchor="middle">▣ ${esc(nome)}</text></g>`);
+  }
+  for (const l of luciPiano(c.P)) {
+    const q = aSchermo(l.p), on = sel?.tipo === "luce" && sel.id === l.id, col = isOn(l.id) ? `rgb(${(attr(l.id, "rgb_color") || [255, 196, 110]).join(",")})` : "#8e8e93";
+    out.push(`<g class="c3icL ${on ? "sel" : ""} ${l.no ? "via" : ""} ${isOn(l.id) ? "acc" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})" style="--lc:${col}"><circle r="15"/><text y="5" text-anchor="middle">💡</text></g>`);
+  }
+  return out;
+}
+/** cosa c'è sotto il dito: prima le luci (più piccole), poi i nomi delle stanze */
+function colpitoIcona(p, s) {
+  const c = conti(), R = Math.max(toccoR(), 18 / E.v.k);
+  const L = luciPiano(c.P).map(l => [l, G.dist(p, l.p)]).filter(x => x[1] < R).sort((a, b) => a[1] - b[1])[0];
+  if (L) return { tipo: "luce", id: L[0].id, p: L[0].p };
+  for (const [, x] of c.st) { const q = aSchermo(posIcone(x.s)), nome = x.s.nome || "", w = Math.min(170, nome.length * 7.2 + 34) / 2 + 6;
+    if (Math.abs(s.x - q[0]) < w && Math.abs(s.y - q[1]) < 20) return { tipo: "icone", id: x.s.id, p: posIcone(x.s) }; }
+  return null;
+}
+function muoviIcona(g, p) {
+  const pg = passoGriglia(), q = G.pulito([Math.round((g.da[0] + p[0] - g.p0[0]) / pg) * pg, Math.round((g.da[1] + p[1] - g.p0[1]) / pg) * pg]);
+  D.dati = JSON.parse(g.snap);
+  provvisorio(d => { const P = pianoDi(d);
+    if (E.sel.tipo === "luce") { P.luci = P.luci || {}; P.luci[E.sel.id] = { ...(P.luci[E.sel.id] || {}), p: q }; }
+    else { const st = P.stanze.find(x => x.id === E.sel.id); if (st) st.ico = { ...(st.ico || {}), p: q }; } });
+}
+function riepilogoIcone(c) {
+  const L = luciPiano(c.P), senza = [...c.st.values()].filter(x => !x.s.area || !AREAS[x.s.area]).length;
+  return `<div class="c3h">💡 ${t("Icone della casa in 3D", "3D home icons")}</div>
+    <div class="c3num"><b>${L.length}</b><span>${L.length === 1 ? t("luce", "light") : t("luci", "lights")}</span><b>${c.st.size}</b><span>${t("stanze", "rooms")}</span></div>
+    <p class="small muted">${t("Ogni luce parte vicino al nome della sua stanza: trascinala dove sta la lampada vera, così nel 3D illumina dal punto giusto. Le icone della stanza (temperatura, tapparelle, movimento…) stanno sul suo nome: spostalo dove dà meno fastidio.", "Each light starts near its room's name: drag it to where the real lamp is, so in 3D it lights from the right spot. The room's icons (temperature, covers, motion…) sit on its name: move it where it's least in the way.")}</p>
+    ${senza ? `<p class="small muted">${t(`${senza} stanze senza area di Home Assistant: non hanno luci né icone. Collegale con ✋ Sposta.`, `${senza} rooms without a Home Assistant area: they have no lights or icons. Link them with ✋ Move.`)}</p>` : ""}`;
+}
+function insLuce(c, id) {
+  const l = luciPiano(c.P).find(x => x.id === id); if (!l) return riepilogoIcone(c);
+  const st = c.st.get(l.st)?.s;
+  return `<div class="c3h">💡 ${esc(nm(id))}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
+    <p class="small muted" style="margin-top:0">${esc(st?.nome || "")} · ${isOn(id) ? t("accesa", "on") : t("spenta", "off")}</p>
+    <div class="li c3sw1"><div class="tx"><b>${t("Icona nel 3D", "Icon in 3D")}</b><span style="white-space:normal">${t("Spenta: la luce illumina lo stesso, ma senza il pulsante sopra.", "Off: the light still shines, but without the button on top.")}</span></div>
+      <button class="sw ${l.no ? "" : "on"}" data-act="c3luceVedi" role="switch" aria-checked="${!l.no}" aria-label="${t("Icona nel 3D", "Icon in 3D")}"><i></i></button></div>
+    ${l.salvata ? `<button class="btn sm" data-act="c3luceRimetti">↺ ${t("Rimetti al posto di partenza", "Back to the starting spot")}</button>` : ""}
+    <p class="small muted">${t("Trascina il pallino dove sta la lampada.", "Drag the dot to where the lamp is.")}</p>`;
+}
+function insIcone(s) {
+  return `<div class="c3h">▣ ${esc(s.nome || t("Stanza", "Room"))}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
+    <div class="c3lbl">${t("Cosa mostrare nel 3D", "What to show in 3D")}</div>
+    <div class="c3chips">${TIPI().map(([k, ic, n]) => `<button class="${nascosta(s, k) ? "" : "pro"}" data-act="c3icoTipo" data-k="${k}" aria-pressed="${!nascosta(s, k)}">${ic} ${esc(n)}</button>`).join("")}</div>
+    <p class="small muted">${t("Compare solo quello che la stanza ha davvero (un sensore, una tapparella…).", "Only what the room really has shows up (a sensor, a cover…).")}</p>
+    ${Array.isArray(s.ico?.p) ? `<button class="btn sm" data-act="c3icoRimetti">↺ ${t("Rimetti al centro della stanza", "Back to the room's centre")}</button>` : ""}`;
+}
+const modLuce = fn => { const id = E.sel?.id; if (E.sel?.tipo !== "luce") return; muta(d => { const P = pianoDi(d); P.luci = P.luci || {}; const o = { ...(P.luci[id] || {}) }; if (fn(o) === false) return false; if (Object.keys(o).length) P.luci[id] = o; else delete P.luci[id]; }); };
+ACT.c3luceVedi = () => modLuce(o => { if (o.no) delete o.no; else o.no = true; });
+ACT.c3luceRimetti = () => modLuce(o => { if (!o.p) return false; delete o.p; });
+const modIco = fn => { const id = E.sel?.id; if (E.sel?.tipo !== "icone") return; muta(d => { const st = pianoDi(d).stanze.find(x => x.id === id); if (!st) return false; const o = { ...(st.ico || {}) }; if (fn(o) === false) return false; if (Object.keys(o).length) st.ico = o; else delete st.ico; }); };
+ACT.c3icoTipo = el => modIco(o => { const k = el.dataset.k, L = new Set(o.no || []); if (L.has(k)) L.delete(k); else L.add(k); if (L.size) o.no = [...L]; else delete o.no; });
+ACT.c3icoRimetti = () => modIco(o => { if (!o.p) return false; delete o.p; });
 
 /* ---------- la lente sopra il dito (telefono e tablet) ---------- */
 function lente() {

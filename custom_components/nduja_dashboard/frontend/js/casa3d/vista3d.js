@@ -1,0 +1,549 @@
+/* 'Nduja Dashboard — 🧪 Casa 3D (parte 2): la casa in 3D dal vivo (fuori da ✏️ Modifica).
+   - Il modello viene da modello.js; qui ci sono la telecamera, i gesti, le luci vere, il giorno e la notte, le icone e i riquadri.
+   - Gesti (OrbitControls di three.js): un dito o il tasto sinistro girano e inclinano, due dita o la rotellina ingrandiscono,
+     due dita o il tasto destro spostano. Tocco su una stanza = la sua scheda; tocco lungo = la inquadra.
+   - Luci: ogni luce di Home Assistant collegata a una stanza (icone.js) ha una lampadina nel 3D con il colore e la luminosità veri,
+     un bagliore sul pavimento che resta dentro la stanza e, se il dispositivo regge, una luce vera che illumina muri e pavimenti.
+     Il giorno e la notte vengono da sun.sun (altezza e direzione del sole, girata secondo il nord della pianta), altrimenti dall'ora.
+   - Icone sopra le stanze in HTML (sempre dritte verso chi guarda, toccabili come nella plancia; tocco lungo = scheda di Home Assistant).
+   - Tre livelli (questo dispositivo, ⚙️ della pagina): «alta» (ombre del sole, una luce vera per lampadina, aloni), «semplice»
+     (niente ombre, una luce per stanza, meno pixel) e la pianta 2D della parte 1 come riserva. In automatico si parte dal dispositivo
+     e, se i fotogrammi al secondo scendono sotto 30 mentre la casa si muove, si scende da soli di un livello.
+   - Si disegna solo quando serve (gesti, animazioni, stati che cambiano) e mai con la pagina nascosta; uscendo si libera la scheda video. */
+import * as THREE from "../vendor/three/three.module.min.js";
+import { OrbitControls } from "../vendor/three/OrbitControls.js";
+import { S, ACT, UI, AREAS, VERS, t, esc, fnum, sGet, sSet, toast, patch, isOn, ok, nm, attr, moreInfo, svc, menoMoto, render, go, visible, lightsOn, luciContate, roomTempSrc } from "../core.js";
+import { coloreDi, iconaPiccola } from "../luce.js";
+import { momentiBottoni } from "../momenti.js";
+import * as G from "./geometria.js";
+import { D, piano, cfg } from "./dati.js";
+import { costruisci, materiali, liberaMateriali, apriAnte, bagliore } from "./modello.js";
+import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta } from "./icone.js";
+import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./livello.js";
+
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ================= stato della vista ================= */
+export const V = { el: null, f: null, q: null, modo: null, dati: null, renderer: null, scene: null, camera: null, controls: null, M: null, mod: null,
+  luci: [], pool: [], ancore: [], anim: [], fps: null, ver: -1, tema: null, cielo: null, intro: null };
+let raf = 0, catena = false, RO = null;
+
+/** monta la vista dentro el (contenitore data-keep della pagina) */
+export function monta(el, f) {
+  const q = qualita();
+  if (V.el !== el || V.q !== q || !V.renderer) { smonta(); if (!avvia(el, q)) return false; }
+  if (V.f !== f || V.dati !== D.dati || V.modo !== modoMuri()) { if (V.f !== f) V.camPronta = false; V.f = f; ricostruisci(); }
+  statiCambiati();
+  return true;
+}
+/** toglie tutto e libera la scheda video (uscendo dalla pagina) */
+export function smonta() {
+  cancelAnimationFrame(raf); raf = 0; RO?.disconnect(); RO = null; UI.fluiditaPropria = false;
+  if (V.mod) { V.scene?.remove(V.mod.gruppo); V.mod.libera(); V.mod = null; }
+  togliLuci();
+  if (V.M) { liberaMateriali(V.M); V.M = null; }
+  TENUI.forEach(m => m.dispose()); TENUI.clear();
+  V.controls?.dispose();
+  if (V.renderer) { V.renderer.dispose(); try { V.renderer.forceContextLoss(); } catch {} V.renderer.domElement.remove(); }
+  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null });
+}
+
+/* ---------- avvio: renderer, telecamera, gesti ---------- */
+function avvia(el, q) {
+  el.innerHTML = `<div class="c33"><div class="c33tela"><div class="c33ov" aria-live="off"></div>
+    <div class="c33bar"><button class="c33b" data-act="c3vista" data-v="rimetti" title="${t("Rimetti la vista", "Reset the view")}" aria-label="${t("Rimetti la vista", "Reset the view")}">⤢</button>
+      <div class="seg c33seg">${[["alto", "⬇", t("Dall'alto", "From above")], ["iso", "◇", t("Isometrica", "Isometric")], ["stanza", "▭", t("Per stanza", "By room")]].map(([k, i, n]) => `<button data-act="c3vista" data-v="${k}"><span aria-hidden="true">${i}</span> ${n}</button>`).join("")}</div>
+      <span class="c33hint">${t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it")}</span></div>
+    <div class="c33st" hidden></div>
+    <div class="c3zoom c33z"><button data-act="c3zoom3" data-v="0.75" aria-label="${t("Ingrandisci", "Zoom in")}">＋</button><button data-act="c3zoom3" data-v="1.33" aria-label="${t("Rimpicciolisci", "Zoom out")}">−</button></div>
+    <div class="c33rq"></div></div><div class="c33sotto"></div></div>`;
+  const tela = el.querySelector(".c33tela");
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: q === "alta", alpha: true, powerPreference: q === "alta" ? "high-performance" : "low-power" });
+  } catch (e) {
+    console.warn("casa3d webgl", e); senzaWebgl();
+    toast(t("Questo dispositivo non riesce a disegnare in 3D: ti mostro la pianta 2D.", "This device can't draw in 3D: showing the 2D plan."), true);
+    setTimeout(() => render(true), 0); return false;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === "alta" ? 2 : 1.25));
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = q === "alta"; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setClearColor(0x000000, 0);
+  const cv = renderer.domElement; cv.className = "c33cv"; tela.prepend(cv);
+  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
+  cv.addEventListener("webglcontextrestored", () => { V.dati = null; ricostruisci(); });
+
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .1, 400);
+  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x8a7d6b, 1), sole = new THREE.DirectionalLight(0xfff4e5, 2), luna = new THREE.DirectionalLight(0x8fa8ff, 0);
+  sole.castShadow = q === "alta"; sole.shadow.mapSize.set(2048, 2048); sole.shadow.bias = -.0004; sole.shadow.normalBias = .02;
+  scene.add(hemi, sole, sole.target, luna, luna.target);
+
+  const controls = new OrbitControls(camera, cv);
+  Object.assign(controls, { enableDamping: !menoMoto(), dampingFactor: .12, screenSpacePanning: false, maxPolarAngle: 1.38, minPolarAngle: 0, minDistance: 1.5, zoomToCursor: true, rotateSpeed: .8 });
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+  controls.addEventListener("change", chiedi);
+  controls.addEventListener("start", () => { V.anim = V.anim.filter(a => a.tipo !== "cam"); V.intro = null; el.querySelector(".c33hint")?.classList.add("via"); });
+  controls.addEventListener("end", salvaCamera);
+
+  Object.assign(V, { el, q, renderer, scene, camera, controls, hemi, sole, luna, M: materiali(), fps: null });
+  UI.fluiditaPropria = true;   // la misura della plancia (fluido.js) aspetta: qui gli fps li conto e li regolo io
+  toccoStanze(cv); trascinaRiquadri(tela); inoltraGesti(el.querySelector(".c33ov"), cv);
+  RO = new ResizeObserver(() => { misura(); V.dimensioni = null; if (V.mod) icone(); chiedi(); posizionaRiquadri(); }); RO.observe(tela);   // con un'altra larghezza cambiano anche le scritte
+  misura();
+  return true;
+}
+function misura() {
+  const tela = V.el?.querySelector(".c33tela"); if (!tela || !V.renderer) return;
+  const w = tela.clientWidth || 800, h = tela.clientHeight || 500;
+  V.renderer.setSize(w, h, false); V.camera.aspect = w / h; V.W = w; V.H = h;
+  if (V.dx) V.camera.setViewOffset(w, h, V.dx, 0, w, h);
+  V.camera.updateProjectionMatrix();
+}
+
+/* ---------- il modello: si rifà quando cambia il disegno, il piano, il modo dei muri o il livello ---------- */
+function ricostruisci() {
+  if (!V.renderer) return;
+  const P = piano(V.f), c = cfg(), modo = modoMuri(), alta = V.q === "alta";
+  if (V.mod) { V.scene.remove(V.mod.gruppo); V.mod.libera(); }
+  togliLuci(); TENUI.forEach(m => m.dispose()); TENUI.clear();
+  V.mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()) });
+  V.scene.add(V.mod.gruppo);
+  V.dati = D.dati; V.modo = modo; V.P = P;
+  /* le luci: lampadina, bagliore sul pavimento e (secondo il livello) una luce vera per lampadina o per stanza */
+  const hL = modo === "intera" ? V.mod.alt - .3 : modo === "pavimenti" ? 1.1 : V.mod.H + .32;
+  V.hL = hL; V.luci = luciPiano(P).filter(l => V.mod.stanze.has(l.st));
+  const sfera = new THREE.SphereGeometry(.075, 16, 12);
+  V.gLuci = new THREE.Group(); V.geoLuci = [sfera];
+  for (const l of V.luci) {
+    const x = V.mod.stanze.get(l.st), mat = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: .35, emissive: 0x000000 });
+    const sf = new THREE.Mesh(sfera, mat); sf.position.set(l.p[0], hL, l.p[1]); V.gLuci.add(sf);
+    const gl = bagliore(x.geo); V.gLuci.add(gl);
+    let al = null; if (alta) { al = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAlone(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); al.position.copy(sf.position); al.scale.setScalar(.9); al.visible = false; V.gLuci.add(al); }
+    Object.assign(l, { sf, gl, al, raggio: Math.max(1.4, Math.min(4.5, Math.hypot(x.B.x1 - x.B.x0, x.B.y1 - x.B.y0) * .55)) });
+  }
+  V.perLuce = alta && V.luci.length <= 16;
+  const nStanze = new Set(V.luci.map(l => l.st)).size, nPool = V.perLuce ? V.luci.length : Math.min(nStanze, alta ? 12 : 6);
+  V.pool = Array.from({ length: nPool }, () => { const p = new THREE.PointLight(0xffc070, 0, 6, 2); V.gLuci.add(p); return p; });
+  V.scene.add(V.gLuci);
+  /* il sole e le sue ombre coprono tutta la casa */
+  const B = V.mod.B, R = Math.hypot(B.x1 - B.x0, B.y1 - B.y0) / 2 + 1.5;
+  V.centro = new THREE.Vector3((B.x0 + B.x1) / 2, 0, (B.y0 + B.y1) / 2); V.R = R;
+  const sc = V.sole.shadow.camera; Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, near: .5, far: R * 4 }); sc.updateProjectionMatrix();
+  V.controls.maxDistance = R * 7;
+  /* telecamera: quella lasciata l'ultima volta su questo piano, altrimenti un'entrata dolce verso l'isometrica */
+  if (!V.camPronta) { riquadri(); if (!rimettiCamera()) intro(); V.camPronta = true; }   // prima i riquadri: la casa si inquadra nel posto libero
+  V.anim = V.anim.filter(a => a.tipo === "cam"); for (const mo of V.mod.mobili) mo.f = -1;
+  V.ver = -1; statiCambiati();
+}
+function togliLuci() {
+  if (!V.gLuci) return;
+  V.scene?.remove(V.gLuci);
+  /* materiali delle lampadine, dei bagliori e degli aloni (uno per luce); le forme dei bagliori sono del modello e le libera lui */
+  V.gLuci.traverse(o => { o.material?.dispose?.(); if (o.isLight) o.dispose?.(); });
+  V.geoLuci?.forEach(g => g.dispose()); V.gLuci = null; V.pool = []; V.luci = [];
+}
+let ALONE = null;
+function texAlone() {
+  if (ALONE) return ALONE;
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.25, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  ALONE = new THREE.CanvasTexture(c); ALONE.colorSpace = THREE.SRGBColorSpace; return ALONE;
+}
+
+/* ================= stati veri: luci, sole, porte, tapparelle, icone ================= */
+/** chiamata a ogni disegno della pagina: aggiorna solo se uno stato (o il tema) è cambiato */
+export function statiCambiati() {
+  if (!V.renderer || !V.mod) return;
+  const tema = document.body.classList.contains("light");
+  if (V.ver === VERS.ver && V.tema === tema) return;
+  if (V.tema !== tema) V.dimensioni = null;
+  V.ver = VERS.ver; V.tema = tema;
+  giornoNotte(); luciVere(); porte(); icone(); riquadri(); chiedi();
+}
+/* il sole: altezza e direzione da sun.sun; il nord della pianta da ⚙️ (cfg.nord, 0 = in alto) */
+function giornoNotte() {
+  let el = +attr("sun.sun", "elevation"), az = +attr("sun.sun", "azimuth");
+  if (!Number.isFinite(el) || !Number.isFinite(az)) { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; el = 55 * Math.sin((h - 6.5) / 13 * Math.PI); az = 90 + (h - 6.5) * 14; }
+  const f = cl((el + 4) / 22, 0, 1), nord = (+cfg().nord || 0) * Math.PI / 180, a = az * Math.PI / 180;
+  const N = [Math.sin(nord), -Math.cos(nord)], E = [Math.cos(nord), Math.sin(nord)], dir = [N[0] * Math.cos(a) + E[0] * Math.sin(a), N[1] * Math.cos(a) + E[1] * Math.sin(a)];
+  const e = Math.max(.12, el * Math.PI / 180), D_ = V.R * 2, C = V.centro;
+  V.sole.position.set(C.x + dir[0] * Math.cos(e) * D_, Math.sin(e) * D_, C.z + dir[1] * Math.cos(e) * D_); V.sole.target.position.copy(C);
+  V.sole.intensity = 2.8 * f; V.sole.color.setHSL(.09, .9 - .55 * cl(el / 30, 0, 1), .5 + .42 * cl(el / 30, 0, 1));
+  V.sole.castShadow = V.q === "alta" && f > .05;
+  V.luna.position.set(C.x - V.R, V.R * 1.6, C.z - V.R * .6); V.luna.target.position.copy(C); V.luna.intensity = .55 * (1 - f);
+  V.hemi.intensity = .42 + 1.15 * f; V.hemi.color.setRGB(.35 + .52 * f, .42 + .5 * f, .65 + .35 * f); V.hemi.groundColor.setRGB(.1 + .44 * f, .1 + .39 * f, .13 + .3 * f);
+  V.giorno = f;
+  /* il cielo dietro la casa (segue anche il tema) */
+  const chiaro = V.tema, mix = (a, b) => a.map((x, i) => Math.round(x + (b[i] - x) * f));
+  const n1 = chiaro ? [62, 74, 104] : [16, 22, 40], n2 = chiaro ? [30, 36, 56] : [7, 10, 20], g1 = chiaro ? [226, 236, 248] : [38, 56, 84], g2 = chiaro ? [196, 210, 228] : [16, 24, 38];
+  const tela = V.el.querySelector(".c33tela"); tela.style.setProperty("--c3s1", `rgb(${mix(n1, g1)})`); tela.style.setProperty("--c3s2", `rgb(${mix(n2, g2)})`);
+  tela.classList.toggle("notte", f < .35);
+}
+const coloreLuce = id => { const c = coloreDi(id) || [255, 194, 112]; return new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); };
+const lum = id => { if (!isOn(id)) return 0; const b = attr(id, "brightness"); return b == null ? 1 : cl(+b / 255, .04, 1); };
+function luciVere() {
+  const notte = 1 - V.giorno * .65, perStanza = new Map();
+  for (const l of V.luci) {
+    const b = ok(l.id) ? lum(l.id) : 0, col = coloreLuce(l.id);
+    l.b = b; l.col = col;
+    l.sf.material.emissive.copy(b ? col : new THREE.Color(0)); l.sf.material.emissiveIntensity = b ? 1.4 + 1.6 * b : 0; l.sf.material.color.set(b ? 0xffffff : 0x9aa0aa);
+    const u = l.gl.material.uniforms; u.c.value.set(l.p[0], l.p[1]); u.r.value = l.raggio * (.65 + .35 * b); u.col.value.copy(col); u.k.value = .62 * b * notte; l.gl.visible = b > 0;
+    if (l.al) { l.al.visible = b > 0; l.al.material.color.copy(col); l.al.material.opacity = .35 + .55 * b; }
+    if (b) { const s = perStanza.get(l.st) || { b: 0, x: 0, z: 0, c: new THREE.Color(0), n: 0, r: 0 }; s.b += b; s.x += l.p[0] * b; s.z += l.p[1] * b; s.c.add(col.clone().multiplyScalar(b)); s.n++; s.r = Math.max(s.r, l.raggio); perStanza.set(l.st, s); }
+  }
+  const K = 7 * notte + 1.5;
+  if (V.perLuce) V.pool.forEach((p, i) => { const l = V.luci[i]; p.position.set(l.p[0], V.hL, l.p[1]); p.color.copy(l.col); p.intensity = K * l.b; p.distance = l.raggio * 2; });
+  else {
+    const S_ = [...perStanza.values()].sort((a, b) => b.b - a.b);
+    V.pool.forEach((p, i) => { const s = S_[i]; if (!s) { p.intensity = 0; return; } p.position.set(s.x / s.b, V.hL, s.z / s.b); p.color.copy(s.c.multiplyScalar(1 / s.b)); p.intensity = K * Math.min(2, s.b); p.distance = s.r * 2.2; });
+  }
+}
+/* porte e finestre: col sensore si aprono e si chiudono davvero; le porte senza sensore stanno aperte come nella pianta */
+function porte() {
+  const muovi = !menoMoto();
+  for (const mo of V.mod.mobili) {
+    const e = mo.ap.ent, dest = e && S[e] ? (isOn(e) ? 1 : 0) : mo.porta ? .92 : 0;
+    if (mo.f < 0 || !muovi) { apriAnte(mo, dest); continue; }
+    if (Math.abs(mo.f - dest) > .001 && !V.anim.some(a => a.mo === mo && a.dest === dest)) { V.anim = V.anim.filter(a => a.mo !== mo); V.anim.push({ tipo: "anta", mo, da: mo.f, dest, t0: performance.now(), ms: 700 }); }
+  }
+  for (const x of V.mod.tapp) {
+    const id = x.ap.tap, p = S[id] ? posTapp(id) : 100, h = x.h * (1 - p / 100);
+    x.mesh.visible = h > .02; x.mesh.scale.y = Math.max(.001, h); x.mesh.material.map.repeat.set(1, Math.max(.1, h * 12.5));
+  }
+}
+
+/* ================= icone sopra le stanze (HTML) ================= */
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function icone() {
+  const ov = V.el.querySelector(".c33ov"), A = [], out = [];
+  for (const l of V.luci) {
+    if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
+    A.push({ v: v3(l.p[0], V.hL + .24, l.p[1]), st: l.st });
+    out.push(`<button class="c3li c33l ${isOn(l.id) ? "on" : ""} ${ok(l.id) ? "" : "dis"}" data-k="${A.length - 1}" data-act="c3luce" data-id="${l.id}" data-c3lp="${l.id}" title="${esc(nm(l.id))}" aria-label="${esc(nm(l.id))}: ${isOn(l.id) ? t("accesa", "on") : t("spenta", "off")}">${iconaPiccola(l.id)}</button>`);
+  }
+  for (const [id, x] of V.mod.stanze) {
+    const s = x.s, d = datiStanza(s), p = posIcone(s), nome = esc(s.nome || (d.a ? AREAS[d.a].name : t("Stanza", "Room")));
+    const B = x.B; A.push({ v: v3(p[0], .06, p[1]), st: id, box: [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(q => v3(q[0], 0, q[1])) });
+    const ch = [];
+    if (d.T != null || d.H != null) { const src = roomTempSrc(d.a)?.[0]; ch.push(`<button class="c33c" data-act="room" data-id="${d.a}" ${src ? `data-c3lp="${src}"` : ""}>${d.T != null ? `🌡️ ${fnum(d.T)}°` : ""}${d.T != null && d.H != null ? " · " : ""}${d.H != null ? `💧 ${Math.round(d.H)}%` : ""}</button>`); }
+    if (d.C?.v != null) ch.push(`<button class="c33c co2 ${livelloCo2(d.C.v)}" data-act="c3mi" data-id="${d.C.id}" data-c3lp="${d.C.id}">CO₂ ${Math.round(d.C.v)}</button>`);
+    if (d.clima) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
+    if (d.pres) ch.push(`<button class="c33c pr" data-act="c3mi" data-id="${d.pres.on[0]}" data-c3lp="${d.pres.on[0]}" title="${esc(d.pres.on.map(nm).join(", "))}">${d.pres.ic || "🚶"}</button>`);
+    if (d.tapp) ch.push(`<button class="c33c tp" data-act="c3tapp" data-ids="${d.tapp.L.join(",")}" data-c3lp="${d.tapp.L[0]}" title="${t("Tapparelle", "Covers")}: ${d.tapp.media}%" aria-label="${t("Tapparelle", "Covers")} ${d.tapp.media}%">🪟 ${d.tapp.media}%</button>`);
+    out.push(`<div class="c33s ${d.pres ? "pres" : ""}" data-k="${A.length - 1}" data-st="${esc(id)}">${d.pres ? `<i class="c33al" aria-hidden="true"></i>` : ""}
+      ${d.a ? `<button class="c3nm" data-act="room" data-id="${d.a}">${nome}</button>` : `<span class="c3nm">${nome}</span>`}${ch.length ? `<span class="c33i">${ch.join("")}</span>` : ""}</div>`);
+  }
+  for (const x of V.mod.sensori) {
+    const e = x.ap.ent; if (!S[e] || !isOn(e)) continue;
+    A.push({ v: v3(x.c[0], Math.min(V.mod.H, 1.2) + .4, x.c[1]) });
+    out.push(`<button class="c33a" data-k="${A.length - 1}" data-act="c3mi" data-id="${e}" data-c3lp="${e}" title="${esc(nm(e))}" aria-label="${esc(nm(e))}: ${t("aperta", "open")}">${x.porta ? "🚪" : "🪟"}</button>`);
+  }
+  V.ancore = A; patch(ov, out.join(""));
+  /* quanto è grande ogni gruppo di icone a ogni livello di dettaglio (posiziona() poi fa solo conti); si rimisura solo se il testo è cambiato */
+  const prima = V.dimensioni || new Map(); V.dimensioni = new Map();
+  for (const el of ov.children) {
+    const a = A[+el.dataset.k]; if (!a?.box) continue;
+    const chiave = el.textContent + "|" + el.querySelectorAll(".c33c").length, c = prima.get(a.st);
+    if (c?.chiave === chiave) a.dim = c.dim;
+    else { const l0 = el.dataset.l; a.dim = {}; for (const l of [3, 2, 1]) { el.dataset.l = l; a.dim[l] = [el.offsetWidth, el.offsetHeight]; } el.dataset.l = l0 || ""; }
+    V.dimensioni.set(a.st, { chiave, dim: a.dim });
+  }
+  posiziona();
+}
+const PV = new THREE.Vector3();
+function aSchermo(v) { PV.copy(v).project(V.camera); return [(PV.x + 1) / 2 * V.W, (1 - PV.y) / 2 * V.H, PV.z]; }
+/** mette le icone al loro posto (a ogni fotogramma in cui la telecamera si è mossa) */
+function posiziona() {
+  const ov = V.el?.querySelector(".c33ov"); if (!ov || !V.ancore.length) return;
+  /* per ogni stanza: quanto è grande sullo schermo → quanto dire (tutto, nome e misure, solo il nome, niente);
+     poi, dalla più grande, se il suo gruppo copre quello di una stanza già messa scende di un livello (il nome resta sempre) */
+  const liv = new Map(), dim = new Map(), presi = [], R = V.ancore.filter(a => a.box).map(a => {
+    const q = a.box.map(aSchermo), xs = q.map(x => x[0]), ys = q.map(x => x[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+    const m = Math.min(w, h * 1.6), c = aSchermo(a.v); return { a, c, area: w * h, l: m >= 150 ? 3 : m >= 90 ? 2 : m >= 42 ? 1 : 0 }; }).sort((x, y) => y.area - x.area);
+  const copre = (r, o) => r.x0 < o.x1 - 2 && r.x1 > o.x0 + 2 && r.y0 < o.y1 - 2 && r.y1 > o.y0 + 2;
+  for (const r of R) {
+    let l = r.l;
+    if (l && r.a.dim) for (; l >= 1; l--) { const [w, h] = r.a.dim[l], q = { x0: r.c[0] - w / 2, x1: r.c[0] + w / 2, y0: r.c[1] - h / 2, y1: r.c[1] + h / 2 };
+      if (l === 1 || !presi.some(o => copre(q, o))) { presi.push(q); break; } }
+    liv.set(r.a.st, l); dim.set(r.a.st, r.l);
+  }
+  const minLuci = stretto() ? 3 : 2;
+  for (const el of ov.children) {
+    const a = V.ancore[+el.dataset.k]; if (!a) continue;
+    if (a.box) { const l = String(liv.get(a.st)); if (el.dataset.l !== l) el.dataset.l = l; }
+    /* le luci di una stanza piccola sullo schermo (la casa intera sul telefono) si vedono avvicinandosi: niente mucchi di icone */
+    const [x, y, z] = aSchermo(a.v), fuori = z > 1 || x < -40 || y < -40 || x > V.W + 40 || y > V.H + 40 || (a.st != null && (a.box ? liv.get(a.st) === 0 : (dim.get(a.st) ?? 0) < minLuci));
+    el.style.visibility = fuori ? "hidden" : ""; if (!fuori) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+  }
+}
+
+ACT.c3mi = el => moreInfo(el.dataset.id);
+ACT.c3tapp = el => {
+  const L = String(el.dataset.ids || "").split(",").filter(id => S[id]); if (!L.length) return;
+  const aperte = L.some(id => posTapp(id) > 0);
+  svc("cover", aperte ? "close_cover" : "open_cover", {}, { entity_id: L }).then(() => toast(`🪟 ${aperte ? t("Abbasso", "Closing") : t("Alzo", "Opening")}`));
+};
+
+/* ================= riquadri: «Casa» e «Momenti» ================= */
+const nomeRq = () => ({ casa: "🏠 " + t("Casa", "Home"), scene: "✨ " + t("Momenti", "Moments") });
+function contenutoRq(k) {
+  if (k === "casa") {
+    const L = luciContate().filter(ok), on = lightsOn(), T = [...V.mod.stanze.values()].map(x => datiStanza(x.s)).filter(d => d.a);
+    const temp = T.map(d => d.T).filter(v => v != null), media = temp.length ? temp.reduce((a, b) => a + b, 0) / temp.length : null;
+    const tp = [...new Set(T.flatMap(d => tapparelle(d.a)))].filter(ok);
+    const ap = tp.filter(id => posTapp(id) > 0).length, cli = T.filter(d => d.clima).length;
+    const aperti = V.mod.sensori.filter(x => S[x.ap.ent] && isOn(x.ap.ent)).length;
+    const vai = (p, h) => visible().includes(p) ? `<button class="c33r" data-act="go" data-id="${p}">${h}</button>` : `<div class="c33r">${h}</div>`;
+    return [vai("luci", `<i>💡</i><b>${on.length}</b><span>${on.length === 1 ? t("luce accesa", "light on") : t("luci accese", "lights on")} ${t("su", "of")} ${L.length}</span>`),
+      tp.length ? vai("tapparelle", `<i>🪟</i><b>${ap}</b><span>${t("aperte", "open")} · ${tp.length - ap} ${t("chiuse", "closed")}</span>`) : "",
+      media != null ? vai("clima", `<i>🌡️</i><b>${fnum(media)}°</b><span>${t("media", "average")}${cli ? ` · ${cli === 1 ? t("1 clima acceso", "1 climate on") : t(`${cli} climi accesi`, `${cli} climates on`)}` : ""}</span>`) : "",
+      aperti ? `<div class="c33r ar"><i>🚪</i><b>${aperti}</b><span>${aperti === 1 ? t("porta o finestra aperta", "door or window open") : t("porte o finestre aperte", "doors or windows open")}</span></div>` : ""].join("");
+  }
+  const mo = momentiBottoni();
+  if (mo) return `<div class="c33mo">${mo}</div>`;
+  const sc = Object.keys(S).filter(id => id.startsWith("scene.") && ok(id)).slice(0, 8);
+  return sc.length ? `<div class="c33mo">${sc.map(id => `<button class="btn sm" data-act="c3scena" data-id="${id}">✨ ${esc(nm(id))}</button>`).join("")}</div>`
+    : `<p class="small muted" style="margin:0">${t("Nessun momento ancora: si creano nella Home, nella scheda «Momenti».", "No moments yet: create them on the Home, in the «Moments» card.")}</p>`;
+}
+ACT.c3scena = el => svc("scene", "turn_on", {}, { entity_id: el.dataset.id }).then(() => toast("✨ " + nm(el.dataset.id)));
+const stretto = () => (V.W || 800) < 620;
+function riquadri() {
+  const K = ["casa", "scene"].filter(riquadroAcceso), N = nomeRq();
+  const h = K.map(k => { const chiuso = sGet("c3rqc_" + k) === "1";
+    return `<section class="c33p ${chiuso ? "chiuso" : ""}" data-rq="${k}"><div class="c33ph" data-rqdrag="${k}"><b>${N[k]}</b><button class="c33pc" data-act="c3rqApri" data-k="${k}" aria-expanded="${!chiuso}" aria-label="${chiuso ? t("Apri", "Open") : t("Richiudi", "Collapse")}">${chiuso ? "▸" : "▾"}</button></div>${chiuso ? "" : `<div class="c33pb">${contenutoRq(k)}</div>`}</section>`; }).join("");
+  const sopra = V.el.querySelector(".c33rq"), sotto = V.el.querySelector(".c33sotto");
+  patch(stretto() ? sotto : sopra, h); patch(stretto() ? sopra : sotto, "");
+  posizionaRiquadri(); centra();
+}
+export const aggiornaRiquadri = () => { if (V.mod) riquadri(); };
+ACT.c3rqApri = el => { const k = el.dataset.k; sSet("c3rqc_" + k, sGet("c3rqc_" + k) === "1" ? "0" : "1"); riquadri(); };
+function posizionaRiquadri() {
+  const box = V.el?.querySelector(".c33rq"); if (!box) return;
+  if (stretto() && box.firstChild) { riquadri(); return; }
+  if (!stretto() && V.el.querySelector(".c33sotto").firstChild) { riquadri(); return; }
+  let y = 58;
+  for (const p of box.children) {
+    const k = p.dataset.rq; let pos = null; try { pos = JSON.parse(sGet("c3rqp_" + k) || "null"); } catch {}
+    const w = p.offsetWidth || 220, hh = p.offsetHeight || 80;
+    const x = pos ? cl(pos.x * V.W, 6, V.W - w - 6) : V.W - w - 12, yy = pos ? cl(pos.y * V.H, 6, V.H - hh - 6) : y;
+    p.style.left = x + "px"; p.style.top = yy + "px"; if (!pos) y += hh + 10;
+  }
+  centra();
+}
+/* sul PC la casa sta nel posto lasciato libero dai riquadri: sposto il centro della vista (la telecamera non cambia) */
+function centra() {
+  if (!V.camera) return;
+  const box = V.el?.querySelector(".c33rq"), P = box ? [...box.children] : [];
+  let dx = 0;
+  if (P.length && !stretto() && V.W >= 820) {
+    const L = Math.min(...P.map(p => p.offsetLeft)), R = Math.max(...P.map(p => p.offsetLeft + p.offsetWidth));
+    if (L > V.W * .55) dx = (V.W - L) / 2; else if (R < V.W * .45) dx = -R / 2;
+  }
+  dx = Math.round(dx);
+  if (dx === (V.dx || 0)) return;
+  V.dx = dx;
+  if (dx) V.camera.setViewOffset(V.W, V.H, dx, 0, V.W, V.H); else V.camera.clearViewOffset();
+  V.camera.updateProjectionMatrix(); chiedi();
+}
+/* i riquadri si spostano trascinandoli dalla testa (la posizione resta su questo dispositivo) */
+function trascinaRiquadri(tela) {
+  let d = null;
+  tela.addEventListener("pointerdown", e => {
+    const h = e.target.closest("[data-rqdrag]"); if (!h || e.target.closest("button") || stretto()) return;
+    const p = h.closest(".c33p"); d = { p, k: h.dataset.rqdrag, x0: e.clientX, y0: e.clientY, l: p.offsetLeft, t: p.offsetTop }; p.classList.add("trascino");
+    try { h.setPointerCapture(e.pointerId); } catch {} e.preventDefault();
+  });
+  tela.addEventListener("pointermove", e => { if (!d) return; const w = d.p.offsetWidth, h = d.p.offsetHeight;
+    d.p.style.left = cl(d.l + e.clientX - d.x0, 6, V.W - w - 6) + "px"; d.p.style.top = cl(d.t + e.clientY - d.y0, 6, V.H - h - 6) + "px"; });
+  const su = () => { if (!d) return; d.p.classList.remove("trascino"); sSet("c3rqp_" + d.k, JSON.stringify({ x: +(d.p.offsetLeft / V.W).toFixed(3), y: +(d.p.offsetTop / V.H).toFixed(3) })); d = null; };
+  tela.addEventListener("pointerup", su); tela.addEventListener("pointercancel", su);
+}
+
+/* ================= telecamera: viste rapide, inquadrare una stanza ================= */
+const SPH = new THREE.Spherical(), CAM = new THREE.PerspectiveCamera();
+/** dove mettere la telecamera che guarda target da (polare, azimut) perché tutti i punti stiano nello schermo (margini per la barra e i riquadri) */
+function puntoVista(target, punti, pol, az) {
+  const dir = new THREE.Vector3().setFromSpherical(SPH.set(1, pol, az)), mx = .84, my = .78;
+  CAM.copy(V.camera); let lo = .3, hi = 600;
+  for (let i = 0; i < 24; i++) {
+    const d = (lo + hi) / 2; CAM.position.copy(dir).multiplyScalar(d).add(target); CAM.lookAt(target); CAM.updateMatrixWorld();
+    const dentro = punti.every(p => { PV.copy(p).project(CAM); return PV.z < 1 && Math.abs(PV.x) < mx && Math.abs(PV.y - .04) < my; });
+    if (dentro) hi = d; else lo = d;
+  }
+  return dir.multiplyScalar(hi).add(target);
+}
+const spigoli = (B, H) => [0, H].flatMap(y => [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(q => new THREE.Vector3(q[0], y, q[1])));
+const ISO = { pol: .86, az: .52 };
+function vistaCasa(tipo) {
+  const B = V.mod.B, tg = V.centro.clone(); tg.y = 0;
+  return tipo === "alto" ? { p: puntoVista(tg, spigoli(B, 0), .0005, 0), t: tg } : { p: puntoVista(tg, spigoli(B, V.mod.H), ISO.pol, ISO.az), t: tg };
+}
+export function vai(dest, ms = 650) {
+  V.intro = null; V.anim = V.anim.filter(a => a.tipo !== "cam");
+  if (menoMoto() || !ms) { V.camera.position.copy(dest.p); V.controls.target.copy(dest.t); V.controls.update(); salvaCamera(); chiedi(); return; }
+  V.anim.push({ tipo: "cam", p0: V.camera.position.clone(), t0p: V.controls.target.clone(), p1: dest.p, t1: dest.t, t0: performance.now(), ms }); chiedi();
+}
+function intro() {
+  const d = vistaCasa("iso");
+  if (menoMoto()) { vai(d, 0); return; }
+  const tg = d.t.clone(), off = d.p.clone().sub(tg); SPH.setFromVector3(off); SPH.radius *= 1.7; SPH.phi = .35; SPH.theta -= .7;
+  V.camera.position.copy(new THREE.Vector3().setFromSpherical(SPH).add(tg)); V.controls.target.copy(tg); V.controls.update();
+  V.anim.push({ tipo: "cam", p0: V.camera.position.clone(), t0p: tg.clone(), p1: d.p, t1: tg, t0: performance.now() + 120, ms: 1300, intro: true });
+}
+export function inquadraStanza(id) {
+  const x = V.mod?.stanze.get(id); if (!x) return;
+  const B = { x0: x.B.x0 - .3, y0: x.B.y0 - .3, x1: x.B.x1 + .3, y1: x.B.y1 + .3 }, tg = new THREE.Vector3((B.x0 + B.x1) / 2, 0, (B.y0 + B.y1) / 2);
+  SPH.setFromVector3(V.camera.position.clone().sub(V.controls.target));
+  vai({ p: puntoVista(tg, spigoli(B, V.mod.H), Math.min(.95, Math.max(.55, SPH.phi)), SPH.theta), t: tg });
+  toast("▭ " + (x.s.nome || t("Stanza", "Room")));
+}
+const chiaveCam = () => "c3cam_" + V.f + "_" + modoMuri();
+function salvaCamera() { if (!V.camera || V.intro) return; const p = V.camera.position, q = V.controls.target; sSet(chiaveCam(), JSON.stringify([p.x, p.y, p.z, q.x, q.y, q.z].map(v => +v.toFixed(3)))); }
+function rimettiCamera() {
+  try { const a = JSON.parse(sGet(chiaveCam()) || "null"); if (Array.isArray(a) && a.length === 6 && a.every(Number.isFinite)) { V.camera.position.set(a[0], a[1], a[2]); V.controls.target.set(a[3], a[4], a[5]); V.controls.update(); return true; } } catch {}
+  return false;
+}
+ACT.c3vista = el => {
+  if (!V.mod) return;
+  const v = el.dataset.v;
+  if (v === "stanza") return sceltaStanza();
+  vai(vistaCasa(v === "alto" ? "alto" : "iso"));
+};
+ACT.c3zoom3 = el => { const f = +el.dataset.v, c = V.camera, tg = V.controls.target, off = c.position.clone().sub(tg).multiplyScalar(f);
+  if (off.length() < V.controls.minDistance || off.length() > V.controls.maxDistance) return; vai({ p: tg.clone().add(off), t: tg.clone() }, 260); };
+/* «Per stanza»: un elenco delle stanze sopra la vista */
+function sceltaStanza() {
+  const st = V.el.querySelector(".c33st");
+  if (!st.hidden) { st.hidden = true; return; }
+  st.innerHTML = [...V.mod.stanze.values()].map(x => `<button data-act="c3inq" data-id="${esc(x.s.id)}">${esc(x.s.nome || t("Stanza", "Room"))}</button>`).join("") || `<span class="small muted">${t("Nessuna stanza", "No rooms")}</span>`;
+  st.hidden = false;
+}
+ACT.c3inq = el => { V.el.querySelector(".c33st").hidden = true; inquadraStanza(el.dataset.id); };
+
+/* ---------- tocco e tocco lungo sulle stanze ---------- */
+const RC = new THREE.Raycaster(), NDC = new THREE.Vector2();
+function stanzaSotto(e) {
+  const r = V.renderer.domElement.getBoundingClientRect(); NDC.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  RC.setFromCamera(NDC, V.camera);
+  const hit = RC.intersectObjects([...V.mod.stanze.values()].map(x => x.mesh), false)[0];
+  return hit?.object.userData.stanza || null;
+}
+function toccoStanze(cv) {
+  let g = null;
+  const via = () => { if (g) { clearTimeout(g.lungo); g = null; } };
+  cv.addEventListener("pointerdown", e => {
+    if (g) { via(); return; }   // due dita: niente tocchi
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    g = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+    g.lungo = setTimeout(() => { if (!g) return; const s = stanzaSotto({ clientX: g.x, clientY: g.y }); g.fatto = true; if (s) { try { navigator.vibrate?.(14); } catch {} inquadraStanza(s); } }, 560);
+  });
+  cv.addEventListener("pointermove", e => { if (g && e.pointerId === g.id && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) via(); });
+  cv.addEventListener("pointerup", e => {
+    if (!g || e.pointerId !== g.id) return; const x = g; via();
+    if (x.fatto || Date.now() - x.t > 500) return;
+    const s = stanzaSotto(e), a = V.mod?.stanze.get(s)?.s.area;
+    V.el.querySelector(".c33st").hidden = true;
+    if (a && AREAS[a]) ACT.room?.({ dataset: { id: a } });
+  });
+  cv.addEventListener("pointercancel", via);
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+}
+
+/* un gesto che parte da un'icona: un tocco resta all'icona; se il dito si muove (o è la rotellina) passa alla casa, che gira o ingrandisce.
+   Tocco lungo sul nome di una stanza = la inquadra (come sulla stanza: con la casa intera sul telefono il nome la copre quasi tutta) */
+function inoltraGesti(ov, cv) {
+  let g = null, mangia = 0;
+  const pe = (tipo, e, x = e) => new PointerEvent(tipo, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary,
+    clientX: x.clientX, clientY: x.clientY, screenX: x.screenX, screenY: x.screenY, button: e.button, buttons: e.buttons || 1, pressure: .5 });
+  ov.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    clearTimeout(g?.lungo); g = { e, passato: false };
+    const st = e.target.closest(".c3nm") && e.target.closest(".c33s")?.dataset.st;
+    if (st) g.lungo = setTimeout(() => { if (!g || g.passato) return; mangia = Date.now(); try { navigator.vibrate?.(14); } catch {} inquadraStanza(st); }, 560);
+  });
+  ov.addEventListener("pointermove", e => {
+    if (!g || g.passato || e.pointerId !== g.e.pointerId || Math.hypot(e.clientX - g.e.clientX, e.clientY - g.e.clientY) < 9) return;
+    clearTimeout(g.lungo); g.passato = true; cv.dispatchEvent(pe("pointerdown", g.e)); cv.dispatchEvent(pe("pointermove", e));
+  });
+  const fine = () => { clearTimeout(g?.lungo); g = null; }; ov.addEventListener("pointerup", fine); ov.addEventListener("pointercancel", fine);
+  /* dopo il tocco lungo il nome non apre anche la scheda della stanza */
+  ov.addEventListener("click", e => { if (Date.now() - mangia < 700) { mangia = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+  ov.addEventListener("contextmenu", e => { if (e.target.closest(".c3nm")) e.preventDefault(); });
+  ov.addEventListener("wheel", e => { e.preventDefault(); cv.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey })); }, { passive: false });
+}
+
+/* ================= disegno su richiesta, animazioni, misura degli fps ================= */
+function chiedi() { if (!raf && V.renderer && !document.hidden) raf = requestAnimationFrame(fotogramma); }
+const FPS = { prima: 0, campioni: [], salta: 10 };
+function fotogramma(now) {
+  raf = 0; if (!V.renderer || !V.el?.isConnected) return;
+  const daCatena = catena; catena = false;
+  let ancora = passoAnimazioni(now);
+  if (V.controls.update()) ancora = true;
+  trasparenze();
+  V.renderer.render(V.scene, V.camera);
+  posiziona();
+  misuraFps(now, daCatena);
+  if (ancora) { catena = true; chiedi(); } else FPS.prima = 0;
+}
+/* «Intera»: i muri esterni con il lato di fuori verso chi guarda diventano trasparenti (con le loro finestre e porte) */
+const TENUI = new Map();
+function tenue(m) {
+  if (TENUI.has(m)) return TENUI.get(m);
+  const x = m.clone(); x.transparent = true; x.opacity = Math.min(m.opacity ?? 1, .14); x.depthWrite = false; TENUI.set(m, x); return x;
+}
+function trasparenze() {
+  if (!V.mod) return;
+  const vivo = V.modo === "intera", c = V.camera.position, tg = V.controls.target, dx = c.x - tg.x, dz = c.z - tg.z, l = Math.hypot(dx, dz) || 1;
+  const alto = Math.hypot(dx, dz) < (c.y - tg.y) * .25;   // dall'alto i muri non coprono niente
+  for (const w of V.mod.muri) {
+    const via = vivo && !alto && !!w.fuori && (w.fuori[0] * dx + w.fuori[1] * dz) / l > .18;
+    if (w.via === via) continue; w.via = via;
+    for (const ms of w.pezzi) {
+      if (!ms.userData.mat) ms.userData.mat = ms.material;
+      const o = ms.userData.mat; ms.material = via ? (Array.isArray(o) ? o.map(tenue) : tenue(o)) : o;
+    }
+  }
+}
+function passoAnimazioni(now) {
+  if (!V.anim.length) return false;
+  const resto = [];
+  for (const a of V.anim) {
+    const q = cl((now - a.t0) / a.ms, 0, 1), e = q < .5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2;
+    if (a.tipo === "cam") { V.camera.position.lerpVectors(a.p0, a.p1, e); V.controls.target.lerpVectors(a.t0p, a.t1, e); if (q >= 1) salvaCamera(); }
+    else apriAnte(a.mo, a.da + (a.dest - a.da) * e);
+    if (q < 1) resto.push(a);
+  }
+  V.anim = resto; return true;
+}
+/* gli fps si contano solo sui fotogrammi di fila (animazioni, gesti che rallentano): se scendono sotto 30 abbasso il livello */
+function misuraFps(now, daCatena) {
+  if (!daCatena) { FPS.prima = now; return; }
+  if (FPS.prima && now - FPS.prima < 600) { if (FPS.salta > 0) FPS.salta--; else FPS.campioni.push(now - FPS.prima); }
+  FPS.prima = now;
+  if (FPS.campioni.length < 40) return;
+  const s = FPS.campioni.sort((a, b) => a - b), fps = 1000 / s[Math.floor(s.length / 2)]; FPS.campioni = [];
+  V.fps = Math.round(fps);
+  if (fps < 30) abbassa(V.fps);
+}
+function abbassa(fps) {
+  if (qualitaScelta() !== "auto" || !V.q) return;
+  const prima = V.q, dopo = prima === "alta" ? "semplice" : "2d";
+  sSet("c3qAuto", dopo); FPS.salta = 10;
+  toast(dopo === "2d" ? t(`La casa in 3D va a scatti qui (${fps} fps): ti mostro la pianta 2D. In ⚙️ puoi rimettere la 3D.`, `The 3D home stutters here (${fps} fps): showing the 2D plan. You can switch back in ⚙️.`)
+    : t(`La casa in 3D andava a scatti (${fps} fps): passo alla grafica semplice. In ⚙️ puoi cambiarla.`, `The 3D home was stuttering (${fps} fps): switching to simple graphics. You can change it in ⚙️.`), false,
+    [t("Tieni com'era", "Keep it as it was"), () => { sSet("c3q", prima); render(true); }]);
+  render(true);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) chiedi(); });
+
+/** per le prove (tools/mock/casa3d_3d.mjs) */
+export const prova = {
+  V, vistaCasa, aSchermo: (x, y, z) => aSchermo(new THREE.Vector3(x, y, z)),
+  sfera: () => { SPH.setFromVector3(V.camera.position.clone().sub(V.controls.target)); return { r: SPH.radius, pol: SPH.phi, az: SPH.theta, t: V.controls.target.toArray() }; },
+  gira: (dAz, dPol = 0) => { SPH.setFromVector3(V.camera.position.clone().sub(V.controls.target)); SPH.theta += dAz; SPH.phi = cl(SPH.phi + dPol, .05, 1.3); V.camera.position.setFromSpherical(SPH).add(V.controls.target); V.controls.update(); chiedi(); },
+  /** finge 40 fotogrammi di fila a questi fps (per provare la discesa di livello senza dipendere dalla macchina) */
+  simulaFps: fps => { FPS.salta = 0; FPS.campioni = Array(39).fill(1000 / fps); let t = 1000; FPS.prima = t; misuraFps(t + 1000 / fps, true); },
+};

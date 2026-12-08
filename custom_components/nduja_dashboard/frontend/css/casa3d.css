@@ -180,6 +180,94 @@ button.c3nm:hover{background:rgba(10,14,24,.8)}
 .c3ben .d5{fill:#64d2ff}
 .c3ben .d6{font-size:8.5px;fill:var(--tx2);font-weight:700;text-anchor:middle}
 
+/* ===== 🧪 casa in 3D dal vivo (parte 2): tela WebGL, icone in HTML sopra, barra delle viste, riquadri ===== */
+.c33w{margin:0;position:relative}
+.c33{display:flex;flex-direction:column;gap:10px}
+.c33tela{position:relative;height:clamp(380px,calc(100vh - 230px),940px);border-radius:18px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(130% 95% at 50% 12%,var(--c3s1,#26384f),var(--c3s2,#101826));transition:background .8s;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.c33cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;cursor:grab}
+.c33cv:active{cursor:grabbing}
+.c33ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.c33ov>*{position:absolute;left:0;top:0;will-change:transform}
+.c33l{pointer-events:auto;width:31px;height:31px}.c33l .lu4{width:20px;height:20px}
+.c33s{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:230px}
+.c33s span.c3nm{pointer-events:none}
+.c33i{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+.c33c{font-size:11.5px;font-weight:650;color:#fff;background:var(--c3vetro);padding:3px 9px;min-height:26px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.c33c:hover{background:rgba(10,14,24,.82)}
+.c33c.co2.medio{color:#ffd60a}.c33c.co2.alto{background:rgba(255,69,58,.6);color:#fff}
+.c33c.cl,.c33c.pr{padding:3px 7px}
+.c33s[data-l="2"] .c33c.co2,.c33s[data-l="2"] .c33c.tp{display:none}
+.c33s[data-l="1"] .c33i{display:none}.c33s[data-l="1"] .c3nm{font-size:11.5px;padding:2px 8px}
+/* movimento o presenza: un alone verde che pulsa sotto il nome */
+.c33al{position:absolute;left:50%;top:50%;width:96px;height:52px;margin:-26px 0 0 -48px;border-radius:50%;background:radial-gradient(closest-side,rgba(48,209,88,.55),rgba(48,209,88,0));z-index:-1;pointer-events:none;animation:c33pulsa 2.2s ease-in-out infinite}
+@keyframes c33pulsa{0%,100%{transform:scale(.72);opacity:.55}50%{transform:scale(1.25);opacity:1}}
+body.rm .c33al{animation:none}
+@media (prefers-reduced-motion:reduce){.c33al{animation:none}}
+/* porta o finestra aperta (col sensore) */
+.c33a{pointer-events:auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(255,159,10,.92);box-shadow:0 0 0 4px rgba(255,159,10,.28),0 0 18px rgba(255,159,10,.55)}
+/* barra delle viste */
+.c33bar{position:absolute;left:10px;top:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2;pointer-events:none}
+.c33bar>*{pointer-events:auto}
+.c33b{width:40px;height:40px;border-radius:12px;font-size:19px;color:#fff;background:var(--c3vetro);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.c33seg{background:var(--c3vetro);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.c33seg button{color:#fff;font-size:12.5px}
+.c33hint{pointer-events:none;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.72);text-shadow:0 1px 4px rgba(0,0,0,.5);transition:opacity .6s}
+.c33hint.via{opacity:0}
+.c33st{position:absolute;left:10px;top:58px;z-index:3;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:170px;max-height:62%;overflow:auto;border-radius:14px;background:var(--c3vetro);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.c33st[hidden]{display:none}
+.c33st button{text-align:left;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:650;color:#fff}
+.c33st button:hover{background:rgba(255,255,255,.1)}
+.c33z{z-index:2}
+/* riquadri «Casa» e «Momenti» */
+.c33rq{position:absolute;inset:0;pointer-events:none;z-index:2}
+.c33p{position:absolute;width:234px;pointer-events:auto;border-radius:16px;color:#fff;background:var(--c3vetro);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.c33p.trascino{box-shadow:0 16px 40px rgba(0,0,0,.45);opacity:.95}
+.c33ph{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 6px 6px 12px;cursor:grab;touch-action:none;font-size:13px}
+.c33pc{width:32px;height:32px;border-radius:10px;font-size:14px;color:inherit}
+.c33pc:hover{background:rgba(255,255,255,.1)}
+.c33pb{padding:0 8px 10px;display:flex;flex-direction:column;gap:2px}
+.c33r{display:grid;grid-template-columns:22px auto 1fr;gap:7px;align-items:baseline;padding:6px 6px;border-radius:10px;text-align:left;font-size:12.5px;color:inherit;width:100%}
+.c33r i{font-style:normal}.c33r b{font-size:16px;font-variant-numeric:tabular-nums}.c33r span{opacity:.82}
+button.c33r:hover{background:rgba(255,255,255,.08)}
+.c33r.ar b{color:#ff9f0a}
+.c33mo{display:flex;flex-wrap:wrap;gap:6px;padding:2px 4px}
+.c33sotto{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.c33sotto:empty{display:none}
+.c33sotto .c33p{position:static;width:auto;color:var(--tx);background:var(--glass2);border-color:var(--line);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.c33sotto .c33ph{cursor:default}
+.c3s3 button{min-width:44px;font-weight:750}
+/* il nord (⚙️) */
+.c3nord{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.c3nord .c3in2 input{width:64px}
+.c3bus{position:relative;width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:11px;transform:rotate(var(--r))}
+.c3bus::before{content:"";position:absolute;top:-9px;left:50%;margin-left:-5px;border:5px solid transparent;border-bottom:8px solid #ff453a}
+@media (max-width:700px){
+  .c33tela{height:min(62vh,96vw);min-height:320px}
+  .c33bar{left:8px;top:8px;right:8px;gap:6px}.c33b{width:36px;height:36px;font-size:17px}
+  .c33seg button{font-size:11.5px;padding:6px 8px}.c33hint{display:none}
+  .c33c{font-size:10.5px;padding:2px 7px;min-height:22px}
+}
+body.light .c3icS rect{fill:rgba(255,255,255,.9);stroke:rgba(0,0,0,.3)}body.light .c3icS text{fill:#1c1c1e}body.light .c3icL circle{fill:rgba(255,255,255,.92)}
+body.light .c33c,body.light .c33b,body.light .c33seg button,body.light .c33st button,body.light .c33p{color:#1c1c1e}
+body.light .c33c,body.light .c33b,body.light .c33seg,body.light .c33st,body.light .c33p{border-color:rgba(0,0,0,.1)}
+body.light .c33c:hover{background:#fff}
+body.light .c33c.co2.medio{color:#b26a00}
+body.light .c33hint{color:rgba(20,24,32,.7);text-shadow:0 1px 3px rgba(255,255,255,.7)}
+body.light .c33tela.notte .c33hint{color:rgba(255,255,255,.8);text-shadow:0 1px 4px rgba(0,0,0,.5)}
+body.light .c33pc:hover,body.light .c33st button:hover,body.light button.c33r:hover{background:rgba(0,0,0,.05)}
+body.lite .c33c,body.lite .c33b,body.lite .c33seg,body.lite .c33st,body.lite .c33p{backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* ✏️ 💡 Icone 3D: le luci e i nomi delle stanze da trascinare */
+.c3icS rect{fill:rgba(10,14,24,.78);stroke:rgba(255,255,255,.35);stroke-width:1.2;stroke-dasharray:4 3}
+.c3icS text{font-size:12px;font-weight:750;fill:#fff}
+.c3icS.sel rect,.c3icL.sel circle{stroke:#0a84ff;stroke-width:2.5;stroke-dasharray:none}
+.c3icS.via{opacity:.45}
+.c3icL circle{fill:rgba(10,14,24,.8);stroke:var(--lc);stroke-width:2.2}
+.c3icL.acc circle{fill:var(--lc);fill-opacity:.35;filter:drop-shadow(0 0 6px var(--lc))}
+.c3icL text{font-size:13px}
+.c3icL.via{opacity:.4}
+.c3sw1{margin:6px 0 10px}
+
 /* ---------- tema chiaro ---------- */
 body.light .c3card{--c3linea:#2a2f3a;--c3muro:#2b303b;--c3et:#1c1c1e;--c3ombra:rgba(255,255,255,.88);--c3vetro:rgba(255,255,255,.82)}
 body.light .c3tela{background:#f6f8fb}

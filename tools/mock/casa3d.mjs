@@ -22,7 +22,7 @@ const pausa = ms => p.waitForTimeout(ms);
 const foto = async nome => { await p.screenshot({ path: `${OUT}/${nome}.png` }); console.log("  📸", nome); };
 
 await p.goto(`http://localhost:${process.env.PORT || 8765}/tools/mock/host.html`);
-await p.evaluate(([light, demo]) => { localStorage.clear(); if (light) localStorage.setItem("nduja_theme", "light"); if (demo) localStorage.setItem("mockCasa3dDemo", "1"); }, [process.env.L || "", ["demo", "tocco"].includes(PASSI) ? "1" : ""]);
+await p.evaluate(([light, demo]) => { localStorage.clear(); localStorage.setItem("nduja_c3q", "2d"); /* la pianta 2D della parte 1 (la 3D ha la sua prova: casa3d_3d.mjs) */ if (light) localStorage.setItem("nduja_theme", "light"); if (demo) localStorage.setItem("mockCasa3dDemo", "1"); }, [process.env.L || "", ["demo", "tocco"].includes(PASSI) ? "1" : ""]);
 await p.reload(); await pausa(2500);
 const f = p.frames()[1];
 const vai = async id => { await f.evaluate(id => location.hash = id, id); await pausa(1200); };
@@ -32,8 +32,8 @@ const tela = async () => f.locator(".c3tela").boundingBox();
 if (!["demo", "tocco"].includes(PASSI)) {
   for (const pg of ["home", "impostazioni", "mappa", "luci"]) await vai(pg);
   await pausa(1500);
-  const casa3d = rete.filter(u => /casa3d\/|pages\/casa3d|casa3d\.css/.test(u));
-  ok(!casa3d.length, "Laboratorio spento: nessun file della Casa 3D scaricato" + (casa3d.length ? " → " + casa3d.join(", ") : ""));
+  const casa3d = rete.filter(u => /casa3d\/|pages\/casa3d|casa3d\.css|vendor\/three/.test(u));
+  ok(!casa3d.length, "Laboratorio spento: nessun file della Casa 3D scaricato (nemmeno three.js)" + (casa3d.length ? " → " + casa3d.join(", ") : ""));
   ok(await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return !PAGES.casa3d; }), "Laboratorio spento: la pagina non esiste");
   ok(!(await f.locator('#rail [data-id="casa3d"]').count()), "Laboratorio spento: niente voce nel menu");
   await vai("casa3d"); ok(await f.evaluate(() => location.hash) !== "#casa3d", "Laboratorio spento: #casa3d riporta alla Home");
@@ -170,7 +170,7 @@ if (PASSI === "demo") {
   ok(Math.abs((await dati()).P.img.rot - 3) < .01, "«Di poco»: planimetria girata di 3°");
   await foto("13-storta");
   await f.locator('[data-act="c3modoImg"][data-v="raddrizza"]').click(); await pausa(200);
-  await tocca(await daPx(150, 100)); await tocca(await daPx(1350, 100)); await pausa(500);
+  await tocca(await daPx(150, 660)); await tocca(await daPx(1350, 660)); await pausa(500);   // una riga ben dentro la tela (in cima può finire sotto l'aiuto)
   ok(Math.abs((await dati()).P.img.rot) < .05, "📐 Raddrizza con un muro: torna dritta (" + (await dati()).P.img.rot + "°)");
   await f.locator('[data-act="c3modoImg"][data-v="ritaglia"]').click(); await pausa(300); await foto("14-ritaglia");
   const c0 = (await dati()).P.img.crop;
