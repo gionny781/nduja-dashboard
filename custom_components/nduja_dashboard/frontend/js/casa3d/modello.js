@@ -106,7 +106,7 @@ class Pezzi {
     for (const i of [0, 1, 2, 0, 2, 3]) { this.pos[g].push(...giro[i]); this.nor[g].push(...n); }
   }
   /** una scatola lungo il segmento a→b (del disegno), larga sp, da y0 a y1 */
-  scatola(a, b, sp, y0, y1, { cima = true, sotto = false } = {}) {
+  scatola(a, b, sp, y0, y1, { cima = true, sotto = false, cimaS = false } = {}) {
     if (y1 - y0 < 1e-4 || G.dist(a, b) < 1e-4) return;
     const u = G.norm(G.sub(b, a)), n = G.mul(G.perp(u), sp / 2);
     const A1 = G.add(a, n), A2 = G.sub(a, n), B1 = G.add(b, n), B2 = G.sub(b, n);
@@ -115,7 +115,7 @@ class Pezzi {
     this.quad("s", V3(A2, y0), V3(B2, y0), V3(B2, y1), V3(A2, y1), N(G.mul(nn, -1)));
     this.quad("s", V3(A1, y0), V3(A2, y0), V3(A2, y1), V3(A1, y1), N(G.mul(u, -1)));
     this.quad("s", V3(B1, y0), V3(B2, y0), V3(B2, y1), V3(B1, y1), N(u));
-    if (cima) this.quad("t", V3(A1, y1), V3(B1, y1), V3(B2, y1), V3(A2, y1), [0, 1, 0]);
+    if (cima) this.quad(cimaS ? "s" : "t", V3(A1, y1), V3(B1, y1), V3(B2, y1), V3(A2, y1), [0, 1, 0]);   // cimaS: la cima color muro (un muretto più basso del soffitto)
     if (sotto) this.quad("s", V3(A1, y0), V3(B1, y0), V3(B2, y0), V3(A2, y0), [0, -1, 0]);
   }
   /** come scatola, ma la cima va da ya (in a) a yb (in b): i muri sotto il soffitto inclinato del sottotetto */
@@ -207,10 +207,11 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     const pz = new Pezzi(), bs = new Pezzi(), telai = new Pezzi(), extra = [], vfe = new Pezzi(), vvt = new Pezzi();   // vfe, vvt: telaio e vetri delle verande   // extra: ante e tapparelle di questo muro (sbiadiscono con lui)
     const buchi = (vani.get(m) || []).map(x => ({ x, t0: x.t0, t1: x.t1 })).sort((a, b) => a.t0 - b.t0);
     let t = 0;
+    const capH = y => m.alt ? Math.min(y, m.alt) : y;   // l'altezza scelta per questo muro (0.8.20.12): mai più del soffitto o del tetto
     const pieno = (t0, t1, y0, y1, ea, eb, conBs) => {
       const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb)), yb = y0 === 0 && modo !== "pavimenti" ? -giuMuri : y0;
       if (m.vetrata && modo !== "pavimenti") {   /* veranda (0.8.20.10): profili sotto e sopra, montanti ogni metro circa, il vetro in mezzo */
-        const top = Math.min(y1, soffitto ? Math.min(Hp(a), Hp(b)) : y1), LL = G.dist(a, b); if (top - y0 < .01 || LL < .01) return;
+        const top = capH(Math.min(y1, soffitto ? Math.min(Hp(a), Hp(b)) : y1)), LL = G.dist(a, b); if (top - y0 < .01 || LL < .01) return;
         if (y0 === 0) vfe.scatola(a, b, m.sp, yb, Math.min(top, .07));
         if (y1 >= H - 1e-6) vfe.scatola(a, b, m.sp, Math.max(y0, top - .06), top);
         const k = Math.max(1, Math.ceil(LL / 1.1));
@@ -220,8 +221,8 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       }
       if (soffitto && y1 >= H - 1e-6) {   /* fino al soffitto: a pezzi di al più 25 cm, la cima segue la falda */
         const LL = G.dist(a, b), n = Math.max(1, Math.ceil(LL / .25));
-        for (let i = 0; i < n; i++) { const p = G.lerp(a, b, i / n), q = G.lerp(a, b, (i + 1) / n); pz.scatolaInclinata(p, q, m.sp, yb, Hp(p), Hp(q)); }
-      } else pz.scatola(a, b, m.sp, yb, y1);
+        for (let i = 0; i < n; i++) { const p = G.lerp(a, b, i / n), q = G.lerp(a, b, (i + 1) / n); pz.scatolaInclinata(p, q, m.sp, yb, capH(Hp(p)), capH(Hp(q))); }
+      } else pz.scatola(a, b, m.sp, yb, capH(y1), { cimaS: !!m.alt && m.alt < y1 - 1e-6 });
       if (conBs && y0 === 0 && modo !== "pavimenti") for (const s of [1, -1]) if (s === 1 ? l1 : l2) {
         const off = G.mul(n, s * (m.sp / 2 + .006)); bs.scatola(G.add(a, off), G.add(b, off), .012, 0, Math.min(.08, y1));
       }
@@ -231,13 +232,13 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       if (h.x) {
         const ap = h.x.ap, arco = ap.tipo === "arco", dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto0 = dav + (+ap.h || H_AP[ap.tipo] || 1.4);
         /* sotto il soffitto inclinato una porta o una finestra troppo alta si ferma 8 cm sotto il soffitto */
-        const Hv = Math.min(Hp(at(h.t0)), Hp(at(h.t1))), alto = soffitto ? Math.min(alto0, Math.max(dav + .3, Hv - .08)) : alto0;
+        const Hv = Math.min(Hp(at(h.t0)), Hp(at(h.t1))), alto = capH(soffitto ? Math.min(alto0, Math.max(dav + .3, Hv - .08)) : alto0);   // in un muretto più basso la porta si ferma lì
         if (dav > 0) pieno(h.t0, h.t1, 0, Math.min(dav, H), 0, 0, true);   // sotto la finestra
         if (arco && ap.arco !== "dritto") {   /* arco in muratura (0.8.20.9): il muro sopra a fette sottili, con la curva sotto */
           const w = h.t1 - h.t0, rise = Math.max(.05, Math.min(ap.arco === "ribassato" ? w / 6 : w / 2, alto - 1.5)), imp = alto - rise, N = 32;
           /* tutto sesto: mezzo cerchio (ellisse se il vano è più largo dell'altezza che resta); ribassato: un arco di cerchio più piatto */
           const R = (w * w / 4 + rise * rise) / (2 * rise), yA = q => ap.arco === "ribassato" ? imp + rise - R + Math.sqrt(Math.max(0, R * R - ((q - .5) * w) ** 2)) : imp + rise * Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2));
-          const pts = []; for (let k = 0; k <= N; k++) { const tt = h.t0 + w * k / N, top = Math.min(H, Hp(at(tt))); pts.push({ p: at(tt), yt: top, yb: Math.min(top, yA(k / N)) }); }
+          const pts = []; for (let k = 0; k <= N; k++) { const tt = h.t0 + w * k / N, top = capH(Math.min(H, Hp(at(tt)))); pts.push({ p: at(tt), yt: top, yb: Math.min(top, yA(k / N)) }); }
           pz.arcata(pts, u, m.sp);
         } else if (alto < H) pieno(h.t0, h.t1, alto, H, 0, 0, false);       // architrave
         if (modo !== "pavimenti" && !arco) apertura(h.x, m, u, n, dav, alto, fuori, telai, extra);

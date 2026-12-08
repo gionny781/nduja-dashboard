@@ -19,7 +19,7 @@ import { def } from "./catalogo.js";
 import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
 import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI } from "./scale.js";
-import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani } from "./piani.js";
+import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani, altezza as altPiano } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
 import { soffitto, curva, abitabile, mansarda } from "./falde.js";
 import { lucernariDi, lucernarioSotto, pianta as piantaLuc, W0 as LUC_W, L0 as LUC_L } from "./lucernari.js";
@@ -449,21 +449,37 @@ function insStanza(x) {
 /** 🧱 lo spessore del muro sul lato toccato (0.8.20.11): 10, 30 o quello che scrivi; vale per tutto il muro, anche dalla stanza vicina */
 function spessoreLato(x) {
   const s = x.s, i = E.lato?.id === s.id ? E.lato.i : null;
-  if (i == null || i >= s.pts.length) return `<p class="small muted">🧱 ${t("Tocca un lato della stanza per scegliere lo spessore di quel muro.", "Tap a side of the room to choose that wall's thickness.")}</p>`;
+  if (i == null || i >= s.pts.length) return `<p class="small muted">🧱 ${t("Tocca un lato della stanza per scegliere lo spessore e l'altezza di quel muro.", "Tap a side of the room to choose that wall's thickness and height.")}</p>`;
   const c = conti(), m = c.muri.find(w => w.st === s.id && w.id.startsWith(`s${s.id}:${i}:`)) || c.muri.find(w => !w.man && G.suSegmento(G.lerp(s.pts[i], s.pts[(i + 1) % s.pts.length], .5), w.a, w.b).d < .02);
   const ora = m?.sp ?? null, mano = G.spMano(s, i), cm_ = v => Math.round(v * 100);
   const scelte = [[.1, "10 cm"], [.15, "15 cm"], [.2, "20 cm"], [.3, "30 cm"], [.4, "40 cm"]];
-  return `<div class="c3lbl">🧱 ${t("Muro del lato scelto", "Wall on the chosen side")} · ${fnum(G.dist(s.pts[i], s.pts[(i + 1) % s.pts.length]), 2)} m</div>
+  return `<div class="c3lbl">🧱 ${t("Spessore del muro scelto", "Thickness of the chosen wall")} · ${fnum(G.dist(s.pts[i], s.pts[(i + 1) % s.pts.length]), 2)} m</div>
     <div class="seg c3seg2">${scelte.map(([v, n]) => `<button class="${ora != null && Math.abs(ora - v) < .004 ? "act" : ""}" data-act="c3spLato" data-v="${v}">${n}</button>`).join("")}</div>
     <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3spLatoD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3spLatoV" value="${ora != null ? cm_(ora) : ""}"><small>cm</small><button data-act="c3spLatoD" data-d="0.01" aria-label="+">＋</button></div>
     ${mano != null ? `<button class="btn sm" data-act="c3spLato" data-v="">↺ ${t("Come gli altri muri", "Like the other walls")} (${t("interni", "inner")} ${cm(cfg().muroInt)}, ${t("esterni", "outer")} ${cm(cfg().muroEst)})</button>` : ""}
-    <p class="small muted">${t("Vale per tutto il muro di questo lato, anche visto dalla stanza accanto. Gli spessori di partenza di tutti i muri si cambiano in ⚙️.", "It applies to the whole wall on this side, seen from the next room too. The default thickness of all walls is in ⚙️.")}</p>`;
+    <p class="small muted">${t("Vale per tutto il muro di questo lato, anche visto dalla stanza accanto. Gli spessori di partenza di tutti i muri si cambiano in ⚙️.", "It applies to the whole wall on this side, seen from the next room too. The default thickness of all walls is in ⚙️.")}</p>
+    ${altezzaLato(s, i, m)}`;
 }
-const modLato = fn => { const L = E.lato; if (!L) return; muta(d => { const st = pianoDi(d).stanze.find(o => o.id === L.id); if (!st || L.i >= st.pts.length) return false; const sp = { ...(st.sp || {}) }; if (fn(sp, st) === false) return false;
+/** ↕ l'altezza del muro scelto: di solito fino al soffitto (nel sottotetto segue il tetto); scritta, il muro si ferma lì */
+const altezzaPiano = () => { const sof = soffitto(E.f); return sof ? sof.max ?? sof.colmo ?? cfg().alt : altPiano(E.f); };
+function altezzaLato(s, i, m) {
+  const h = G.altMano(s, i), sof = soffitto(E.f);
+  return `<div class="c3lbl">↕ ${t("Altezza del muro", "Wall height")}</div>
+    <div class="seg c3seg2"><button class="${h == null && m?.alt == null ? "act" : ""}" data-act="c3hLato" data-v="">${sof ? t("Fino al tetto", "Up to the roof") : t("Fino al soffitto", "Up to the ceiling")}</button>${[[1, "100 cm"], [1.2, "120 cm"], [1.5, "150 cm"], [2.1, "210 cm"]].map(([v, n]) => `<button class="${Math.abs((m?.alt ?? -1) - v) < .004 ? "act" : ""}" data-act="c3hLato" data-v="${v}">${n}</button>`).join("")}</div>
+    <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3hLatoD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3hLatoV" value="${m?.alt != null ? Math.round(m.alt * 100) : ""}" placeholder="${sof ? t("tetto", "roof") : Math.round(altPiano(E.f) * 100)}"><small>cm</small><button data-act="c3hLatoD" data-d="0.05" aria-label="+">＋</button></div>
+    <p class="small muted">${sof ? t("Nel sottotetto il muro segue la falda; con un'altezza scritta si ferma lì (mai più su del tetto). L'altezza dei muretti dove appoggia il tetto, per tutto il piano, è in ⚙️.", "In the attic the wall follows the slope; with a height typed in it stops there (never above the roof). The height of the knee walls the roof rests on, for the whole floor, is in ⚙️.")
+      : t("Un muretto o una parete a metà: il muro si ferma all'altezza scritta (mai più su del soffitto).", "A low wall or half-height partition: the wall stops at the height typed in (never above the ceiling).")}</p>`;
+}
+const modLato = (fn, K = "sp") => { const L = E.lato; if (!L) return; muta(d => { const st = pianoDi(d).stanze.find(o => o.id === L.id); if (!st || L.i >= st.pts.length) return false; const sp = { ...(st[K] || {}) }; if (fn(sp, st) === false) return false;
   /* lo stesso muro visto dalla stanza vicina: si toglie il suo spessore a mano, così vale quello scelto qui */
   const a = st.pts[L.i], b = st.pts[(L.i + 1) % st.pts.length], mm_ = G.lerp(a, b, .5);
-  for (const o of pianoDi(d).stanze) if (o.id !== st.id && o.sp) for (const [c2, d2, k] of G.lati(o.pts)) if (o.sp[k] != null && G.suSegmento(mm_, c2, d2).d < .02) { const q = { ...o.sp }; delete q[k]; if (Object.keys(q).length) o.sp = q; else delete o.sp; }
-  if (Object.keys(sp).length) st.sp = sp; else delete st.sp; }); };
+  for (const o of pianoDi(d).stanze) if (o.id !== st.id && o[K]) for (const [c2, d2, k] of G.lati(o.pts)) if (o[K][k] != null && G.suSegmento(mm_, c2, d2).d < .02) { const q = { ...o[K] }; delete q[k]; if (Object.keys(q).length) o[K] = q; else delete o[K]; }
+  if (Object.keys(sp).length) st[K] = sp; else delete st[K]; }); };
+/* ↕ l'altezza del muro del lato scelto (0.8.20.12): fino al soffitto (o al tetto, nel sottotetto) o quella scritta; un muretto, una parete a metà */
+ACT.c3hLato = el => modLato(hm => { const v = el.dataset.v; if (v === "") delete hm[E.lato.i]; else hm[E.lato.i] = +v; }, "hm");
+ACT.c3hLatoD = el => modLato((hm, st) => { const i = E.lato.i, ora = G.altMano(st, i) ?? altezzaPiano(); hm[i] = Math.round(Math.max(.2, Math.min(8, ora + +el.dataset.d)) * 100) / 100; }, "hm");
+CHG.c3hLatoV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!String(el.value).trim()) return modLato(hm => { delete hm[E.lato.i]; }, "hm");
+  if (!Number.isFinite(v) || v < 20 || v > 800) { toast(t("Scrivi un'altezza tra 20 e 800 cm", "Type a height between 20 and 800 cm"), true); return ridisegna(); } modLato(hm => { hm[E.lato.i] = Math.round(v) / 100; }, "hm"); };
 ACT.c3spLato = el => modLato(sp => { const v = el.dataset.v; if (v === "") delete sp[E.lato.i]; else sp[E.lato.i] = +v; });
 ACT.c3spLatoD = el => modLato((sp, st) => { const c = conti(), i = E.lato.i, m = c.muri.find(w => w.st === st.id && w.id.startsWith(`s${st.id}:${i}:`)); const v = (G.spMano(st, i) ?? m?.sp ?? cfg().muroInt) + +el.dataset.d; sp[i] = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
 CHG.c3spLatoV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modLato(sp => { sp[E.lato.i] = Math.round(v) / 100; }); };
@@ -471,6 +487,7 @@ function insMuro(m) {
   return `<div class="c3h">🧱 ${t("Muro", "Wall")}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     <div class="seg c3seg2">${[[true, t("Esterno", "Outer") + " " + cm(cfg().muroEst)], [false, t("Interno", "Inner") + " " + cm(cfg().muroInt)]].map(([k, n]) => `<button class="${!!m.est === k ? "act" : ""}" data-act="c3muroEst" data-v="${k ? 1 : 0}">${n}</button>`).join("")}</div>
     <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3muroSpD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroSpV" value="${Math.round((+m.sp >= .02 ? +m.sp : m.est ? cfg().muroEst : cfg().muroInt) * 100)}"><small>cm</small><button data-act="c3muroSpD" data-d="0.01" aria-label="+">＋</button></div>
+    <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3muroHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroHV" value="${+m.h >= .2 ? Math.round(+m.h * 100) : ""}" placeholder="${soffitto(E.f) ? t("tetto", "roof") : Math.round(altPiano(E.f) * 100)}"><small>cm</small><button data-act="c3muroHD" data-d="0.05" aria-label="+">＋</button></div>
     <label class="fld1"><span>${t("Lunghezza (m)", "Length (m)")}</span><input inputmode="decimal" data-chg="c3lungMuro" value="${fnum(G.dist(m.a, m.b), 2)}"></label>
     <p class="small muted">${t("Trascina il muro per spostarlo, i pallini per i capi. I muri delle stanze si fanno da soli: questo serve per muretti e pareti che non chiudono una stanza.", "Drag the wall to move it, the dots for its ends. Room walls are made automatically: this is for low walls and walls that don't close a room.")}</p>
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina il muro", "Delete the wall")}</button>`;
@@ -519,6 +536,9 @@ ACT.c3copiaSotto = () => {
 };
 ACT.c3pianoEd = () => E.f;
 ACT.c3bozzaDopo = () => { E.tool = "sposta"; sSet("c3tool", "sposta"); E.sel = null; PL.modo = null; inquadra(true); };
+ACT.c3muroHD = el => modSel(o => { const v = (+o.h >= .2 ? +o.h : altezzaPiano()) + +el.dataset.d; o.h = Math.round(Math.max(.2, Math.min(8, v)) * 100) / 100; });
+CHG.c3muroHV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!String(el.value).trim()) return modSel(o => { if (!o.h) return false; delete o.h; });
+  if (!Number.isFinite(v) || v < 20 || v > 800) { toast(t("Scrivi un'altezza tra 20 e 800 cm", "Type a height between 20 and 800 cm"), true); return ridisegna(); } modSel(o => { o.h = Math.round(v) / 100; }); };
 ACT.c3muroSpD = el => modSel(o => { const v = (+o.sp >= .02 ? +o.sp : o.est ? cfg().muroEst : cfg().muroInt) + +el.dataset.d; o.sp = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
 CHG.c3muroSpV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modSel(o => { o.sp = Math.round(v) / 100; }); };
 ACT.c3muroEst = el => modSel(o => { o.est = el.dataset.v === "1"; delete o.sp; });

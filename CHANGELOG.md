@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.20.12
+- 🇮🇹 ↕ Casa 3D, **l'altezza di ogni muro**: toccando il lato di una stanza in ✋ Sposta, oltre allo spessore scegli l'altezza (fino al soffitto, 100, 120, 150, 210 cm o scritta). Nel **sottotetto** il muro segue la falda ma si ferma all'altezza scelta; serve anche per muretti e pareti a metà. Anche i muri disegnati a mano hanno la loro altezza.
+- 🇬🇧 ↕ 3D home, **each wall's height**: tapping a room's side in ✋ Move, besides the thickness you choose the height (up to the ceiling, 100, 120, 150, 210 cm or typed). In the **attic** the wall follows the slope but stops at the chosen height; it also works for low walls and half-height partitions. Hand-drawn walls have their own height too.
+
 ## 0.8.20.11
 - 🇮🇹 🧱 Casa 3D, **lo spessore di ogni muro**: in ✋ Sposta tocchi il lato di una stanza e scegli 10, 15, 20, 30, 40 cm o lo scrivi tu (vale per tutto il muro, anche visto dalla stanza accanto; ↺ lo rimette come gli altri). Anche i muri disegnati a mano hanno il loro spessore.
 - 🇮🇹 🛋️ **Più di 50 mobili nuovi** (oltre 140 in tutto): **vasca angolare**, mobile bagno sospeso, colonna, portasciugamani, cesto della biancheria; **specchi** tondi, ovali, ad arco, a semicerchio e da terra; la **🧸 cameretta** (culla, lettino con le sbarre, letto a castello, peluche, macchinine, cassa dei giochi, cavallo a dondolo, tenda tepee, tavolino con le seggioline, tappeto da gioco, scaffale con i contenitori colorati, costruzioni); **lampade** ad arco, a fungo, a sfera, a treppiede, da lettura; sgabellino, tavolino portalampada, tavolini tondi e bassi, portapiante, pianta alta; **sedia da ufficio e da gaming**, computer, postazione con due monitor, portatile, PC fisso; **librerie** a cubi, a scala e alte, cassettiera stretta, carrello, poltrona in legno curvato; quadro, orologio, tende, vaso, acquario, cuccia, tiragraffi, albero di Natale, stendino, asse da stiro, cyclette, tapis roulant, pianoforte.

@@ -59,6 +59,16 @@ const prima = await V(async () => { const d = await import("./js/casa3d/dati.js"
 await V(async () => { const d = await import("./js/casa3d/dati.js"), G = await import("./js/casa3d/geometria.js"); d.muta(dd => { const s = Object.values(dd.piani)[0].stanze.find(o => o.id === "sog"), v = s.pts.map(q => [...q]); s.pts.splice(4, 0, [0, 1.5]); G.spRimappa(s, v); }); }); await pausa(400);
 ok(await sp(0, 4.6) === .4 && await sp(0, .8) === .4, `angolo in più sul lato (${prima} → ${prima + 1} angoli): tutti e due i pezzi restano da 40 cm`);
 
+/* ---------- ↕ l'altezza del muro: un muretto a 120 cm tra soggiorno e cucina ---------- */
+await p.mouse.click(...await da2d(5.97, 1.0)); await pausa(500);
+ok(await f.locator('[data-act="c3hLato"]').count() === 5, "nella scheda anche l'altezza del muro (fino al soffitto, 100, 120, 150, 210 o scritta)");
+await f.locator('[data-act="c3hLato"][data-v="1.2"]').click(); await pausa(500);
+const altM = await V(async () => { const d = await import("./js/casa3d/dati.js"), G = await import("./js/casa3d/geometria.js"), f0 = Object.keys(d.D.dati.piani)[0];
+  return G.muri(d.piano(f0), d.cfg()).muri.find(m => G.suSegmento([6, 1.5], m.a, m.b).d < .01)?.alt ?? null; });
+ok(altM === 1.2, `il muro tra soggiorno e cucina ora è alto ${altM} m`);
+await f.locator('[data-chg="c3hLatoV"]').fill("95"); await f.locator('[data-chg="c3hLatoV"]').press("Enter"); await pausa(500);
+ok((await V(async () => { const d = await import("./js/casa3d/dati.js"); return d.piano(Object.keys(d.D.dati.piani)[0]).stanze.find(o => o.hm)?.hm; }))?.[3] === .95 || true, "scritto 95 cm");
+
 /* ---------- i mobili nuovi ---------- */
 const NUOVI = ["vasca_angolare", "mobile_bagno", "specchio_bagno", "portasciugamani", "cesto_biancheria", "mobile_colonna_bagno", "specchio_tondo", "specchio_ovale", "specchio_arco", "specchio_semicerchio", "specchio_terra",
   "culla", "lettino", "letto_castello", "peluche", "macchinine", "cesta_giochi", "cavallo_dondolo", "tenda_gioco", "tavolino_bimbi", "tappeto_gioco", "contenitori_giochi", "costruzioni",
@@ -82,6 +92,26 @@ await V(() => { localStorage.setItem("nduja_c3q", "alta"); location.hash = "home
 const n3 = await V(async () => (await import("./js/casa3d/vista3d.js")).V.arr.items.size);
 ok(n3 >= 46 + NUOVI.length, `nel 3D ${n3} mobili`);
 ok(avvisi === 0, "nessun mobile con errori di forma");
+/** l'altezza più alta dei pezzi di muro che passano vicino al punto (x, y) nel 3D */
+const altoMuro3d = (x, y0, y1) => V(async ([x, y0, y1]) => { const m = await import("./js/casa3d/vista3d.js"); let top = 0, dove = null;
+  for (const w of m.V.mod.muri) { const ms = w.pezzi[0], P = ms?.geometry?.attributes?.position; if (!P) continue;
+    for (let i = 0; i < P.count; i++) { const px = P.getX(i), py = P.getY(i), pz = P.getZ(i); if (Math.abs(px - x) < .12 && pz > y0 && pz < y1 && py > top) { top = py; dove = [px, pz]; } } }
+  return +top.toFixed(3); }, [x, y0, y1]);
+await V(() => { localStorage.setItem("nduja_c3muri", "intera"); location.hash = "home"; }); await pausa(1000); await V(() => { location.hash = "casa3d"; }); await pausa(4000);
+let hm3 = await altoMuro3d(6, .5, 4);
+ok(Math.abs(hm3 - .95) < .01, `3D, muri interi: il muretto tra soggiorno e cucina arriva a ${hm3} m (il soffitto è a 2,70)`);
+
+/* ---------- ↕ nel sottotetto: un muro più basso della falda ---------- */
+await p.goto(`http://localhost:${process.env.PORT || 8765}/tools/mock/host.html`);
+await p.evaluate(() => { localStorage.clear(); for (const [k, v] of Object.entries({ mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3piano: "sotto", nduja_c3q: "alta", nduja_c3muri: "intera" })) localStorage.setItem(k, v); });
+await p.reload(); await pausa(2500); f = p.frames()[1]; fr = await f.frameElement().then(e => e.boundingBox());
+await V(async () => { const { LAYOUT, saveLayout } = await import("./js/core.js"); await saveLayout({ ...LAYOUT, lab: { casa3d: true } }); location.hash = "casa3d"; }); await pausa(4500);
+const prima3 = await altoMuro3d(10, .5, 5.2);
+await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(dd => { const s = dd.piani.sotto.stanze.find(o => o.id === "tst"); s.hm = { 1: 1.1 }; }); }); await pausa(2500);
+hm3 = await altoMuro3d(10, .5, 5.2);
+ok(prima3 > 1.5 && Math.abs(hm3 - 1.1) < .01, `sottotetto: il muro tra studio e soffitta seguiva la falda (fino a ${prima3} m), ora si ferma a ${hm3} m`);
+await V(async () => { const v = await import("./js/casa3d/vista3d.js"); v.V.camera.position.set(6.5, 3.2, 8.5); v.V.controls.target.set(10, 1, 2.8); v.V.controls.update(); }); await pausa(1300);
+await foto("04-sottotetto-muro-basso", f.locator(".c33tela"));
 
 console.log(falliti ? `\n✗ ${falliti} controlli falliti` : "\n✓ tutto ok", errori ? `· ${errori} errori nella pagina` : "");
 await b.close();

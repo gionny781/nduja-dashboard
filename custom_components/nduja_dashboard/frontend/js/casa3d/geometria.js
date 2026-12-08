@@ -117,17 +117,24 @@ export const VETRATA = .1;
 const spOk = v => { const x = +v; return Number.isFinite(x) && x >= .02 && x <= 1.5 ? x : null; };
 /** lo spessore scelto a mano per il lato k della stanza s, o null */
 export const spMano = (s, k) => s?.sp && typeof s.sp === "object" ? spOk(s.sp[k]) : null;
+/** l'altezza scelta a mano per il muro del lato k (0.8.20.12: stanza.hm[k], da 20 cm a 8 m) o null = fino al soffitto */
+const hOk = v => { const x = +v; return Number.isFinite(x) && x >= .2 && x <= 8 ? x : null; };
+export const altMano = (s, k) => s?.hm && typeof s.hm === "object" ? hOk(s.hm[k]) : null;
 /** dopo che gli angoli di una stanza sono cambiati (uno in più, uno in meno): gli spessori scelti passano ai lati nuovi che stanno
     sugli stessi muri di prima (vecchi = gli angoli di prima) */
 export function spRimappa(o, vecchi) {
-  if (!o?.sp || typeof o.sp !== "object" || !Array.isArray(vecchi)) return;
-  const prima = lati(vecchi), nuovo = {};
-  for (const [a, b, k] of lati(o.pts)) {
-    const m = lerp(a, b, .5); let best = null;
-    for (const [c, d, j] of prima) { if (spMano(o, j) == null) continue; const r = suSegmento(m, c, d); if (r.d < .02 && (!best || r.d < best.d)) best = { d: r.d, j }; }
-    if (best) nuovo[k] = o.sp[best.j];
+  if (!Array.isArray(vecchi)) return;
+  const prima = lati(vecchi);
+  for (const K of ["sp", "hm"]) {   /* sp = spessore, hm = altezza del muro (0.8.20.12) */
+    if (!o?.[K] || typeof o[K] !== "object") continue;
+    const nuovo = {};
+    for (const [a, b, k] of lati(o.pts)) {
+      const m = lerp(a, b, .5); let best = null;
+      for (const [c, d, j] of prima) { if (o[K][j] == null) continue; const r = suSegmento(m, c, d); if (r.d < .02 && (!best || r.d < best.d)) best = { d: r.d, j }; }
+      if (best) nuovo[k] = o[K][best.j];
+    }
+    if (Object.keys(nuovo).length) o[K] = nuovo; else delete o[K];
   }
-  if (Object.keys(nuovo).length) o.sp = nuovo; else delete o.sp;
 }
 /** pezzi di muro di tutto il piano: [{ a, b, sp, est, man (disegnato a mano), id, par }] e lo spessore medio di ogni lato di ogni stanza */
 export function muri(piano, cfg) {
@@ -160,18 +167,19 @@ export function muri(piano, cfg) {
         const tipo = ve ? (Jcasa.length ? "altro" : Jver ? "int" : "vet") : !fi ? (Jcasa.length ? "int" : "est") : Jin.length ? "altro" : Jout ? null : fi === "terrazzo" && s.par !== "no" ? "par" : null;
         /* lo spessore scelto a mano per questo lato (0.8.20.11: stanza.sp[k]) o per il lato della stanza vicina sullo stesso muro */
         const mano = tipo === "int" || tipo === "est" || tipo === "altro" ? spMano(s, k) ?? sopra.filter(([lo, hi]) => m > lo && m < hi).map(([, , j, kk]) => spMano(R[j], kk)).find(v => v != null) : null;
+        const altM = tipo === "int" || tipo === "est" || tipo === "altro" ? altMano(s, k) ?? sopra.filter(([lo, hi]) => m > lo && m < hi).map(([, , j, kk]) => altMano(R[j], kk)).find(v => v != null) : null;
         const spes = mano ?? (tipo === "int" ? int : tipo === "est" || tipo === "altro" ? est : tipo === "par" ? PARAPETTO.sp : tipo === "vet" ? VETRATA : 0);
         somma += (t1 - t0) * spes / 2;
         if (!tipo || tipo === "altro") continue;
         if (tipo === "int" && Math.min(...(ve ? Jin.filter(j => verandaDi(R[j])) : Jcasa)) < i) continue;   // lo disegna la stanza che viene prima
         out.push({ a: add(a, mul(u, t0)), b: add(a, mul(u, t1)), sp: spes, est: tipo !== "int", man: false, id: `s${s.id}:${k}:${q}`, st: s.id,
-          ...(tipo === "par" ? { par: ["muretto", "vetro"].includes(s.par) ? s.par : "ringhiera" } : {}), ...(tipo === "vet" || (tipo === "int" && ve) ? { vetrata: true } : {}) });
+          ...(tipo === "par" ? { par: ["muretto", "vetro"].includes(s.par) ? s.par : "ringhiera" } : {}), ...(tipo === "vet" || (tipo === "int" && ve) ? { vetrata: true } : {}), ...(altM != null ? { alt: altM } : {}) });
       }
       sp.push(somma / L);
     }
     spLato.set(s.id, sp);
   });
-  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: spOk(m.sp) ?? (m.est ? est : int), est: !!m.est, man: true, id: "m" + m.id, mid: m.id });
+  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: spOk(m.sp) ?? (m.est ? est : int), ...(hOk(m.h) != null ? { alt: hOk(m.h) } : {}), est: !!m.est, man: true, id: "m" + m.id, mid: m.id });
   unisci(out);
   return { muri: out, spLato };
 }

@@ -227,3 +227,8 @@ trascinare imposta `E.lato` (riga arancione `.c3lato`), la scheda della stanza h
 quello della stanza vicina sullo stesso muro. Forme: `C` con `th` (spicchio) e `sc` (ovale), `Cz` con `th`/`sc`, `Sf` con `sc` (impronte in
 arreda.js). Ruoli nuovi `pel`, `pel2`, `leg`, `spe` (specchio), `acq`. Categoria `bimbi` (🧸 Cameretta). 141 mobili. Prova: `casa3d_spessori.mjs`.
 
+**0.8.20.12 · Altezza dei muri** (Giovanni: «l'altezza dei muri deve essere anche modificabile per il sottotetto»). `stanza.hm = { [lato]: metri }`
+(`altMano`, da 20 cm a 8 m; i muri a mano `m.h`) → `muro.alt`; modello.js `capH` taglia i pezzi pieni (anche quelli inclinati sotto la falda),
+l'arco e l'altezza delle aperture; la cima di un muro più basso del soffitto è color muro (`cimaS`). `spRimappa` sposta anche `hm`.
+Scheda della stanza: «↕ Altezza del muro» sotto lo spessore. Prova: `casa3d_spessori.mjs` (muretto a 95 cm, muro del sottotetto a 1,10 m).
+
