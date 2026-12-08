@@ -90,13 +90,14 @@ export function controlla(P, cfg) {
     const A = L[i], B = L[j];
     if (A.y1 <= B.y0 + .005 || B.y1 <= A.y0 + .005) continue;                                  // uno sopra l'altro (pensile sopra la base)
     if ((A.D.passa && TAVOLI.has(B.m.k)) || (B.D.passa && TAVOLI.has(A.m.k))) continue;          // le sedie vanno sotto il tavolo
+    if (A.D.strutt && B.D.strutt) continue;                                                      // la trave appoggiata sul pilastro
     if (!separati(A.poly, B.poly)) { if (!out.has(A.m.id)) out.set(A.m.id, B.m.id); if (!out.has(B.m.id)) out.set(B.m.id, A.m.id); }
   }
   const { muri } = G.muri(P, cfg), R = muri.filter(w => G.dist(w.a, w.b) > .02).map(w => {
     const u = G.norm(G.sub(w.b, w.a)), n = G.mul(G.perp(u), w.sp / 2), a = G.sub(w.a, G.mul(u, w.ea || 0)), b = G.add(w.b, G.mul(u, w.eb || 0));
     return [G.add(a, n), G.add(b, n), G.sub(b, n), G.sub(a, n)];
   });
-  for (const o of L) if (!out.has(o.m.id) && R.some(r => !separati(o.poly, r))) out.set(o.m.id, "muro");
+  for (const o of L) if (!out.has(o.m.id) && !o.D.strutt && R.some(r => !separati(o.poly, r))) out.set(o.m.id, "muro");   // i pilastri stanno anche dentro i muri
   return out;
 }
 /** la stanza in cui cade il punto (la più piccola), o null */

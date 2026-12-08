@@ -5,7 +5,7 @@
    - Scheda del mobile scelto: misure in cm, materiale, rotazione a scatti di 15°, collegamento a un dispositivo (TV ↔ media_player,
      lampada ↔ luce, lavatrice e simili ↔ elettrodomestico di 'Nduja), duplica, elimina. Ogni modifica è un passo di ↶ Annulla.
    Chi mostra il pannello (editor.js o vista3d.js) si registra in POSA (dove si può posare un mobile) e mette in A.ridisegna come ridisegnarlo. */
-import { ACT, CHG, S, VISTE, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto } from "../core.js";
+import { ACT, CHG, S, VISTE, attr, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto } from "../core.js";
 import { scegli } from "../edit.js";
 import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
 import { CATEGORIE, MAT, def, tipi, misure } from "./catalogo.js";
@@ -49,7 +49,14 @@ export function acceso(m) {
   const Dm = def(m.k), e = m.ent; if (!Dm?.lega || (!e && !m.ent2)) return false;
   if (Dm.lega === "elettro2") return elettroAcceso(e) || elettroAcceso(m.ent2);
   if (Dm.lega === "elettro") return elettroAcceso(e);
+  if (Dm.lega === "caldo") return scalda(e);
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
+}
+/** un termostato, una valvola o una presa sta scaldando? (per i termosifoni: climate con hvac_action «heating», o acceso) */
+export function scalda(e) {
+  if (!e || !S[e] || !ok(e)) return false;
+  if (e.startsWith("climate.")) { const a = attr(e, "hvac_action"); return a ? a === "heating" || a === "preheating" : S[e].state === "heat"; }
+  return isOn(e);
 }
 const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne).flatMap(m => [m.ent, m.ent2]).filter(Boolean));
 /** il dispositivo da proporre per un mobile appena messo (nella sua stanza), o null; due = per la seconda macchina (elettro2: l'asciugatrice) */
@@ -61,9 +68,16 @@ export function proposta(m, P, due = false) {
   if (Dm.lega === "elettro" || Dm.lega === "elettro2") return re ? elettro().find(x => !U.has(x.id) && re.test(x.id + " " + x.nome))?.id || null : null;
   if (due) return null;
   const area = stanzaIn(P, [m.x, m.y])?.area; if (!area) return null;
+  /* termosifoni: il termostato (o la valvola) della stanza, anche se è già collegato a un altro termosifone */
+  if (Dm.lega === "caldo") return inArea(area, "climate").find(id => /valv|trv|termosif|radiat|testina/i.test(id + " " + nm(id))) || inArea(area, "climate")[0] || null;
   if (Dm.lega === "media") { const L = inArea(area, "media_player").filter(id => !U.has(id)); return L.find(id => deviceClass(id) === "tv") || L.find(id => /\btv\b|televis/i.test(id + " " + nm(id))) || null; }
-  const L = luciContate(area).filter(id => id.startsWith("light.") && !U.has(id));
-  return L.find(id => /lampad|lamp\b|piantan|abat|floor|lettura|reading/i.test(id + " " + nm(id))) || null;
+  const L = luciContate(area).filter(id => id.startsWith("light.") && !U.has(id)), ha = re => L.find(id => re.test(id + " " + nm(id)));
+  /* 0.8.20.9: ogni tipo di luce cerca la sua (il lampadario anche la prima luce della stanza: di solito è quella del soffitto) */
+  if (["lampadario", "plafoniera", "sospensione", "faretti"].includes(m.k)) return ha(/lampadar|soffitt|ceiling|plafon|sospens|pendant|faret|spot|centrale|main/i) || (m.k === "lampadario" || m.k === "plafoniera" ? L[0] || null : null);
+  if (m.k === "striscia_led") return ha(/\bled\b|strip|striscia/i) || null;
+  if (m.k === "applique") return ha(/applique|parete|wall/i) || null;
+  if (m.k === "consolle_trucco") return ha(/trucco|specchi|vanity|mirror/i) || null;
+  return ha(/lampad|lamp\b|piantan|abat|floor|lettura|reading/i) || null;
 }
 
 /* ================= il pannello ================= */
@@ -108,9 +122,10 @@ function legame(m, Dm, P) {
   if (Dm.lega === "elettro2") return `<div class="c3lbl">🫧 ${t("Lavatrice collegata", "Linked washer")}</div>${chipElettro(m, Dm, P, false)}
     <div class="c3lbl">🌀 ${t("Asciugatrice collegata", "Linked dryer")}</div>${chipElettro(m, Dm, P, true)}
     <p class="small muted">${t("Mentre lavorano, nel 3D i cestelli girano piano (ognuno il suo).", "While they run, the drums turn slowly in 3D (each its own).")}</p>`;
-  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance") }[Dm.lega];
+  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve") }[Dm.lega];
   const cosa = { media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
     luce: t("Quando è accesa, la lampada si illumina e nel 3D la luce parte da qui.", "When it's on, the lamp lights up and in 3D the light comes from here."),
+    caldo: t("Quando scalda (il termostato o la valvola dicono «riscalda»), nel 3D e nella pianta diventa rosso caldo. Più termosifoni possono avere lo stesso termostato.", "When it's heating (the thermostat or valve says «heating»), it glows warm red in 3D and on the plan. Several radiators can share one thermostat."),
     elettro: Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega];
   let corpo;
   if (Dm.lega === "elettro") corpo = chipElettro(m, Dm, P, false);
@@ -138,7 +153,7 @@ function mod(fn) {
   const id = A.sel, f = A.f; if (!id) return false;
   return muta(d => { const m = d.piani?.[f]?.mobili?.find(x => x.id === id); if (!m) return false; return fn(m, d.piani[f], d); });
 }
-const LIM = { w: [10, 600], d: [10, 600], h: [1, 300], q: [0, 260], h2: [5, 300] };
+const LIM = { w: [10, 600], d: [10, 600], h: [1, 300], q: [0, 300], h2: [5, 300] };
 ACT.c3mobCat = el => { A.cat = el.dataset.v; sSet("c3cat", A.cat); ridisegna(); };
 ACT.c3mobDesel = () => { A.sel = null; ridisegna(); };
 ACT.c3mobGira = el => mod(m => { m.a = normAng((+m.a || 0) + +el.dataset.v); });
@@ -161,10 +176,10 @@ ACT.c3mobProp = el => mod(m => { m.ent = el.dataset.id; });
 ACT.c3mobElettro = el => mod(m => { const k = el.dataset.slot === "2" ? "ent2" : "ent"; if (el.dataset.id) m[k] = el.dataset.id; else delete m[k]; });
 ACT.c3mobLega = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
-  const media = Dm.lega === "media", sel = A.sel;
-  scegli({ titolo: media ? "📺 " + t("TV collegata", "Linked TV") : "💡 " + t("Luce collegata", "Linked light"),
-    sotto: media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
-    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => media ? id.startsWith("media_player.") : id.startsWith("light."),
+  const media = Dm.lega === "media", caldo = Dm.lega === "caldo", sel = A.sel;
+  scegli({ titolo: media ? "📺 " + t("TV collegata", "Linked TV") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
+    sotto: media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
+    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => media ? id.startsWith("media_player.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : id.startsWith("light."),
     onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } });
 };
 ACT.c3mobDup = () => {
@@ -194,6 +209,10 @@ export function posa(k, p, f) {
   let m = { id: nuovoId(), k, x: +p[0].toFixed(3), y: +p[1].toFixed(3), a: 0 };
   const s = aggancia(m, P, cfg(), { libero: true }); m = { ...m, x: s.x, y: s.y, a: s.a };
   const ad = adattaTetto(m, f); if (ad) m = { ...m, ...ad };   // sotto la falda: alto quanto ci sta, davanti e dietro
+  if (Dm.alSoffitto) {   /* pilastri e travi: fino al soffitto del piano (sotto la falda, alto quanto è lì il tetto) */
+    const sof = soffitto(f), H = Math.max(.5, Math.min(3, sof ? sof.h([m.x, m.y]) : +P.alt || +cfg().alt || 2.7)), r = v => Math.round(v * 100) / 100;
+    if (Dm.sospeso) m.q = r(Math.max(0, H - Dm.h / 100)); else m.h = r(H);
+  }
   const pr = proposta(m, P); if (pr) m.ent = pr;
   const pr2 = Dm.lega === "elettro2" ? proposta(m, P, true) : null; if (pr2) m.ent2 = pr2;
   const fatto = muta(d => { d.piani = d.piani || {}; const Q = d.piani[f] = d.piani[f] || {}; for (const L of ["stanze", "muri", "aperture"]) Q[L] = Q[L] || []; Q.mobili = [...(Array.isArray(Q.mobili) ? Q.mobili : []), m]; });

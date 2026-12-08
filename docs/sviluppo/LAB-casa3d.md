@@ -192,3 +192,16 @@ piano più alto (`stanzeSopra`, non solo quello subito sopra) e a meno di 20 cm 
 grondaie tra due piani quasi uguali. Con il solaio vero i muri scendono fino a sotto il solaio e il fianco del solaio è color muro (prima una fascia
 scura che sembrava un buco). Nella «Completa» le scale dell'ultimo piano si fermano al soffitto, senza fantasmi, e i mobili non si costruiscono.
 Il finto HA accetta `mockFloors` (i piani su misura) per rifare una casa vera.
+
+**0.8.20.9 · Scorrevoli, archi, luci e termosifoni** (Giovanni: «porte scorrevoli di legno e a vetro, i termosifoni, i termoarredi del bagno, altri
+tipi di luci e gli archi… consolle trucco ed armadio a muro»). Aperture nuove `scorrevole` (`mat` legno|vetro) e `arco` (`arco` tondo|ribassato|dritto,
+`h` = altezza in chiave): lo strumento 🚪 ha il selettore Porta/Scorrevole/Arco (`c3tipoPorta`). Nella pianta la scorrevole è un'anta lungo la
+faccia del muro (spostata quando è aperta), l'arco due tratteggi. Nel 3D l'arco è il muro sopra il vano con le facce piane e l'intradosso curvo
+(`Pezzi.arcata`, 32 punti: mezzo cerchio/ellisse o arco di cerchio con freccia w/6), senza telaio né sensore; la scorrevole è un gruppo (anta,
+cornice e maniglia, binario fisso) che `apriAnte` sposta di 0,95·w verso `cern`; senza sensore sta aperta come le porte a battente.
+Catalogo: categorie `luci` e `caldo` (stufa e camino spostati lì; lampade da terra e da tavolo in `luci`), ruolo `rad` che si accende (`ACCENDE`)
+quando il `climate` collegato ha `hvac_action` heating/preheating (o `switch`/`input_boolean` acceso): `scalda()` in arredaui.js. Categoria `struttura`
+(«anche i pilastri mancano»): pilastro, colonna tonda, trave; `alSoffitto` = `posa()` li fa alti fino al soffitto del piano (o della falda; la trave
+appesa a `q` = soffitto − h), `strutt` = niente bordo rosso dentro i muri né tra loro. Materiali nuovi intonaco, cemento, pietra, mattoni. 81 mobili.
+Prova: `tools/mock/casa3d_porte.mjs`.
+

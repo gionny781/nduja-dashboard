@@ -621,3 +621,9 @@ con lavatrice e asciugatrice affiancate (`lav_affiancate`, collegato a «lavatri
 ```bash
 node tools/mock/casa3d_sottotetto.mjs /tmp/c3s tutti      # anche: pianta | lucernari | mobili | botola | tre | completa (separati da virgole); L=1 tema chiaro; W=390 H=844
 ```
+**🧪 Casa 3D · scorrevoli, archi, luci e termosifoni** (0.8.20.9): sulla casa di esempio una porta scorrevole (legno → vetro, col sensore finto
+`binary_sensor.porta_cucina` che la apre) tra cucina e lavanderia, un arco tra cucina e corridoio, il catalogo con 💡 Luci e 🔥 Riscaldamento, il termoarredo
+collegato a `climate.termostato_corridoio` (scalda) e il termosifone a `climate.radiatore_lavanderia` (fermo, poi parte), consolle trucco e armadio a muro.
+```bash
+node tools/mock/casa3d_porte.mjs /tmp/cp                  # L=1 tema chiaro
+```

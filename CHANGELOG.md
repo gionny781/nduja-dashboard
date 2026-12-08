@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.20.9
+- 🇮🇹 🏠 Casa 3D: **porte scorrevoli** (anta di legno o di vetro che scorre lungo il muro, col sensore si apre nel 3D) e **archi in muratura** (passaggi senza porta, a tutto sesto, ribassati o dritti): con 🚪 Porta scegli Porta, Scorrevole o Arco.
+- 🇮🇹 🛋️ Mobili nuovi: categoria **💡 Luci** (lampadario, plafoniera, sospensione, applique, faretti, striscia LED, oltre alle lampade), categoria **🔥 Riscaldamento** (termosifone, termosifone in ghisa, termoarredo del bagno, con stufa e camino) — collegati al termostato o alla valvola si colorano di caldo quando scaldano —, in camera **consolle trucco** con lo specchio e **armadio a muro**, categoria **🏛️ Pilastri e travi** (pilastro, colonna tonda, trave a vista: alti fino al soffitto da soli, possono stare dentro i muri; intonaco, cemento, pietra, mattoni o legno).
+- 🇬🇧 🏠 3D home: **sliding doors** (a wood or glass panel sliding along the wall, opening in 3D with a sensor) and **masonry arches** (openings with no door, round, segmental or plain): with 🚪 Door pick Door, Sliding or Arch.
+- 🇬🇧 🛋️ New furniture: a **💡 Lights** category (chandelier, ceiling light, pendant, wall light, spotlights, LED strip, besides the lamps), a **🔥 Heating** category (radiator, cast-iron radiator, bathroom towel radiator, with stove and fireplace) — linked to the thermostat or valve they glow warm while heating —, in the bedroom a **vanity table** with mirror and a **built-in wardrobe**, a **🏛️ Pillars and beams** category (pillar, round column, exposed beam: up to the ceiling on their own, they can sit inside walls; plaster, concrete, stone, brick or wood).
+
 ## 0.8.20.8
 - 🇮🇹 🏠 Casa 3D, vista «Completa» più pulita: niente pezzi di tetto dentro la casa dove un piano non ha disegnato una stanza (vano scala, corridoi) se più su c'è ancora la casa, niente strisce di tetto quando i disegni dei piani non combaciano al centimetro, facciata continua tra un piano e l'altro, le scale dell'ultimo piano e i mobili non bucano più il tetto.
 - 🇬🇧 🏠 3D home, cleaner «Whole» view: no roof pieces inside the home where a floor has no room drawn (stairwell, corridors) if the home goes on higher up, no roof strips when the floors' drawings don't match to the centimetre, a continuous façade between floors, top-floor stairs and furniture no longer poke through the roof.

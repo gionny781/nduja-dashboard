@@ -25,7 +25,7 @@ import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nasco
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, scalda } from "./arredaui.js";
 import { misure } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi } from "./piani.js";
 import { scaleDi, forma } from "./scale.js";
@@ -648,6 +648,9 @@ function statiMobili() {
       for (const m of it.acc.forno || []) { m.emissive.setRGB(on ? 1 : 0, on ? .42 : 0, on ? .1 : 0); m.emissiveIntensity = on ? 1.4 : 0; }
       for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .2 : 0, on ? .62 : 0, on ? 1 : 0); m.emissiveIntensity = on ? 1.5 : 0; }
       if (it.ces && on) giri.push({ ces: it.ces });
+    } else if (Dm.lega === "caldo") {   /* termosifoni: rosso caldo mentre il termostato o la valvola scaldano */
+      const on = scalda(e);
+      for (const m of it.acc.rad || []) { m.emissive.setRGB(on ? 1 : 0, on ? .28 : 0, on ? .08 : 0); m.emissiveIntensity = on ? .55 : 0; }
     } else if (Dm.lega === "elettro2") {   /* lavatrice e asciugatrice nello stesso mobile: ognuna il suo cestello */
       if (it.ces && elettroAcceso(e)) giri.push({ ces: it.ces });
       if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });

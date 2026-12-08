@@ -16,6 +16,8 @@ export const MODI = ["tagliata", "intera", "pavimenti"];
 /** quanto sono alti i muri nei tre modi */
 export const altezzaMuri = (modo, alt) => modo === "intera" ? alt : modo === "pavimenti" ? .04 : Math.min(alt * .5, 1.35);
 const SP_PAV = .12, TELAIO = .045;
+/** l'altezza di partenza dei vani, se non è scritta (per l'arco è l'altezza in chiave) */
+const H_AP = { porta: 2.1, scorrevole: 2.1, arco: 2.3, portafinestra: 2.3, finestra: 1.4 };
 
 /* ================= motivi dei pavimenti (disegnati da noi, in metri) ================= */
 function caso(seme) { let s = seme >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -133,6 +135,21 @@ class Pezzi {
     this.quad("s", V3(B1, y0), V3(B2, y0), V3(B2, yb), V3(B1, yb), N(u));
     this.quad("t", V3(A1, ya), V3(B1, yb), V3(B2, yb), V3(A2, ya), nt);
   }
+  /** il muro sopra un arco (0.8.20.9): punti {p (asse del muro), yb (curva sotto), yt (cima)} lungo il vano; le due facce piane
+      (senza gradini), l'intradosso curvo e la cima; i fianchi li chiudono i pezzi di muro accanto */
+  arcata(pts, u, sp) {
+    const n = G.mul(G.perp(u), sp / 2), nn = G.norm(n), N = q => [q[0], 0, q[1]];
+    for (let k = 0; k < pts.length - 1; k++) {
+      const P = pts[k], Q = pts[k + 1];
+      if (P.yt - P.yb < 1e-4 && Q.yt - Q.yb < 1e-4) continue;
+      const P1 = G.add(P.p, n), P2 = G.sub(P.p, n), Q1 = G.add(Q.p, n), Q2 = G.sub(Q.p, n);
+      this.quad("s", V3(P1, P.yb), V3(Q1, Q.yb), V3(Q1, Q.yt), V3(P1, P.yt), N(nn));
+      this.quad("s", V3(P2, P.yb), V3(Q2, Q.yb), V3(Q2, Q.yt), V3(P2, P.yt), N(G.mul(nn, -1)));
+      const dt = G.dist(P.p, Q.p), dy = Q.yb - P.yb, l = Math.hypot(dt, dy) || 1, nx = dy / l, ny = -dt / l;
+      this.quad("s", V3(P1, P.yb), V3(Q1, Q.yb), V3(Q2, Q.yb), V3(P2, P.yb), [u[0] * nx, ny, u[1] * nx]);
+      this.quad("t", V3(P1, P.yt), V3(Q1, Q.yt), V3(Q2, Q.yt), V3(P2, P.yt), [0, 1, 0]);
+    }
+  }
   vuoto() { return !this.pos.s.length && !this.pos.t.length; }
   /** BufferGeometry con due gruppi: 0 = lati, 1 = cima */
   geometria() {
@@ -203,12 +220,18 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     for (const h of [...buchi, { t0: L, t1: L }]) {
       if (h.t0 - t > .002) pieno(t, h.t0, 0, H, t === 0 ? m.ea : 0, h.t0 >= L - 1e-6 ? m.eb : 0, true);
       if (h.x) {
-        const ap = h.x.ap, dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto0 = dav + (+ap.h || (ap.tipo === "porta" ? 2.1 : 1.4));
+        const ap = h.x.ap, arco = ap.tipo === "arco", dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto0 = dav + (+ap.h || H_AP[ap.tipo] || 1.4);
         /* sotto il soffitto inclinato una porta o una finestra troppo alta si ferma 8 cm sotto il soffitto */
         const Hv = Math.min(Hp(at(h.t0)), Hp(at(h.t1))), alto = soffitto ? Math.min(alto0, Math.max(dav + .3, Hv - .08)) : alto0;
         if (dav > 0) pieno(h.t0, h.t1, 0, Math.min(dav, H), 0, 0, true);   // sotto la finestra
-        if (alto < H) pieno(h.t0, h.t1, alto, H, 0, 0, false);              // architrave
-        if (modo !== "pavimenti") apertura(h.x, m, u, n, dav, alto, fuori, telai, extra);
+        if (arco && ap.arco !== "dritto") {   /* arco in muratura (0.8.20.9): il muro sopra a fette sottili, con la curva sotto */
+          const w = h.t1 - h.t0, rise = Math.max(.05, Math.min(ap.arco === "ribassato" ? w / 6 : w / 2, alto - 1.5)), imp = alto - rise, N = 32;
+          /* tutto sesto: mezzo cerchio (ellisse se il vano è più largo dell'altezza che resta); ribassato: un arco di cerchio più piatto */
+          const R = (w * w / 4 + rise * rise) / (2 * rise), yA = q => ap.arco === "ribassato" ? imp + rise - R + Math.sqrt(Math.max(0, R * R - ((q - .5) * w) ** 2)) : imp + rise * Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2));
+          const pts = []; for (let k = 0; k <= N; k++) { const tt = h.t0 + w * k / N, top = Math.min(H, Hp(at(tt))); pts.push({ p: at(tt), yt: top, yb: Math.min(top, yA(k / N)) }); }
+          pz.arcata(pts, u, m.sp);
+        } else if (alto < H) pieno(h.t0, h.t1, alto, H, 0, 0, false);       // architrave
+        if (modo !== "pavimenti" && !arco) apertura(h.x, m, u, n, dav, alto, fuori, telai, extra);
       }
       t = Math.max(t, h.t1);
     }
@@ -220,7 +243,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     if (pezzi.length) muriOut.push({ pezzi: [...pezzi, ...extra], est: m.est, fuori });
   }
   /* i sensori delle porte e delle finestre (anche senza muri, in «Solo pavimenti»): per le icone arancioni */
-  const sensori = pos.filter(x => !x.orfana && x.ap.ent).map(x => ({ ap: x.ap, c: x.c, porta: x.ap.tipo === "porta" }));
+  const sensori = pos.filter(x => !x.orfana && x.ap.ent && x.ap.tipo !== "arco").map(x => ({ ap: x.ap, c: x.c, porta: x.ap.tipo === "porta" || x.ap.tipo === "scorrevole" }));
 
   /* ---------- porte, finestre, tapparelle ---------- */
   function apertura(x, m, u, n, dav, alto, fuori, telai, extra) {
@@ -231,6 +254,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     telai.scatola(G.sub(cB, G.mul(u, TELAIO)), cB, m.sp + .02, dav, y1);
     if (alto <= H) telai.scatola(cA, cB, m.sp + .02, alto - TELAIO, alto);
     if (dav > 0) { const fx = fuori ? G.mul(fuori, .03) : [0, 0]; telai.scatola(G.add(cA, fx), G.add(cB, fx), m.sp + .06, dav - .03, dav + .02); }
+    if (ap.tipo === "scorrevole") return scorrevole(ap, m, u, n, cA, cB, w, alto, extra);
     /* le ante: la porta una, le finestre due se sono larghe; girano intorno al cardine verso la parte giusta (come nella pianta) */
     const vers = (ap.verso || 1) >= 0 ? 1 : -1, apre = G.mul(n, vers), luce = w - 2 * TELAIO, hh = Math.max(.05, Math.min(alto - TELAIO, H) - dav - (dav > 0 ? .02 : .01));
     const porta = ap.tipo === "porta", nAnte = porta ? 1 : w > .9 ? 2 : 1;
@@ -261,6 +285,26 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       ms.visible = false; gruppo.add(ms); extra.push(ms);
       tapp.push({ mesh: ms, ap, h: Math.max(.05, top - dav) });
     }
+  }
+
+  /* porta scorrevole (0.8.20.9): un'anta di legno o di vetro sulla faccia del muro (dalla parte «verso»), con il binario sopra;
+     aperta scorre lungo il muro verso «cern» (vista3d.js → apriAnte la sposta) */
+  function scorrevole(ap, m, u, n, cA, cB, w, alto, extra) {
+    const vers = (ap.verso || 1) >= 0 ? 1 : -1, s = (ap.cern || 1) >= 0 ? 1 : -1, c = G.add(G.lerp(cA, cB, .5), G.mul(n, vers * (m.sp / 2 + .03)));
+    const pw = w + .06, ph = Math.max(.3, Math.min(alto + .02, H)), vetro = ap.mat === "vetro", g = new THREE.Group();
+    g.rotation.y = ruotaY(u); g.position.set(c[0], 0, c[1]);
+    const box = tieni(new THREE.BoxGeometry(pw, ph - .01, vetro ? .012 : .035)); box.translate(0, (ph - .01) / 2 + .005, 0);
+    const anta = new THREE.Mesh(box, vetro ? M.vetro : M.anta); anta.castShadow = ombre && !vetro; g.add(anta); extra.push(anta);
+    const tg = new Pezzi(), q = vetro ? .03 : .012;
+    if (vetro) { tg.scatola([-pw / 2, 0], [pw / 2, 0], .03, 0, q); tg.scatola([-pw / 2, 0], [pw / 2, 0], .03, ph - q, ph); tg.scatola([-pw / 2, 0], [-pw / 2 + q, 0], .03, 0, ph); tg.scatola([pw / 2 - q, 0], [pw / 2, 0], .03, 0, ph); }
+    tg.scatola([pw / 2 * -s - .02 * s, 0], [pw / 2 * -s + .02 * s, 0], .045, ph * .42, ph * .58);   // la maniglia a incasso, sul bordo che si tira
+    const mt = new THREE.Mesh(tieni(tg.geometria()), [M.ferro, M.ferro]); g.add(mt); extra.push(mt);
+    gruppo.add(g);
+    /* il binario sopra, fermo, lungo quanto la corsa */
+    const rb = new Pezzi(), r0 = G.add(c, G.mul(u, -s * pw / 2)), r1 = G.add(c, G.mul(u, s * (w * .95 + pw / 2)));
+    rb.scatola(r0, r1, .05, Math.min(ph, H - .01), Math.min(ph + .05, H)); const mr = new THREE.Mesh(tieni(rb.geometria()), [M.ferro, M.ferro]); gruppo.add(mr); extra.push(mr);
+    const da = new THREE.Vector3(c[0], 0, c[1]), a = new THREE.Vector3(c[0] + u[0] * s * w * .95, 0, c[1] + u[1] * s * w * .95);
+    mobili.push({ ap, ante: [], f: -1, porta: true, scorre: { g, da, a } });
   }
 
   /* ---------- parapetti dei terrazzi: ringhiera (montanti sottili e corrimano), muretto o vetro; alti 1 m (anche con i muri tagliati) ---------- */
@@ -303,7 +347,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
 }
 
 /** posizione di un'anta: f = 0 chiusa … 1 aperta */
-export function apriAnte(mo, f) { mo.f = f; for (const a of mo.ante) a.pivot.rotation.y = a.aC + a.delta * f; }
+export function apriAnte(mo, f) { mo.f = f; for (const a of mo.ante) a.pivot.rotation.y = a.aC + a.delta * f; if (mo.scorre) mo.scorre.g.position.lerpVectors(mo.scorre.da, mo.scorre.a, f); }
 
 /* ================= bagliore delle luci sul pavimento: un cerchio sfumato che resta dentro la stanza ================= */
 const VS = `varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`;

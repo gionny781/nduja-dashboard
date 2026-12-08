@@ -11,6 +11,7 @@ import { t } from "../core.js";
 export const MAT = () => ({
   legno: [t("Legno", "Wood"), "#b98a5e", .72, 0], tessuto_chiaro: [t("Tessuto chiaro", "Light fabric"), "#d8d1c4", .96, 0], tessuto_scuro: [t("Tessuto scuro", "Dark fabric"), "#525a68", .96, 0],
   bianco: [t("Bianco", "White"), "#eceae5", .45, 0], nero: [t("Nero", "Black"), "#2e3036", .5, 0], metallo: [t("Metallo", "Metal"), "#a9afb7", .32, .75],
+  intonaco: [t("Intonaco", "Plaster"), "#e9e5de", .92, 0], cemento: [t("Cemento", "Concrete"), "#a9a69f", .95, 0], pietra: [t("Pietra", "Stone"), "#b7a58a", .98, 0], mattoni: [t("Mattoni", "Brick"), "#a65a3f", .95, 0],
 });
 /** i colori fissi: [colore, ruvidità, metallo, trasparenza] */
 export const RUOLI = {
@@ -18,7 +19,7 @@ export const RUOLI = {
   sch: ["#16181d", .2, .1], par: ["#efe5cf", .85, 0], len: ["#f2f0ea", .95, 0], len2: ["#ffffff", .95, 0], cop: ["#8ea3b9", .95, 0], pia: ["#3b3d43", .35, 0],
   lav: ["#8c929a", .3, .6], fuoco: ["#16171b", .12, 0], forno: ["#1d2026", .1, 0], led: ["#1b2a3d", .3, 0], pan: ["#dfe2e6", .4, 0], ces: ["#5c626b", .35, .5],
   pal: ["#c7ccd3", .4, .3], vas: ["#b46c4a", .8, 0], ter: ["#4a3628", 1, 0], ver: ["#4f8f54", .85, 0], ver2: ["#3b7444", .85, 0],
-  lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
+  rad: ["#f1f1ee", .38, .05], lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
 };
 const mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, "0")).join(""); };
 /** il colore di un ruolo per un mobile col materiale mat: [colore, ruvidità, metallo, trasparenza] */
@@ -95,7 +96,7 @@ function oblo(w, h, d, scuro, g = "ces") {   /* lavatrice e asciugatrice: oblò 
 }
 
 /** la libreria: { k: { cat, n, w, d, h (cm), q (cm da terra, per i mobili appesi), mat, mats, muro (va contro il muro), piatto (tappeti), passa (sotto i tavoli),
-    sospeso (appeso o appoggiato sopra un altro mobile), tondo, intero (non si taglia con i muri: lampade e piante), lega (media | luce | elettro | elettro2),
+    sospeso (appeso o appoggiato sopra un altro mobile), tondo, intero (non si taglia con i muri: lampade e piante), alSoffitto (posato è alto fino al soffitto; sospeso: appeso sotto il soffitto), strutt (può stare dentro i muri: pilastri), lega (media | luce | elettro | elettro2 | caldo),
     tipo (e tipo2 per la seconda macchina di elettro2), anim, luce(w,d,h), h2 (cm: altezza dietro, per i mobili sotto il tetto), parti(w,d,h,x) } } */
 export const CATALOGO = () => ({
   /* ---------- soggiorno ---------- */
@@ -136,6 +137,17 @@ export const CATALOGO = () => ({
   cassettiera: { cat: "camera", n: t("Cassettiera", "Chest of drawers"), w: 100, d: 50, h: 85, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
     parti: (w, d, h) => { const L = [...gambe("ner", w, d, .07, .035, .03), B("c", 0, w, .07, h, 0, d)], n = Math.max(2, Math.round((h - .07) / .25)), p = (h - .07) / n;
       for (let i = 0; i < n; i++) { const y = .07 + i * p; if (i) L.push(fessuraO(y, .02, w - .02, d)); L.push(B("acc", w * .35, w * .65, y + p * .55 - .008, y + p * .55 + .008, d, d + .018)); }
+      return L; } },
+  consolle_trucco: { cat: "camera", n: t("Consolle trucco con specchio", "Vanity table with mirror"), w: 110, d: 45, h: 160, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1, lega: "luce", luce: (w, d, h) => [w / 2, 1.2, .1],
+    parti: (w, d, h) => { const ht = .76, L = [...gambe("c", w, d, ht - .04, .035, .03), B("c", 0, w, ht - .04, ht, 0, d), B("c", .04, w - .04, ht - .16, ht - .04, .02, d - .02), ...cassetti(.04, w - .04, ht - .16, ht - .04, d - .02, 1)];
+      const y0 = ht + .1, y1 = Math.max(y0 + .4, h - .02), m = w * .15; L.push(B("c", m, w - m, y0, y1, 0, .025), B("vet", m + .03, w - m - .03, y0 + .03, y1 - .03, .025, .029));
+      for (let i = 0; i < 4; i++) { const y = y0 + .06 + (y1 - y0 - .12) * i / 3; L.push(Sf("par", m + .015, y, .04, .018), Sf("par", w - m - .015, y, .04, .018)); }
+      return L; } },
+  armadio_muro: { cat: "camera", n: t("Armadio a muro", "Built-in wardrobe"), w: 200, d: 62, h: 260, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+    parti: (w, d, h) => { const n = Math.max(1, Math.round(w / .5)), hs = Math.min(.5, h * .18), L = [B("ner", .01, w - .01, 0, .08, 0, d - .05), B("c", 0, w, .08, h, 0, d)];
+      for (let i = 1; i < n; i++) L.push(fessuraV(w * i / n, .09, h - .01, d));
+      L.push(fessuraO(h - hs, .01, w - .01, d));
+      for (let i = 0; i < n; i++) { const x = i % 2 ? w * i / n + .04 : w * (i + 1) / n - .05; L.push(B("acc", x, x + .012, (h - hs) * .4, (h - hs) * .6, d, d + .02), B("acc", w * (i + .3) / n, w * (i + .7) / n, h - hs + .04, h - hs + .052, d, d + .015)); }
       return L; } },
   /* ---------- tavoli e studio ---------- */
   tavolo_rett: { cat: "tavoli", n: t("Tavolo", "Table"), w: 160, d: 90, h: 75, mat: "legno", mats: ["legno", "bianco", "nero", "metallo"],
@@ -255,11 +267,18 @@ export const CATALOGO = () => ({
     parti: (w, d, h) => { const dd = Math.min(.95, d * .6), L = divano(w, dd, h, 3), sb = Math.min(.22, dd * .26), ys = Math.min(.42, h * .5);
       L.push(B("c", w - .75, w - .17, .08, ys, dd, d), B("a", w - .74, w - .18, ys, ys + .1, dd - .03, d - .03), B("c", w - .17, w, .08, Math.min(h, ys + .2), dd, d), ...gambe("ner", .6, d - dd, .08, .04, .04).map(f => sposta([f], w - .77, 0, dd)[0]));
       void sb; return L; } },
-  stufa: { cat: "soggiorno", n: t("Stufa", "Stove"), w: 50, d: 50, h: 110, mat: "nero", mats: ["nero", "bianco", "metallo"], muro: 1,
+  stufa: { cat: "caldo", n: t("Stufa", "Stove"), w: 50, d: 50, h: 110, mat: "nero", mats: ["nero", "bianco", "metallo"], muro: 1,
     parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), B("fuoco", w * .15, w * .85, h * .3, h * .72, d, d + .006), B("forno", w * .2, w * .8, h * .34, h * .5, d + .006, d + .008), B("ner", w * .1, w * .9, h - .02, h, .03, d - .03), C("ner", w / 2, .12, .05, h, h + .45)] },
-  camino: { cat: "soggiorno", n: t("Camino", "Fireplace"), w: 120, d: 40, h: 110, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
+  camino: { cat: "caldo", n: t("Camino", "Fireplace"), w: 120, d: 40, h: 110, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
     parti: (w, d, h) => [B("c", 0, w * .18, 0, h - .08, 0, d), B("c", w * .82, w, 0, h - .08, 0, d), B("c", 0, w, h - .3, h - .08, 0, d), B("a", -.03, w + .03, h - .08, h, 0, d + .04), B("fuoco", w * .18, w * .82, 0, h - .3, 0, d * .6),
       B("forno", w * .25, w * .75, .02, .12, d * .2, d * .5)] },
+  /* ---------- pilastri e travi (0.8.20.9): alti fino al soffitto quando si posano (alSoffitto), possono stare dentro i muri (strutt) ---------- */
+  pilastro: { cat: "struttura", n: t("Pilastro", "Pillar"), w: 30, d: 30, h: 270, mat: "intonaco", mats: ["intonaco", "cemento", "pietra", "mattoni", "legno"], alSoffitto: 1, strutt: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), B("a", -.006, w + .006, 0, .08, -.006, d + .006)] },
+  pilastro_tondo: { cat: "struttura", n: t("Colonna tonda", "Round column"), w: 30, d: 30, h: 270, mat: "intonaco", mats: ["intonaco", "cemento", "pietra", "legno"], tondo: 1, alSoffitto: 1, strutt: 1,
+    parti: (w, d, h) => [C("c", w / 2, d / 2, w / 2, 0, h), C("a", w / 2, d / 2, w / 2 + .03, 0, .1), C("a", w / 2, d / 2, w / 2 + .03, h - .1, h)] },
+  trave: { cat: "struttura", n: t("Trave a vista", "Exposed beam"), w: 300, d: 20, h: 25, q: 245, mat: "legno", mats: ["legno", "intonaco", "cemento", "nero"], sospeso: 1, alSoffitto: 1, strutt: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d)] },
   /* ---------- su misura e sottotetto (0.8.20.3) ---------- */
   mobile_misura: { cat: "misura", n: t("Mobile con ante su misura", "Custom cabinet with doors"), w: 100, d: 50, h: 90, mat: "bianco", mats: ["bianco", "legno", "nero"], muro: 1,
     parti: (w, d, h) => [B("ner", .01, w - .01, 0, .06, 0, d - .04), B("c", 0, w, .06, h, 0, d), ...ante(.01, w - .01, .07, h - .01, d, Math.max(1, Math.round(w / .5)), h > 1.2)] },
@@ -277,10 +296,41 @@ export const CATALOGO = () => ({
     parti: (w, d, h, x) => { const hb = Math.min(h, x?.h2 ?? .7), L = [B("c", 0, w, 0, .02, 0, d), Pz("c", 0, .025, .02, 0, d, hb, h), Pz("c", w - .025, w, .02, 0, d, hb, h), Pz("c", .025, w - .025, Math.min(hb, h) - .02, 0, d, hb, h), B("c", 0, w, 0, Math.min(hb, h), 0, .012)];
       for (let y = .36; y < Math.min(hb, h) - .1; y += .34) L.push(B("c", .025, w - .025, y, y + .02, .012, d), ...libri(w, d, y - .32, y, Math.round(y * 10)));
       return L; } },
+  /* ---------- riscaldamento (0.8.20.9): termosifoni e termoarredo; collegati a un termostato o a una valvola si scaldano (rossi) quando scaldano ---------- */
+  termosifone: { cat: "caldo", n: t("Termosifone", "Radiator"), w: 80, d: 10, h: 60, q: 12, mat: "bianco", muro: 1, sospeso: 1, lega: "caldo",
+    parti: (w, d, h) => { const n = Math.max(2, Math.round(w / .08)), p = w / n, L = [];
+      for (let i = 0; i < n; i++) L.push(B("rad", i * p + .006, (i + 1) * p - .006, .02, h - .02, .025, d));
+      L.push(B("rad", 0, w, .05, .09, .035, d - .02), B("rad", 0, w, h - .09, h - .05, .035, d - .02), C("acc", w - .03, d * .6, .012, -.08, .02), B("acc", w - .045, w - .015, -.1, -.06, d * .4, d * .8));
+      return L; } },
+  termosifone_ghisa: { cat: "caldo", n: t("Termosifone in ghisa", "Cast-iron radiator"), w: 90, d: 16, h: 75, q: 0, mat: "bianco", muro: 1, lega: "caldo",
+    parti: (w, d, h) => { const n = Math.max(3, Math.round(w / .07)), p = w / n, L = [];
+      for (let i = 0; i < n; i++) { const x0 = i * p + .008, x1 = (i + 1) * p - .008; L.push(B("rad", x0, x1, .1, h, .02, d - .02), C("rad", (x0 + x1) / 2, d / 2, (x1 - x0) / 2, h - .01, h + .01)); }
+      L.push(B("rad", .02, .05, 0, .12, .03, d - .03), B("rad", w - .05, w - .02, 0, .12, .03, d - .03)); return L; } },
+  termoarredo: { cat: "caldo", n: t("Termoarredo del bagno", "Towel radiator"), w: 50, d: 8, h: 120, q: 20, mat: "bianco", muro: 1, sospeso: 1, lega: "caldo",
+    parti: (w, d, h) => { const L = [C("rad", .025, d / 2, .016, 0, h), C("rad", w - .025, d / 2, .016, 0, h)];
+      for (let y = .05, k = 0; y < h - .03; y += k % 5 === 4 ? .09 : .045, k++) L.push(B("rad", .02, w - .02, y, y + .022, d / 2 - .011, d / 2 + .011));
+      return L; } },
+  /* ---------- luci (0.8.20.9: lampadari, plafoniere, faretti, applique, strisce LED) ---------- */
+  lampadario: { cat: "luci", n: t("Lampadario", "Chandelier"), w: 70, d: 70, h: 70, q: 195, mat: "metallo", mats: ["metallo", "nero", "legno", "bianco"], sospeso: 1, tondo: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, h * .38, d / 2],
+    parti: (w, d, h) => { const c = w / 2, r = w * .36, L = [C("c", c, c, .012, h * .45, h), C("c", c, c, .06, h - .02, h, .07), C("c", c, c, .05, h * .32, h * .48, .035)];
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, x = c + Math.cos(a) * r, z = c + Math.sin(a) * r; L.push(B("c", Math.min(c, x) - .006, Math.max(c, x) + .006, h * .36, h * .38, Math.min(c, z) - .006, Math.max(c, z) + .006), C("par", x, z, .045, h * .36, h * .5, .065)); }
+      return L; } },
+  plafoniera: { cat: "luci", n: t("Plafoniera", "Ceiling light"), w: 40, d: 40, h: 10, q: 258, mat: "bianco", mats: ["bianco", "metallo", "nero"], sospeso: 1, tondo: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, 0, d / 2],
+    parti: (w, d, h) => [C("c", w / 2, w / 2, w / 2, h - .02, h), C("par", w / 2, w / 2, w * .42, 0, h - .02, w / 2 - .01)] },
+  sospensione: { cat: "luci", n: t("Lampada a sospensione", "Pendant light"), w: 35, d: 35, h: 100, q: 165, mat: "nero", mats: ["nero", "bianco", "metallo", "legno"], sospeso: 1, tondo: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, .08, d / 2],
+    parti: (w, d, h) => { const c = w / 2; return [C("c", c, c, .05, h - .02, h), C("ner", c, c, .004, .22, h - .02), C("c", c, c, w / 2, 0, .22, .035), Sf("par", c, .07, c, .05)]; } },
+  applique: { cat: "luci", n: t("Applique", "Wall light"), w: 30, d: 15, h: 25, q: 180, mat: "metallo", mats: ["metallo", "nero", "bianco", "legno"], sospeso: 1, muro: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, h / 2, d * .7],
+    parti: (w, d, h) => [B("c", w * .3, w * .7, h * .25, h * .75, 0, .02), B("c", w / 2 - .01, w / 2 + .01, h * .45, h * .55, .02, d * .45), C("par", w / 2, d * .65, w * .28, h * .2, h * .8, w * .2)] },
+  faretti: { cat: "luci", n: t("Binario con faretti", "Track spotlights"), w: 100, d: 8, h: 14, q: 250, mat: "nero", mats: ["nero", "bianco", "metallo"], sospeso: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, 0, d / 2],
+    parti: (w, d, h) => { const L = [B("c", 0, w, h - .03, h, d / 2 - .02, d / 2 + .02)], n = Math.max(2, Math.round(w / .35));
+      for (let i = 0; i < n; i++) { const x = w * (i + .5) / n; L.push(C("c", x, d / 2, .008, h * .45, h - .03), C("c", x, d / 2, .035, .02, h * .45, .03), C("par", x, d / 2, .028, 0, .02)); }
+      return L; } },
+  striscia_led: { cat: "luci", n: t("Striscia LED", "LED strip"), w: 200, d: 2, h: 1.5, q: 240, mat: "bianco", sospeso: 1, muro: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, 0, d],
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d * .5), B("par", 0, w, 0, h, d * .5, d)] },
   /* ---------- luci e decoro ---------- */
-  lampada_terra: { cat: "decoro", n: t("Lampada da terra", "Floor lamp"), w: 45, d: 45, h: 165, intero: 1, mat: "metallo", mats: ["metallo", "nero", "bianco", "legno"], lega: "luce", luce: (w, d, h) => [w / 2, h - .16, d / 2],
+  lampada_terra: { cat: "luci", n: t("Lampada da terra", "Floor lamp"), w: 45, d: 45, h: 165, intero: 1, mat: "metallo", mats: ["metallo", "nero", "bianco", "legno"], lega: "luce", luce: (w, d, h) => [w / 2, h - .16, d / 2],
     parti: (w, d, h) => { const r = Math.min(w, d) / 2; return [C("c", w / 2, d / 2, r * .62, 0, .025, r * .58), C("c", w / 2, d / 2, .012, .025, h - .25), C("par", w / 2, d / 2, r * .95, h - .32, h, r * .7)]; } },
-  lampada_tavolo: { cat: "decoro", n: t("Lampada da tavolo", "Table lamp"), w: 26, d: 26, h: 45, q: 50, mat: "bianco", mats: ["bianco", "nero", "metallo", "legno"], sospeso: 1, lega: "luce", luce: (w, d, h) => [w / 2, h * .76, d / 2],
+  lampada_tavolo: { cat: "luci", n: t("Lampada da tavolo", "Table lamp"), w: 26, d: 26, h: 45, q: 50, mat: "bianco", mats: ["bianco", "nero", "metallo", "legno"], sospeso: 1, lega: "luce", luce: (w, d, h) => [w / 2, h * .76, d / 2],
     parti: (w, d, h) => { const r = Math.min(w, d) / 2; return [C("c", w / 2, d / 2, r * .55, 0, .02, r * .5), C("c", w / 2, d / 2, r * .26, .02, h * .55, r * .16), C("par", w / 2, d / 2, r, h * .55, h, r * .72)]; } },
   tappeto: { cat: "decoro", n: t("Tappeto", "Rug"), w: 200, d: 140, h: 1.5, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "nero"], piatto: 1,
     parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d), B("a", .1, w - .1, h, h + .002, .1, d - .1), B("c", .16, w - .16, h + .002, h + .003, .16, d - .16)] },
@@ -299,7 +349,7 @@ function letto(w, d, h) {
 /** le categorie del pannello: [chiave, icona, nome] */
 export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living room")], ["camera", "🛏️", t("Camera", "Bedroom")], ["tavoli", "🪑", t("Tavoli e studio", "Tables and study")],
   ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno", "Bathroom")], ["lavanderia", "🧺", t("Lavanderia", "Laundry")], ["ingresso", "🚪", t("Ingresso", "Hallway")],
-  ["decoro", "🪴", t("Luci e decoro", "Lights and decor")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
+  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🔥", t("Riscaldamento", "Heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */
@@ -310,7 +360,7 @@ const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) :
 export function misure(m) {
   const D = def(m.k) || { w: 50, d: 50, h: 50 }, w = num(m.w, .1, 6, D.w / 100);
   const h = num(m.h, .01, 3, D.h / 100);
-  return { w, d: D.tondo ? w : num(m.d, .1, 6, D.d / 100), h, q: D.sospeso ? num(m.q, 0, 2.6, (D.q || 0) / 100) : 0,
+  return { w, d: D.tondo ? w : num(m.d, .1, 6, D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
     mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}) };
 }
 /** le forme del mobile con le sue misure */

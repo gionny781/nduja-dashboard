@@ -9,7 +9,7 @@ import * as THREE from "../vendor/three/three.module.min.js";
 import { def, misure, forme, colore } from "./catalogo.js";
 import { mobiliDi, rad } from "./arreda.js";
 
-const ACCENDE = new Set(["sch", "par", "forno", "led"]);
+const ACCENDE = new Set(["sch", "par", "forno", "led", "rad"]);
 /** i materiali dei mobili: uno per colore, condivisi; quelli che si accendono, uno per mobile (libera() li butta tutti) */
 export function materialiMobili() {
   const C = new Map();
