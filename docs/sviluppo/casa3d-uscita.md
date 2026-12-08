@@ -4,7 +4,14 @@ Stato al 8 dicembre 2026 (0.8.20): le 4 parti sono fatte e pubblicate **nascoste
 Questo file è un promemoria: **niente di quello che c'è qui è pubblicato** (README, manuale, Novità e CHANGELOG non citano la funzione).
 Quando Giovanni dice «è pronta», l'uscita è una versione a parte che segue questa lista.
 
-## 1. Decisioni da prendere prima
+## 0. Decisioni di Giovanni (8 dicembre)
+1. **La Casa 3D sostituisce la vecchia 3D della Mappa**, se dopo le prove sulla casa vera funziona bene. La Mappa resta 2D (con un pulsante
+   per aprire la Casa 3D); l'id `casa3d` del manuale passa alla pagina nuova.
+2. **Manuale PDF a parte** per la Casa 3D: nel manuale principale una pagina breve che la cita e rimanda al manuale apposito.
+3. **Tetto**: nella vista 3D due modi, «piani» (la casa divisa in piani, come adesso) e «completa» (tutti i piani uniti con il tetto sopra).
+   Da fare prima dell'uscita (vedi 2.).
+
+## 1. Decisioni da prendere prima (proposte di partenza)
 1. **Chi la vede.** Proposta: tutti la vedono (la casa disegnata è di tutta la famiglia: `casa3d_get` è già aperto a tutti gli utenti),
    solo gli amministratori la modificano (`casa3d_set`, `casa3d_ia` e il caricamento della planimetria sono già solo per loro).
 2. **Rapporto con la Mappa.** La pagina 🗺️ Mappa ha già una sua «Casa in 3D» (0.7.53, con il tetto, costruita dalle stanze a caselle).
@@ -24,6 +31,12 @@ Quando Giovanni dice «è pronta», l'uscita è una versione a parte che segue q
   `RIFAI=casa3d,mappa,impostazioni node tools/manuale/genera.mjs`.
 - README (italiano e inglese), CHANGELOG e Novità della plancia: testi qui sotto.
 - Laboratorio: tolta la Casa 3D, la sezione resta per le prove future (o si nasconde se non c'è più niente).
+- **Tetto** (decisione 3): nella vista «▦ Tutti» un terzo modo «🏠 Completa» = piani uniti, muri interi e tetto sopra l'ultimo piano
+  (a due falde, a padiglione o piano, scelta in ⚙️ per tutta la casa, con la pendenza), che si toglie con un tocco per guardare dentro.
+- **Manuale apposito** (decisione 2): un secondo PDF generato da `tools/manuale/` con le sue pagine (disegnare, bozza, piani e scale, arredo,
+  vista 3D, foto, copie), scaricabile da ⚙️ Impostazioni accanto al manuale principale; nel principale la pagina «Casa 3D» rimanda lì.
+- Mappa (decisione 1): togliere la 3D vecchia (`js/casa3d.js` della Mappa, regole `nduja.css` «mappa: casa intera in 3D»), con «Parti dalla
+  Mappa 2D» già pronto per chi aveva sistemato la Mappa.
 
 ## 3. Da provare sulla casa vera prima di uscire
 - Planimetria vera (foto e progetto), scala, bozza con l'IA vera (Gemini / OpenAI / Anthropic con allegati) e senza IA (〰 muri).
@@ -36,8 +49,8 @@ Quando Giovanni dice «è pronta», l'uscita è una versione a parte che segue q
 - PDF no: si carica uno screenshot della pagina con la pianta.
 - La bozza è una bozza: l'IA può sbagliare stanze e misure; senza IA i muri si trovano bene nei disegni puliti del progetto, meno nelle foto
   (meglio raddrizzare e ritagliare prima) e le stanze escono senza nome.
-- Le scale collegano due piani vicini; il buco nel pavimento si apre se la scala cade tutta dentro una stanza del piano di sopra (c'è l'avviso).
-- Niente tetto (la 3D della Mappa ce l'ha); niente mobili da giardino dedicati (ci sono piante, tavoli e sedie).
+- Il buco nel pavimento si apre se la scala cade tutta dentro una stanza del piano di sopra (c'è l'avviso).
+- Niente mobili da giardino dedicati (ci sono piante, tavoli e sedie).
 - «Arreda» funziona un piano alla volta; nella foto ci sono i nomi delle stanze, non le icone.
 
 ## 5. Testi pronti (NON pubblicati)
