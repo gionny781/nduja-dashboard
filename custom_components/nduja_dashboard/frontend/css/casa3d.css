@@ -293,3 +293,6 @@ body.lite.light .c3card{--c3vetro:rgba(255,255,255,.94)}
 
 /* telefono: lo zoom in riga, piccolo (dopo le regole generali, così vince) */
 @media (max-width:700px){.c3zoom{flex-direction:row;left:8px;bottom:8px;gap:5px}.c3zoom button{width:36px;height:36px;font-size:18px;border-radius:11px}}
+
+/* «Carica la planimetria»: un <label> con dentro l'<input type=file> vero (planimetria.js, bottoneFile) */
+.c3file{position:relative;cursor:pointer}.c3file input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.c3file.dis{opacity:.55;pointer-events:none}

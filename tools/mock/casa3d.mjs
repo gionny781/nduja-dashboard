@@ -73,7 +73,7 @@ if (PASSI === "tutti") {
     await q.setContent(`<body style="margin:0">${readFileSync(new URL("../../custom_components/nduja_dashboard/frontend/esempio/planimetria.svg", import.meta.url), "utf8")}</body>`);
     await q.screenshot({ path: png }); await q.close(); }
   const ch = p.waitForEvent("filechooser");
-  await f.locator('[data-act="c3inizia"][data-v="img"]').click();
+  await f.locator('label.c3file').first().click();   // il pulsante è un <label> con l'input del file dentro (0.8.18.1)
   (await ch).setFiles(process.env.PIANTA || png);
   await pausa(2500);
   let x = await dati();

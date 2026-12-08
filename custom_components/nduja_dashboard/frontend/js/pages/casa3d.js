@@ -10,7 +10,7 @@ import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, t, esc, fnum, sGet, sSet, t
 import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0 } from "../casa3d/dati.js";
 import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome } from "../casa3d/editor.js";
 import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso } from "../casa3d/livello.js";
-import { PL } from "../casa3d/planimetria.js";
+import { PL, bottoneFile } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
 import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeStanza, casaCfg } from "../pianta.js";
 
@@ -60,16 +60,17 @@ function benvenuto(f) {
     <h3>${t("Disegna la tua casa", "Draw your home")}</h3>
     <p class="small muted">${t("Carica la planimetria, segna la scala e ricalca stanze, muri, porte e finestre: tutto in metri veri. Poi qui vedi la pianta con le luci e le temperature delle stanze.", "Load the floor plan, set the scale and trace rooms, walls, doors and windows: all in real metres. Then here you see the plan with the rooms' lights and temperatures.")}</p>
     <ol class="c3passi c3pas2"><li>🖼️ ${t("Planimetria", "Floor plan")}</li><li>📏 ${t("Scala", "Scale")}</li><li>▭ ${t("Stanze", "Rooms")}</li><li>🚪 ${t("Porte e finestre", "Doors and windows")}</li></ol>
-    <div class="row c3rw"><button class="btn pri" data-act="c3inizia" data-v="img">🖼️ ${t("Carica la planimetria", "Load the floor plan")}</button><button class="btn" data-act="c3inizia" data-v="rett">📐 ${t("Parti da una griglia vuota", "Start from an empty grid")}</button>
+    <div class="row c3rw">${bottoneFile("btn pri", "🖼️ " + t("Carica la planimetria", "Load the floor plan"), 'data-inizia="1"')}<button class="btn" data-act="c3inizia" data-v="rett">📐 ${t("Parti da una griglia vuota", "Start from an empty grid")}</button>
       ${mappa ? `<button class="btn" data-act="c3mappa">🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</button>` : ""}</div>
     ${mappa ? `<p class="small muted">${t(`Nella Mappa hai già sistemato ${mappa} stanze: posso usarle come punto di partenza.`, `You've already arranged ${mappa} rooms in the Map: I can use them as a starting point.`)}</p>` : ""}</div></div>`;
 }
 /* un disegnino nostro: una pianta con due stanze e una porta */
 const disegnino = () => `<svg viewBox="0 0 120 90"><rect x="8" y="8" width="104" height="74" rx="2" class="d1"/><path d="M60 8V50M60 66V82M8 46H60" class="d2"/><path d="M60 50A16 16 0 0 1 76 66" class="d3"/><path d="M60 50L60 66" class="d4"/><rect x="26" y="6" width="18" height="4" class="d5"/><rect x="82" y="80" width="18" height="4" class="d5"/><text x="34" y="32" class="d6">${esc(t("Cucina", "Kitchen"))}</text><text x="86" y="44" class="d6">${esc(t("Soggiorno", "Living"))}</text></svg>`;
 ACT.c3inizia = el => {
-  const v = el.dataset.v; UI.edit = true; E.tool = v; sSet("c3tool", v); E.sel = null; PL.modo = null; render(true);
-  if (v === "img") ACT.c3carica();   // nello stesso tocco: i browser aprono la scelta del file solo così
+  const v = el.dataset.v; UI.edit = true; E.f = pianoScelto(); E.tool = v; sSet("c3tool", v); E.sel = null; PL.modo = null; render(true);
 };
+/* «Carica la planimetria» del benvenuto: il file è già scelto (planimetria.js, CHG.c3file); si entra in modifica sul piano giusto */
+ACT.c3iniziaImg = () => ACT.c3inizia({ dataset: { v: "img" } });
 ACT.c3ricarica = () => { D.caricato = false; D.errore = null; render(true); };
 /* la vista 3D (vista3d.js e three.js) si scarica solo la prima volta che serve */
 let V3 = null, V3carico = null;

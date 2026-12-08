@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.18.1
+- 🇮🇹 🧪 Correzione nella novità in arrivo (non ancora visibile): sul telefono e nell'app di Home Assistant la scelta di un'immagine non arrivava.
+- 🇬🇧 🧪 Fix in the upcoming feature (not visible yet): on phones and in the Home Assistant app the chosen image didn't arrive.
+
 ## 0.8.18
 - 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
 - 🇬🇧 🧪 Work on an upcoming feature, not visible yet.

@@ -6,7 +6,7 @@
    salvate col disegno, quindi si annullano e si rifanno.
    📏 Scala: si toccano i due capi di un muro di cui si sa la lunghezza e la si scrive («4,20»): da lì l'immagine è in metri veri.
    Il disegno già fatto sopra la planimetria la segue (si può scegliere di no). */
-import { ACT, t, esc, fnum, toast, render } from "../core.js";
+import { ACT, CHG, t, esc, fnum, toast, render } from "../core.js";
 import * as G from "./geometria.js";
 import { D, piano, muta, provvisorio, istantanea, passo, rimetti, caricaFile, urlFile, fileMancante } from "./dati.js";
 
@@ -153,7 +153,7 @@ export function pannelloImg(E) {
   EE = E; const img = piano(E.f).img;
   if (!img) return `<div class="c3h">🖼️ ${t("Planimetria", "Floor plan")}</div>
     <p class="small muted">${t("Una foto della pianta, uno screenshot o l'immagine del progetto. Dopo segni la scala e ci disegni sopra le stanze.", "A photo of the plan, a screenshot or the project image. Then you set the scale and draw the rooms on top.")}</p>
-    <button class="btn pri c3big" data-act="c3carica" ${PL.carico ? "disabled" : ""}>${PL.carico ? "⏳ " + t("Carico…", "Uploading…") : "🖼️ " + t("Carica la planimetria", "Load the floor plan")}</button>
+    ${bottoneFile("btn pri c3big", PL.carico ? "⏳ " + t("Carico…", "Uploading…") : "🖼️ " + t("Carica la planimetria", "Load the floor plan"))}
     <p class="small muted">${t("JPG, PNG o WebP. Il PDF no: aprilo e fai uno screenshot della pagina con la pianta.", "JPG, PNG or WebP. Not PDF: open it and take a screenshot of the page with the plan.")}</p>
     <p class="small muted">${t("Senza planimetria puoi disegnare lo stesso: la griglia è in metri.", "Without a floor plan you can draw anyway: the grid is in metres.")}</p>`;
   const rot = +img.rot || 0, q = Math.round(rot / 90) * 90, fine = +(rot - q).toFixed(1), manca = fileMancante(img.file);
@@ -177,7 +177,7 @@ export function pannelloImg(E) {
     ${rng("lum", +img.lum || 1, .5, 1.5, .05, t("Luminosità", "Brightness"), fnum((+img.lum || 1) * 100, 0) + "%")}
     ${rng("op", img.op ?? .9, .15, 1, .05, t("Quanto si vede", "Visibility"), fnum((img.op ?? .9) * 100, 0) + "%")}
     <button class="ck1 ${img.gr ? "on" : ""} c3ck" data-act="c3grigio"><span class="bx"></span><span class="tx"><b>${t("Bianco e nero", "Black and white")}</b></span></button>
-    <div class="row c3rw c3sp"><button class="btn sm" data-act="c3vediImg">${img.vedi === false ? "👁 " + t("Mostra", "Show") : "🙈 " + t("Nascondi", "Hide")}</button><button class="btn sm" data-act="c3carica" ${PL.carico ? "disabled" : ""}>🔄 ${PL.carico ? t("Carico…", "Uploading…") : t("Sostituisci", "Replace")}</button><button class="btn sm bad" data-act="c3togliImg">🗑 ${t("Togli", "Remove")}</button></div>
+    <div class="row c3rw c3sp"><button class="btn sm" data-act="c3vediImg">${img.vedi === false ? "👁 " + t("Mostra", "Show") : "🙈 " + t("Nascondi", "Hide")}</button>${bottoneFile("btn sm", "🔄 " + (PL.carico ? t("Carico…", "Uploading…") : t("Sostituisci", "Replace")))}<button class="btn sm bad" data-act="c3togliImg">🗑 ${t("Togli", "Remove")}</button></div>
     <p class="small muted">${t("Sono solo scelte di come vederla: il file resta com'è e ↶ le annulla.", "These only change how it looks: the file stays as it is and ↶ undoes them.")}</p>`;
 }
 export function pannelloScala(E) {
@@ -232,13 +232,19 @@ Object.assign(ACT, {
     toast("📏 " + t("Scala segnata: adesso le misure sono quelle vere.", "Scale set: measurements are now the real ones."), false, [t("Annulla", "Undo"), () => ACT.c3annulla()]);
     ACT.c3dopoScala?.(!P.stanze.length);
   },
-  c3carica: () => {
-    if (PL.carico) return;
-    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,.jpg,.jpeg,.png,.webp,.pdf";
-    i.onchange = () => { const f = i.files?.[0]; if (f) caricaPlanimetria(f); };
-    i.click();
-  },
 });
+/* ---------- scelta del file ----------
+   Fino alla 0.8.18 il pulsante creava un <input type="file"> fuori dalla pagina e lo «cliccava» da programma: sul telefono e nell'app
+   di Home Assistant la scelta del file si apriva ma la foto scelta non arrivava mai (l'evento «change» di un input staccato dalla pagina
+   non parte, e l'input può sparire prima). Ora è un <label> con dentro un <input type="file"> vero, come la foto delle Piante:
+   lo tocca il dito, il browser apre la sua scelta e l'evento arriva sempre. */
+export const bottoneFile = (cls, testo, extra = "") => `<label class="${cls} c3file ${PL.carico ? "dis" : ""}"><input type="file" accept="image/*" data-chg="c3file" ${extra} ${PL.carico ? "disabled" : ""}>${testo}</label>`;
+CHG.c3file = el => {
+  const f = el.files?.[0]; el.value = "";
+  if (!f || PL.carico) return;
+  if (el.dataset.inizia) ACT.c3iniziaImg?.();   // dal benvenuto: si entra in ✏️ Modifica sulla planimetria
+  caricaPlanimetria(f);
+};
 
 /* ---------- caricamento ---------- */
 const MB = 1024 * 1024;
@@ -247,14 +253,16 @@ async function preparaImmagine(file) {
   if (file.size > 40 * MB) throw new Error(t("file troppo grande", "file too big"));
   const url = URL.createObjectURL(file);
   try {
-    const im = new Image(); im.decoding = "async"; im.src = url;
-    try { await im.decode(); } catch { throw new Error(t("non riesco ad aprire questa immagine: prova con un JPG o un PNG", "can't open this image: try a JPG or a PNG")); }
+    const im = new Image();
+    try { await new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; im.src = url; }); }
+    catch { throw new Error(t("non riesco ad aprire questa immagine: prova con un JPG o un PNG (uno screenshot va benissimo)", "can't open this image: try a JPG or a PNG (a screenshot is fine)")); }
     let w = im.naturalWidth || 2000, h = im.naturalHeight || 1500;
     const grafica = /png|gif|svg|bmp/i.test(file.type);
-    for (let lato = 4096; ; lato = Math.round(lato * .8)) {
+    for (let lato = 3200; ; lato = Math.round(lato * .8)) {
       const k = Math.min(1, lato / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
       const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-      const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); cx.imageSmoothingQuality = "high"; cx.drawImage(im, 0, 0, W, H);
+      const cx = cv.getContext("2d"); if (!cx) continue;
+      cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); cx.imageSmoothingQuality = "high"; cx.drawImage(im, 0, 0, W, H);
       const blob = (grafica && await new Promise(r => cv.toBlob(r, "image/png"))) || null;
       const fin = blob && blob.size < 9.5 * MB ? blob : await new Promise(r => cv.toBlob(r, "image/jpeg", .9));
       if (fin && fin.size < 9.5 * MB) return { blob: fin, w: W, h: H };
