@@ -150,37 +150,6 @@ export const PAGINE = [
     },
   },
   {
-    id: "mappa", scatto: { p: "mappa", ls: { mockPiani: "1" }, lay: "3d" },
-    it: {
-      sotto: "Ogni piano disegnato dalle tue stanze, con quello che succede adesso.",
-      serve: "La pianta della casa, un piano alla volta: le stanze **si illuminano** quando le luci sono accese, e si vedono finestre aperte, clima, movimento, allarmi di fumo, gas e acqua, temperatura. Dentro ogni stanza le icone dei suoi dispositivi, nel punto in cui li hai messi.",
-      tocchi: [
-        "**Tocco su una stanza**: la sua finestra con tutti i comandi; 💡 accende o spegne le sue luci.",
-        "**Tocco su un dispositivo**: lo accende o lo spegne; **pressione lunga**: i dettagli.",
-        "**🏠 Casa 3D** in alto apre la casa in 3D (pagina seguente).",
-      ],
-      sola: "Disegna da sola una stanza per ogni area di Home Assistant e mette i dispositivi dal centro della stanza verso i bordi.",
-      consigli: [
-        "In **✏️ Modifica** sposti e allarghi le stanze, aggiungi stanze solo della mappa (scale, ripostiglio, terrazzo), fai stanze a L e metti sotto la **piantina** della tua casa.",
-        "⚙️ «Cosa mostrare nelle stanze» toglie quello che non ti serve.",
-      ],
-    },
-    en: {
-      sotto: "Each floor drawn from your rooms, with what's happening now.",
-      serve: "The floor plan of your home, one floor at a time: rooms **light up** when their lights are on, and you see open windows, climate, motion, smoke, gas and water alarms, temperature. Inside each room are the icons of its devices, where you placed them.",
-      tocchi: [
-        "**Tap a room**: its window with all the controls; 💡 turns its lights on or off.",
-        "**Tap a device**: turns it on or off; **long press**: the details.",
-        "**🏠 3D home** at the top opens the home in 3D (next page).",
-      ],
-      sola: "It draws a room for each Home Assistant area and places devices from the centre of the room towards the walls.",
-      consigli: [
-        "In **✏️ Edit** you move and resize rooms, add map-only rooms (stairs, closet, terrace), make L-shaped rooms and put your own **floor plan** underneath.",
-        "⚙️ «What to show in rooms» hides what you don't need.",
-      ],
-    },
-  },
-  {
     id: "casa3d", icona: "🏠", scatto: { p: "casa3d", ls: { mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3q: "alta", nduja_c3tutti: "casa" }, attesa: 5500 },
     it: {
       titolo: "Casa 3D",

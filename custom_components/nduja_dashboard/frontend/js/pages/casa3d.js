@@ -5,7 +5,7 @@
    non regge o lo si sceglie, la pianta pulita in 2D della parte 1 (editor.js, modo «vista»).
    In ✏️ Modifica: gli strumenti per disegnarla (editor.js) e la planimetria con la scala (planimetria.js).
    Il disegno sta in Home Assistant (casa3d.py, dati.js); in ⚙️ spessori dei muri e altezza del piano (tutta la casa),
-   angoli e aggancio mentre disegni (questo dispositivo), e «Parti dalla Mappa 2D» per usare le stanze già messe nella Mappa.
+   angoli e aggancio mentre disegni (questo dispositivo), e «Parti dalla vecchia Mappa» per usare le stanze sistemate nella Mappa (pagina tolta nella 0.8.20.7).
    Parte 4 (0.8.20): più piani (piani.js: quota e altezza di ognuno, solaio), «▦ Tutti» i piani nella 3D, il terreno intorno alla casa. */
 import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, isAdmin, t, esc, fnum, sGet, sSet, toast, render, openSheet, closeSheet } from "../core.js";
 import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0, tettoDi } from "../casa3d/dati.js";
@@ -66,8 +66,8 @@ function benvenuto(f) {
     <p class="small muted">${t("Carica la planimetria, segna la scala e ricalca stanze, muri, porte e finestre: tutto in metri veri. Poi qui vedi la pianta con le luci e le temperature delle stanze.", "Load the floor plan, set the scale and trace rooms, walls, doors and windows: all in real metres. Then here you see the plan with the rooms' lights and temperatures.")}</p>
     <ol class="c3passi c3pas2"><li>🖼️ ${t("Planimetria", "Floor plan")}</li><li>📏 ${t("Scala", "Scale")}</li><li>▭ ${t("Stanze", "Rooms")}</li><li>🚪 ${t("Porte e finestre", "Doors and windows")}</li></ol>
     <div class="row c3rw">${bottoneFile("btn pri", "🖼️ " + t("Carica la planimetria", "Load the floor plan"), 'data-inizia="1"')}<button class="btn" data-act="c3inizia" data-v="rett">📐 ${t("Parti da una griglia vuota", "Start from an empty grid")}</button>
-      ${mappa ? `<button class="btn" data-act="c3mappa">🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</button>` : ""}</div>
-    ${mappa ? `<p class="small muted">${t(`Nella Mappa hai già sistemato ${mappa} stanze: posso usarle come punto di partenza.`, `You've already arranged ${mappa} rooms in the Map: I can use them as a starting point.`)}</p>` : ""}</div></div>`;
+      ${mappa ? `<button class="btn" data-act="c3mappa">🗺️ ${t("Parti dalla vecchia Mappa", "Start from the old Map")}</button>` : ""}</div>
+    ${mappa ? `<p class="small muted">${t(`Nella vecchia Mappa avevi sistemato ${mappa} stanze: posso usarle come punto di partenza.`, `You had arranged ${mappa} rooms in the old Map: I can use them as a starting point.`)}</p>` : ""}</div></div>`;
 }
 /* un disegnino nostro: una pianta con due stanze e una porta */
 const disegnino = () => `<svg viewBox="0 0 120 90"><rect x="8" y="8" width="104" height="74" rx="2" class="d1"/><path d="M60 8V50M60 66V82M8 46H60" class="d2"/><path d="M60 50A16 16 0 0 1 76 66" class="d3"/><path d="M60 50L60 66" class="d4"/><rect x="26" y="6" width="18" height="4" class="d5"/><rect x="82" y="80" width="18" height="4" class="d5"/><text x="34" y="32" class="d6">${esc(t("Cucina", "Kitchen"))}</text><text x="86" y="44" class="d6">${esc(t("Soggiorno", "Living"))}</text></svg>`;
@@ -146,7 +146,7 @@ function schedaCfg() {
     <small class="muted">${t("I muri e le forme libere vanno dritti a questi angoli; «Liberi» per le pareti storte.", "Walls and free shapes snap to these angles; «Free» for slanted walls.")}</small>
     <div class="c3cf"><span>${t("Aggancio", "Snap")}</span><div class="seg">${[["1", "1 cm"], ["5", "5 cm"], ["10", "10 cm"]].map(([k, n]) => `<button class="${Pg === k ? "act" : ""}" data-act="c3passo" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I punti si fermano a questi passi (e sugli angoli e i muri vicini).", "Points stop at these steps (and on nearby corners and walls).")}</small>
-    ${mappa ? `<div class="fl1">${t("Mappa 2D", "2D map")}</div><button class="btn sm" data-act="c3mappa">🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</button>` : ""}
+    ${mappa ? `<div class="fl1">${t("Vecchia Mappa", "Old Map")}</div><button class="btn sm" data-act="c3mappa">🗺️ ${t("Parti dalla vecchia Mappa", "Start from the old Map")}</button>` : ""}
     ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre, mobili, scale e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows, furniture, stairs and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
 }
 /* il sottotetto (0.8.20.3): il soffitto segue le falde del tetto */
@@ -225,12 +225,12 @@ const MP = { c: 1.5 };
 function schedaMappa() {
   const f = pianoScelto(), x = daMappa(f, MP.c), B = x.stanze.length ? G.riquadro(x.stanze.flatMap(s => s.pts)) : null;
   const porte = x.aperture.filter(a => a.tipo === "porta").length, fin = x.aperture.length - porte;
-  return `<div class="sh-head"><div><h3>🗺️ ${t("Parti dalla Mappa 2D", "Start from the 2D map")}</h3><div class="small muted">${esc(nomePiano(f))}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <p class="small">${t("Prendo le stanze, le porte e le finestre che hai sistemato nella pagina Mappa e le trasformo in un disegno in metri, con le aree già collegate. Dopo le aggiusti sopra la planimetria.", "I take the rooms, doors and windows you arranged in the Map page and turn them into a drawing in metres, with areas already linked. Then you adjust them over the floor plan.")}</p>
+  return `<div class="sh-head"><div><h3>🗺️ ${t("Parti dalla vecchia Mappa", "Start from the old Map")}</h3><div class="small muted">${esc(nomePiano(f))}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <p class="small">${t("Prendo le stanze, le porte e le finestre che avevi sistemato nella vecchia pagina Mappa e le trasformo in un disegno in metri, con le aree già collegate. Dopo le aggiusti sopra la planimetria.", "I take the rooms, doors and windows you had arranged in the old Map page and turn them into a drawing in metres, with areas already linked. Then you adjust them over the floor plan.")}</p>
     <label class="fld1"><span>${t("Quanto misura una casella della Mappa", "How big one Map square is")}</span><span class="c3in2"><input inputmode="decimal" data-chg="c3casella" value="${fnum(MP.c, 2)}"><b>m</b></span><small class="muted">${t("Più o meno: guarda una stanza che conosci e quante caselle è larga.", "Roughly: look at a room you know and how many squares wide it is.")}</small></label>
     <div class="c3num"><b>${x.stanze.length}</b><span>${t("stanze", "rooms")}</span><b>${porte}</b><span>${t("porte", "doors")}</span><b>${fin}</b><span>${t("finestre", "windows")}</span>${B ? `<b>${fnum(B.x1 - B.x0, 1)} × ${fnum(B.y1 - B.y0, 1)} m</b><span>${t("la casa", "the house")}</span>` : ""}</div>
     ${pianoVuoto(f) ? "" : `<p class="note1">⚠️ ${t("Prende il posto del disegno di questo piano (la planimetria resta). ↶ Annulla lo rimette.", "It replaces this floor's drawing (the floor plan stays). ↶ Undo puts it back.")}</p>`}
-    <div class="row c3rw"><button class="btn pri" data-act="c3mappaOk">✓ ${t("Usa la Mappa 2D", "Use the 2D map")}</button><button class="btn" data-act="sheetClose">${t("Annulla", "Cancel")}</button></div>`;
+    <div class="row c3rw"><button class="btn pri" data-act="c3mappaOk">✓ ${t("Usa la vecchia Mappa", "Use the old Map")}</button><button class="btn" data-act="sheetClose">${t("Annulla", "Cancel")}</button></div>`;
 }
 ACT.c3mappa = () => openSheet(schedaMappa);
 CHG.c3casella = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (v >= .3 && v <= 6) MP.c = v; else toast(t("Scrivi una misura tra 0,30 e 6 m", "Type a size between 0.30 and 6 m"), true); render(true); };

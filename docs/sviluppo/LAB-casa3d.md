@@ -180,3 +180,8 @@ si scarica ancora solo aprendola. Chi non è amministratore: niente ✏️ (`puo
 dispositivo, e se non c'è un disegno un messaggio invece del benvenuto. Il Laboratorio resta (vuoto: i 7 tocchi non aprono niente finché
 `FUNZIONI` è vuoto). Mappa: tolti `js/casa3d.js`, le regole `.m3*` di `nduja.css` e `light_extra.css`, il foglio «Tetto e piani»; al posto di
 2D/3D il pulsante «🏠 Casa 3D». Prove: `casa3d.mjs spento` (ora «per tutti»), `casa3d_sottotetto.mjs utente`.
+
+**0.8.20.7 · Via la Mappa** (Giovanni: «non ha senso avere 2 mappe della propria casa»). Tolte `pages/mappa.js` e `arredo.js` (e `mappa` da
+`app.js`); `pianta.js` resta solo per «🗺️ Parti dalla vecchia Mappa» della Casa 3D (legge `LAYOUT.map`, che non si cancella). Nel Colpo
+d'occhio «Stanze» e «Persone» aprono la Casa 3D. «⬇️ Esporta le impostazioni» mette anche `casa3d` (l'importazione lo rimetteva già).
+Manuale: tolta la pagina Mappa, rifatte tutte le schermate (il menu è cambiato).

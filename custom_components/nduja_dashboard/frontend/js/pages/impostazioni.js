@@ -356,8 +356,10 @@ Object.assign(ACT, {
     c.homeHidden = schedeHome().map(([k]) => k).filter(k => !["riepilogo", "meteo", "stanze", "momenti", "persone"].includes(k));
   }),
 });
-ACT.cfgExport = () => {
-  const dati = { nduja: UI.version, esportato: new Date().toISOString(), layout: LAYOUT };
+ACT.cfgExport = async () => {
+  /* anche il disegno della 🏠 Casa 3D (0.8.20.7), se c'è: «Importa» lo rimette */
+  const c3 = await ws({ type: "nduja_dashboard/casa3d_get" }).catch(() => null), d3 = c3?.dati && Object.keys(c3.dati.piani || {}).length ? { casa3d: c3.dati } : {};
+  const dati = { nduja: UI.version, esportato: new Date().toISOString(), layout: LAYOUT, ...d3 };
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(dati, null, 2)], { type: "application/json" }));
   a.download = "nduja-dashboard-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
   toast("⬇️ " + t("File scaricato", "File downloaded"));

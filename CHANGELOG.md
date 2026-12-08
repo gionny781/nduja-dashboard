@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.20.7
+- 🇮🇹 🗺️ **La pagina Mappa non c'è più**: la casa stanza per stanza ora è la **🏠 Casa 3D** (una sola pianta della casa, non due). Chi aveva sistemato le stanze nella Mappa le ritrova nella Casa 3D con «🗺️ Parti dalla vecchia Mappa». Nel Colpo d'occhio le schede Stanze e Persone aprono la Casa 3D.
+- 🇮🇹 ⬇️ «Esporta le impostazioni» mette nel file anche il disegno della Casa 3D (e «Importa» lo rimette).
+- 🇬🇧 🗺️ **The Map page is gone**: the home room by room is now the **🏠 3D home** (one plan of the home, not two). If you had arranged rooms in the Map, you get them back in the 3D home with «🗺️ Start from the old Map». In At a glance the Rooms and People cards open the 3D home.
+- 🇬🇧 ⬇️ «Export settings» also puts the 3D home drawing in the file (and «Import» brings it back).
+
 ## 0.8.20.6
 - 🇮🇹 **🏠 Casa 3D**, nuova pagina per tutti: la casa disegnata in metri veri sopra la planimetria (scala, stanze, muri, porte e finestre; bozza automatica con l'IA o dai muri dell'immagine, sempre da confermare; «🧲 Unisci le stanze vicine»), più piani con scale dritte, a L, a U, a chiocciola, su misura e botola, terrazzi e giardini, sottotetto con il soffitto inclinato, m² abitabili e lucernari, più di 60 mobili (anche lavanderia con lavatrice e asciugatrice, su misura e sotto il tetto), casa in 3D dal vivo (luci, porte, tapparelle, temperature), tutti i piani staccati o la casa completa con il tetto, foto della vista. La vedono tutti, la disegnano gli amministratori; il disegno è nelle copie di sicurezza. Ha il suo **manuale PDF** (⚙️ Impostazioni e ⚙️ della pagina).
 - 🇮🇹 🗺️ **Mappa**: la vecchia vista 3D lascia il posto alla Casa 3D (pulsante «🏠 Casa 3D» in alto); «Parti dalla Mappa 2D» usa le stanze già sistemate.

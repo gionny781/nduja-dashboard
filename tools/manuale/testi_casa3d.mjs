@@ -15,7 +15,7 @@ export const TESTI_C3 = {
         { ul: ["La vedono **tutti** quelli che usano 'Nduja: il disegno è uno solo per tutta la casa e si salva in Home Assistant.", "**Disegnarla e cambiarla** (✏️ Modifica, 🛋️ Arreda, le scelte «tutta la casa» in ⚙️) è solo per gli **amministratori** di Home Assistant.", "Funziona su PC, tablet e telefono. Se un dispositivo fa fatica, la grafica si alleggerisce da sola; in ogni momento puoi passare alla **pianta 2D**."] },
         { h: "Come si comincia" },
         { ol: ["Apri **🏠 Casa 3D** dal menu.", "Carica la **planimetria** e segna la **scala** (capitolo 2).", "Disegna stanze, porte e finestre, a mano o partendo da una **bozza** (capitoli 3 e 4).", "Se hai più piani, disegna anche gli altri e metti le **scale** (capitolo 5).", "Arreda (capitolo 7) e guarda la casa in 3D (capitolo 8)."] },
-        { nota: "Hai già sistemato le stanze nella **🗺️ Mappa**? Nel primo schermo della Casa 3D c'è «🗺️ Parti dalla Mappa 2D»: le usa come punto di partenza." },
+        { nota: "Avevi sistemato le stanze nella vecchia **🗺️ Mappa** (dalla 0.8.20.7 c'è solo la Casa 3D)? Nel primo schermo della Casa 3D c'è «🗺️ Parti dalla vecchia Mappa»: le usa come punto di partenza." },
       ] },
       { id: "planimetria", icona: "🖼️", titolo: "Planimetria e scala", blocchi: [
         { p: "La planimetria è il disegno della casa (una foto, l'immagine del progetto, uno screenshot del PDF). Sopra di lei ricalchi la casa: per questo deve essere **in scala**." },
@@ -125,7 +125,7 @@ export const TESTI_C3 = {
         { ul: ["**Everyone** using 'Nduja sees it: there's one drawing for the whole home, saved in Home Assistant.", "**Drawing and changing it** (✏️ Edit, 🛋️ Furnish, the «whole home» choices in ⚙️) is for Home Assistant **admins** only.", "It works on PC, tablet and phone. If a device struggles, graphics get lighter by themselves; you can switch to the **2D plan** at any time."] },
         { h: "Getting started" },
         { ol: ["Open **🏠 3D home** from the menu.", "Load the **floor plan** and set the **scale** (chapter 2).", "Draw rooms, doors and windows, by hand or starting from a **draft** (chapters 3 and 4).", "If you have several floors, draw the others too and place the **stairs** (chapter 5).", "Furnish (chapter 7) and watch the home in 3D (chapter 8)."] },
-        { nota: "Already arranged your rooms in the **🗺️ Map**? The first 3D home screen has «🗺️ Start from the 2D map»: it uses them as a starting point." },
+        { nota: "Had you arranged your rooms in the old **🗺️ Map** (since 0.8.20.7 there's only the 3D home)? The first 3D home screen has «🗺️ Start from the old Map»: it uses them as a starting point." },
       ] },
       { id: "planimetria", icona: "🖼️", titolo: "Floor plan and scale", blocchi: [
         { p: "The floor plan is the drawing of the home (a photo, the project image, a screenshot of the PDF). You trace the home over it: that's why it must be **to scale**." },

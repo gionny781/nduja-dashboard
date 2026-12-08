@@ -60,7 +60,7 @@ function iconaStanza(a) {
 
 /* ---------- blocchi pronti: le schede della Home e quelli registrati dalle pagine (COLPO) ---------- */
 const ICO_HOME = { riassunto: "✨", riepilogo: "🕒", momenti: "✨", meteo: "🌤️", stanze: "🏠", avvisi: "🔔", persone: "👥", raccolta: "♻️", agenda: "📅", musica: "🎵", accessi: "🚪" };
-const PAG_HOME = { meteo: "meteo", agenda: "calendario", raccolta: "calendario", musica: "musica", stanze: "mappa", persone: "mappa", accessi: "sicurezza" };
+const PAG_HOME = { meteo: "meteo", agenda: "calendario", raccolta: "calendario", musica: "musica", stanze: "casa3d", persone: "casa3d", accessi: "sicurezza" };
 /** blocchi che questa persona può vedere: { chiave: { titolo, icona, render(dim), pagina, desc } } */
 let BL = null;   // un disegno chiede i blocchi più volte: li calcolo una volta sola (per 200 ms)
 function blocchi() {

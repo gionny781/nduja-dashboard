@@ -16,7 +16,7 @@ const G = [
   { n: "home", p: "home" },
   { n: "home-chiaro", p: "home", inverti: true },
   { n: "colpo", p: "colpo" },
-  { n: "mappa", p: "mappa", ls: { mockPiani: "1" }, lay: "3d" },
+  { n: "casa3d-piani", p: "casa3d", ls: { mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3tutti: "1", nduja_c3q: "alta" }, attesa: 6000 },
   { n: "casa3d", p: "casa3d", ls: { mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3tutti: "casa", nduja_c3q: "alta" }, attesa: 6000 },
   { n: "luci", p: "luci" },
   { n: "energia", p: "energia" },

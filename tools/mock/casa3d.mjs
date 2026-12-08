@@ -30,15 +30,14 @@ const tela = async () => f.locator(".c3tela").boundingBox();
 
 /* ---------- 1. Per tutti (0.8.20.6): la pagina c'è sempre, ma il suo codice si scarica solo aprendola ---------- */
 if (!["demo", "tocco"].includes(PASSI)) {
-  for (const pg of ["home", "impostazioni", "mappa", "luci"]) await vai(pg);
+  for (const pg of ["home", "impostazioni", "colpo", "luci"]) await vai(pg);
   await pausa(1500);
   const casa3d = rete.filter(u => /casa3d\/|pages\/casa3d|casa3d\.css|vendor\/three/.test(u));
   ok(!casa3d.length, "senza aprirla: nessun file della Casa 3D scaricato (nemmeno three.js)" + (casa3d.length ? " → " + casa3d.join(", ") : ""));
   ok(await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return !!PAGES.casa3d; }), "la pagina c'è (niente Laboratorio)");
   ok(await f.locator('#rail [data-id="casa3d"]').count() === 1 || TEL, "«Casa 3D» nel menu");
   ok(/Novità: la Casa 3D/.test(await f.evaluate(() => { location.hash = "home"; return new Promise(r => setTimeout(() => r(document.body.innerText), 1200)); })), "Home: la riga «Novità: la Casa 3D»");
-  await vai("mappa");
-  ok(await f.locator('[data-act="mpCasa3d"]').count() === 1 && !(await f.locator('[data-act="m3Toggle"]').count()), "Mappa: niente più 2D/3D, c'è «🏠 Casa 3D»");
+  ok(await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return !PAGES.mappa; }) && !(await f.locator('#rail [data-id="mappa"]').count()), "la vecchia Mappa non c'è più (0.8.20.7)");
   await vai("impostazioni");
   const ver = f.locator('[data-act="labVer"]'); await ver.scrollIntoViewIfNeeded();
   for (let i = 0; i < 7; i++) { await ver.click(); await pausa(120); }

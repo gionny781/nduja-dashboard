@@ -1,4 +1,5 @@
-/* 'Nduja Dashboard — la pianta della casa, in comune tra la Mappa 2D (pages/mappa.js) e la casa in 3D (casa3d.js):
+/* 'Nduja Dashboard — la pianta della casa a caselle della vecchia Mappa (tolta nella 0.8.20.7: c'è la 🏠 Casa 3D). Resta per «Parti dalla
+   vecchia Mappa» della Casa 3D (pages/casa3d.js), che trasforma le stanze sistemate lì in un disegno in metri. Il resto, com'era:
    piani e stanze, muri, porte e finestre, dispositivi con la loro posizione, pavimenti, altezze e tetto.
    Dove si salva (tutta la casa, solo amministratori):
      LAYOUT.map[piano] = { rooms, custom, hide, devs, devMode, img,                       ← come prima (0.7.0)
