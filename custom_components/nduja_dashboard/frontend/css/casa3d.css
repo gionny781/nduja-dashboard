@@ -433,3 +433,4 @@ body.lite .c3dv,body.lite .c33d{backdrop-filter:none;-webkit-backdrop-filter:non
 /* 🪟 vetrate delle verande (0.8.20.10) */
 .c3vet{fill:#64d2ff;fill-opacity:.35;stroke:var(--c3muro);stroke-width:1.4}
 .c3conimg .c3vet{fill:#1d9bf0;fill-opacity:.35;stroke:#1d5fbf}
+.c3lato{stroke:#ff9f0a;stroke-width:6;stroke-linecap:round;opacity:.85;fill:none;pointer-events:none}

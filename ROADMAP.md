@@ -142,6 +142,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.20.8 ✅ | mar 8 dic | 🏠 Casa 3D: «Completa» senza tetti dentro la casa né strisce tra i piani (dalla casa di Giovanni) |
 | 0.8.20.9 ✅ | mar 8 dic | 🏠 Casa 3D: porte scorrevoli (legno e vetro), archi in muratura, 💡 luci e 🔥 termosifoni/termoarredo, consolle trucco, armadio a muro, 🏛️ pilastri e travi |
 | 0.8.20.10 ✅ | mar 8 dic | 🏠 Casa 3D: «Completa» senza vuoti per i piani non disegnati, ▤ gradini e pianerottolo, 📍 dispositivi dove stanno, condizionatore, verande, porte aperte/chiuse senza sensore |
+| 0.8.20.11 ✅ | mar 8 dic | 🏠 Casa 3D: spessore di ogni muro, più di 50 mobili nuovi (bagno, specchi, cameretta, lampade, studio e gaming, librerie, casa) |
 | 0.8.21 | mer 9 dic | 🍳 Cucina con Mealie: menu di oggi e della settimana, ricettario, ricetta a caso, ingredienti nella spesa · 📷 Arlo con Eisenberg (#38) · ✨ riassunto ogni ora e richieste in più per l'IA (#24, #38) |
 | 0.8.22 | gio 10 dic | 🔔 Citofono completo: diretta e ultima istantanea, apri cancello e cancelletto, stato, cosa è successo oggi (squilli, movimenti, aperture e con cosa), impostazioni, video che si apre quando suonano — per tutti i citofoni |
 | 0.8.23 | ven 11 dic | 🅿 Garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |

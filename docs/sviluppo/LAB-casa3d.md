@@ -218,3 +218,12 @@ media, aspirapolvere, cancelli e garage); strumento «📍 Dispositivi» (era «
 modello.js telaio e vetri al posto del muro pieno, pianta `.c3vet`). Aperture: `ap.fisso` aperta|chiusa senza sensore (vista3d `porte()`).
 Prove: `casa3d_gradini.mjs`, `casa3d_dispositivi.mjs`.
 
+**0.8.20.11 · Spessore dei muri e mobili nuovi** (Giovanni: «sti muri io devo poterli toccare e decidere lo spessore», vasca angolare, specchi a
+semicerchio e ovali, cameretta con peluche e macchinine, lampade strane, sgabellini, portapiante, tavolini, sedie da gaming e da ufficio, computer,
+librerie in stile svedese). geometria.js: `stanza.sp = { [lato]: metri }` (`spMano`), usato per int/est/altro; un muro in comune prende lo spessore
+dal lato di una delle due stanze (`sopra` porta anche l'indice del lato vicino); `spRimappa(o, vecchi)` sposta gli spessori quando cambiano gli
+angoli (angolo aggiunto, tolto, angoli doppi, `semplifica`). I muri a mano hanno `m.sp`. editor.js: in ✋ Sposta il tocco su un lato senza
+trascinare imposta `E.lato` (riga arancione `.c3lato`), la scheda della stanza ha «🧱 Muro del lato scelto»; scegliendo uno spessore si toglie
+quello della stanza vicina sullo stesso muro. Forme: `C` con `th` (spicchio) e `sc` (ovale), `Cz` con `th`/`sc`, `Sf` con `sc` (impronte in
+arreda.js). Ruoli nuovi `pel`, `pel2`, `leg`, `spe` (specchio), `acq`. Categoria `bimbi` (🧸 Cameretta). 141 mobili. Prova: `casa3d_spessori.mjs`.
+

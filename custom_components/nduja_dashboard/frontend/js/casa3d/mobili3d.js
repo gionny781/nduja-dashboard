@@ -42,11 +42,15 @@ function geometria(f, taglio) {
   if (f.t === "c") {
     const y1 = Math.min(f.y1, T); if (y1 - f.y0 < .002) return null;
     const rt = f.ra + (f.rt - f.ra) * (y1 - f.y0) / Math.max(.001, f.y1 - f.y0), seg = Math.max(f.ra, f.rt) > .2 ? 32 : 18;
-    const g = new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, seg); g.translate(f.x, (f.y0 + y1) / 2, f.z);
-    return { g, cap: f.y1 > T + .001 ? { t: "c", x: f.x, z: f.z, r: rt + .002 } : null };
+    /* th = [inizio, ampiezza] (uno spicchio: la vasca angolare), sc = [sx, sz] (ovale) */
+    const g = f.th ? new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, 24, 1, false, f.th[0], f.th[1]) : new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, seg);
+    if (f.sc) g.scale(f.sc[0], 1, f.sc[1]); g.translate(f.x, (f.y0 + y1) / 2, f.z);
+    return { g, cap: f.y1 > T + .001 && !f.th && !f.sc ? { t: "c", x: f.x, z: f.z, r: rt + .002 } : null };
   }
-  if (f.t === "cz") { if (f.y - f.ra * .5 > T) return null; const g = new THREE.CylinderGeometry(f.ra, f.ra, Math.max(.001, f.z1 - f.z0), 22); g.rotateX(Math.PI / 2); g.translate(f.x, f.y, (f.z0 + f.z1) / 2); return { g }; }
-  if (f.t === "s") { if (f.y - f.ra * .3 > T) return null; const g = new THREE.SphereGeometry(f.ra, 14, 10); g.translate(f.x, f.y, f.z); return { g }; }
+  /* cz: th = [inizio, ampiezza] (π/2, π = il mezzo cerchio di sopra: lo specchio ad arco), sc = [sx, sy] (lo specchio ovale) */
+  if (f.t === "cz") { if (f.y - f.ra * .5 > T) return null; const g = f.th ? new THREE.CylinderGeometry(f.ra, f.ra, Math.max(.001, f.z1 - f.z0), 28, 1, false, f.th[0], f.th[1]) : new THREE.CylinderGeometry(f.ra, f.ra, Math.max(.001, f.z1 - f.z0), 28);
+    g.rotateX(Math.PI / 2); if (f.sc) g.scale(f.sc[0], f.sc[1], 1); g.translate(f.x, f.y, (f.z0 + f.z1) / 2); return { g }; }
+  if (f.t === "s") { if (f.y - f.ra * .3 > T) return null; const g = new THREE.SphereGeometry(f.ra, 16, 12); if (f.sc) g.scale(...f.sc); g.translate(f.x, f.y, f.z); return { g }; }
   if (f.t === "o") { if (f.y > T) return null; const g = new THREE.TorusGeometry(f.ra, f.tubo, 8, 32); g.translate(f.x, f.y, f.z); return { g }; }
   if (f.t === "pz") return prisma(f, T);
   return null;

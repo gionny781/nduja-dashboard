@@ -59,7 +59,7 @@ if (PASSI === "foto") { await b.close(); process.exit(errori ? 1 : 0); }
 await f.locator('[data-act="edToggle"]').first().click(); await pausa(900);
 await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(600);
 ok(await f.locator(".c3mob").count() === 46, "nella pianta 2D i 46 mobili visti dall'alto");
-ok(await f.locator(".c3mobt").count() === 13 && await f.locator(".c3cats button").count() === 12, "pannello: 12 categorie, 13 mobili nel soggiorno");
+ok(await f.locator(".c3mobt").count() === 22 && await f.locator(".c3cats button").count() === 13, "pannello: 13 categorie, 22 mobili nel soggiorno");
 await foto("61-pianta-mobili");
 
 /* ---------- trascinare un mobile dal pannello: si appoggia al muro (e in angolo) ---------- */
@@ -162,6 +162,7 @@ const po2 = await mob("m6"); ok(po2.a !== po.a && po2.a % 15 === 0, `maniglia â†
 await f.locator('[data-act="c3mobDesel"]').first().click(); await pausa(300);
 await f.locator('.c33pan [data-act="c3mobCat"][data-v="decoro"]').click(); await pausa(300);
 const nPrima = (await mobili()).length;
+await f.locator('.c33pan .c3mobt[data-c3mob="pianta"]').scrollIntoViewIfNeeded(); await pausa(300);
 await trascina(await centro(f.locator('.c33pan .c3mobt[data-c3mob="pianta"]')), await da3d(4.2, 3.0), 16); await pausa(1200);
 const pi = (await mobili()).at(-1);
 ok((await mobili()).length === nPrima + 1 && pi.k === "pianta" && Math.hypot(pi.x - 4.2, pi.y - 3) < .2, `pianta trascinata dal pannello sul pavimento del 3D: (${pi.x}, ${pi.y})`);

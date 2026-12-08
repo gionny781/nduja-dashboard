@@ -443,11 +443,34 @@ function insStanza(x) {
     <div class="c3num"><b>${mq(x.netta)}</b><span>${t("calpestabili", "floor area")}</span><b>${mq(x.lorda)}</b><span>${t("al centro dei muri", "to wall centres")}</span><b>${mm(G.perimetro(s.pts))}</b><span>${t("perimetro", "perimeter")}</span></div>
     <p class="small muted">${t("Trascina la stanza per spostarla, un lato per allargarla, i pallini per gli angoli; quelli piccoli a metà dei lati aggiungono un angolo.", "Drag the room to move it, a side to resize it, the dots for the corners; the small ones in the middle of the sides add a corner.")}</p>
     ${E.vert != null && s.pts.length > 3 ? `<button class="btn sm" data-act="c3togliVert" data-id="${s.id}">✕ ${t("Togli l'angolo scelto", "Remove the selected corner")}</button>` : ""}
+    ${spessoreLato(x)}
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina la stanza", "Delete the room")}</button>`;
 }
+/** 🧱 lo spessore del muro sul lato toccato (0.8.20.11): 10, 30 o quello che scrivi; vale per tutto il muro, anche dalla stanza vicina */
+function spessoreLato(x) {
+  const s = x.s, i = E.lato?.id === s.id ? E.lato.i : null;
+  if (i == null || i >= s.pts.length) return `<p class="small muted">🧱 ${t("Tocca un lato della stanza per scegliere lo spessore di quel muro.", "Tap a side of the room to choose that wall's thickness.")}</p>`;
+  const c = conti(), m = c.muri.find(w => w.st === s.id && w.id.startsWith(`s${s.id}:${i}:`)) || c.muri.find(w => !w.man && G.suSegmento(G.lerp(s.pts[i], s.pts[(i + 1) % s.pts.length], .5), w.a, w.b).d < .02);
+  const ora = m?.sp ?? null, mano = G.spMano(s, i), cm_ = v => Math.round(v * 100);
+  const scelte = [[.1, "10 cm"], [.15, "15 cm"], [.2, "20 cm"], [.3, "30 cm"], [.4, "40 cm"]];
+  return `<div class="c3lbl">🧱 ${t("Muro del lato scelto", "Wall on the chosen side")} · ${fnum(G.dist(s.pts[i], s.pts[(i + 1) % s.pts.length]), 2)} m</div>
+    <div class="seg c3seg2">${scelte.map(([v, n]) => `<button class="${ora != null && Math.abs(ora - v) < .004 ? "act" : ""}" data-act="c3spLato" data-v="${v}">${n}</button>`).join("")}</div>
+    <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3spLatoD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3spLatoV" value="${ora != null ? cm_(ora) : ""}"><small>cm</small><button data-act="c3spLatoD" data-d="0.01" aria-label="+">＋</button></div>
+    ${mano != null ? `<button class="btn sm" data-act="c3spLato" data-v="">↺ ${t("Come gli altri muri", "Like the other walls")} (${t("interni", "inner")} ${cm(cfg().muroInt)}, ${t("esterni", "outer")} ${cm(cfg().muroEst)})</button>` : ""}
+    <p class="small muted">${t("Vale per tutto il muro di questo lato, anche visto dalla stanza accanto. Gli spessori di partenza di tutti i muri si cambiano in ⚙️.", "It applies to the whole wall on this side, seen from the next room too. The default thickness of all walls is in ⚙️.")}</p>`;
+}
+const modLato = fn => { const L = E.lato; if (!L) return; muta(d => { const st = pianoDi(d).stanze.find(o => o.id === L.id); if (!st || L.i >= st.pts.length) return false; const sp = { ...(st.sp || {}) }; if (fn(sp, st) === false) return false;
+  /* lo stesso muro visto dalla stanza vicina: si toglie il suo spessore a mano, così vale quello scelto qui */
+  const a = st.pts[L.i], b = st.pts[(L.i + 1) % st.pts.length], mm_ = G.lerp(a, b, .5);
+  for (const o of pianoDi(d).stanze) if (o.id !== st.id && o.sp) for (const [c2, d2, k] of G.lati(o.pts)) if (o.sp[k] != null && G.suSegmento(mm_, c2, d2).d < .02) { const q = { ...o.sp }; delete q[k]; if (Object.keys(q).length) o.sp = q; else delete o.sp; }
+  if (Object.keys(sp).length) st.sp = sp; else delete st.sp; }); };
+ACT.c3spLato = el => modLato(sp => { const v = el.dataset.v; if (v === "") delete sp[E.lato.i]; else sp[E.lato.i] = +v; });
+ACT.c3spLatoD = el => modLato((sp, st) => { const c = conti(), i = E.lato.i, m = c.muri.find(w => w.st === st.id && w.id.startsWith(`s${st.id}:${i}:`)); const v = (G.spMano(st, i) ?? m?.sp ?? cfg().muroInt) + +el.dataset.d; sp[i] = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
+CHG.c3spLatoV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modLato(sp => { sp[E.lato.i] = Math.round(v) / 100; }); };
 function insMuro(m) {
   return `<div class="c3h">🧱 ${t("Muro", "Wall")}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     <div class="seg c3seg2">${[[true, t("Esterno", "Outer") + " " + cm(cfg().muroEst)], [false, t("Interno", "Inner") + " " + cm(cfg().muroInt)]].map(([k, n]) => `<button class="${!!m.est === k ? "act" : ""}" data-act="c3muroEst" data-v="${k ? 1 : 0}">${n}</button>`).join("")}</div>
+    <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3muroSpD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroSpV" value="${Math.round((+m.sp >= .02 ? +m.sp : m.est ? cfg().muroEst : cfg().muroInt) * 100)}"><small>cm</small><button data-act="c3muroSpD" data-d="0.01" aria-label="+">＋</button></div>
     <label class="fld1"><span>${t("Lunghezza (m)", "Length (m)")}</span><input inputmode="decimal" data-chg="c3lungMuro" value="${fnum(G.dist(m.a, m.b), 2)}"></label>
     <p class="small muted">${t("Trascina il muro per spostarlo, i pallini per i capi. I muri delle stanze si fanno da soli: questo serve per muretti e pareti che non chiudono una stanza.", "Drag the wall to move it, the dots for its ends. Room walls are made automatically: this is for low walls and walls that don't close a room.")}</p>
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina il muro", "Delete the wall")}</button>`;
@@ -478,7 +501,7 @@ function insApertura(a, c) {
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina", "Delete")}</button>`;
 }
 const modSel = fn => { const s = E.sel; if (!s) return; muta(d => { const P = d.piani[E.f]; const L = s.tipo === "stanza" ? P?.stanze : s.tipo === "muro" ? P?.muri : P?.aperture; const o = L?.find(x => x.id === s.id); if (!o) return false; return fn(o, P); }); };
-ACT.c3desel = () => { E.sel = null; E.vert = null; ridisegna(); };
+ACT.c3desel = () => { E.sel = null; E.vert = null; E.lato = null; ridisegna(); };
 ACT.c3areaChip = el => modSel(o => { const a = el.dataset.id; o.area = a; if (!o.nome || /^(stanza|room) \d+$/i.test(o.nome)) { o.nome = AREAS[a]?.name || o.nome; o.pav = pavDalNome(o.nome); } });
 CHG.c3nome = el => modSel(o => { const v = el.value.trim().slice(0, 40); if (v === (o.nome || "")) return false; o.nome = v; if (!o.area) { const p = areaDalNome(v, E.f, o.id); if (p) o.area = p; } if (!o.pavScelto) o.pav = pavDalNome(v); });
 CHG.c3area = el => modSel(o => { o.area = el.value || null; });
@@ -496,7 +519,9 @@ ACT.c3copiaSotto = () => {
 };
 ACT.c3pianoEd = () => E.f;
 ACT.c3bozzaDopo = () => { E.tool = "sposta"; sSet("c3tool", "sposta"); E.sel = null; PL.modo = null; inquadra(true); };
-ACT.c3muroEst = el => modSel(o => { o.est = el.dataset.v === "1"; });
+ACT.c3muroSpD = el => modSel(o => { const v = (+o.sp >= .02 ? +o.sp : o.est ? cfg().muroEst : cfg().muroInt) + +el.dataset.d; o.sp = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
+CHG.c3muroSpV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modSel(o => { o.sp = Math.round(v) / 100; }); };
+ACT.c3muroEst = el => modSel(o => { o.est = el.dataset.v === "1"; delete o.sp; });
 CHG.c3lungMuro = el => { const L = parseFloat(String(el.value).replace(",", ".")); if (!(L > .05 && L < 200)) return toast(t("Scrivi la lunghezza in metri, per esempio 3,50", "Type the length in metres, e.g. 3.50"), true);
   modSel(o => { const u = G.norm(G.sub(o.b, o.a)); o.b = G.pulito(G.add(o.a, G.mul(u, L))); }); };
 ACT.c3tipoAp = el => modSel(o => { const A = APERTURE()[el.dataset.v]; if (o.tipo === el.dataset.v) return false; o.tipo = el.dataset.v; o.w = A[1]; o.h = A[2]; o.dav = A[3];
@@ -517,7 +542,7 @@ ACT.c3tapCol = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id =
   scegli({ titolo: "🪟 " + t("Tapparella della finestra", "Window's roller shutter"), sotto: t("Nella casa in 3D scende e sale davanti a questa finestra.", "In the 3D home it goes down and up in front of this window."), auto: false, nessuno: true, attuale: a.tap || "",
     filtro: id => id.startsWith("cover.") && !["garage", "gate", "door"].includes(deviceClass(id)),
     onPick: id => { E.sel = s; modSel(o => { if (!id || id === "none") delete o.tap; else o.tap = id; }); } }); };
-ACT.c3togliVert = () => { const i = E.vert; modSel(o => { if (o.pts.length <= 3 || i == null) return false; o.pts.splice(i, 1); }); E.vert = null; };
+ACT.c3togliVert = () => { const i = E.vert; modSel(o => { if (o.pts.length <= 3 || i == null) return false; const v = o.pts.map(q => [...q]); o.pts.splice(i, 1); G.spRimappa(o, v); }); E.vert = null; E.lato = null; };
 ACT.c3elimina = () => elimina(E.sel);
 function elimina(s) {
   if (!s || s.tipo === "luce" || s.tipo === "icone" || s.tipo === "disp") return;
@@ -568,6 +593,7 @@ function guide() {
 function maniglie(c) {
   const s = E.sel, out = []; if (!s || E.tool !== "sposta") return out;
   if (s.tipo === "stanza") { const x = c.st.get(s.id); if (!x) return out;
+    if (E.lato?.id === s.id && E.lato.i < x.s.pts.length) { const a = aSchermo(x.s.pts[E.lato.i]), b = aSchermo(x.s.pts[(E.lato.i + 1) % x.s.pts.length]); out.push(`<path class="c3lato" d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}"/>`); }
     x.s.pts.forEach((p, i) => { const q = aSchermo(p), r = aSchermo(G.lerp(p, x.s.pts[(i + 1) % x.s.pts.length], .5));
       out.push(`<circle class="c3mn ${E.vert === i ? "on" : ""}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="8"/><circle class="c3mn2" cx="${r[0].toFixed(1)}" cy="${r[1].toFixed(1)}" r="5"/>`); });
     /* le misure dei lati della stanza scelta */
@@ -875,7 +901,7 @@ function dividi(P, id, A, B) {
     for (const X of [A, B]) for (let i = 0; i < o.pts.length; i++) {
       const a = o.pts[i], b = o.pts[(i + 1) % o.pts.length];
       if (G.suSegmento(X, a, b).d > .015 || G.dist(X, a) < .015 || G.dist(X, b) < .015) continue;
-      o.pts.splice(i + 1, 0, [...X], [...X]);
+      const v0 = o.pts.map(q => [...q]); o.pts.splice(i + 1, 0, [...X], [...X]); G.spRimappa(o, v0);
       /* si muove la copia dalla parte del pezzo in comune */
       const comuneA = G.suSegmento(G.lerp(a, X, .5), A, B).d < .015;
       fermi.push([o.id, comuneA ? i + 2 : i + 1]);
@@ -925,7 +951,7 @@ function muoviSposta(g, p, s) {
   /* «＋» a metà di un lato: al primo movimento diventa un angolo nuovo, poi si sposta come gli altri */
   if (g.modo === "mezzo") {
     const d = JSON.parse(g.snap), st = pianoDi(d).stanze.find(x => x.id === E.sel.id), i = g.i;
-    st.pts.splice(i + 1, 0, G.pulito(G.lerp(st.pts[i], st.pts[(i + 1) % st.pts.length], .5)));
+    const v0 = st.pts.map(q => [...q]); st.pts.splice(i + 1, 0, G.pulito(G.lerp(st.pts[i], st.pts[(i + 1) % st.pts.length], .5))); G.spRimappa(st, v0); E.lato = null;
     g.base = JSON.stringify(d); g.modo = "vertice"; g.i = i + 1; E.vert = g.i; g.legati = [];
     D.dati = d; g.att = attacchi();
   }
@@ -990,6 +1016,7 @@ function muoviSposta(g, p, s) {
 function fineSposta(g, p) {
   if (!g.mosso) {
     if (g.modo === "pan" || !g.modo) { E.sel = null; E.vert = null; }
+    E.lato = g.modo === "lato" && E.sel?.tipo === "stanza" ? { id: E.sel.id, i: g.i } : null;   // toccato un lato: si sceglie lo spessore di quel muro
     return;
   }
   if (g.snap) {
@@ -999,7 +1026,7 @@ function fineSposta(g, p) {
     if (st && G.siIncrocia(st.pts)) { rimetti(g.snap); return toast(t("Così i lati si incrociano: rimessa com'era.", "That way the sides cross: put back as it was."), true); }
     /* via gli angoli doppi o inutili rimasti nelle stanze toccate */
     const toccate = new Set([st?.id, ...(g.legati || []).filter(x => x[0] === "s").map(x => x[1])]);
-    for (const o of piano(E.f).stanze) if (toccate.has(o.id)) o.pts = G.semplifica(o.pts, .004);
+    for (const o of piano(E.f).stanze) if (toccate.has(o.id)) { const v0 = o.pts.map(q => [...q]); o.pts = G.semplifica(o.pts, .004); if (o.pts.length !== v0.length) G.spRimappa(o, v0); }
     passo(g.snap);
   }
 }

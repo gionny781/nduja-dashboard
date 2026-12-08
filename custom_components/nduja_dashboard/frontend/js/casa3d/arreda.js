@@ -112,9 +112,14 @@ function impronte(m) {
     if (f.g || f.rz) continue;   // il cestello della lavatrice: dall'alto non si vede
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1;
     if (f.t === "b" || f.t === "pz") out.push({ tipo: "poly", pts: [[f.x0 - hw, f.z0 - hd], [f.x1 - hw, f.z0 - hd], [f.x1 - hw, f.z1 - hd], [f.x0 - hw, f.z1 - hd]], col, alfa, y: f.t === "pz" ? Math.max(f.yb, f.yf) : f.y1 });
+    else if (f.t === "c" && (f.th || f.sc)) {   /* spicchio o ovale: il contorno a punti (three.js: x = r sin θ, z = r cos θ) */
+      const r = Math.max(f.ra, f.rt), [a0, da] = f.th || [0, 2 * Math.PI], sx = f.sc?.[0] ?? 1, sz = f.sc?.[1] ?? 1, P = f.th ? [[f.x - hw, f.z - hd]] : [];
+      for (let k = 0; k <= 24; k++) { const a = a0 + da * k / 24; P.push([f.x + r * sx * Math.sin(a) - hw, f.z + r * sz * Math.cos(a) - hd]); }
+      out.push({ tipo: "poly", pts: P, col, alfa, y: f.y1 });
+    }
     else if (f.t === "c") out.push({ tipo: "cerchio", c: [f.x - hw, f.z - hd], r: Math.max(f.ra, f.rt), col, alfa, y: f.y1 });
-    else if (f.t === "s") out.push({ tipo: "cerchio", c: [f.x - hw, f.z - hd], r: f.ra, col, alfa, y: f.y + f.ra });
-    else if (f.t === "cz") out.push({ tipo: "poly", pts: [[f.x - f.ra - hw, f.z0 - hd], [f.x + f.ra - hw, f.z0 - hd], [f.x + f.ra - hw, f.z1 - hd], [f.x - f.ra - hw, f.z1 - hd]], col, alfa, y: f.y + f.ra });
+    else if (f.t === "s") out.push({ tipo: "cerchio", c: [f.x - hw, f.z - hd], r: f.ra * Math.max(f.sc?.[0] ?? 1, f.sc?.[2] ?? 1), col, alfa, y: f.y + f.ra * (f.sc?.[1] ?? 1) });
+    else if (f.t === "cz") { const rx = f.ra * (f.sc?.[0] ?? 1); out.push({ tipo: "poly", pts: [[f.x - rx - hw, f.z0 - hd], [f.x + rx - hw, f.z0 - hd], [f.x + rx - hw, f.z1 - hd], [f.x - rx - hw, f.z1 - hd]], col, alfa, y: f.y + f.ra * (f.sc?.[1] ?? 1) }); }
   }
   return out.sort((a, b) => a.y - b.y);
 }
