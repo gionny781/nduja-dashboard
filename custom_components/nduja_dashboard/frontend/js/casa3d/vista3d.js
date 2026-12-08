@@ -11,7 +11,8 @@
      e, se i fotogrammi al secondo scendono sotto 30 mentre la casa si muove, si scende da soli di un livello.
    - Si disegna solo quando serve (gesti, animazioni, stati che cambiano) e mai con la pagina nascosta; uscendo si libera la scheda video.
    - Parte 4 (0.8.20): le scale (scale3d.js) e il buco con la ringhiera al piano di sopra; «Tutti i piani» (f = "*"): ogni piano alla sua quota
-     (piani.js), staccati un po' l'uno dall'altro («esplosa», per guardarci dentro) o uniti come la casa vera; 📷 la foto della vista. */
+     (piani.js), staccati un po' l'uno dall'altro per guardarci dentro; 📷 la foto della vista.
+   - 0.8.20.1: «🏠 Completa» (f = "#"): tutti i piani uniti alla loro quota, muri interi e il tetto sopra (tetto.js), la casa vista da fuori. */
 import * as THREE from "../vendor/three/three.module.min.js";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { S, ACT, UI, AREAS, VERS, t, esc, fnum, sGet, sSet, toast, patch, isOn, ok, nm, attr, moreInfo, svc, menoMoto, render, go, visible, lightsOn, luciContate, roomTempSrc, openSheet, LOC } from "../core.js";
@@ -29,6 +30,7 @@ import { misure } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio } from "./piani.js";
 import { scaleDi, forma } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
+import { costruisciTetto } from "./tetto.js";
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -42,8 +44,7 @@ export function monta(el, f) {
   const q = qualita();
   if (V.arreda) A.ridisegna = ridisegnaArreda;
   if (V.el !== el || V.q !== q || !V.renderer) { smonta(); if (!avvia(el, q)) return false; }
-  const esp = f === "*" && esplosa();
-  if (V.f !== f || V.dati !== D.dati || V.modo !== modoMuri() || V.esplosa !== esp) { if (V.f !== f || V.esplosa !== esp) V.camPronta = false; V.f = f; if (f === "*" && V.arreda) { V.arreda = false; A.sel = null; } ricostruisci(); }
+  if (V.f !== f || V.dati !== D.dati || V.modo !== modoMuri()) { if (V.f !== f) V.camPronta = false; V.f = f; if ((f === "*" || f === "#") && V.arreda) { V.arreda = false; A.sel = null; } ricostruisci(); }
   statiCambiati();
   return true;
 }
@@ -57,7 +58,7 @@ export function smonta() {
   TENUI.forEach(m => m.dispose()); TENUI.clear();
   V.controls?.dispose();
   if (V.renderer) { V.renderer.dispose(); try { V.renderer.forceContextLoss(); } catch {} V.renderer.domElement.remove(); }
-  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null, arreda: false, giri: [], esplosa: null });
+  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null, arreda: false, giri: [], completa: false });
 }
 
 /* ---------- avvio: renderer, telecamera, gesti ---------- */
@@ -65,7 +66,6 @@ function avvia(el, q) {
   el.innerHTML = `<div class="c33"><div class="c33tela"><div class="c33ov" aria-live="off"></div>
     <div class="c33bar"><button class="c33b" data-act="c3vista" data-v="rimetti" title="${t("Rimetti la vista", "Reset the view")}" aria-label="${t("Rimetti la vista", "Reset the view")}">⤢</button>
       <button class="c33b c33ar" data-act="c3arreda" aria-pressed="false" title="${t("Arreda: metti, sposta e gira i mobili", "Furnish: place, move and turn furniture")}" aria-label="${t("Arreda", "Furnish")}">🛋️</button>
-      <button class="c33b c33esp" data-act="c3esplosa" aria-pressed="false" hidden title="${t("Piani staccati per guardarci dentro, o uniti come la casa vera", "Floors apart to look inside, or together like the real house")}" aria-label="${t("Piani staccati", "Floors apart")}">⇕</button>
       <button class="c33b" data-act="c3foto" title="${t("Fotografa la vista (PNG)", "Take a picture of the view (PNG)")}" aria-label="${t("Fotografa la vista", "Take a picture of the view")}">📷</button>
       <div class="seg c33seg">${[["alto", "⬇", t("Dall'alto", "From above")], ["iso", "◇", t("Isometrica", "Isometric")], ["stanza", "▭", t("Per stanza", "By room")]].map(([k, i, n]) => `<button data-act="c3vista" data-v="${k}"><span aria-hidden="true">${i}</span> ${n}</button>`).join("")}</div>
       <span class="c33hint">${t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it")}</span></div>
@@ -118,8 +118,6 @@ function misura() {
 }
 
 /* ---------- il modello: si rifà quando cambia il disegno, il piano, il modo dei muri o il livello ---------- */
-/** «Tutti i piani»: staccati (predefinito) o uniti come la casa vera (questo dispositivo) */
-export const esplosa = () => sGet("c3unita") !== "1";
 /**
  * Un piano: il modello (muri, pavimenti con il buco delle scale che arrivano da sotto), le scale che partono da qui,
  * la ringhiera intorno al buco e i mobili, in un gruppo alla quota y.
@@ -145,27 +143,29 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
 }
 function ricostruisci() {
   if (!V.renderer) return;
-  const c = cfg(), modo = modoMuri(), alta = V.q === "alta", tutti = V.f === "*";
+  const c = cfg(), completa = V.f === "#", modo = completa ? "intera" : modoMuri(), alta = V.q === "alta", tutti = V.f === "*" || completa;
   togliModello(); togliLuci(); TENUI.forEach(m => m.dispose()); TENUI.clear();
   /* i piani da mostrare e a che altezza: uno solo a terra, oppure tutti alla loro quota (più un distacco se «esplosa») */
-  const F = tutti ? disegnati() : [V.f], Q = quote(), esp = tutti && esplosa(), gap = esp ? Math.max(2.2, (+c.alt || 2.7) * .9) : 0; V.tutti = tutti;
+  const F = tutti ? disegnati() : [V.f], Q = quote(), esp = V.f === "*", gap = esp ? Math.max(2.2, (+c.alt || 2.7) * .9) : 0; V.tutti = tutti; V.completa = completa;
   const base = F.find(f => (Q.get(f) ?? 0) === 0) ?? F[0];
   /* con tutti i piani, sotto ogni piano (tranne il più basso) il solaio intero: tra un piano e l'altro non resta il vuoto */
   const parti = F.map((f, i) => parte(f, tutti ? (Q.get(f) ?? 0) + i * gap : 0, modo, alta, c, f === base, tutti && i > 0));
   const gruppo = new THREE.Group(); parti.forEach(x => gruppo.add(x.g));
   /* in «esplosa» una linea tratteggiata unisce la cima di ogni scala al buco del piano di sopra */
   const linee = esp ? collegamenti(parti) : null; if (linee) gruppo.add(linee);
+  /* 🏠 la casa completa: il tetto sopra (tetto.js) */
+  const tetto = completa ? costruisciTetto(parti.map(x => ({ P: x.P, y: x.y, alt: x.alt })), c, { ombre: alta }) : null; if (tetto) gruppo.add(tetto.gruppo);
   const stanze = new Map(); parti.forEach(x => x.mod.stanze.forEach((v, k) => stanze.set(k, v)));
   const Bs = parti.map(x => x.mod.B), B = { x0: Math.min(...Bs.map(b => b.x0)), y0: Math.min(...Bs.map(b => b.y0)), x1: Math.max(...Bs.map(b => b.x1)), y1: Math.max(...Bs.map(b => b.y1)) };
   V.mod = { gruppo, stanze, B, muri: parti.flatMap(x => x.mod.muri), mobili: parti.flatMap(x => x.mod.mobili), tapp: parti.flatMap(x => x.mod.tapp), sensori: parti.flatMap(x => x.mod.sensori),
-    H: Math.max(...parti.map(x => x.y + x.mod.H)), y0: Math.min(...parti.map(x => x.y)), alt: parti[0].mod.alt, linee,
-    libera: () => { parti.forEach(x => x.libera()); if (linee) { linee.geometry.dispose(); linee.material.dispose(); } } };
+    H: Math.max(...parti.map(x => x.y + x.mod.H), tetto?.top ?? -Infinity), y0: Math.min(...parti.map(x => x.y)), alt: parti[0].mod.alt, linee, tetto,
+    libera: () => { parti.forEach(x => x.libera()); tetto?.libera(); if (linee) { linee.geometry.dispose(); linee.material.dispose(); } } };
   V.parti = parti;
   V.scene.add(gruppo);
   /* i mobili (parte 3): tagliati come i muri nella vista «Tagliata»; un solo elenco per gli stati e per «Arreda» */
   const items = new Map(); parti.forEach(x => x.arr.items.forEach((v, k) => items.set(k, v)));
   V.arr = { gruppo: parti[0].arr.gruppo, items, libera: () => parti.forEach(x => x.arr.libera()) };
-  V.dati = D.dati; V.modo = modo; V.P = parti[0].P; V.esplosa = esp;
+  V.dati = D.dati; V.modo = modo; V.P = parti[0].P;
   /* le luci: lampadina, bagliore sul pavimento e (secondo il livello) una luce vera per lampadina o per stanza */
   const hLdi = x => modo === "intera" ? x.mod.alt - .3 : modo === "pavimenti" ? 1.1 : x.mod.H + .32;
   V.hL = hLdi(parti[0]); V.luci = [];
@@ -194,7 +194,7 @@ function ricostruisci() {
   if (!V.camPronta) { riquadri(); if (!rimettiCamera()) intro(); V.camPronta = true; }   // prima i riquadri: la casa si inquadra nel posto libero
   V.anim = V.anim.filter(a => a.tipo === "cam"); for (const mo of V.mod.mobili) mo.f = -1;
   V.ver = -1; statiCambiati();
-  V.el.querySelector(".c33esp").hidden = !tutti; V.el.querySelector(".c33esp").setAttribute("aria-pressed", String(esp));
+  V.el.querySelector(".c33hint").textContent = completa ? t("La casa vista da fuori: scegli un piano o «Piani» per guardarci dentro", "The home seen from outside: pick a floor or «Floors» to look inside") : t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it");
   V.el.querySelector(".c33ar").hidden = tutti;
   if (V.arreda) { pannello3d(); selezione3d(); }
 }
@@ -293,6 +293,8 @@ function porte() {
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 function icone() {
   const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
+  /* la casa completa si guarda da fuori: niente icone sopra il tetto */
+  if (V.completa) { V.ancore = []; patch(ov, ""); return; }
   for (const l of V.luci) {
     if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
     ANC.push({ v: v3(l.p[0], l.hh + l.y + .24, l.p[1]), st: l.st, y: l.y });
@@ -495,7 +497,7 @@ export function inquadraStanza(id) {
   vai({ p: puntoVista(tg, spigoli(B, y + (x.H ?? V.mod.H), y), Math.min(.95, Math.max(.55, SPH.phi)), SPH.theta), t: tg });
   toast("▭ " + (x.s.nome || t("Stanza", "Room")));
 }
-const chiaveCam = () => "c3cam_" + V.f + "_" + modoMuri() + (V.f === "*" ? (V.esplosa ? "_e" : "_u") : "");
+const chiaveCam = () => "c3cam_" + V.f + "_" + (V.f === "#" ? "casa" : modoMuri());
 function salvaCamera() { if (!V.camera || V.intro) return; const p = V.camera.position, q = V.controls.target; sSet(chiaveCam(), JSON.stringify([p.x, p.y, p.z, q.x, q.y, q.z].map(v => +v.toFixed(3)))); }
 function rimettiCamera() {
   try { const a = JSON.parse(sGet(chiaveCam()) || "null"); if (Array.isArray(a) && a.length === 6 && a.every(Number.isFinite)) { V.camera.position.set(a[0], a[1], a[2]); V.controls.target.set(a[3], a[4], a[5]); V.controls.update(); return true; } } catch {}
@@ -509,7 +511,6 @@ ACT.c3vista = el => {
 };
 ACT.c3zoom3 = el => { const f = +el.dataset.v, c = V.camera, tg = V.controls.target, off = c.position.clone().sub(tg).multiplyScalar(f);
   if (off.length() < V.controls.minDistance || off.length() > V.controls.maxDistance) return; vai({ p: tg.clone().add(off), t: tg.clone() }, 260); };
-ACT.c3esplosa = () => { sSet("c3unita", esplosa() ? "1" : "0"); if (V.renderer && V.f) monta(V.el, V.f); };
 
 /* ---------- 📷 la foto della vista: la casa com'è sullo schermo (più nitida), col cielo e i nomi delle stanze; si salva o si condivide ---------- */
 let FOTO = null;
@@ -578,13 +579,14 @@ function toccoStanze(cv) {
     if (g) { via(); return; }   // due dita: niente tocchi
     if (e.pointerType === "mouse" && e.button !== 0) return;
     g = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
-    g.lungo = setTimeout(() => { if (!g) return; const s = stanzaSotto({ clientX: g.x, clientY: g.y }); g.fatto = true; if (s) { try { navigator.vibrate?.(14); } catch {} inquadraStanza(s); } }, 560);
+    g.lungo = setTimeout(() => { if (!g || V.completa) return; const s = stanzaSotto({ clientX: g.x, clientY: g.y }); g.fatto = true; if (s) { try { navigator.vibrate?.(14); } catch {} inquadraStanza(s); } }, 560);
   });
   cv.addEventListener("pointermove", e => { if (g && e.pointerId === g.id && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) via(); });
   cv.addEventListener("pointerup", e => {
     if (!g || e.pointerId !== g.id) return; const x = g; via();
     if (x.fatto || Date.now() - x.t > 500) return;
     if (V.arreda) { if (A.sel) { A.sel = null; ridisegnaArreda(); } return; }   // arredando, un tocco sul pavimento lascia il mobile scelto
+    if (V.completa) return;
     const s = stanzaSotto(e), a = V.mod?.stanze.get(s)?.s.area;
     V.el.querySelector(".c33st").hidden = true;
     if (a && AREAS[a]) ACT.room?.({ dataset: { id: a } });
@@ -791,7 +793,7 @@ function tenue(m) {
   const x = m.clone(); x.transparent = true; x.opacity = Math.min(m.opacity ?? 1, .14); x.depthWrite = false; TENUI.set(m, x); return x;
 }
 function trasparenze() {
-  if (!V.mod) return;
+  if (!V.mod || V.completa) return;
   const vivo = V.modo === "intera", c = V.camera.position, tg = V.controls.target, dx = c.x - tg.x, dz = c.z - tg.z, l = Math.hypot(dx, dz) || 1;
   const alto = Math.hypot(dx, dz) < (c.y - tg.y) * .25;   // dall'alto i muri non coprono niente
   for (const w of V.mod.muri) {

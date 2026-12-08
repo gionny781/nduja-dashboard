@@ -142,21 +142,29 @@ if (tocca("piani", PASSI) && !TEL) {
   ok(x.fe >= 2 && x.par === 1, `ringhiera intorno al buco e parapetto del terrazzo (${x.par} lato)`);
   const M = await muri("primo"); ok(M.par === 1 && M.est === 14, `terrazzo (una loggia): parapetto sul solo lato libero, muri esterni verso le stanze (${JSON.stringify(M)})`);
   await foto("81-primo-buco-terrazzo", f.locator(".c33tela"));
-  ok(await f.locator('[data-act="c3tutti"]').count() === 1, "c'è «▦ Tutti» (due piani disegnati)");
-  await f.locator('[data-act="c3tutti"]').click(); await pausa(3000);
-  x = await V(async () => { const m = await import("./js/casa3d/vista3d.js"); return { n: m.V.parti.length, y: m.V.parti.map(q => +q.y.toFixed(2)), esp: m.V.esplosa, linee: !!m.V.mod.linee, arreda: document.querySelector(".c33ar").hidden }; });
-  ok(x.n === 2 && x.esp && x.y[1] > 4.5 && x.linee, `Tutti i piani, staccati: primo piano a ${x.y[1]} m, linea tratteggiata dalla scala al buco`);
+  ok(await f.locator('[data-act="c3tutti"]').count() === 2, "ci sono «▦ Piani» e «🏠 Completa» (due piani disegnati)");
+  await f.locator('[data-act="c3tutti"][data-v="piani"]').click(); await pausa(3000);
+  x = await V(async () => { const m = await import("./js/casa3d/vista3d.js"); return { n: m.V.parti.length, y: m.V.parti.map(q => +q.y.toFixed(2)), linee: !!m.V.mod.linee, arreda: document.querySelector(".c33ar").hidden, tetto: !!m.V.mod.tetto }; });
+  ok(x.n === 2 && !x.tetto && x.y[1] > 4.5 && x.linee, `Tutti i piani, staccati: primo piano a ${x.y[1]} m, linea tratteggiata dalla scala al buco`);
   ok(x.arreda, "con tutti i piani «Arreda» si nasconde (si arreda un piano alla volta)");
   const nasc = await V(async () => { const m = await import("./js/casa3d/vista3d.js"); m.prova.V; return [...document.querySelectorAll(".c33ov .c33s")].filter(e => e.style.visibility === "hidden").length; });
   ok(nasc >= 1, `le etichette del piano terra coperte dal primo piano non si vedono (${nasc})`);
   await foto("82-tutti-staccati", f.locator(".c33tela"));
-  await f.locator('[data-act="c3esplosa"]').click(); await pausa(2500);
-  x = await V(async () => { const m = await import("./js/casa3d/vista3d.js"); return { y: m.V.parti.map(q => +q.y.toFixed(2)), esp: m.V.esplosa }; });
-  ok(!x.esp && x.y[1] === 3, `⇕ uniti come la casa vera: primo piano a ${x.y[1]} m (2,70 + 30 cm di solaio)`);
-  await V(() => { localStorage.setItem("nduja_c3muri", "intera"); }); await V(async () => (await import("./js/core.js")).render(true)); await pausa(2500);
-  await foto("83-tutti-uniti", f.locator(".c33tela"));
-  await f.locator('[data-act="c3esplosa"]').click(); await pausa(1500);
-  await V(() => { localStorage.setItem("nduja_c3muri", "tagliata"); });
+  await f.locator('[data-act="c3tutti"][data-v="casa"]').click(); await pausa(3000);
+  x = await V(async () => { const m = await import("./js/casa3d/vista3d.js"); let n = 0; m.V.mod.tetto?.gruppo.traverse(o => { if (o.isMesh) n++; });
+    return { y: m.V.parti.map(q => +q.y.toFixed(2)), modo: m.V.modo, n, top: m.V.mod.tetto?.top, icone: document.querySelectorAll(".c33ov > *").length }; });
+  ok(x.y[1] === 3 && x.modo === "intera", `🏠 Completa: piani uniti come la casa vera (primo piano a ${x.y[1]} m = 2,70 + 30 cm di solaio), muri interi`);
+  ok(x.n >= 3 && x.top > 5.7 + .3, `il tetto a padiglione sopra il primo piano (colmo a ${x.top?.toFixed(2)} m), niente tetto sopra il terrazzo`);
+  ok(x.icone === 0, "da fuori niente icone sopra il tetto");
+  await foto("83-completa", f.locator(".c33tela"));
+  for (const [tipo, n] of [["due_falde", "a due falde"], ["piano", "piano"]]) {
+    await V(async t => { const d = await import("./js/casa3d/dati.js"); d.muta(x => { x.cfg.tetto = { tipo: t, pend: 35, col: "ardesia" }; }); }, tipo); await pausa(2000);
+    const tp = await V(async () => (await import("./js/casa3d/vista3d.js")).V.mod.tetto?.top);
+    ok(tipo === "piano" ? tp < 6.1 : tp > 6, `tetto ${n}: colmo a ${tp?.toFixed(2)} m`);
+    await foto("83-completa-" + tipo, f.locator(".c33tela"));
+  }
+  await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(x => { delete x.cfg.tetto; }); });
+  await f.locator('[data-act="c3tutti"][data-v="piani"]').click(); await pausa(1500);
   /* ⚙️ solaio, altezza di un piano, terreno */
   await f.locator('[data-act="c3cfg"]').click(); await pausa(600);
   ok(await f.locator('[data-chg="c3cfgN"][data-k="solaio"]').count() === 1 && await f.locator('[data-chg="c3altPiano"]').count() === 1, "⚙️: «Tra un piano e l'altro» e «Altezza di questo piano»");

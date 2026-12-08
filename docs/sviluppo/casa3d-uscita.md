@@ -9,7 +9,7 @@ Quando Giovanni dice «è pronta», l'uscita è una versione a parte che segue q
    per aprire la Casa 3D); l'id `casa3d` del manuale passa alla pagina nuova.
 2. **Manuale PDF a parte** per la Casa 3D: nel manuale principale una pagina breve che la cita e rimanda al manuale apposito.
 3. **Tetto**: nella vista 3D due modi, «piani» (la casa divisa in piani, come adesso) e «completa» (tutti i piani uniti con il tetto sopra).
-   Da fare prima dell'uscita (vedi 2.).
+   Fatto nella 0.8.20.1 («▦ Piani» / «🏠 Completa», tetto a padiglione, a due falde o piano in ⚙️).
 
 ## 1. Decisioni da prendere prima (proposte di partenza)
 1. **Chi la vede.** Proposta: tutti la vedono (la casa disegnata è di tutta la famiglia: `casa3d_get` è già aperto a tutti gli utenti),
@@ -31,8 +31,6 @@ Quando Giovanni dice «è pronta», l'uscita è una versione a parte che segue q
   `RIFAI=casa3d,mappa,impostazioni node tools/manuale/genera.mjs`.
 - README (italiano e inglese), CHANGELOG e Novità della plancia: testi qui sotto.
 - Laboratorio: tolta la Casa 3D, la sezione resta per le prove future (o si nasconde se non c'è più niente).
-- **Tetto** (decisione 3): nella vista «▦ Tutti» un terzo modo «🏠 Completa» = piani uniti, muri interi e tetto sopra l'ultimo piano
-  (a due falde, a padiglione o piano, scelta in ⚙️ per tutta la casa, con la pendenza), che si toglie con un tocco per guardare dentro.
 - **Manuale apposito** (decisione 2): un secondo PDF generato da `tools/manuale/` con le sue pagine (disegnare, bozza, piani e scale, arredo,
   vista 3D, foto, copie), scaricabile da ⚙️ Impostazioni accanto al manuale principale; nel principale la pagina «Casa 3D» rimanda lì.
 - Mappa (decisione 1): togliere la 3D vecchia (`js/casa3d.js` della Mappa, regole `nduja.css` «mappa: casa intera in 3D»), con «Parti dalla

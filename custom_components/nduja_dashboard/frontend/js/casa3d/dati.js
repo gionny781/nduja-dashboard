@@ -35,6 +35,10 @@ const avvisa = (tutto = true) => { ascolta.forEach(f => { try { f(); } catch (e)
 export const vuoti = () => ({ v: 1, cfg: { ...CFG0 }, piani: {} });
 const sistema = d => { const x = d && typeof d === "object" && !Array.isArray(d) ? d : {}; return { v: 1, ...x, cfg: { ...CFG0, ...(x.cfg || {}) }, piani: x.piani && typeof x.piani === "object" ? x.piani : {} }; };
 export const cfg = () => D.dati?.cfg || CFG0;
+/** il tetto della vista «🏠 Completa» (0.8.20.1): cfg.tetto = { tipo: padiglione | due_falde | piano, pend (%), col: coppi | ardesia } */
+export const TETTO0 = { tipo: "padiglione", pend: 30, col: "coppi" };
+export const tettoDi = c => { const x = { ...TETTO0, ...(c?.tetto || {}) };
+  return { tipo: ["padiglione", "due_falde", "piano"].includes(x.tipo) ? x.tipo : TETTO0.tipo, pend: Math.max(5, Math.min(100, Math.round(+x.pend) || TETTO0.pend)), col: x.col === "ardesia" ? "ardesia" : "coppi" }; };
 /** il disegno di un piano (sempre con le tre liste) */
 export function piano(f) {
   const P = D.dati?.piani?.[f] || {};

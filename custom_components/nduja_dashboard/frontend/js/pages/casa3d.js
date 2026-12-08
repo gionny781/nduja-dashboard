@@ -8,7 +8,7 @@
    angoli e aggancio mentre disegni (questo dispositivo), e «Parti dalla Mappa 2D» per usare le stanze già messe nella Mappa.
    Parte 4 (0.8.20): più piani (piani.js: quota e altezza di ognuno, solaio), «▦ Tutti» i piani nella 3D, il terreno intorno alla casa. */
 import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, t, esc, fnum, sGet, sSet, toast, render, openSheet, closeSheet } from "../core.js";
-import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0 } from "../casa3d/dati.js";
+import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0, tettoDi } from "../casa3d/dati.js";
 import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome } from "../casa3d/editor.js";
 import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso } from "../casa3d/livello.js";
 import { PL, bottoneFile } from "../casa3d/planimetria.js";
@@ -31,9 +31,11 @@ function pianoScelto() {
   return L.find(f => !pianoVuoto(f)) || L.find(f => (FLOORS[f]?.level ?? 0) === 0) || L[0];
 }
 ACT.c3piano = el => { sSet("c3piano", el.dataset.v); sSet("c3tutti", "0"); E.sel = null; E.bozza = null; render(true); };
-/* «▦ Tutti»: nella casa in 3D tutti i piani disegnati, uno sopra l'altro (questo dispositivo) */
+/* nella casa in 3D (questo dispositivo): un piano; «▦ Piani» = tutti i piani staccati per guardarci dentro; «🏠 Completa» = la casa da fuori
+   con tutti i piani uniti e il tetto. c3tutti = "0" | "1" | "casa" */
 const tuttiPossibile = () => disegnati().length > 1;
-ACT.c3tutti = () => { sSet("c3tutti", "1"); render(true); };
+const vista = () => sGet("c3tutti") === "casa" ? "casa" : sGet("c3tutti") === "1" && tuttiPossibile() ? "piani" : "uno";
+ACT.c3tutti = el => { sSet("c3tutti", el.dataset.v === "casa" ? "casa" : "1"); render(true); };
 
 /* ---------- la pagina ---------- */
 export function pagina() {
@@ -43,8 +45,11 @@ export function pagina() {
     <p class="note1">⚠️ ${D.errore?.code === "unknown_command" ? t("Riavvia Home Assistant per finire l'aggiornamento di 'Nduja: serve per salvare il disegno.", "Restart Home Assistant to finish updating 'Nduja: it's needed to save the drawing.") : t("Non riesco a leggere il disegno: ", "Can't read the drawing: ") + esc(D.errore?.message || D.errore?.code || "")}</p>
     <button class="btn sm" data-act="c3ricarica">↻ ${t("Riprova", "Retry")}</button></section></div>`;
   const L = piani(), f = pianoScelto(), vuoto = pianoVuoto(f), tre = !UI.edit && !vuoto && qualita() !== "2d" && webgl();
-  const tutti = tre && tuttiPossibile() && sGet("c3tutti") === "1";
-  const seg = L.length > 1 ? `<div class="seg c3pseg">${L.map(k => `<button class="${k === f && !tutti ? "act" : ""}" data-act="c3piano" data-v="${esc(k)}">${esc(nomePiano(k))}</button>`).join("")}${tre && tuttiPossibile() ? `<button class="${tutti ? "act" : ""}" data-act="c3tutti" title="${t("Tutti i piani, uno sopra l'altro", "All floors, one above the other")}">▦ ${t("Tutti", "All")}</button>` : ""}</div>` : "";
+  const vv = tre ? vista() : "uno", uno = vv === "uno";
+  const bP = (L.length > 1 ? L : [f]).map(k => `<button class="${k === f && uno ? "act" : ""}" data-act="c3piano" data-v="${esc(k)}">${esc(L.length > 1 ? nomePiano(k) : t("Dentro", "Inside"))}</button>`).join("");
+  const bT = tre ? (tuttiPossibile() ? `<button class="${vv === "piani" ? "act" : ""}" data-act="c3tutti" data-v="piani" title="${t("Tutti i piani, staccati per guardarci dentro", "All floors, pulled apart to look inside")}">▦ ${t("Piani", "Floors")}</button>` : "")
+    + `<button class="${vv === "casa" ? "act" : ""}" data-act="c3tutti" data-v="casa" title="${t("La casa completa, con il tetto", "The whole home, with the roof")}">🏠 ${t("Completa", "Whole")}</button>` : "";
+  const seg = L.length > 1 || bT ? `<div class="seg c3pseg">${bP}${bT}</div>` : "";
   const s3 = !UI.edit && !vuoto && webgl() ? `<div class="seg c3s3" role="group" aria-label="${t("Vista", "View")}">${[["3d", "3D"], ["2d", "2D"]].map(([k, n]) => `<button class="${(k === "3d") === tre ? "act" : ""}" data-act="c3tre" data-v="${k}" aria-pressed="${(k === "3d") === tre}">${n}</button>`).join("")}</div>` : "";
   const testa = `<div class="ch c3testa"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="c3lab" title="${t("Funzione in prova, visibile solo a te", "Feature being tested, visible only to you")}">🧪 ${t("in prova", "preview")}</span>${seg}</div>
     <span class="row" style="gap:6px">${s3}${UI.edit || !vuoto ? `<button class="btn sm" data-act="c3cfg" aria-label="${t("Impostazioni della Casa 3D", "3D home settings")}">⚙️</button>` : ""}</span></div>`;
@@ -81,8 +86,8 @@ export function dopo() {
   const el3 = document.getElementById("c33w");
   if (el3) {
     if (E.el) smonta();
-    const tutti = tuttiPossibile() && sGet("c3tutti") === "1";
-    vista3d().then(m => { if (m && el3.isConnected && UI.page === "casa3d") { if (!m.monta(el3, tutti ? "*" : pianoScelto())) render(true); } });
+    const vv = vista();
+    vista3d().then(m => { if (m && el3.isConnected && UI.page === "casa3d") { if (!m.monta(el3, vv === "casa" ? "#" : vv === "piani" ? "*" : pianoScelto())) render(true); } });
     return;
   }
   if (V3?.V.el) V3.smonta();
@@ -100,7 +105,7 @@ ACT.c3tre = el => { if (el.dataset.v === "2d") sSet("c3q", "2d"); else { sSet("c
 const cmIn = (k, v, n, d, min, max) => `<label class="fld1"><span>${n}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3cfgN" data-k="${k}" data-min="${min}" data-max="${max}" value="${Math.round(v * 100)}"><b>cm</b></span><small class="muted">${d}</small></label>`;
 function schedaCfg() {
   const c = cfg(), f = pianoScelto(), mappa = haMappa(f), A = String(angoli()), Pg = String(Math.round(passoGriglia() * 100));
-  const Q = qualitaScelta(), auto = Q === "auto" ? qualita() : null, M = modoMuri(), nord = Math.round(+c.nord || 0);
+  const Q = qualitaScelta(), auto = Q === "auto" ? qualita() : null, M = modoMuri(), nord = Math.round(+c.nord || 0), T = tettoDi(c);
   const NQ = { alta: t("Alta", "High"), semplice: t("Semplice", "Simple"), "2d": "2D" };
   const sw = (k, n, d) => `<div class="li"><div class="tx"><b>${n}</b><span style="white-space:normal">${d}</span></div><button class="sw ${riquadroAcceso(k) ? "on" : ""}" data-act="c3rqSw" data-k="${k}" role="switch" aria-checked="${riquadroAcceso(k)}" aria-label="${esc(n)}"><i></i></button></div>`;
   const vista = webgl() ? `<div class="fl1">${t("Vista 3D · questo dispositivo", "3D view · this device")}</div>
@@ -109,8 +114,6 @@ function schedaCfg() {
       ${auto ? " " + t(`In automatico qui uso «${NQ[auto]}»: se la casa va a scatti scendo da solo.`, `Automatic here uses «${NQ[auto]}»: if the home stutters I step down by myself.`) : ""}</small>
     <div class="c3cf"><span>${t("Muri", "Walls")}</span><div class="seg">${[["tagliata", t("Tagliata", "Cut away")], ["intera", t("Intera", "Full")], ["pavimenti", t("Solo pavimenti", "Floors only")]].map(([k, n]) => `<button class="${M === k ? "act" : ""}" data-act="c3muriSet" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("Tagliata: i muri a mezza altezza, come un plastico. Intera: muri fino al soffitto, quelli davanti a te diventano trasparenti. Solo pavimenti: le stanze senza muri.", "Cut away: half-height walls, like a model. Full: walls up to the ceiling, the ones in front of you become see-through. Floors only: rooms without walls.")}</small>
-    <div class="c3cf"><span>${t("Intorno", "Around")}</span><div class="seg">${[["no", t("Niente", "Nothing")], ["prato", "🌳 " + t("Prato", "Lawn")], ["cortile", "▦ " + t("Cortile", "Courtyard")]].map(([k, n]) => `<button class="${(c.terreno || "no") === k ? "act" : ""}" data-act="c3terreno" data-v="${k}">${n}</button>`).join("")}</div></div>
-    <small class="muted">${t("Il terreno intorno alla casa nella 3D (tutta la casa). Terrazzi e giardini si disegnano come stanze: in ✏️ tocca una stanza e scegli «Dove».", "The ground around the home in 3D (whole home). Terraces and gardens are drawn as rooms: in ✏️ tap a room and choose «Where».")}</small>
     <div class="fl1">${t("Riquadri sopra la casa · questo dispositivo", "Panels over the home · this device")}</div>
     <div class="stack">${sw("casa", "🏠 " + t("Casa", "Home"), t("Luci accese, tapparelle, temperatura media e clima.", "Lights on, covers, average temperature and climate."))}${sw("scene", "✨ " + t("Momenti", "Moments"), t("I pulsanti dei momenti (o le scene di Home Assistant).", "The moments' buttons (or Home Assistant scenes)."))}</div>
     <small class="muted">${t("Si spostano trascinandoli dal titolo e si richiudono con ▾.", "Move them by dragging the title; collapse them with ▾.")}</small>` : "";
@@ -125,6 +128,13 @@ function schedaCfg() {
       <small class="muted">${t(`Se è diverso dagli altri (una mansarda, una taverna). Il pavimento sta a ${fnum(quota(f), 2)} m.`, `If it differs from the others (an attic, a basement). Its floor is at ${fnum(quota(f), 2)} m.`)}${+D.dati?.piani?.[f]?.alt ? ` <a class="lnk" data-act="c3altPianoVia">${t("come gli altri", "same as the others")}</a>` : ""}</small></label>` : ""}
     <label class="fld1"><span>${t("Dov'è il nord nella pianta", "Where north is on the plan")}</span><span class="c3nord"><span class="seg">${[[0, "↑"], [90, "→"], [180, "↓"], [270, "←"]].map(([k, n]) => `<button class="${nord === k ? "act" : ""}" data-act="c3nordV" data-v="${k}" aria-label="${k}°">${n}</button>`).join("")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3nord" value="${nord}" aria-label="${t("Gradi", "Degrees")}"><b>°</b></span><i class="c3bus" style="--r:${nord}deg" aria-hidden="true">N</i></span>
       <small class="muted">${t("Serve per il sole della casa in 3D: entra dalle finestre giuste e fa le ombre giuste. 0° = il nord è in alto nella pianta.", "Used for the 3D home's sun: it comes in through the right windows and casts the right shadows. 0° = north is at the top of the plan.")}</small></label>
+    <div class="fl1">${t("Tetto e intorno · tutta la casa", "Roof and surroundings · whole home")}</div>
+    <div class="c3cf"><span>${t("Tetto", "Roof")}</span><div class="seg">${[["padiglione", t("A padiglione", "Hip")], ["due_falde", t("A due falde", "Gable")], ["piano", t("Piano", "Flat")]].map(([k, n]) => `<button class="${T.tipo === k ? "act" : ""}" data-act="c3tetto" data-k="tipo" data-v="${k}">${n}</button>`).join("")}</div></div>
+    ${T.tipo === "piano" ? "" : `<div class="c3cf"><span>${t("Tegole", "Tiles")}</span><div class="seg">${[["coppi", t("Coppi", "Terracotta")], ["ardesia", t("Ardesia", "Slate")]].map(([k, n]) => `<button class="${T.col === k ? "act" : ""}" data-act="c3tetto" data-k="col" data-v="${k}">${n}</button>`).join("")}</div></div>
+    <label class="fld1"><span>${t("Pendenza del tetto", "Roof pitch")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3pend" value="${T.pend}" aria-label="${t("Pendenza", "Pitch")}"><b>%</b></span><small class="muted">${t(`Quanto sale ogni metro: 30% ≈ ${Math.round(Math.atan(.3) * 180 / Math.PI)}°, la pendenza più comune.`, `How much it rises per metre: 30% ≈ ${Math.round(Math.atan(.3) * 180 / Math.PI)}°, the most common pitch.`)}</small></label>`}
+    <small class="muted">${t("Si vede con «🏠 Completa»: tutti i piani uniti e il tetto sopra. Sopra i terrazzi niente tetto.", "Shown with «🏠 Whole»: all floors together with the roof on top. No roof over terraces.")}</small>
+    <div class="c3cf"><span>${t("Intorno", "Around")}</span><div class="seg">${[["no", t("Niente", "Nothing")], ["prato", "🌳 " + t("Prato", "Lawn")], ["cortile", "▦ " + t("Cortile", "Courtyard")]].map(([k, n]) => `<button class="${(c.terreno || "no") === k ? "act" : ""}" data-act="c3terreno" data-v="${k}">${n}</button>`).join("")}</div></div>
+    <small class="muted">${t("Il terreno intorno alla casa nella 3D (tutta la casa). Terrazzi e giardini si disegnano come stanze: in ✏️ tocca una stanza e scegli «Dove».", "The ground around the home in 3D (whole home). Terraces and gardens are drawn as rooms: in ✏️ tap a room and choose «Where».")}</small>
     ${UI.edit ? `<div class="fl1">${t("Mentre disegni · questo dispositivo", "While drawing · this device")}</div>
     <div class="c3cf"><span>${t("Angoli", "Angles")}</span><div class="seg">${[["90", "90°"], ["45", "45°"], ["0", t("Liberi", "Free")]].map(([k, n]) => `<button class="${A === k ? "act" : ""}" data-act="c3angoli" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I muri e le forme libere vanno dritti a questi angoli; «Liberi» per le pareti storte.", "Walls and free shapes snap to these angles; «Free» for slanted walls.")}</small>
@@ -140,6 +150,10 @@ const nordOk = v => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const n =
 ACT.c3nordV = el => nordOk(+el.dataset.v);
 CHG.c3nord = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return render(true); nordOk(v); };
 ACT.c3cfg = () => openSheet(schedaCfg);
+ACT.c3tetto = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x[el.dataset.k] === el.dataset.v) return false; x[el.dataset.k] = el.dataset.v; d.cfg.tetto = x; });
+CHG.c3pend = el => { const v = parseFloat(String(el.value).replace(",", "."));
+  if (!Number.isFinite(v) || v < 5 || v > 100) { toast(t("Scrivi una pendenza tra 5 e 100%", "Type a pitch between 5 and 100%"), true); return render(true); }
+  muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x.pend === Math.round(v)) return false; x.pend = Math.round(v); d.cfg.tetto = x; }); };
 ACT.c3terreno = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; if (d.cfg.terreno === el.dataset.v) return false; d.cfg.terreno = el.dataset.v; });
 CHG.c3altPiano = el => {
   const v = parseFloat(String(el.value).replace(",", ".")), f = pianoScelto();

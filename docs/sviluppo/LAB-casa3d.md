@@ -107,3 +107,14 @@ Richiesta di Giovanni del 6 dicembre: una casa 3D fatta **tutta dentro 'Nduja**,
   `/tmp/hav/bin/python tools/mock/casa3d_ia_ha.py` (backend con Home Assistant vero: IA finta, media, copie). Mock: `mockPiani` + `mockCasa3dDemo` =
   casa a due piani con la scala a L e il terrazzo; `mockCasa3dSoloImg` = solo la planimetria; `mockIABozza` = rotta | vuota | pixel | lenta | chiave.
 - **Uscita pubblica**: cosa manca e i testi pronti (README, manuale, Novità) sono in `docs/sviluppo/casa3d-uscita.md`. La decide Giovanni.
+
+**0.8.20.1 · Tetto (richiesta di Giovanni dell'8 dicembre).** Nella 3D, oltre a un piano alla volta: «▦ Piani» (tutti i piani staccati, `c3tutti = "1"`,
+`f = "*"`) e «🏠 Completa» (`c3tutti = "casa"`, `f = "#"`, c'è anche con un solo piano): piani uniti alla loro quota, muri interi e opachi, niente icone,
+niente tocchi sulle stanze, il tetto sopra. Il vecchio ⇕ «uniti senza tetto» non c'è più.
+- `js/casa3d/tetto.js` (three.js): per ogni piano il tetto copre le stanze al chiuso non coperte dal piano di sopra (un terrazzo sopra fa da tetto);
+  griglia con le linee sui bordi delle stanze e passi ≤ 25 cm; altezza dei nodi dalla distanza dal bordo (padiglione) o dai bordi davanti/dietro (due falde,
+  colmo lungo il lato lungo, timpani a filo); contro un piano più alto la falda sale verso il muro; gronda 40 cm, frontalino, sottotetto, timpani;
+  tetto piano con muretto di 32 cm. Tegole disegnate su canvas (coppi o ardesia).
+- `dati.js → tettoDi(cfg)`: `cfg.tetto = { tipo: padiglione | due_falde | piano, pend (%, 5–100, 30 di partenza), col: coppi | ardesia }`, in ⚙️
+  «Tetto e intorno · tutta la casa» (con «Intorno», spostato lì dalla sezione del dispositivo).
+- Prove: `casa3d_piani.mjs piani` controlla Completa, i tre tetti e che sopra il terrazzo non ci sia tetto.
