@@ -122,7 +122,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.13 ✅ | mar 8 dic | ⛽ Carburante: prezzi dei distributori vicino a casa (Fuel Prices Italy), i 5 più economici, tendenza, costo del pieno, avviso sotto soglia · 💧 gruppo «Allagamento» nel Colpo d'occhio (#39) · 📷 «Cosa vede?» con la foto vera delle Arlo e attesa regolabile (#38) |
 | 0.8.14 ✅ | mer 9 dic | ✨ «Ti manca questo»: per ogni funzione 'Nduja dice quale integrazione installare (squadra, F1, Alexa, AstroWeather, carburante…), dentro le pagine e nella Home · 📅 «Nuovo evento» che non finisce nel calendario della raccolta (#24) |
 | 0.8.15 ✅ | mar 8 dic | 🧺❄️ Elettrodomestici e condizionatori «vivi»: cosa sta facendo il clima, avvicinamento alla temperatura, consumi e costo; fase del lavaggio (anche Samsung SmartThings), anello di avanzamento, ora di fine, kWh e costo del ciclo, contatore dei cicli, animazioni per fase |
-| 0.8.15.1 | lun 7 dic (sera) | Correttiva: 📷 «Cosa vede?» con le Arlo collegate da Eisenberg: scatto vero, «ora non nota», telecamera disattivata (#38) |
+| 0.8.15.1 ➡️ 0.8.21 | lun 7 dic (sera) | Spostata nella 0.8.21. Correttiva: 📷 «Cosa vede?» con le Arlo collegate da Eisenberg: scatto vero, «ora non nota», telecamera disattivata (#38) |
 | 0.8.16 ✅ | lun 7 dic (sera) | 🎬 Film e TV da Jellyfin: catalogo con locandine, serie ed episodi, TV in diretta, «Guarda su» la TV o un'app Jellyfin, in riproduzione, download (qBittorrent, facoltativo) |
 | 0.8.16.1 ✅ | lun 7 dic (sera) | Correttiva: Film e TV compare anche con i Jellyfin più nuovi (indirizzi nuovi, campi validi); TV con l'app Jellyfin reinstallata; la musica resta in Musica |
 | 0.8.16.2 ✅ | lun 7 dic (notte) | Correttiva: Film e TV con Jellyfin 12 (utente giusto, confermato con /Users/Me); la pagina dice cosa non va invece di sparire |
@@ -132,7 +132,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.18.1 ✅ | mar 8 dic | Correttiva: 🧪 nella novità in arrivo, l'immagine scelta dal telefono non arrivava |
 | 0.8.19 ✅ | mar 8 dic | 🧪 Novità in arrivo (parte 3 di 4, nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
 | 0.8.20 ✅ | mar 8 dic | 🧪 Novità in arrivo (parte 4 di 4, nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
-| 0.8.21 | sab 12 dic | 🍳 Cucina con Mealie: menu di oggi e della settimana, ricettario, ricetta a caso, ingredienti nella spesa |
+| 0.8.21 | sab 12 dic | 🍳 Cucina con Mealie: menu di oggi e della settimana, ricettario, ricetta a caso, ingredienti nella spesa · 📷 Arlo con Eisenberg (#38) · ✨ riassunto ogni ora e richieste in più per l'IA (#24, #38) |
 | 0.8.22 | dom 13 dic | 🔔 Citofono completo: diretta e ultima istantanea, apri cancello e cancelletto, stato, cosa è successo oggi (squilli, movimenti, aperture e con cosa), impostazioni, video che si apre quando suonano — per tutti i citofoni |
 | 0.8.23 | lun 14 dic | 🅿 Garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |
 | 0.8.24 | mar 15 dic | 🐝 Rete Zigbee · 👣 la giornata delle persone · 🤖 robot: ultime pulizie e mocio · 🧭 cambia plancia |
@@ -140,7 +140,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
 ## Idee dagli utenti
-- **#24, #38 · Riassunto della casa anche ogni ora** (facoltativo, con le ore in cui farlo) e, se l'IA non risponde, il testo di prima con «non aggiornato alle…»: previsto nella 0.8.11, rimandato; ora nella scheda 0.8.15.1 (parte D).
+- **#24, #38 · Riassunto della casa anche ogni ora** (facoltativo, con le ore in cui farlo) e, se l'IA non risponde, il testo di prima con «non aggiornato alle…»: previsto nella 0.8.11, rimandato; ora nella scheda 0.8.21 (parte D).
 - **#2 · Planimetria da una foto o da un'immagine** della pianta, giardino compreso. Prima, più semplice: caricare l'immagine della pianta come **sfondo** della mappa 2D, con i riquadri delle stanze disegnati sopra. Poi, più avanti, il riconoscimento automatico con l'IA.
 - **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione).
 - **#1, #25 · Movimento con l'allarme «fuori casa»** (facoltativo): notifica sul telefono, o avviso in cima alla Home, con la foto e la descrizione dell'IA, e i tasti «Tieni» / «Butta» (la foto sparisce del tutto).
@@ -156,7 +156,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#24 · Cronotermostato dentro la scheda Caldaia**: per chi non ha la caldaia collegata, il cronotermostato nella scheda Caldaia invece che nel Clima (insieme alla «Caldaia animata dal termostato» di #25).
 - **#40 · Sanificazione annunciata da Alexa**: il promemoria «fai un lavaggio di sanificazione» di lavatrice e lavastoviglie anche su Alexa (oggi solo negli Avvisi della Home).
 - **#40 · Titolo in «Segnala un problema»**: un campo breve per il titolo, invece dei primi 70 caratteri del messaggio.
-- **#41 · Ore di lavoro e presenze** (idea futura, da valutare quando è finito il resto): entrata e uscita dalla zona «Lavoro» col tracker (dopo X minuti dentro o fuori), turno per ogni persona (orario fisso o a turni), giorni lavorativi abituali, straordinari, giorni di assenza segnati da soli con la scelta ferie/malattia/altro, e il resoconto delle ore.
+- **#41 · Ore di lavoro e presenze** (idea, da fare presto: Giovanni 8 dic, «sembra un’ottima idea»): entrata e uscita dalla zona «Lavoro» col tracker (dopo X minuti dentro o fuori), turno per ogni persona (orario fisso o a turni), giorni lavorativi abituali, straordinari, giorni di assenza segnati da soli con la scelta ferie/malattia/altro, e il resoconto delle ore.
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
