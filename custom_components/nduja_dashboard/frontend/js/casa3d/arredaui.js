@@ -1,0 +1,227 @@
+/* 'Nduja Dashboard — 🧪 Casa 3D (parte 3): il pannello «🛋️ Mobili», uguale nella pianta 2D (✏️ Modifica → strumento Mobili) e nella casa in 3D (🛋️ Arreda).
+   - Catalogo per categorie con le anteprime disegnate da noi (arreda.js → anteprima).
+   - Un mobile si mette trascinandolo dal pannello sulla pianta o sul 3D (col mouse subito; col dito tenendolo premuto un attimo, così la pagina
+     scorre ancora normalmente), oppure toccandolo: va al centro della vista e poi lo si sposta. Si appoggia da solo al muro vicino.
+   - Scheda del mobile scelto: misure in cm, materiale, rotazione a scatti di 15°, collegamento a un dispositivo (TV ↔ media_player,
+     lampada ↔ luce, lavatrice e simili ↔ elettrodomestico di 'Nduja), duplica, elimina. Ogni modifica è un passo di ↶ Annulla.
+   Chi mostra il pannello (editor.js o vista3d.js) si registra in POSA (dove si può posare un mobile) e mette in A.ridisegna come ridisegnarlo. */
+import { ACT, CHG, S, VISTE, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto } from "../core.js";
+import { scegli } from "../edit.js";
+import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
+import { CATEGORIE, MAT, def, tipi, misure } from "./catalogo.js";
+import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn } from "./arreda.js";
+
+/** sel = id del mobile scelto; f = il piano del pannello; ridisegna = come ridisegnare chi mostra il pannello */
+export const A = { sel: null, f: "_", cat: sGet("c3cat") || "soggiorno", ridisegna: null, mangia: 0 };
+/** dove si può posare un mobile: { attivo(), tela(), punto(clientX, clientY) → [x, y] | null, centro() → [x, y], f(), sopra?(k | null, x, y) } */
+export const POSA = new Set();
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const tocco = () => { try { return matchMedia("(pointer: coarse)").matches; } catch { return false; } };
+
+/* ---------- sovrapposizioni (si rifanno solo quando cambia il disegno) ---------- */
+let CC = { d: null, f: null, m: null };
+export function conflitti(f) { if (CC.d !== D.dati || CC.f !== f || !CC.m) CC = { d: D.dati, f, m: controlla(piano(f), cfg()) }; return CC.m; }
+
+/* ---------- dispositivi collegati ---------- */
+/** gli elettrodomestici di 'Nduja (pagina Elettrodomestici): [{ id, nome, on }] */
+export const elettro = () => { try { return VISTE.elettroCasa3d?.() || []; } catch { return []; } };
+export const elettroAcceso = id => !!id && !!elettro().find(x => x.id === id)?.on;
+/** il dispositivo collegato è acceso? (per la pianta 2D) */
+export function acceso(m) {
+  const Dm = def(m.k), e = m.ent; if (!Dm?.lega || !e) return false;
+  if (Dm.lega === "elettro") return elettroAcceso(e);
+  return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
+}
+const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne && m.ent).map(m => m.ent));
+/** il dispositivo da proporre per un mobile appena messo (nella sua stanza), o null */
+export function proposta(m, P) {
+  const Dm = def(m.k); if (!Dm?.lega) return null;
+  const U = usati(P, m.id);
+  if (Dm.lega === "elettro") return elettro().find(x => !U.has(x.id) && Dm.tipo?.test(x.id + " " + x.nome))?.id || null;
+  const area = stanzaIn(P, [m.x, m.y])?.area; if (!area) return null;
+  if (Dm.lega === "media") { const L = inArea(area, "media_player").filter(id => !U.has(id)); return L.find(id => deviceClass(id) === "tv") || L.find(id => /\btv\b|televis/i.test(id + " " + nm(id))) || null; }
+  const L = luciContate(area).filter(id => id.startsWith("light.") && !U.has(id));
+  return L.find(id => /lampad|lamp\b|piantan|abat|floor|lettura|reading/i.test(id + " " + nm(id))) || null;
+}
+
+/* ================= il pannello ================= */
+export function pannello(f) {
+  A.f = f;
+  const P = piano(f), L = mobiliDi(P), m = A.sel ? L.find(x => x.id === A.sel) : null;
+  if (A.sel && !m) A.sel = null;
+  return m ? ispettore(m, P) : catalogo(L);
+}
+function catalogo(L) {
+  const cat = CATEGORIE().some(c => c[0] === A.cat) ? A.cat : "soggiorno", C = conflitti(A.f);
+  return `<div class="c3h">🛋️ ${t("Mobili", "Furniture")}</div>
+    <div class="c3cats" role="group" aria-label="${t("Categorie", "Categories")}">${CATEGORIE().map(([k, i, n]) => `<button class="${k === cat ? "act" : ""}" data-act="c3mobCat" data-v="${k}" aria-pressed="${k === cat}"><span aria-hidden="true">${i}</span> ${esc(n)}</button>`).join("")}</div>
+    <div class="c3mobs">${tipi().filter(k => def(k).cat === cat).map(k => { const Dm = def(k);
+      return `<button class="c3mobt" data-act="c3mobTocca" data-c3mob="${k}" title="${esc(Dm.n)}"><span class="pv">${anteprima(k)}</span><b>${esc(Dm.n)}</b><small>${Dm.w} × ${Dm.d} cm</small></button>`; }).join("")}</div>
+    <p class="small muted">${tocco() ? t("Tocca un mobile per metterlo al centro della vista, oppure tienilo premuto e trascinalo dove vuoi.", "Tap a piece to put it in the middle of the view, or press and hold it and drag it where you want.")
+      : t("Trascina un mobile sulla casa, oppure cliccalo: lo metto al centro della vista.", "Drag a piece onto the home, or click it: I'll put it in the middle of the view.")} ${t("Vicino a un muro si appoggia da solo.", "Near a wall it leans against it by itself.")}</p>
+    ${L.length ? `<div class="c3num"><b>${L.length}</b><span>${L.length === 1 ? t("mobile in questo piano", "piece on this floor") : t("mobili in questo piano", "pieces on this floor")}</span></div>` : ""}
+    ${C.size ? `<p class="small c3warn">⚠️ ${C.size === 1 ? t("Un mobile si sovrappone a un altro o entra in un muro (bordo rosso): toccalo per sistemarlo.", "One piece overlaps another or goes into a wall (red outline): tap it to fix it.")
+      : t(`${C.size} mobili si sovrappongono o entrano in un muro (bordo rosso): toccali per sistemarli.`, `${C.size} pieces overlap or go into a wall (red outline): tap them to fix them.`)}</p>` : ""}`;
+}
+function ispettore(m, P) {
+  const Dm = def(m.k), x = misure(m), C = conflitti(A.f), cz = C.get(m.id), altro = cz && cz !== "muro" ? mobiliDi(P).find(o => o.id === cz) : null;
+  const riga = (k, v, n) => `<div class="c3nr"><span>${n}</span><button data-act="c3mobPiu" data-k="${k}" data-d="-0.05" aria-label="${esc(n)} −5 cm">−</button><input inputmode="decimal" data-chg="c3mobNum" data-k="${k}" value="${fnum(v * 100, 0)}" aria-label="${esc(n)} (cm)"><small>cm</small><button data-act="c3mobPiu" data-k="${k}" data-d="0.05" aria-label="${esc(n)} +5 cm">＋</button></div>`;
+  const cambiate = ["w", "d", "h", "q"].some(k => m[k] != null);
+  return `<div class="c3h"><span class="c3mobi" aria-hidden="true">${anteprima(m.k, x.mat)}</span>${esc(Dm.n)}<button class="x" data-act="c3mobDesel" aria-label="${t("Chiudi", "Close")}">×</button></div>
+    ${cz ? `<p class="small c3warn">⚠️ ${cz === "muro" ? t("Entra in un muro: spostalo o rimpiccioliscilo.", "It goes into a wall: move it or make it smaller.") : t(`Si sovrappone a «${esc(def(altro?.k)?.n || "")}».`, `It overlaps «${esc(def(altro?.k)?.n || "")}».`)}</p>` : ""}
+    <div class="c3lbl">${t("Misure", "Size")}</div>
+    ${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}
+    ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
+    ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
+    <div class="c3lbl">${t("Rotazione", "Rotation")}</div>
+    <div class="c3rot"><button class="btn sm" data-act="c3mobGira" data-v="-15" aria-label="${t("Gira a sinistra di 15°", "Turn left 15°")}">⟲ 15°</button><b>${Math.round(normAng(+m.a || 0))}°</b><button class="btn sm" data-act="c3mobGira" data-v="15" aria-label="${t("Gira a destra di 15°", "Turn right 15°")}">⟳ 15°</button><button class="btn sm" data-act="c3mobGira" data-v="90" aria-label="${t("Gira di 90°", "Turn 90°")}">↻ 90°</button></div>
+    ${legame(m, Dm, P)}
+    <div class="row c3rw"><button class="btn sm" data-act="c3mobDup">⧉ ${t("Duplica", "Duplicate")}</button><button class="btn sm bad" data-act="c3mobDel">🗑 ${t("Elimina", "Delete")}</button></div>
+    <p class="small muted">${t("Trascinalo per spostarlo; la maniglia ↻ davanti lo gira a scatti di 15°. Vicino a un muro ci si appoggia da solo.", "Drag it to move it; the ↻ handle in front turns it in 15° steps. Near a wall it leans against it by itself.")}</p>
+    <button class="btn sm" data-act="c3mobDesel">＋ ${t("Altri mobili", "More furniture")}</button>`;
+}
+function legame(m, Dm, P) {
+  if (!Dm.lega) return "";
+  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance") }[Dm.lega];
+  const cosa = { media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
+    luce: t("Quando è accesa, la lampada si illumina e nel 3D la luce parte da qui.", "When it's on, the lamp lights up and in 3D the light comes from here."),
+    elettro: Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega];
+  let corpo;
+  if (Dm.lega === "elettro") {
+    /* prima quelli del tipo giusto (forno per il forno…); quelli già su un altro mobile più tenui */
+    const U = usati(P, m.id), pr = !m.ent ? proposta(m, P) : null, tipo = a => Dm.tipo?.test(a.id + " " + a.nome) ? 0 : 1, L = [...elettro()].sort((a, b) => tipo(a) - tipo(b));
+    corpo = L.length ? `<div class="c3chips">${L.map(a => `<button class="${a.id === m.ent ? "pro" : U.has(a.id) ? "usato" : ""}" data-act="c3mobElettro" data-id="${esc(a.id)}" aria-pressed="${a.id === m.ent}" ${U.has(a.id) && a.id !== m.ent ? `title="${t("Già collegato a un altro mobile", "Already linked to another piece")}"` : ""}>${a.id === pr ? "✨ " : ""}${esc(a.nome)}${a.on ? " · " + t("in funzione", "running") : ""}</button>`).join("")}${m.ent ? `<button data-act="c3mobElettro" data-id="">✕ ${t("Nessuno", "None")}</button>` : ""}</div>`
+      : `<p class="small muted">${t("Nella pagina Elettrodomestici non c'è ancora niente da collegare.", "There's nothing to link in the Appliances page yet.")}</p>`;
+  } else {
+    const e = m.ent && S[m.ent] ? m.ent : null, pr = !e ? proposta(m, P) : null;
+    corpo = `<button class="btn sm c3sens" data-act="c3mobLega">${e ? `${acceso(m) ? "🟢" : "⚪"} ${esc(nm(e))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${pr ? `<button class="btn sm c3pro" data-act="c3mobProp" data-id="${esc(pr)}">✨ ${t("Collega a", "Link to")} «${esc(nm(pr))}»</button>` : ""}`;
+  }
+  return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>`;
+}
+
+/* ================= azioni ================= */
+const ridisegna = () => A.ridisegna?.();
+/** cambia il mobile scelto: fn(mobile, piano) */
+function mod(fn) {
+  const id = A.sel, f = A.f; if (!id) return false;
+  return muta(d => { const m = d.piani?.[f]?.mobili?.find(x => x.id === id); if (!m) return false; return fn(m, d.piani[f], d); });
+}
+const LIM = { w: [10, 600], d: [10, 600], h: [1, 300], q: [0, 260] };
+ACT.c3mobCat = el => { A.cat = el.dataset.v; sSet("c3cat", A.cat); ridisegna(); };
+ACT.c3mobDesel = () => { A.sel = null; ridisegna(); };
+ACT.c3mobGira = el => mod(m => { m.a = normAng((+m.a || 0) + +el.dataset.v); });
+/* cambiando le misure, un mobile appoggiato al muro (o in un angolo) ci resta appoggiato */
+function misura(m, P, d, fn) {
+  const c = { ...CFG0, ...(d.cfg || {}) }, r0 = aggancia(m, P, c), prima = r0.muro && Math.abs(r0.x - m.x) + Math.abs(r0.y - m.y) < .02 && Math.abs(r0.a - normAng(+m.a || 0)) < .5;
+  fn(); if (def(m.k).tondo) delete m.d;
+  if (prima) { const r = aggancia(m, P, c); if (r.muro) { m.x = r.x; m.y = r.y; m.a = r.a; } }
+}
+ACT.c3mobPiu = el => mod((m, P, d) => misura(m, P, d, () => { const k = el.dataset.k, x = misure(m), [a, b] = LIM[k]; m[k] = Math.round(cl(x[k] + +el.dataset.d, a / 100, b / 100) * 100) / 100; }));
+CHG.c3mobNum = el => {
+  const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", ".")), [a, b] = LIM[k];
+  if (!Number.isFinite(v) || v < a || v > b) { toast(t(`Scrivi un numero tra ${a} e ${b} cm`, `Type a number between ${a} and ${b} cm`), true); return ridisegna(); }
+  mod((m, P, d) => misura(m, P, d, () => { m[k] = Math.round(v) / 100; }));
+};
+ACT.c3mobRimetti = () => mod((m, P, d) => misura(m, P, d, () => { for (const k of ["w", "d", "h", "q"]) delete m[k]; }));
+ACT.c3mobMat = el => mod(m => { m.mat = el.dataset.v; });
+ACT.c3mobProp = el => mod(m => { m.ent = el.dataset.id; });
+ACT.c3mobElettro = el => mod(m => { if (el.dataset.id) m.ent = el.dataset.id; else delete m.ent; });
+ACT.c3mobLega = () => {
+  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
+  const media = Dm.lega === "media", sel = A.sel;
+  scegli({ titolo: media ? "📺 " + t("TV collegata", "Linked TV") : "💡 " + t("Luce collegata", "Linked light"),
+    sotto: media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
+    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => media ? id.startsWith("media_player.") : id.startsWith("light."),
+    onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } });
+};
+ACT.c3mobDup = () => {
+  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel); if (!m) return;
+  const x = misure(m), id = nuovoId(), p = inPianta(m, x.w + .05, 0);
+  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.ent;   // la copia non prende il dispositivo (una TV accesa non diventa due)
+    d.piani[A.f].mobili.push({ ...c, id, x: +p[0].toFixed(3), y: +p[1].toFixed(3) }); })) { A.sel = id; toast("⧉ " + t("Duplicato", "Duplicated")); }
+};
+ACT.c3mobDel = () => elimina(A.sel);
+export function elimina(id) {
+  const f = A.f, m = mobiliDi(piano(f)).find(x => x.id === id); if (!m) return;
+  if (muta(d => { const P = d.piani[f]; P.mobili = P.mobili.filter(x => x.id !== id); })) {
+    if (A.sel === id) A.sel = null;
+    toast("🗑 " + def(m.k).n, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
+  }
+}
+ACT.c3mobTocca = el => {
+  if (Date.now() - A.mangia < 600) return;
+  const T = [...POSA].find(x => x.attivo()); if (!T) return;
+  const p = T.centro(); if (p) posa(el.dataset.c3mob, p, T.f());
+};
+
+/** mette un mobile nuovo di tipo k nel punto p del piano f (appoggiato al muro vicino e collegato al dispositivo della stanza, se è chiaro quale) */
+export function posa(k, p, f) {
+  const Dm = def(k); if (!Dm || !p) return null;
+  const P = piano(f);
+  let m = { id: nuovoId(), k, x: +p[0].toFixed(3), y: +p[1].toFixed(3), a: 0 };
+  const s = aggancia(m, P, cfg(), { libero: true }); m = { ...m, x: s.x, y: s.y, a: s.a };
+  const pr = proposta(m, P); if (pr) m.ent = pr;
+  const fatto = muta(d => { d.piani = d.piani || {}; const Q = d.piani[f] = d.piani[f] || {}; for (const L of ["stanze", "muri", "aperture"]) Q[L] = Q[L] || []; Q.mobili = [...(Array.isArray(Q.mobili) ? Q.mobili : []), m]; });
+  if (!fatto) return null;
+  A.sel = m.id; A.f = f;
+  const nomeE = pr ? (Dm.lega === "elettro" ? elettro().find(a => a.id === pr)?.nome : nm(pr)) || "" : null, uguale = nomeE != null && nomeE.trim().toLowerCase() === Dm.n.toLowerCase();
+  toast(`🛋️ ${Dm.n}${nomeE != null ? " · " + (uguale ? t("collegato", "linked") : t("collegato a ", "linked to ") + nomeE) : ""}`, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
+  return m;
+}
+
+/* ================= trascinare un mobile dal pannello ================= */
+let TR = null;
+/* dove si lascia il mobile: sulla pianta o sul 3D veri, non sopra il pannello, la barra o i pulsanti che ci stanno sopra */
+const bersaglio = (x, y) => { const sotto = document.elementFromPoint(x, y); if (!sotto || sotto.closest(".c33pan,.c33bar,.c3zoom,.c33st,.c33man button,.c3ins,.c33p")) return null;
+  return [...POSA].find(T => T.attivo() && T.tela()?.contains(sotto)) || null; };
+/** «Annulla» nell'avviso: solo se nel frattempo non è cambiato altro (altrimenti annullerebbe la modifica dopo) */
+const annullaSe = dopo => () => { if (D.dati === dopo) annulla(); else toast(t("Nel frattempo hai cambiato altro: usa ↶ in alto.", "You changed something else meanwhile: use ↶ at the top."), true); };
+function prendi() {
+  if (!TR || TR.gh) return;
+  const g = document.createElement("div"); g.className = "c3ghost" + (TR.tipo === "mouse" ? "" : " dito"); g.innerHTML = anteprima(TR.k); g.setAttribute("aria-hidden", "true");
+  document.body.appendChild(g); TR.gh = g; document.documentElement.classList.add("c3trasc");
+  try { navigator.vibrate?.(12); } catch {}
+}
+function muovi(x, y) {
+  /* col dito il disegnino sta sopra il dito (sotto, se il dito è vicino al bordo in alto), così non lo copre; vicino ai bordi la pagina scorre piano */
+  const g = TR.gh, dito = TR.tipo !== "mouse", gx = x - 44, gy = dito ? (y - 104 < 4 ? y + 34 : y - 104) : y - 33;
+  g.style.transform = `translate(${gx.toFixed(0)}px,${gy.toFixed(0)}px)`;
+  if (dito && Math.hypot(x - TR.x, y - TR.y) > 30) { const v = y < 56 ? -14 : y > innerHeight - 56 ? 14 : 0; if (v) scrollBy(0, v); }
+  /* il mobile si posa dove si vede il disegnino */
+  const px = x, py = gy + 33; TR.ux = px; TR.uy = py;
+  const T = bersaglio(px, py); g.classList.toggle("su", !!T);
+  if (TR.T && TR.T !== T) TR.T.sopra?.(null);
+  TR.T = T; T?.sopra?.(TR.k, px, py);
+}
+function lascia(e, annullato) {
+  if (!TR) return;
+  const x = TR; TR = null; clearTimeout(x.lungo);
+  if (!x.gh) return;
+  x.gh.remove(); document.documentElement.classList.remove("c3trasc"); x.T?.sopra?.(null); A.mangia = Date.now();
+  if (annullato) return;
+  const ux = x.ux ?? e.clientX, uy = x.uy ?? e.clientY, T = bersaglio(ux, uy);
+  if (!T) return;
+  const p = T.punto(ux, uy), P = piano(T.f());
+  /* solo sul pavimento di una stanza (se ce ne sono) */
+  if (p && (stanzaIn(P, p) || !P.stanze.length)) posa(x.k, p, T.f());
+  else toast(t("Lì non c'è il pavimento: posalo dentro una stanza.", "There's no floor there: drop it inside a room."), true);
+}
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest?.("[data-c3mob]"); if (!el || (e.pointerType === "mouse" && e.button !== 0)) return;
+  if (TR) lascia(e, true);
+  TR = { k: el.dataset.c3mob, x: e.clientX, y: e.clientY, id: e.pointerId, tipo: e.pointerType, gh: null, T: null };
+  /* col dito si prende tenendolo premuto (così uno scorrimento veloce fa scorrere la pagina come sempre) */
+  if (e.pointerType !== "mouse") TR.lungo = setTimeout(() => { if (TR && !TR.gh) { prendi(); muovi(TR.x, TR.y); } }, menoMoto() ? 380 : 300);
+}, true);
+document.addEventListener("pointermove", e => {
+  if (!TR || e.pointerId !== TR.id) return;
+  const d = Math.hypot(e.clientX - TR.x, e.clientY - TR.y);
+  if (!TR.gh) { if (TR.tipo === "mouse") { if (d > 6) prendi(); else return; } else { if (d > 10) { clearTimeout(TR.lungo); TR = null; } return; } }
+  e.preventDefault(); muovi(e.clientX, e.clientY);
+}, true);
+document.addEventListener("pointerup", e => { if (TR && e.pointerId === TR.id) lascia(e, false); }, true);
+document.addEventListener("pointercancel", e => { if (TR && e.pointerId === TR.id) lascia(e, true); }, true);
+/* mentre si trascina col dito la pagina non scorre e non compare il menu del tocco lungo */
+document.addEventListener("touchmove", e => { if (TR?.gh) e.preventDefault(); }, { passive: false, capture: true });
+document.addEventListener("contextmenu", e => { if (TR || e.target.closest?.("[data-c3mob]")) e.preventDefault(); }, true);
+document.addEventListener("keydown", e => { if (TR?.gh && e.key === "Escape") lascia(e, true); });

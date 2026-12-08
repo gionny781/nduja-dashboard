@@ -599,3 +599,10 @@ node tools/mock/casa3d.mjs /tmp/casa3d tutti        # anche: spento | demo | map
 ```bash
 SOLE=30,200 node tools/mock/casa3d_3d.mjs /tmp/c3 tutti   # anche: foto | gif (GIF della rotazione) | dito (con W=390: un dito, due dita, tocco lungo)
 ```
+**🧪 Casa 3D · parte 3** (0.8.19): i mobili. La casa di esempio (`mockCasa3dDemo`) è arredata stanza per stanza (46 mobili, `mobili` in `CASA3D_DEMO`
+di `esempio/casa.js`: TV del soggiorno collegata a `media_player.tv_soggiorno`, lampada a `light.lampada_soggiorno`, lavatrice e asciugatrice agli
+elettrodomestici `lavatrice` e `asciugatrice`). La prova trascina dal pannello sulla pianta e sul 3D, controlla l'appoggio ai muri, la maniglia,
+misure, materiale, duplica, elimina, ↶, sovrapposizioni, collegamenti proposti, schermo, paralume e cestello (`mockStati`).
+```bash
+node tools/mock/casa3d_mobili.mjs /tmp/cm tutti            # anche: foto | dito (con W=390 H=844: tocco per posare, tocco lungo per trascinare); L=1 tema chiaro
+```

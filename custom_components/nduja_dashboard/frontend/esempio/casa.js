@@ -1786,6 +1786,7 @@ export function casaFinta(O = {}) {
   const CASA3D_DEMO = () => {
     const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     const st = (id, nome, area, pav, pts) => ({ id, nome, area, pav, pts });
+    const mb = (id, k, x, y, a, x2 = {}) => ({ id, k, x, y, a, ...x2 });
     const ap = (id, tipo, x, y, w, verso = 1, cern = 1, x2 = {}) => ({ id, tipo, x, y, w, h: tipo === "porta" ? 2.1 : tipo === "portafinestra" ? 2.3 : 1.4, dav: tipo === "finestra" ? .9 : 0, verso, cern, ...x2 });
     return { v: 1, cfg: { muroEst: .3, muroInt: .1, alt: 2.7 }, piani: { [localStorage.getItem("mockPiani") ? "terra" : "_"]: {
       img: { file: "demo.svg", w: 1500, h: 1200, x: 6.5, y: 5, s: .01, rot: 0, crop: [40, 20, 1460, 1130], con: 1, lum: 1, op: .9, vedi: true, scala: { a: [700, 40], b: [1120, 40], m: 4.2 } },
@@ -1795,7 +1796,19 @@ export function casaFinta(O = {}) {
       aperture: [ap("p1", "porta", 0, 2.8, 1, 1, 1, { ent: "binary_sensor.porta_ingresso" }), ap("p2", "porta", 6, 3.2, .8, 1, -1), ap("p3", "porta", 6, 5, .8, -1, 1), ap("p4", "porta", 9, 4.4, .8, 1, 1), ap("p5", "porta", 11, 4.4, .8, 1, -1),
         ap("p6", "porta", 4.2, 5.6, .8, -1, 1), ap("p7", "porta", 7, 5.6, .7, -1, -1), ap("p8", "porta", 9, 5.6, .8, -1, 1),
         ap("f1", "portafinestra", 3, 0, 1.6, 1, 1, { ent: "binary_sensor.finestra_soggiorno" }), ap("f2", "finestra", 8.1, 0, 1.2), ap("f3", "finestra", 13, 2.2, .8), ap("f4", "finestra", 2.6, 10, 1.4), ap("f5", "finestra", 0, 7.8, 1),
-        ap("f6", "finestra", 6.6, 10, .6), ap("f7", "finestra", 10.5, 10, 1.4), ap("f8", "finestra", 13, 7.8, 1)] } } };
+        ap("f6", "finestra", 6.6, 10, .6), ap("f7", "finestra", 10.5, 10, 1.4), ap("f8", "finestra", 13, 7.8, 1)],
+      /* 🛋️ arredata stanza per stanza (0.8.19): a = gradi, 0 = il retro verso l'alto della pianta */
+      mobili: [mb("m1", "mobile_tv", .375, 1.3, 270, { ent: "media_player.tv_soggiorno" }), mb("m2", "tappeto", 2.2, 1.3, 90), mb("m3", "divano3", 3.6, 1.3, 90), mb("m4", "tavolino", 2.2, 1.3, 90),
+        mb("m5", "lampada_terra", 4.45, .55, 0, { ent: "light.lampada_soggiorno" }), mb("m6", "poltrona", 5.35, 1.3, 90), mb("m7", "pianta", 5.5, .55, 0), mb("m8", "tavolo_rett", 3, 4.1, 0),
+        mb("m9", "sedia", 2.6, 3.5, 0), mb("m10", "sedia", 3.4, 3.5, 0), mb("m11", "sedia", 2.6, 4.7, 180), mb("m12", "sedia", 3.4, 4.7, 180), mb("m13", "libreria", 1, 5.375, 180),
+        mb("c1", "frigo", 6.35, .475, 0, { mat: "metallo" }), mb("c2", "cucina_base", 6.95, .45, 0), mb("c3", "forno", 7.55, .45, 0), mb("c4", "lavello", 8.25, .45, 0), mb("c5", "lavastoviglie", 8.95, .45, 0),
+        mb("c6", "piano_cottura", 9.55, .45, 0), mb("c7", "pensile", 6.95, .325, 0), mb("c8", "pensile", 9.25, .325, 0), mb("c9", "pensile", 9.85, .325, 0), mb("c10", "isola", 8.1, 2.45, 0, { mat: "legno" }),
+        mb("l1", "lavatrice", 10.55, .45, 0, { ent: "lavatrice" }), mb("l2", "asciugatrice", 11.15, .46, 0, { ent: "asciugatrice" }), mb("l3", "cucina_base", 11.75, .45, 0), mb("r1", "pianta", 12.55, 5, 0),
+        mb("k1", "letto_matrimoniale", 4.1, 7.8, 90, { mat: "tessuto_chiaro" }), mb("k2", "comodino", 4.95, 6.705, 90), mb("k3", "comodino", 4.95, 8.895, 90), mb("k4", "lampada_tavolo", 4.95, 6.705, 90),
+        mb("k5", "armadio", .45, 6.45, 270, { mat: "bianco" }), mb("k6", "cassettiera", 4.3, 9.6, 180, { mat: "bianco" }), mb("k7", "tappeto", 3, 7.8, 90, { mat: "tessuto_scuro" }), mb("k8", "tv", 2, 5.68, 0, { ent: "media_player.lg_camera" }),
+        mb("b1", "vasca", 5.625, 8.95, 270), mb("b2", "doccia", 7.5, 9.4, 180), mb("b3", "wc", 7.64, 8.35, 90), mb("b4", "bidet", 7.675, 7.8, 90), mb("b5", "lavandino", 5.85, 5.88, 0, { mat: "legno" }),
+        mb("s1", "scrivania", 10.5, 9.5, 180), mb("s2", "sedia", 10.5, 8.95, 0, { mat: "nero" }), mb("s3", "libreria", 8.225, 7.4, 270, { mat: "bianco" }), mb("s4", "poltrona", 11.9, 6.55, 45, { mat: "tessuto_scuro" }),
+        mb("s5", "lampada_terra", 12.55, 5.95, 0, { mat: "nero" }), mb("s6", "pianta", 12.5, 9.5, 0)] } } };
   };
   function mockApi(url, o) {
     if (/\/api\/calendars\/calendar\.[\w]+\?/.test(String(url))) return Promise.resolve(calendarioREST(String(url)));

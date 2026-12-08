@@ -296,3 +296,71 @@ body.lite.light .c3card{--c3vetro:rgba(255,255,255,.94)}
 
 /* «Carica la planimetria»: un <label> con dentro l'<input type=file> vero (planimetria.js, bottoneFile) */
 .c3file{position:relative;cursor:pointer}.c3file input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.c3file.dis{opacity:.55;pointer-events:none}
+
+/* ================= 🛋️ Mobili (parte 3) ================= */
+/* pianta 2D: i mobili visti dall'alto (arreda.js → pianta) */
+.c3mob path,.c3mob circle{stroke-width:.7}
+.c3mob .c3mobb{fill:none;stroke:none}
+.c3mob.alto{opacity:.5}.c3mob.alto .c3mobb{stroke:#8e8e93;stroke-width:1;stroke-dasharray:4 3}
+.c3mob.sel .c3mobb{stroke:#0a84ff;stroke-width:2.2;stroke-dasharray:none}
+.c3mob.sovr .c3mobb{stroke:#ff453a;stroke-width:2.2;stroke-dasharray:6 3}
+.c3mob.fantasma{opacity:.6}.c3mob.fantasma .c3mobb{stroke:#0a84ff;stroke-width:1.6;stroke-dasharray:4 3}
+.c3mob.acc{filter:drop-shadow(0 0 5px rgba(255,204,120,.95))}
+.c3mgl{stroke:#0a84ff;stroke-width:1.5;stroke-dasharray:3 3;fill:none}
+.c3mg circle{fill:#0a84ff;stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.c3mg text{fill:#fff;font-size:15px;font-weight:800;pointer-events:none}
+.c3icL.lamp{opacity:.5}
+/* pannello: categorie, catalogo con le anteprime, scheda del mobile */
+.c3cats{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.c3cats button{padding:6px 10px;border-radius:999px;background:var(--glass2);border:1px solid var(--line);font-size:12px;font-weight:650;white-space:nowrap}
+.c3cats button.act{border-color:#0a84ff;background:rgba(10,132,255,.2)}
+.c3mobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.c3mobt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 7px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:grab;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:background .15s,border-color .15s}
+.c3mobt:hover{border-color:rgba(10,132,255,.6);background:rgba(10,132,255,.08)}
+.c3mobt .pv{display:block;width:66px;height:50px;pointer-events:none}.c3mobt .pv svg{width:100%;height:100%;display:block}
+.c3mobt b{font-size:11.5px;font-weight:700;line-height:1.15;text-align:center}
+.c3mobt small{font-size:10px;color:var(--tx3);font-variant-numeric:tabular-nums}
+.c3pv path:not(.an),.c3pv circle{vector-effect:non-scaling-stroke;stroke-width:.6px}
+.c3mobi{display:inline-block;flex:none;width:36px;height:28px;margin-right:4px}.c3mobi svg{width:100%;height:100%;display:block}
+.c3h:has(.c3mobi){justify-content:flex-start}.c3h:has(.c3mobi) .x{margin-left:auto}
+.c3mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.c3mats button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 2px 6px;border-radius:12px;border:1px solid var(--line);font-size:10.5px;font-weight:650;color:var(--tx2);line-height:1.15}
+.c3mats button.act{border-color:#0a84ff;background:rgba(10,132,255,.16);color:var(--tx)}
+.c3mats .c3sw{display:block;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.c3sw.m-legno{background:repeating-linear-gradient(100deg,#b98a5e 0 5px,#a77a51 5px 7px)}
+.c3sw.m-tessuto_chiaro{background:radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px) 0 0/4px 4px,#d8d1c4}
+.c3sw.m-tessuto_scuro{background:radial-gradient(rgba(255,255,255,.1) 1px,transparent 1.5px) 0 0/4px 4px,#525a68}
+.c3sw.m-bianco{background:#eceae5}.c3sw.m-nero{background:#2e3036}
+.c3sw.m-metallo{background:linear-gradient(135deg,#d3d7dc,#8f959d 55%,#c4c8ce)}
+.c3rot{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.c3rot b{min-width:46px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.c3mobr{margin-top:8px}
+/* il mobile trascinato dal pannello */
+.c3ghost{position:fixed;left:0;top:0;width:88px;height:66px;pointer-events:none;z-index:9999;opacity:.7;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4));transition:opacity .12s}
+.c3ghost.su{opacity:.95}.c3ghost svg{width:100%;height:100%;display:block}
+html.c3trasc,html.c3trasc *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+/* casa in 3D: «🛋️ Arreda» */
+.c33ar[aria-pressed="true"]{background:#0a84ff;border-color:#0a84ff}
+.c33tela.arreda .c33ov,.c33tela.arreda .c33hint{display:none}
+.c33pan{position:absolute;left:10px;top:58px;bottom:10px;width:304px;z-index:3;overflow:auto;overscroll-behavior:contain;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.c33pan[hidden]{display:none}
+.c33pan .c3ins{max-height:none;min-height:100%;box-sizing:border-box;background:var(--c3vetro);border-color:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.c33pan .c3ins .muted,.c33pan .c3ins .c3lbl,.c33pan .c3ins small{color:rgba(255,255,255,.72)}
+.c33pan .c3mobt,.c33pan .c3mats button{color:#fff;border-color:rgba(255,255,255,.16)}
+.c33sotto .c33ins{grid-column:1/-1}
+.c33man{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.c33gira{position:absolute;left:0;top:0;width:40px;height:40px;border-radius:50%;background:#0a84ff;color:#fff;font-size:21px;font-weight:800;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.4);pointer-events:auto;touch-action:none;cursor:grab}
+body.light .c33pan .c3ins{color:#1c1c1e;border-color:rgba(0,0,0,.1)}
+body.light .c33pan .c3ins .muted,body.light .c33pan .c3ins .c3lbl,body.light .c33pan .c3ins small{color:rgba(28,28,30,.66)}
+body.light .c33pan .c3mobt,body.light .c33pan .c3mats button{color:#1c1c1e;border-color:rgba(0,0,0,.12)}
+body.lite .c33pan .c3ins{backdrop-filter:none;-webkit-backdrop-filter:none}
+@media (prefers-reduced-motion:reduce){.c3ghost,.c3mobt{transition:none}}
+.c3chips button.usato{opacity:.55}
+@media (min-width:701px){.c33tela.arreda .c33z{left:326px}}
+/* telefono: categorie e mobili in una striscia che scorre di lato, subito sotto la casa (così si trascinano senza scorrere la pagina) */
+@media (max-width:700px){
+  .c3cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px}.c3cats::-webkit-scrollbar{display:none}
+  .c3mobs{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin-right:-14px;padding:0 14px 2px 0}.c3mobs::-webkit-scrollbar{display:none}
+  .c3mobt{flex:0 0 100px;scroll-snap-align:start}
+}

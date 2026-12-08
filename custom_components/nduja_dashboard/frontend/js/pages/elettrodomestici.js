@@ -711,6 +711,8 @@ VISTE.elettroPresa = sw => { const a = elenco().find(x => x.switch === sw); retu
   ciclo: !/boiler|scaldabagno|water.?heater|frigo|fridge|freez|congel|refrigerat|caff[eè]|coffee|espresso|microonde|microwave/i.test(a.id + " " + (a.nome || "")) } : null; };
 /** l'elettrodomestico su quella presa è in funzione (a metà ciclo)? */
 VISTE.elettroInFunzione = sw => { const a = elenco().find(x => x.switch === sw); return !!a && stato(a).k === "on"; };
+/** gli elettrodomestici da collegare ai mobili della Casa 3D (🧪 parte 3): { id, nome, on = in funzione } */
+VISTE.elettroCasa3d = () => elenco().map(a => ({ id: a.id, nome: a.nome, on: stato(a).k === "on" }));
 /** stanza di un elettrodomestico: quella della presa, altrimenti dei suoi sensori */
 const stanzaDi = a => [a.switch, a.power, a.status, energiaDi(a), a.end].map(id => id && S[id] ? areaOf(id) : null).find(Boolean) || null;
 /** pallini degli elettrodomestici di una stanza, per la mappa */

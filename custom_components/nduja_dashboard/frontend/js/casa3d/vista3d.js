@@ -16,10 +16,14 @@ import { S, ACT, UI, AREAS, VERS, t, esc, fnum, sGet, sSet, toast, patch, isOn, 
 import { coloreDi, iconaPiccola } from "../luce.js";
 import { momentiBottoni } from "../momenti.js";
 import * as G from "./geometria.js";
-import { D, piano, cfg } from "./dati.js";
+import { D, piano, cfg, muta } from "./dati.js";
 import { costruisci, materiali, liberaMateriali, apriAnte, bagliore } from "./modello.js";
 import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta } from "./icone.js";
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./livello.js";
+import { costruisciArredo, materialiMobili } from "./mobili3d.js";
+import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
+import { A, POSA, pannello, conflitti, elettroAcceso } from "./arredaui.js";
+import { misure } from "./catalogo.js";
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -31,6 +35,7 @@ let raf = 0, catena = false, RO = null;
 /** monta la vista dentro el (contenitore data-keep della pagina) */
 export function monta(el, f) {
   const q = qualita();
+  if (V.arreda) A.ridisegna = ridisegnaArreda;
   if (V.el !== el || V.q !== q || !V.renderer) { smonta(); if (!avvia(el, q)) return false; }
   if (V.f !== f || V.dati !== D.dati || V.modo !== modoMuri()) { if (V.f !== f) V.camPronta = false; V.f = f; ricostruisci(); }
   statiCambiati();
@@ -38,25 +43,27 @@ export function monta(el, f) {
 }
 /** toglie tutto e libera la scheda video (uscendo dalla pagina) */
 export function smonta() {
-  cancelAnimationFrame(raf); raf = 0; RO?.disconnect(); RO = null; UI.fluiditaPropria = false;
+  cancelAnimationFrame(raf); raf = 0; RO?.disconnect(); RO = null; UI.fluiditaPropria = false; clearTimeout(giroT); giroT = 0;
   if (V.mod) { V.scene?.remove(V.mod.gruppo); V.mod.libera(); V.mod = null; }
+  togliSelezione(); togliArredo(); V.MM?.libera(); V.MM = null;
   togliLuci();
   if (V.M) { liberaMateriali(V.M); V.M = null; }
   TENUI.forEach(m => m.dispose()); TENUI.clear();
   V.controls?.dispose();
   if (V.renderer) { V.renderer.dispose(); try { V.renderer.forceContextLoss(); } catch {} V.renderer.domElement.remove(); }
-  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null });
+  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null, arreda: false, giri: [] });
 }
 
 /* ---------- avvio: renderer, telecamera, gesti ---------- */
 function avvia(el, q) {
   el.innerHTML = `<div class="c33"><div class="c33tela"><div class="c33ov" aria-live="off"></div>
     <div class="c33bar"><button class="c33b" data-act="c3vista" data-v="rimetti" title="${t("Rimetti la vista", "Reset the view")}" aria-label="${t("Rimetti la vista", "Reset the view")}">⤢</button>
+      <button class="c33b c33ar" data-act="c3arreda" aria-pressed="false" title="${t("Arreda: metti, sposta e gira i mobili", "Furnish: place, move and turn furniture")}" aria-label="${t("Arreda", "Furnish")}">🛋️</button>
       <div class="seg c33seg">${[["alto", "⬇", t("Dall'alto", "From above")], ["iso", "◇", t("Isometrica", "Isometric")], ["stanza", "▭", t("Per stanza", "By room")]].map(([k, i, n]) => `<button data-act="c3vista" data-v="${k}"><span aria-hidden="true">${i}</span> ${n}</button>`).join("")}</div>
       <span class="c33hint">${t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it")}</span></div>
     <div class="c33st" hidden></div>
     <div class="c3zoom c33z"><button data-act="c3zoom3" data-v="0.75" aria-label="${t("Ingrandisci", "Zoom in")}">＋</button><button data-act="c3zoom3" data-v="1.33" aria-label="${t("Rimpicciolisci", "Zoom out")}">−</button></div>
-    <div class="c33rq"></div></div><div class="c33sotto"></div></div>`;
+    <div class="c33rq"></div><div class="c33man"></div><aside class="c33pan" hidden></aside></div><div class="c33sotto"></div></div>`;
   const tela = el.querySelector(".c33tela");
   let renderer;
   try {
@@ -87,9 +94,9 @@ function avvia(el, q) {
   controls.addEventListener("start", () => { V.anim = V.anim.filter(a => a.tipo !== "cam"); V.intro = null; el.querySelector(".c33hint")?.classList.add("via"); });
   controls.addEventListener("end", salvaCamera);
 
-  Object.assign(V, { el, q, renderer, scene, camera, controls, hemi, sole, luna, M: materiali(), fps: null });
+  Object.assign(V, { el, q, renderer, scene, camera, controls, hemi, sole, luna, M: materiali(), MM: materialiMobili(), fps: null });
   UI.fluiditaPropria = true;   // la misura della plancia (fluido.js) aspetta: qui gli fps li conto e li regolo io
-  toccoStanze(cv); trascinaRiquadri(tela); inoltraGesti(el.querySelector(".c33ov"), cv);
+  toccoStanze(cv); trascinaRiquadri(tela); inoltraGesti(el.querySelector(".c33ov"), cv); gestiMobili(tela, cv);
   RO = new ResizeObserver(() => { misura(); V.dimensioni = null; if (V.mod) icone(); chiedi(); posizionaRiquadri(); }); RO.observe(tela);   // con un'altra larghezza cambiano anche le scritte
   misura();
   return true;
@@ -110,6 +117,8 @@ function ricostruisci() {
   togliLuci(); TENUI.forEach(m => m.dispose()); TENUI.clear();
   V.mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()) });
   V.scene.add(V.mod.gruppo);
+  /* i mobili (parte 3): tagliati come i muri nella vista «Tagliata» */
+  togliArredo(); V.arr = costruisciArredo(P, V.MM, { taglio: modo === "tagliata" ? V.mod.H : null, ombre: alta }); V.scene.add(V.arr.gruppo);
   V.dati = D.dati; V.modo = modo; V.P = P;
   /* le luci: lampadina, bagliore sul pavimento e (secondo il livello) una luce vera per lampadina o per stanza */
   const hL = modo === "intera" ? V.mod.alt - .3 : modo === "pavimenti" ? 1.1 : V.mod.H + .32;
@@ -118,9 +127,11 @@ function ricostruisci() {
   V.gLuci = new THREE.Group(); V.geoLuci = [sfera];
   for (const l of V.luci) {
     const x = V.mod.stanze.get(l.st), mat = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: .35, emissive: 0x000000 });
-    const sf = new THREE.Mesh(sfera, mat); sf.position.set(l.p[0], hL, l.p[1]); V.gLuci.add(sf);
+    /* una luce collegata a una lampada (parte 3) sta nel paralume: niente lampadina sferica, si accende il paralume */
+    l.hh = l.h ?? hL;
+    const sf = new THREE.Mesh(sfera, mat); sf.position.set(l.p[0], l.hh, l.p[1]); sf.visible = !l.lampada; V.gLuci.add(sf);
     const gl = bagliore(x.geo); V.gLuci.add(gl);
-    let al = null; if (alta) { al = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAlone(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); al.position.copy(sf.position); al.scale.setScalar(.9); al.visible = false; V.gLuci.add(al); }
+    let al = null; if (alta && !l.lampada) { al = new THREE.Sprite(new THREE.SpriteMaterial({ map: texAlone(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); al.position.copy(sf.position); al.scale.setScalar(.9); al.visible = false; V.gLuci.add(al); }
     Object.assign(l, { sf, gl, al, raggio: Math.max(1.4, Math.min(4.5, Math.hypot(x.B.x1 - x.B.x0, x.B.y1 - x.B.y0) * .55)) });
   }
   V.perLuce = alta && V.luci.length <= 16;
@@ -136,7 +147,9 @@ function ricostruisci() {
   if (!V.camPronta) { riquadri(); if (!rimettiCamera()) intro(); V.camPronta = true; }   // prima i riquadri: la casa si inquadra nel posto libero
   V.anim = V.anim.filter(a => a.tipo === "cam"); for (const mo of V.mod.mobili) mo.f = -1;
   V.ver = -1; statiCambiati();
+  if (V.arreda) { pannello3d(); selezione3d(); }
 }
+function togliArredo() { if (!V.arr) return; V.scene?.remove(V.arr.gruppo); V.arr.libera(); V.arr = null; V.giri = []; }
 function togliLuci() {
   if (!V.gLuci) return;
   V.scene?.remove(V.gLuci);
@@ -160,7 +173,7 @@ export function statiCambiati() {
   if (V.ver === VERS.ver && V.tema === tema) return;
   if (V.tema !== tema) V.dimensioni = null;
   V.ver = VERS.ver; V.tema = tema;
-  giornoNotte(); luciVere(); porte(); icone(); riquadri(); chiedi();
+  giornoNotte(); luciVere(); porte(); statiMobili(); icone(); riquadri(); chiedi();
 }
 /* il sole: altezza e direzione da sun.sun; il nord della pianta da ⚙️ (cfg.nord, 0 = in alto) */
 function giornoNotte() {
@@ -194,7 +207,7 @@ function luciVere() {
     if (b) { const s = perStanza.get(l.st) || { b: 0, x: 0, z: 0, c: new THREE.Color(0), n: 0, r: 0 }; s.b += b; s.x += l.p[0] * b; s.z += l.p[1] * b; s.c.add(col.clone().multiplyScalar(b)); s.n++; s.r = Math.max(s.r, l.raggio); perStanza.set(l.st, s); }
   }
   const K = 7 * notte + 1.5;
-  if (V.perLuce) V.pool.forEach((p, i) => { const l = V.luci[i]; p.position.set(l.p[0], V.hL, l.p[1]); p.color.copy(l.col); p.intensity = K * l.b; p.distance = l.raggio * 2; });
+  if (V.perLuce) V.pool.forEach((p, i) => { const l = V.luci[i]; p.position.set(l.p[0], l.hh ?? V.hL, l.p[1]); p.color.copy(l.col); p.intensity = K * l.b; p.distance = l.raggio * 2; });
   else {
     const S_ = [...perStanza.values()].sort((a, b) => b.b - a.b);
     V.pool.forEach((p, i) => { const s = S_[i]; if (!s) { p.intensity = 0; return; } p.position.set(s.x / s.b, V.hL, s.z / s.b); p.color.copy(s.c.multiplyScalar(1 / s.b)); p.intensity = K * Math.min(2, s.b); p.distance = s.r * 2.2; });
@@ -217,34 +230,34 @@ function porte() {
 /* ================= icone sopra le stanze (HTML) ================= */
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 function icone() {
-  const ov = V.el.querySelector(".c33ov"), A = [], out = [];
+  const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
   for (const l of V.luci) {
     if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
-    A.push({ v: v3(l.p[0], V.hL + .24, l.p[1]), st: l.st });
-    out.push(`<button class="c3li c33l ${isOn(l.id) ? "on" : ""} ${ok(l.id) ? "" : "dis"}" data-k="${A.length - 1}" data-act="c3luce" data-id="${l.id}" data-c3lp="${l.id}" title="${esc(nm(l.id))}" aria-label="${esc(nm(l.id))}: ${isOn(l.id) ? t("accesa", "on") : t("spenta", "off")}">${iconaPiccola(l.id)}</button>`);
+    ANC.push({ v: v3(l.p[0], (l.hh ?? V.hL) + .24, l.p[1]), st: l.st });
+    out.push(`<button class="c3li c33l ${isOn(l.id) ? "on" : ""} ${ok(l.id) ? "" : "dis"}" data-k="${ANC.length - 1}" data-act="c3luce" data-id="${l.id}" data-c3lp="${l.id}" title="${esc(nm(l.id))}" aria-label="${esc(nm(l.id))}: ${isOn(l.id) ? t("accesa", "on") : t("spenta", "off")}">${iconaPiccola(l.id)}</button>`);
   }
   for (const [id, x] of V.mod.stanze) {
     const s = x.s, d = datiStanza(s), p = posIcone(s), nome = esc(s.nome || (d.a ? AREAS[d.a].name : t("Stanza", "Room")));
-    const B = x.B; A.push({ v: v3(p[0], .06, p[1]), st: id, box: [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(q => v3(q[0], 0, q[1])) });
+    const B = x.B; ANC.push({ v: v3(p[0], .06, p[1]), st: id, box: [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(q => v3(q[0], 0, q[1])) });
     const ch = [];
     if (d.T != null || d.H != null) { const src = roomTempSrc(d.a)?.[0]; ch.push(`<button class="c33c" data-act="room" data-id="${d.a}" ${src ? `data-c3lp="${src}"` : ""}>${d.T != null ? `🌡️ ${fnum(d.T)}°` : ""}${d.T != null && d.H != null ? " · " : ""}${d.H != null ? `💧 ${Math.round(d.H)}%` : ""}</button>`); }
     if (d.C?.v != null) ch.push(`<button class="c33c co2 ${livelloCo2(d.C.v)}" data-act="c3mi" data-id="${d.C.id}" data-c3lp="${d.C.id}">CO₂ ${Math.round(d.C.v)}</button>`);
     if (d.clima) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
     if (d.pres) ch.push(`<button class="c33c pr" data-act="c3mi" data-id="${d.pres.on[0]}" data-c3lp="${d.pres.on[0]}" title="${esc(d.pres.on.map(nm).join(", "))}">${d.pres.ic || "🚶"}</button>`);
     if (d.tapp) ch.push(`<button class="c33c tp" data-act="c3tapp" data-ids="${d.tapp.L.join(",")}" data-c3lp="${d.tapp.L[0]}" title="${t("Tapparelle", "Covers")}: ${d.tapp.media}%" aria-label="${t("Tapparelle", "Covers")} ${d.tapp.media}%">🪟 ${d.tapp.media}%</button>`);
-    out.push(`<div class="c33s ${d.pres ? "pres" : ""}" data-k="${A.length - 1}" data-st="${esc(id)}">${d.pres ? `<i class="c33al" aria-hidden="true"></i>` : ""}
+    out.push(`<div class="c33s ${d.pres ? "pres" : ""}" data-k="${ANC.length - 1}" data-st="${esc(id)}">${d.pres ? `<i class="c33al" aria-hidden="true"></i>` : ""}
       ${d.a ? `<button class="c3nm" data-act="room" data-id="${d.a}">${nome}</button>` : `<span class="c3nm">${nome}</span>`}${ch.length ? `<span class="c33i">${ch.join("")}</span>` : ""}</div>`);
   }
   for (const x of V.mod.sensori) {
     const e = x.ap.ent; if (!S[e] || !isOn(e)) continue;
-    A.push({ v: v3(x.c[0], Math.min(V.mod.H, 1.2) + .4, x.c[1]) });
-    out.push(`<button class="c33a" data-k="${A.length - 1}" data-act="c3mi" data-id="${e}" data-c3lp="${e}" title="${esc(nm(e))}" aria-label="${esc(nm(e))}: ${t("aperta", "open")}">${x.porta ? "🚪" : "🪟"}</button>`);
+    ANC.push({ v: v3(x.c[0], Math.min(V.mod.H, 1.2) + .4, x.c[1]) });
+    out.push(`<button class="c33a" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${e}" data-c3lp="${e}" title="${esc(nm(e))}" aria-label="${esc(nm(e))}: ${t("aperta", "open")}">${x.porta ? "🚪" : "🪟"}</button>`);
   }
-  V.ancore = A; patch(ov, out.join(""));
+  V.ancore = ANC; patch(ov, out.join(""));
   /* quanto è grande ogni gruppo di icone a ogni livello di dettaglio (posiziona() poi fa solo conti); si rimisura solo se il testo è cambiato */
   const prima = V.dimensioni || new Map(); V.dimensioni = new Map();
   for (const el of ov.children) {
-    const a = A[+el.dataset.k]; if (!a?.box) continue;
+    const a = ANC[+el.dataset.k]; if (!a?.box) continue;
     const chiave = el.textContent + "|" + el.querySelectorAll(".c33c").length, c = prima.get(a.st);
     if (c?.chiave === chiave) a.dim = c.dim;
     else { const l0 = el.dataset.l; a.dim = {}; for (const l of [3, 2, 1]) { el.dataset.l = l; a.dim[l] = [el.offsetWidth, el.offsetHeight]; } el.dataset.l = l0 || ""; }
@@ -256,7 +269,7 @@ const PV = new THREE.Vector3();
 function aSchermo(v) { PV.copy(v).project(V.camera); return [(PV.x + 1) / 2 * V.W, (1 - PV.y) / 2 * V.H, PV.z]; }
 /** mette le icone al loro posto (a ogni fotogramma in cui la telecamera si è mossa) */
 function posiziona() {
-  const ov = V.el?.querySelector(".c33ov"); if (!ov || !V.ancore.length) return;
+  const ov = V.el?.querySelector(".c33ov"); if (!ov || !V.ancore.length) return posizionaManiglia();
   /* per ogni stanza: quanto è grande sullo schermo → quanto dire (tutto, nome e misure, solo il nome, niente);
      poi, dalla più grande, se il suo gruppo copre quello di una stanza già messa scende di un livello (il nome resta sempre) */
   const liv = new Map(), dim = new Map(), presi = [], R = V.ancore.filter(a => a.box).map(a => {
@@ -277,6 +290,7 @@ function posiziona() {
     const [x, y, z] = aSchermo(a.v), fuori = z > 1 || x < -40 || y < -40 || x > V.W + 40 || y > V.H + 40 || (a.st != null && (a.box ? liv.get(a.st) === 0 : (dim.get(a.st) ?? 0) < minLuci));
     el.style.visibility = fuori ? "hidden" : ""; if (!fuori) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
   }
+  posizionaManiglia();
 }
 
 ACT.c3mi = el => moreInfo(el.dataset.id);
@@ -310,6 +324,8 @@ function contenutoRq(k) {
 ACT.c3scena = el => svc("scene", "turn_on", {}, { entity_id: el.dataset.id }).then(() => toast("✨ " + nm(el.dataset.id)));
 const stretto = () => (V.W || 800) < 620;
 function riquadri() {
+  /* mentre si arreda i riquadri lasciano il posto al pannello dei mobili */
+  if (V.arreda) { patch(V.el.querySelector(".c33rq"), ""); pannello3d(); centra(); return; }
   const K = ["casa", "scene"].filter(riquadroAcceso), N = nomeRq();
   const h = K.map(k => { const chiuso = sGet("c3rqc_" + k) === "1";
     return `<section class="c33p ${chiuso ? "chiuso" : ""}" data-rq="${k}"><div class="c33ph" data-rqdrag="${k}"><b>${N[k]}</b><button class="c33pc" data-act="c3rqApri" data-k="${k}" aria-expanded="${!chiuso}" aria-label="${chiuso ? t("Apri", "Open") : t("Richiudi", "Collapse")}">${chiuso ? "▸" : "▾"}</button></div>${chiuso ? "" : `<div class="c33pb">${contenutoRq(k)}</div>`}</section>`; }).join("");
@@ -321,6 +337,7 @@ export const aggiornaRiquadri = () => { if (V.mod) riquadri(); };
 ACT.c3rqApri = el => { const k = el.dataset.k; sSet("c3rqc_" + k, sGet("c3rqc_" + k) === "1" ? "0" : "1"); riquadri(); };
 function posizionaRiquadri() {
   const box = V.el?.querySelector(".c33rq"); if (!box) return;
+  if (V.arreda) { pannello3d(); centra(); return; }
   if (stretto() && box.firstChild) { riquadri(); return; }
   if (!stretto() && V.el.querySelector(".c33sotto").firstChild) { riquadri(); return; }
   let y = 58;
@@ -335,7 +352,7 @@ function posizionaRiquadri() {
 /* sul PC la casa sta nel posto lasciato libero dai riquadri: sposto il centro della vista (la telecamera non cambia) */
 function centra() {
   if (!V.camera) return;
-  const box = V.el?.querySelector(".c33rq"), P = box ? [...box.children] : [];
+  const box = V.el?.querySelector(".c33rq"), pan = V.el?.querySelector(".c33pan"), P = [...(box ? box.children : []), ...(pan && !pan.hidden ? [pan] : [])];
   let dx = 0;
   if (P.length && !stretto() && V.W >= 820) {
     const L = Math.min(...P.map(p => p.offsetLeft)), R = Math.max(...P.map(p => p.offsetLeft + p.offsetWidth));
@@ -443,6 +460,7 @@ function toccoStanze(cv) {
   cv.addEventListener("pointerup", e => {
     if (!g || e.pointerId !== g.id) return; const x = g; via();
     if (x.fatto || Date.now() - x.t > 500) return;
+    if (V.arreda) { if (A.sel) { A.sel = null; ridisegnaArreda(); } return; }   // arredando, un tocco sul pavimento lascia il mobile scelto
     const s = stanzaSotto(e), a = V.mod?.stanze.get(s)?.s.area;
     V.el.querySelector(".c33st").hidden = true;
     if (a && AREAS[a]) ACT.room?.({ dataset: { id: a } });
@@ -473,6 +491,159 @@ function inoltraGesti(ov, cv) {
   ov.addEventListener("contextmenu", e => { if (e.target.closest(".c3nm")) e.preventDefault(); });
   ov.addEventListener("wheel", e => { e.preventDefault(); cv.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey })); }, { passive: false });
 }
+
+/* ================= 🛋️ mobili (parte 3): stati dei dispositivi collegati, «Arreda», trascinare e girare nel 3D ================= */
+const SPENTI = ["off", "standby", "unavailable", "unknown"];
+function statiMobili() {
+  if (!V.arr) return;
+  const giri = [];
+  for (const it of V.arr.items.values()) {
+    const e = it.m.ent, Dm = it.D;
+    if (Dm.lega === "media") {
+      const st = e && ok(e) ? S[e].state : null, on = !!st && !SPENTI.includes(st), play = st === "playing";
+      for (const m of it.acc.sch || []) { m.color.set(on ? 0x0c1220 : 0x16181d); m.emissive.setRGB(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0); m.emissiveIntensity = on ? (play ? .95 : .62) : 0; }
+    } else if (Dm.lega === "luce") {
+      const b = e && ok(e) ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
+      for (const m of it.acc.par || []) { m.emissive.copy(col); m.emissiveIntensity = b ? .55 + 1.2 * b : 0; }
+    } else if (Dm.lega === "elettro") {
+      const on = elettroAcceso(e);
+      for (const m of it.acc.forno || []) { m.emissive.setRGB(on ? 1 : 0, on ? .42 : 0, on ? .1 : 0); m.emissiveIntensity = on ? 1.4 : 0; }
+      for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .2 : 0, on ? .62 : 0, on ? 1 : 0); m.emissiveIntensity = on ? 1.5 : 0; }
+      if (it.ces && on) giri.push(it);
+    }
+  }
+  V.giri = giri;
+  if (giri.length && !menoMoto()) giraCestelli();
+}
+/* il cestello gira piano mentre lavora: 12 disegni al secondo bastano, solo se la lavatrice si vede sullo schermo
+   (altrimenti ricontrolla ogni tanto), e non contano per la misura degli fps */
+let giroT = 0, giroPrima = 0;
+const PG = new THREE.Vector3();
+const siVede = it => { it.ces.getWorldPosition(PG); const [x, y, z] = aSchermo(PG); return z < 1 && x > -30 && y > -30 && x < V.W + 30 && y < V.H + 30; };
+function giraCestelli() {
+  if (giroT) return;
+  giroPrima = performance.now();
+  const passo = () => {
+    giroT = 0;
+    if (!V.renderer || !V.giri?.length || document.hidden || !V.el?.isConnected || menoMoto()) return;
+    const ora = performance.now(), dt = Math.min(.25, (ora - giroPrima) / 1000); giroPrima = ora;
+    for (const it of V.giri) it.ces.rotation.z -= dt * 2.4;
+    const vede = V.giri.some(siVede); if (vede) chiedi();
+    giroT = setTimeout(passo, vede ? 83 : 400);
+  };
+  giroT = setTimeout(passo, 83);
+}
+
+/* ---------- «🛋️ Arreda»: il pannello dei mobili sopra la casa (a sinistra sul PC, sotto sul telefono) ---------- */
+ACT.c3arreda = () => {
+  V.arreda = !V.arreda;
+  if (V.arreda) { A.ridisegna = ridisegnaArreda; A.f = V.f; V.el.querySelector(".c33st").hidden = true; }
+  else A.sel = null;
+  V.dimensioni = null; riquadri(); pannello3d(); selezione3d(); icone(); chiedi();
+};
+function ridisegnaArreda() { if (!V.renderer) return; pannello3d(); selezione3d(); chiedi(); }
+function pannello3d() {
+  const tela = V.el?.querySelector(".c33tela"), pan = V.el?.querySelector(".c33pan"), sotto = V.el?.querySelector(".c33sotto"); if (!pan) return;
+  tela.classList.toggle("arreda", !!V.arreda);
+  V.el.querySelector(".c33ar")?.setAttribute("aria-pressed", String(!!V.arreda));
+  if (!V.arreda) { if (!pan.hidden) { pan.hidden = true; pan.innerHTML = ""; } if (sotto.querySelector(".c33ins")) patch(sotto, ""); return; }
+  A.f = V.f;
+  const h = `<div class="c3ins c33ins">${pannello(V.f)}</div>`;
+  if (stretto()) { if (!pan.hidden) { pan.hidden = true; pan.innerHTML = ""; } patch(sotto, h); }
+  else { if (sotto.firstChild) patch(sotto, ""); pan.hidden = false; patch(pan, h); }
+}
+/* il mobile scelto: un contorno (blu, rosso se si sovrappone) e la maniglia ↻ per girarlo */
+function togliSelezione() { if (V.selG) { V.scene?.remove(V.selG); V.selG.geometry.dispose(); V.selG.material.dispose(); V.selG = null; } }
+function selezione3d() {
+  togliSelezione();
+  const man = V.el?.querySelector(".c33man"), it = V.arreda && A.sel ? V.arr?.items.get(A.sel) : null;
+  if (!it) { if (man?.firstChild) man.innerHTML = ""; return; }
+  const x = misure(it.m), alto = Math.max(.04, Math.min(cima(it.m), V.modo === "tagliata" && !it.fantasma ? Math.max(V.mod.H, x.q + .04) : 9) - x.q);
+  const box = new THREE.BoxGeometry(x.w + .04, alto + .02, x.d + .04), geo = new THREE.EdgesGeometry(box); box.dispose();
+  const L = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: conflitti(V.f).has(it.m.id) ? 0xff453a : 0x0a84ff, depthTest: false, transparent: true, opacity: .95 }));
+  L.position.set(it.m.x, x.q + alto / 2, it.m.y); L.rotation.y = -rad(+it.m.a || 0); L.renderOrder = 10; V.scene.add(L); V.selG = L;
+  if (!man.firstChild) man.innerHTML = `<button class="c33gira" data-c3gira title="${t("Trascina per girare (a scatti di 15°)", "Drag to turn (in 15° steps)")}" aria-label="${t("Gira il mobile", "Turn the piece")}">↻</button>`;
+  posizionaManiglia(); chiedi();
+}
+function posizionaManiglia() {
+  const b = V.el?.querySelector(".c33gira"); if (!b) return;
+  const it = A.sel ? V.arr?.items.get(A.sel) : null; if (!it) return;
+  const g = it.g.position, m = { ...it.m, x: g.x, y: g.z, a: -it.g.rotation.y * 180 / Math.PI };
+  const p = puntoGira(m, misure(m), .42), [sx, sy, z] = aSchermo(new THREE.Vector3(p[0], .02, p[1]));
+  b.style.visibility = z > 1 ? "hidden" : ""; b.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%)`;
+}
+const PIANO0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), HIT = new THREE.Vector3();
+/** il punto del pavimento sotto il dito (in metri della pianta), o null se si guarda il cielo */
+function suPavimento(cx, cy) {
+  if (!V.renderer) return null;
+  const r = V.renderer.domElement.getBoundingClientRect(); NDC.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
+  RC.setFromCamera(NDC, V.camera); return RC.ray.intersectPlane(PIANO0, HIT) ? [HIT.x, HIT.z] : null;
+}
+function mobileSotto3d(cx, cy) {
+  if (!V.arr) return null;
+  const r = V.renderer.domElement.getBoundingClientRect(); NDC.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
+  RC.setFromCamera(NDC, V.camera);
+  /* il primo oggetto colpito: se davanti c'è un muro, il dito gira la casa (non prende il mobile dietro) */
+  const h = RC.intersectObjects([V.arr.gruppo, ...(V.mod ? [V.mod.gruppo] : [])], true).find(x => x.object.visible && !(x.object.material?.transparent && !x.object.userData.mobile));
+  let o = h?.object; while (o && !o.userData.mobile) o = o.parent;
+  return o ? o.userData.mobile : null;
+}
+/* arredando: un dito (o il mouse) su un mobile lo sposta, sulla maniglia lo gira; altrove la casa gira come sempre */
+function gestiMobili(tela, cv) {
+  let d = null;
+  tela.addEventListener("pointerdown", e => {
+    if (!V.arreda || !V.arr || d) return;
+    const gira = !!e.target.closest?.("[data-c3gira]");
+    if (e.target !== cv && !gira) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const id = gira ? A.sel : mobileSotto3d(e.clientX, e.clientY), it = id ? V.arr.items.get(id) : null, h = it && suPavimento(e.clientX, e.clientY);
+    if (!it || !h) return;
+    e.stopPropagation(); e.preventDefault();
+    d = { id: e.pointerId, it, gira, m0: { ...it.m }, off: [h[0] - it.m.x, h[1] - it.m.y], x: e.clientX, y: e.clientY, mosso: false, muri: G.muri(V.P, cfg()).muri, ora: null };
+    if (A.sel !== it.m.id) { A.sel = it.m.id; A.f = V.f; ridisegnaArreda(); }
+    V.controls.enabled = false; V.el.querySelector(".c33hint")?.classList.add("via");
+    try { tela.setPointerCapture(e.pointerId); } catch {}
+  }, true);
+  tela.addEventListener("pointermove", e => {
+    if (!d || e.pointerId !== d.id) return;
+    e.stopPropagation();
+    if (!d.mosso && Math.hypot(e.clientX - d.x, e.clientY - d.y) < (e.pointerType === "mouse" ? 4 : 9)) return;
+    d.mosso = true;
+    /* il modello rifatto nel frattempo (salvato da un altro dispositivo): continuo col mobile nuovo */
+    const it = V.arr?.items.get(d.m0.id); if (!it) { V.controls.enabled = true; d = null; return; } d.it = it;
+    const h = suPavimento(e.clientX, e.clientY); if (!h) return;
+    let { x, y, a } = d.m0;
+    if (d.gira) { const v = [h[0] - d.m0.x, h[1] - d.m0.y]; if (Math.hypot(v[0], v[1]) < .06) return; a = normAng(Math.round(Math.atan2(-v[0], v[1]) * 180 / Math.PI / 15) * 15); }
+    else { const r = appoggia({ ...d.m0, x: Math.round((h[0] - d.off[0]) * 100) / 100, y: Math.round((h[1] - d.off[1]) * 100) / 100 }, V.P, cfg(), { muri: d.muri }); x = r.x; y = r.y; a = r.a; }
+    d.ora = { x, y, a };
+    d.it.g.position.x = x; d.it.g.position.z = y; d.it.g.rotation.y = -rad(a);
+    if (V.selG) { V.selG.position.x = x; V.selG.position.z = y; V.selG.rotation.y = -rad(a); }
+    chiedi();
+  }, true);
+  const su = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const x = d; d = null; V.controls.enabled = true; e.stopPropagation();
+    if (e.type === "pointercancel") {   /* gesto interrotto dal sistema: il mobile torna dov'era, niente salvato */
+      const a = -rad(+x.m0.a || 0); x.it.g.position.x = x.m0.x; x.it.g.position.z = x.m0.y; x.it.g.rotation.y = a;
+      if (V.selG) { V.selG.position.x = x.m0.x; V.selG.position.z = x.m0.y; V.selG.rotation.y = a; } chiedi(); return;
+    }
+    if (!x.mosso || !x.ora) return;
+    /* salvo: il modello si rifà con la posizione nuova (e ricontrolla le sovrapposizioni) */
+    muta(dd => { const m = dd.piani?.[V.f]?.mobili?.find(o => o.id === x.m0.id); if (!m) return false; m.x = +x.ora.x.toFixed(3); m.y = +x.ora.y.toFixed(3); m.a = x.ora.a; });
+  };
+  tela.addEventListener("pointerup", su, true); tela.addEventListener("pointercancel", su, true);
+}
+/* qui si posano i mobili trascinati dal pannello (con «Arreda» acceso) */
+POSA.add({
+  attivo: () => !!V.arreda && !!V.renderer && !!V.el?.isConnected && UI.page === "casa3d" && !UI.edit,
+  tela: () => V.el?.querySelector(".c33tela"),
+  punto: (x, y) => suPavimento(x, y),
+  f: () => V.f,
+  centro: () => {
+    const p = [V.controls.target.x, V.controls.target.z]; if (stanzaIn(V.P, p) || !V.mod?.stanze.size) return p;
+    return [...V.mod.stanze.values()].map(s => s.centro).sort((a, b) => G.dist(a, p) - G.dist(b, p))[0] || p;
+  },
+});
 
 /* ================= disegno su richiesta, animazioni, misura degli fps ================= */
 function chiedi() { if (!raf && V.renderer && !document.hidden) raf = requestAnimationFrame(fotogramma); }
@@ -537,7 +708,7 @@ function abbassa(fps) {
     [t("Tieni com'era", "Keep it as it was"), () => { sSet("c3q", prima); render(true); }]);
   render(true);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) chiedi(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { chiedi(); if (V.giri?.length) giraCestelli(); } });
 
 /** per le prove (tools/mock/casa3d_3d.mjs) */
 export const prova = {
@@ -545,5 +716,6 @@ export const prova = {
   sfera: () => { SPH.setFromVector3(V.camera.position.clone().sub(V.controls.target)); return { r: SPH.radius, pol: SPH.phi, az: SPH.theta, t: V.controls.target.toArray() }; },
   gira: (dAz, dPol = 0) => { SPH.setFromVector3(V.camera.position.clone().sub(V.controls.target)); SPH.theta += dAz; SPH.phi = cl(SPH.phi + dPol, .05, 1.3); V.camera.position.setFromSpherical(SPH).add(V.controls.target); V.controls.update(); chiedi(); },
   /** finge 40 fotogrammi di fila a questi fps (per provare la discesa di livello senza dipendere dalla macchina) */
+  suPavimento: (x, y) => suPavimento(x, y),
   simulaFps: fps => { FPS.salta = 0; FPS.campioni = Array(39).fill(1000 / fps); let t = 1000; FPS.prima = t; misuraFps(t + 1000 / fps, true); },
 };

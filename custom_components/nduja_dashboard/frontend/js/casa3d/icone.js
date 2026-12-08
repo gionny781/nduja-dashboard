@@ -6,6 +6,8 @@
    - Le porte e le finestre con un sensore (in arancione quando sono aperte) e le tapparelle collegate alle finestre. */
 import { S, AREAS, VISTE, t, ok, attr, deviceClass, inArea, allEnts, areaOf, luciContate, roomTemp, roomHum, roomPresence, climaLavora, val } from "../core.js";
 import * as G from "./geometria.js";
+import { def, misure } from "./catalogo.js";
+import { mobiliDi } from "./arreda.js";
 
 /** i tipi di icona di una stanza: [chiave, icona, nome] */
 export const TIPI = () => [["luci", "💡", t("Luci", "Lights")], ["temp", "🌡️", t("Temperatura", "Temperature")], ["umi", "💧", t("Umidità", "Humidity")], ["co2", "🫧", "CO₂"],
@@ -29,17 +31,27 @@ function partenza(s, i, n) {
   for (const f of [1, .75, .5, .3]) { const p = [c[0] + (x - c[0]) * f, c[1] + dy * f]; if (G.dentro(p, s.pts) && G.spazioIntorno(p, s.pts) > .12) return G.pulito(p); }
   return G.pulito(c);
 }
-/** le luci del piano: [{ id, st (id stanza), area, p:[x,y], salvata, no }] (una luce compare una volta sola) */
+/** le luci del piano: [{ id, st (id stanza), area, p:[x,y], salvata, no, lampada, h }] (una luce compare una volta sola).
+    Una luce collegata a una lampada della libreria (parte 3) sta nella lampada: p è la lampada, h l'altezza del paralume, lampada = id del mobile. */
 export function luciPiano(P) {
-  const out = [], usate = new Set();
+  const out = [], usate = new Set(), lamp = new Map();
+  for (const m of mobiliDi(P)) { const Dm = def(m.k); if (Dm.lega === "luce" && m.ent && !lamp.has(m.ent)) { const x = misure(m); lamp.set(m.ent, { m, h: x.q + Dm.luce(x.w, x.d, x.h)[1] }); } }
   for (const s of stanzeValide(P)) {
     const a = areaDi(s); if (!a) continue;
     const L = luciContate(a).filter(id => S[id] && !usate.has(id));
     L.forEach((id, i) => {
       usate.add(id);
-      const sv = P.luci?.[id], p = Array.isArray(sv?.p) && sv.p.every(Number.isFinite) ? sv.p : null;
-      out.push({ id, st: s.id, area: a, p: p || partenza(s, i, L.length), salvata: !!p, no: !!sv?.no });
+      const sv = P.luci?.[id], p = Array.isArray(sv?.p) && sv.p.every(Number.isFinite) ? sv.p : null, la = lamp.get(id);
+      out.push({ id, st: s.id, area: a, p: la ? [la.m.x, la.m.y] : p || partenza(s, i, L.length), salvata: !!p && !la, no: !!sv?.no, ...(la ? { lampada: la.m.id, h: la.h } : {}) });
     });
+  }
+  /* la lampada sta in un'altra stanza, o la sua luce non è di nessuna area disegnata: la luce va con la stanza in cui sta la lampada */
+  const R = stanzeValide(P);
+  for (const [id, la] of lamp) {
+    if (!S[id]) continue;
+    const s = R.filter(r => G.dentro([la.m.x, la.m.y], r.pts)).sort((a, b) => G.area(a.pts) - G.area(b.pts))[0]; if (!s) continue;
+    const i = out.findIndex(l => l.id === id), x = { id, st: s.id, area: areaDi(s), p: [la.m.x, la.m.y], salvata: false, no: !!P.luci?.[id]?.no, lampada: la.m.id, h: la.h };
+    if (i < 0) out.push(x); else if (out[i].st !== s.id) out[i] = x;
   }
   return out;
 }

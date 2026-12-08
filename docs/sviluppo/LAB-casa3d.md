@@ -38,3 +38,34 @@ Richiesta di Giovanni del 6 dicembre: una casa 3D fatta **tutta dentro 'Nduja**,
 - `js/casa3d/icone.js`: luci per stanza (posizioni di partenza in righe da 4 a nord del nome), dati della stanza (temperatura, umidità, CO₂, clima, presenza, tapparelle).
 - Prove: `node tools/mock/casa3d_3d.mjs <cartella> tutti|foto|gif|dito` (con `W=390` per il dito; `SOLE="35,210"`, `L=1`). `simulaFps()` prova la discesa di livello senza dipendere dalla macchina.
 - **Per la parte 3 (mobili):** i mobili vanno nel gruppo del modello (`costruisci`) o in un gruppo a parte aggiunto in `ricostruisci()`; le ombre ci sono solo in «alta» (`castShadow`); nel 2D di ✏️ conviene un nuovo strumento come «Icone 3D». Le posizioni stanno in metri nel piano (`piani[f]`).
+
+**0.8.19 · Parte 3 — fatta.** Dove sta e come è fatta:
+- `js/casa3d/catalogo.js` (senza three.js): la libreria, 36 mobili disegnati in codice in 6 categorie (soggiorno, camera, tavoli e studio, cucina,
+  bagno e lavanderia, luci e decoro). Ogni mobile è `parti(w, d, h)` → forme semplici in metri (`b` scatola, `c` cilindro, `cz` cilindro verso il davanti,
+  `s` sfera, `o` anello), con x lungo la larghezza, y in alto, z nella profondità (0 = il retro, contro il muro). Ruoli dei colori: `c` = materiale scelto
+  (legno, tessuto chiaro/scuro, bianco, nero, metallo: `MAT`), `a` = sua tinta di contrasto, gli altri fissi (`RUOLI`). Flag: `muro`, `piatto` (tappeti),
+  `passa` (sedie sotto i tavoli), `sospeso` + `q` (pensile, TV a parete, lampada da tavolo), `tondo`, `intero` (lampade e piante non si tagliano),
+  `lega` (`media` | `luce` | `elettro`), `luce(w,d,h)` (dove sta la lampadina), `anim: "giro"` (cestello: forme con `g: "ces"`).
+- Dati: `piani[f].mobili = [{ id, k, x, y, a, w, d, h, q, mat, ent }]` (metri; `a` in gradi in senso orario, 0 = retro verso l'alto della pianta;
+  misure e materiale solo se cambiati). `dati.js → piano()` li restituisce sempre come lista.
+- `js/casa3d/arreda.js` (senza three.js): `aggancia()` (retro contro il muro vicino entro 32 cm per i mobili `muro`, 12 cm per gli altri, e in angolo
+  se c'è un muro di fianco; `libero` = anche se girato diversamente, quando lo si posa), `controlla()` (sovrapposizioni tra mobili alla stessa altezza
+  e con i muri: solo avviso), `pianta()` (vista dall'alto in SVG, i pensili tratteggiati), `anteprima()` (assonometria per il pannello, in cache).
+- `js/casa3d/arredaui.js`: pannello (catalogo / scheda del mobile), azioni `c3mob*`, trascinamento dal pannello (mouse subito, dito con tocco lungo di
+  300 ms; il mobile si posa dove si vede il disegnino, solo dentro una stanza), `POSA` = dove si può posare (editor 2D e 3D si registrano),
+  `A.sel` = mobile scelto (uno per 2D e 3D), `proposta()` = dispositivo da collegare da solo (TV della stanza, lampada con nome da lampada,
+  elettrodomestico dello stesso tipo, mai uno già usato). Elettrodomestici da `VISTE.elettroCasa3d` (pages/elettrodomestici.js).
+- `js/casa3d/mobili3d.js` (three.js): un mobile = gruppo con una mesh per colore (forme unite); muri «Tagliata» → mobili tagliati alla stessa
+  altezza con la sezione scura, quelli tutti sopra il taglio (pensili) trasparenti; materiali propri per `sch` (schermo, con la sfumatura disegnata),
+  `par` (paralume), `forno`, `led`; il cestello è un gruppo che gira.
+- 2D (`editor.js`): strumento ✏️ «🛋️ Mobili» (trascina = sposta e si appoggia, maniglia ↻ = gira a scatti di 15°, frecce/R/Canc/Ctrl+D/Esc),
+  🗑 Cancella toglie anche i mobili, anteprima tratteggiata mentre si trascina dal pannello. I mobili si vedono anche nella pianta fuori da ✏️.
+- 3D (`vista3d.js`): pulsante «🛋️ Arreda» nella barra: pannello a sinistra (sotto la casa sul telefono, in una striscia che scorre), mobile
+  trascinabile sul pavimento (OrbitControls fermi), maniglia ↻ in HTML, contorno blu (rosso se si sovrappone); `statiMobili()`: schermo acceso
+  se il media_player non è off/standby, paralume col colore e la luminosità della luce, forno arancione, spia blu della lavastoviglie, cestello che gira
+  (12 disegni al secondo, solo se si vede; niente con «Riduci movimento»). Una luce collegata a una lampada sta nel paralume (`icone.js → luciPiano`:
+  `lampada`, `h`) e nello strumento «💡 Icone 3D» non si trascina (si sposta la lampada).
+- Prove: `node tools/mock/casa3d_mobili.mjs <cartella> tutti|foto|dito` (dito con `W=390 H=844`).
+- **Per la parte 4:** le **scale** non sono nella libreria (le fa la parte 4 con i piani); la bozza con l'IA può riempire `mobili` con i tipi di
+  `catalogo.js` (le misure di partenza vanno bene, poi `aggancia(..., { libero: true })` li appoggia ai muri). Le copie di sicurezza devono
+  includere anche i mobili (stanno già in `piani[f]`).

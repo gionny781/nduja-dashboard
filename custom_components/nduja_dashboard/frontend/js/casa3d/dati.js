@@ -9,7 +9,8 @@
          stanze: [{ id, nome, area, pav, pts: [[x,y]…] }],                 ← lungo la mezzeria dei muri
          muri: [{ id, a:[x,y], b:[x,y], est }],                            ← muri disegnati a mano (gli altri vengono dalle stanze)
          aperture: [{ id, tipo:"porta"|"finestra"|"portafinestra", x, y, w, verso, cern, h, dav, ent, tap }],   ← tap = tapparella collegata (3D)
-         luci: { <entity_id>: { p:[x,y], no } } } } }                       ← 3D (0.8.18): dove sta ogni luce, no = icona nascosta
+         luci: { <entity_id>: { p:[x,y], no } },                            ← 3D (0.8.18): dove sta ogni luce, no = icona nascosta
+         mobili: [{ id, k, x, y, a, w, d, h, q, mat, ent }] } } }           ← 3D (0.8.19): i mobili (vedi arreda.js e catalogo.js)
    Ogni stanza può avere ico: { p:[x,y], no:["temp",…] } = dove stanno le sue icone nel 3D e quali sono nascoste (icone.js).
    cfg.nord = dove punta il nord nella pianta, in gradi (0 = in alto): serve per il sole del 3D.
    Ogni cambiamento è un passo: «Annulla» e «Ripeti» tornano indietro e avanti, e il disegno si salva da solo poco dopo.
@@ -33,9 +34,9 @@ export const cfg = () => D.dati?.cfg || CFG0;
 export function piano(f) {
   const P = D.dati?.piani?.[f] || {};
   return { img: P.img || null, stanze: Array.isArray(P.stanze) ? P.stanze : [], muri: Array.isArray(P.muri) ? P.muri : [], aperture: Array.isArray(P.aperture) ? P.aperture : [],
-    luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {} };
+    luci: P.luci && typeof P.luci === "object" && !Array.isArray(P.luci) ? P.luci : {}, mobili: Array.isArray(P.mobili) ? P.mobili : [] };
 }
-export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length; };
+export const pianoVuoto = f => { const P = piano(f); return !P.img && !P.stanze.length && !P.muri.length && !P.aperture.length && !P.mobili.length; };
 export const nuovoId = () => Math.random().toString(36).slice(2, 9);
 
 /** legge il disegno da Home Assistant (una volta; poi lo tengono aggiornato gli avvisi) */

@@ -13,13 +13,16 @@ import * as G from "./geometria.js";
 import { D, piano, cfg, muta, provvisorio, istantanea, passo, rimetti, annulla, ripeti, puoAnnullare, puoRipetere, nuovoId, suCambio } from "./dati.js";
 import { PL, pannelloImg, pannelloScala, bordiImg, gestoImg, disegnoImg, defsImg, scalaAttiva, lega } from "./planimetria.js";
 import { luciPiano, posIcone, TIPI, nascosta } from "./icone.js";
+import { def } from "./catalogo.js";
+import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn } from "./arreda.js";
+import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
 
 /* ================= stato dell'editor ================= */
-export const E = { f: "_", tool: "sposta", sel: null, vert: null, bozza: null, guide: [], lente: null, el: null, svg: null, W: 0, H: 0, v: null, modifica: false, ultimoTipo: "mouse" };
+export const E = { f: "_", tool: "sposta", sel: null, vert: null, bozza: null, guide: [], lente: null, el: null, svg: null, W: 0, H: 0, v: null, modifica: false, ultimoTipo: "mouse", fantasma: null };
 lega(E);
 const STRUMENTI = () => [
   ["img", "🖼️", t("Planimetria", "Floor plan")], ["scala", "📏", t("Scala", "Scale")], ["rett", "▭", t("Stanza", "Room")], ["libera", "⬠", t("Forma libera", "Free shape")],
-  ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["icone", "💡", t("Icone 3D", "3D icons")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
+  ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["mobili", "🛋️", t("Mobili", "Furniture")], ["icone", "💡", t("Icone 3D", "3D icons")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
 export const PAV = () => [["legno_chiaro", t("Legno chiaro", "Light wood")], ["legno_scuro", t("Legno scuro", "Dark wood")], ["piastrella", t("Piastrella", "Tiles")], ["marmo", t("Marmo", "Marble")], ["moquette", t("Moquette", "Carpet")]];
 const APERTURE = () => ({ porta: [t("Porta", "Door"), .8, 2.1, 0], finestra: [t("Finestra", "Window"), 1.2, 1.4, .9], portafinestra: [t("Portafinestra", "French window"), 1.2, 2.3, 0] });
 export const angoli = () => ({ "90": 90, "45": 45, "0": 0 }[sGet("c3angoli")] ?? 90);
@@ -81,7 +84,7 @@ let RO = null, togliCambio = null, raf = 0;
 export function monta(el, f) {
   const nuovo = E.el !== el, cambiato = E.f !== f || E.modifica !== !!UI.edit;
   if (E.f !== f) { E.f = f; E.sel = null; E.bozza = null; CA.c = null; E.v = null; }
-  E.modifica = !!UI.edit;
+  E.modifica = !!UI.edit; A.ridisegna = ridisegna; A.f = E.f;
   if (!nuovo && !cambiato) return;
   if (nuovo) {
     E.el = el; E.v = null;
@@ -126,6 +129,12 @@ function disegna() {
     if (!mod && x.s.area && AREAS[x.s.area]) { const L = lightsOn(x.s.area); if (L.length) out.push(`<path class="c3luce" d="${d}" style="--lc:${coloreLuci(L)}"/>`); }
     if (mod && E.sel?.tipo === "stanza" && E.sel.id === id) out.push(`<path class="c3selp" d="${d}"/>`);
   }
+  /* mobili (parte 3): sopra i pavimenti, sotto i muri; i tappeti per primi, i pensili per ultimi (tratteggiati) */
+  const C3 = mod ? conflitti(E.f) : null, selM = mod && E.tool === "mobili" ? A.sel : null;
+  const ordine = m => m.id === selM ? 9 : def(m.k).piatto ? -1 : +(m.q ?? (def(m.k).q || 0) / 100);   // il mobile scelto sopra gli altri
+  for (const m of mobiliDi(P).sort((a, b) => ordine(a) - ordine(b)))
+    out.push(piantaMobile(m, aSchermo, E.v.k, `${m.id === selM ? "sel" : ""} ${C3?.has(m.id) ? "sovr" : ""}`, acceso(m)));
+  if (mod && E.fantasma) out.push(piantaMobile(E.fantasma, aSchermo, E.v.k, "fantasma"));
   /* muri (tagliati dove ci sono porte e finestre) e aperture */
   out.push(`<path class="c3muro" d="${pezziMuro(c).join("")}"/>`);
   for (const x of c.pos) out.push(apertura(x));
@@ -135,6 +144,7 @@ function disegna() {
     if (E.tool !== "icone") for (const [, x] of c.st) out.push(etichetta(x));   // con «Icone 3D» al loro posto ci sono i nomi da trascinare
   }
   if (mod && E.tool === "icone") out.push(...segniIcone(c));
+  if (mod && E.tool === "mobili") out.push(...manigliaMobile(P));
   if (mod) out.push(...maniglie(c), ...bozza(), ...guide());
   out.push(...gestoImg(E, aSchermo, P.img));
   E.svg.querySelector(".c3g").innerHTML = out.join("");
@@ -254,7 +264,7 @@ function barra() {
     <div class="c3az"><button class="c3tb2" data-act="c3annulla" ${puoAnnullare() ? "" : "disabled"} title="${t("Annulla", "Undo")}" aria-label="${t("Annulla", "Undo")}">↶</button><button class="c3tb2" data-act="c3ripeti" ${puoRipetere() ? "" : "disabled"} title="${t("Ripeti", "Redo")}" aria-label="${t("Ripeti", "Redo")}">↷</button>
 </div>`);
 }
-ACT.c3tool = el => { finisciBozza(false); const prima = E.tool; E.tool = el.dataset.v; sSet("c3tool", E.tool);
+ACT.c3tool = el => { finisciBozza(false); const prima = E.tool; E.tool = el.dataset.v; sSet("c3tool", E.tool); E.fantasma = null;
   if (!["sposta", "cancella"].includes(E.tool) || prima === "icone" || ["luce", "icone"].includes(E.sel?.tipo)) E.sel = null; PL.modo = null; ridisegna(); };
 ACT.c3annulla = () => { finisciBozza(false); if (annulla()) { verificaSel(); toast("↶ " + t("Annullato", "Undone")); } };
 ACT.c3ripeti = () => { if (ripeti()) { verificaSel(); toast("↷ " + t("Rifatto", "Redone")); } };
@@ -278,6 +288,8 @@ function aiuto() {
     finestra: `${t("Tocca un muro per metterci una finestra.", "Tap a wall to put a window on it.")} <span class="seg c3seg">${[["finestra", APERTURE().finestra[0]], ["portafinestra", APERTURE().portafinestra[0]]].map(([k, n]) => `<button class="${tipoFin() === k ? "act" : ""}" data-act="c3tipoFin" data-v="${k}">${n}</button>`).join("")}</span>`,
     sposta: E.sel ? "" : t("Tocca una stanza, un muro, una porta o una finestra per sceglierla e spostarla. Con due dita sposti la vista.", "Tap a room, wall, door or window to select and move it. Two fingers move the view."),
     cancella: t("Tocca quello che vuoi togliere. ↶ lo rimette.", "Tap what you want to remove. ↶ puts it back."),
+    mobili: A.sel ? t("Trascina il mobile per spostarlo, la maniglia ↻ per girarlo. Con due dita sposti la vista.", "Drag the piece to move it, the ↻ handle to turn it. Two fingers move the view.")
+      : t("Trascina un mobile dal pannello sulla pianta. Tocca un mobile già messo per spostarlo, girarlo o cambiarlo.", "Drag a piece from the panel onto the plan. Tap a piece already placed to move, turn or change it."),
     icone: E.sel ? "" : t("Trascina le luci 💡 dove stanno davvero e i nomi delle stanze dove vuoi le icone nel 3D. Toccali per nasconderli.", "Drag the lights 💡 to where they really are and the room names to where you want the icons in 3D. Tap them to hide them."),
   }[E.tool] || "";
   patch(el, `<div class="c3ai">${T}</div><span class="c3sv ${D.stato}" ${D.stato === "errore" ? 'data-act="c3riprova" role="button"' : ""}>${SALVA()[D.stato] || ""}</span>`);
@@ -294,6 +306,7 @@ function ispettore() {
   const c = conti(), s = E.sel;
   let h = "";
   if (E.tool === "icone") h = E.sel?.tipo === "luce" ? insLuce(c, E.sel.id) : E.sel?.tipo === "icone" && c.st.has(E.sel.id) ? insIcone(c.st.get(E.sel.id).s) : riepilogoIcone(c);
+  else if (E.tool === "mobili") h = pannello(E.f);
   else if (E.tool === "img") h = pannelloImg(E);
   else if (E.tool === "scala") h = pannelloScala(E);
   else if (s?.tipo === "stanza" && c.st.has(s.id)) h = insStanza(c.st.get(s.id));
@@ -541,7 +554,7 @@ function gesti(tela) {
     const g = G1; G1 = null; E.lente = null;
     if (e.type === "pointercancel") { annullaGesto(g); ridisegna(); return; }
     const p = xy(e);
-    if (g.modo === "pan") { salvaVista(); if (!g.mosso && !E.modifica) toccoVista(aMondo(p.x, p.y)); else if (!g.mosso && ["sposta", "icone"].includes(E.tool)) { E.sel = null; E.vert = null; } ridisegna(); return; }
+    if (g.modo === "pan") { salvaVista(); if (!g.mosso && !E.modifica) toccoVista(aMondo(p.x, p.y)); else if (!g.mosso && ["sposta", "icone"].includes(E.tool)) { E.sel = null; E.vert = null; } else if (!g.mosso && E.tool === "mobili") A.sel = null; ridisegna(); return; }
     fine(g, aMondo(p.x, p.y), p); ridisegna();
   };
   tela.addEventListener("pointerup", su); tela.addEventListener("pointercancel", su);
@@ -574,6 +587,8 @@ function inizio(g, p, s) {
   }
   if (E.tool === "porta" || E.tool === "finestra") { g.modo = E.tool; E.bozza = { tipo: E.tool, p }; posaApertura(p); E.lente = g.tipo === "touch" ? s : null; return; }
   if (E.tool === "cancella") { g.modo = "cancella"; return; }
+  if (E.tool === "mobili") { const h = colpitoMobile(p, s); if (!h) { g.modo = "pan"; return; }
+    A.sel = h.m.id; A.f = E.f; g.modo = h.gira ? "mgira" : "mobile"; g.snap = istantanea(); g.m0 = { ...h.m }; g.p0 = p; g.muri = conti().muri; return; }
   if (E.tool === "icone") { const h = colpitoIcona(p, s); if (!h) { g.modo = "pan"; return; } E.sel = h; g.modo = "icona"; g.snap = istantanea(); g.p0 = p; g.da = h.p; return; }
   if (E.tool === "sposta") return inizioSposta(g, p, s);
   g.modo = "pan";
@@ -584,6 +599,7 @@ function muovi(g, p, s) {
   if (g.modo === "porta" || g.modo === "finestra") { E.bozza.p = p; posaApertura(p); E.lente = g.tipo === "touch" ? s : null; return; }
   if (g.modo === "cancella") return;
   if (g.modo === "icona") { if (g.mosso) muoviIcona(g, p); return; }
+  if (g.modo === "mobile" || g.modo === "mgira") { if (g.mosso) muoviMobile(g, p); return; }
   if (g.modo?.startsWith("img") || g.modo?.startsWith("scala") || g.modo?.startsWith("crop") || g.modo?.startsWith("dritto")) { if (g.mosso || g.modo !== "imgSposta") PL.muovi(E, g, p); E.lente = g.tipo === "touch" && g.modo !== "imgSposta" ? s : null; return; }
   if (g.modo && g.mosso) muoviSposta(g, p, s);
 }
@@ -611,7 +627,8 @@ function fine(g, p, s) {
     const id = nuovoId(); muta(d => { pianoDi(d).aperture.push({ ...x.ap, id, x: +x.c[0].toFixed(3), y: +x.c[1].toFixed(3) }); });
     E.sel = { tipo: "apertura", id }; return;
   }
-  if (g.modo === "cancella") { if (!g.mosso) { const h = colpito(p); if (h) elimina(h.sel); } return; }
+  if (g.modo === "cancella") { if (!g.mosso) { const hm = mobileSotto(piano(E.f), p, 2 / E.v.k); if (hm) { A.f = E.f; return eliminaMobile(hm.id); } const h = colpito(p); if (h) elimina(h.sel); } return; }
+  if (g.modo === "mobile" || g.modo === "mgira") { if (g.mosso) { D.dati = JSON.parse(JSON.stringify(D.dati)); passo(g.snap); } return; }
   if (g.modo === "icona") { if (g.mosso) { D.dati = JSON.parse(JSON.stringify(D.dati)); passo(g.snap); } return; }
   if (g.modo?.startsWith("img") || g.modo?.startsWith("scala") || g.modo?.startsWith("crop") || g.modo?.startsWith("dritto")) { PL.fine(E, g, p); return; }
   if (E.tool === "sposta") fineSposta(g, p);
@@ -836,14 +853,14 @@ function segniIcone(c) {
   }
   for (const l of luciPiano(c.P)) {
     const q = aSchermo(l.p), on = sel?.tipo === "luce" && sel.id === l.id, col = isOn(l.id) ? `rgb(${(attr(l.id, "rgb_color") || [255, 196, 110]).join(",")})` : "#8e8e93";
-    out.push(`<g class="c3icL ${on ? "sel" : ""} ${l.no ? "via" : ""} ${isOn(l.id) ? "acc" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})" style="--lc:${col}"><circle r="15"/><text y="5" text-anchor="middle">💡</text></g>`);
+    out.push(`<g class="c3icL ${on ? "sel" : ""} ${l.no ? "via" : ""} ${isOn(l.id) ? "acc" : ""} ${l.lampada ? "lamp" : ""}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})" style="--lc:${col}"><circle r="15"/><text y="5" text-anchor="middle">💡</text></g>`);
   }
   return out;
 }
 /** cosa c'è sotto il dito: prima le luci (più piccole), poi i nomi delle stanze */
 function colpitoIcona(p, s) {
   const c = conti(), R = Math.max(toccoR(), 18 / E.v.k);
-  const L = luciPiano(c.P).map(l => [l, G.dist(p, l.p)]).filter(x => x[1] < R).sort((a, b) => a[1] - b[1])[0];
+  const L = luciPiano(c.P).filter(l => !l.lampada).map(l => [l, G.dist(p, l.p)]).filter(x => x[1] < R).sort((a, b) => a[1] - b[1])[0];
   if (L) return { tipo: "luce", id: L[0].id, p: L[0].p };
   for (const [, x] of c.st) { const q = aSchermo(posIcone(x.s)), nome = x.s.nome || "", w = Math.min(170, nome.length * 7.2 + 34) / 2 + 6;
     if (Math.abs(s.x - q[0]) < w && Math.abs(s.y - q[1]) < 20) return { tipo: "icone", id: x.s.id, p: posIcone(x.s) }; }
@@ -860,6 +877,7 @@ function riepilogoIcone(c) {
   const L = luciPiano(c.P), senza = [...c.st.values()].filter(x => !x.s.area || !AREAS[x.s.area]).length;
   return `<div class="c3h">💡 ${t("Icone della casa in 3D", "3D home icons")}</div>
     <div class="c3num"><b>${L.length}</b><span>${L.length === 1 ? t("luce", "light") : t("luci", "lights")}</span><b>${c.st.size}</b><span>${t("stanze", "rooms")}</span></div>
+    ${L.some(l => l.lampada) ? `<p class="small muted">${t("Le luci collegate a una lampada (🛋️ Mobili) stanno nella lampada: si spostano con lei.", "Lights linked to a lamp (🛋️ Furniture) sit in the lamp: they move with it.")}</p>` : ""}
     <p class="small muted">${t("Ogni luce parte vicino al nome della sua stanza: trascinala dove sta la lampada vera, così nel 3D illumina dal punto giusto. Le icone della stanza (temperatura, tapparelle, movimento…) stanno sul suo nome: spostalo dove dà meno fastidio.", "Each light starts near its room's name: drag it to where the real lamp is, so in 3D it lights from the right spot. The room's icons (temperature, covers, motion…) sit on its name: move it where it's least in the way.")}</p>
     ${senza ? `<p class="small muted">${t(`${senza} stanze senza area di Home Assistant: non hanno luci né icone. Collegale con ✋ Sposta.`, `${senza} rooms without a Home Assistant area: they have no lights or icons. Link them with ✋ Move.`)}</p>` : ""}`;
 }
@@ -887,6 +905,65 @@ const modIco = fn => { const id = E.sel?.id; if (E.sel?.tipo !== "icone") return
 ACT.c3icoTipo = el => modIco(o => { const k = el.dataset.k, L = new Set(o.no || []); if (L.has(k)) L.delete(k); else L.add(k); if (L.size) o.no = [...L]; else delete o.no; });
 ACT.c3icoRimetti = () => modIco(o => { if (!o.p) return false; delete o.p; });
 
+/* ================= 🛋️ Mobili (parte 3): trascinare, girare con la maniglia, posare dal pannello ================= */
+const R_GIRA = 17;   // raggio della maniglia per girare (px)
+/** il mobile sotto il dito: prima la maniglia di quello scelto, poi il mobile più in alto */
+function colpitoMobile(p, s) {
+  const P = piano(E.f), sel = A.sel ? mobiliDi(P).find(m => m.id === A.sel) : null;
+  if (sel) { const q = aSchermo(puntoGira(sel)); if (Math.hypot(s.x - q[0], s.y - q[1]) < R_GIRA + (E.ultimoTipo === "touch" ? 8 : 2)) return { m: sel, gira: true }; }
+  const m = mobileSotto(P, p, 3 / E.v.k); return m ? { m } : null;
+}
+function muoviMobile(g, p) {
+  const P0 = JSON.parse(g.snap).piani?.[E.f] || {};
+  let x = g.m0.x, y = g.m0.y, a = +g.m0.a || 0;
+  if (g.modo === "mobile") {
+    const pg = passoGriglia(); x = g.m0.x + Math.round((p[0] - g.p0[0]) / pg) * pg; y = g.m0.y + Math.round((p[1] - g.p0[1]) / pg) * pg;
+    const r = appoggia({ ...g.m0, x, y }, P0, cfg(), { muri: g.muri }); x = r.x; y = r.y; a = r.a;
+  } else {
+    const v = [p[0] - g.m0.x, p[1] - g.m0.y]; if (Math.hypot(v[0], v[1]) < .05) return;
+    a = normAng(Math.round(Math.atan2(-v[0], v[1]) * 180 / Math.PI / 15) * 15);
+  }
+  D.dati = JSON.parse(g.snap);
+  provvisorio(d => { const m = pianoDi(d).mobili?.find(o => o.id === g.m0.id); if (m) { m.x = +(+x).toFixed(3); m.y = +(+y).toFixed(3); m.a = a; } });
+}
+/** la maniglia ↻ davanti al mobile scelto, con l'angolo mentre gira */
+function manigliaMobile(P) {
+  const m = A.sel ? mobiliDi(P).find(o => o.id === A.sel) : null; if (!m) return [];
+  const c = aSchermo([m.x, m.y]), q = aSchermo(puntoGira(m));
+  return [`<path class="c3mgl" d="M${c[0].toFixed(1)} ${c[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}"/>`,
+    `<g class="c3mg" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})"><circle r="${R_GIRA - 3}"/><text y="5" text-anchor="middle">↻</text></g>`,
+    `<text class="c3q" x="${(q[0] + (q[0] >= c[0] ? 1 : -1) * (R_GIRA + 6)).toFixed(1)}" y="${(q[1] + 4).toFixed(1)}" text-anchor="${q[0] >= c[0] ? "start" : "end"}">${Math.round(normAng(+m.a || 0))}°</text>`];
+}
+/** tastiera col mobile scelto: Canc elimina, R gira (Maiusc al contrario), Ctrl+D duplica, frecce spostano, Esc lo lascia */
+function tastoMobile(e, k, mod) {
+  const go = f => { e.preventDefault(); f(); return true; };
+  if (k === "delete" || k === "backspace") return go(() => eliminaMobile(A.sel));
+  if (k === "r" && !mod) return go(() => ACT.c3mobGira({ dataset: { v: e.shiftKey ? -15 : 15 } }));
+  if (mod && k === "d") return go(() => ACT.c3mobDup());
+  if (k === "escape") return go(() => { A.sel = null; ridisegna(); });
+  const fr = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (fr) return go(() => { const st = passoGriglia() * (e.shiftKey ? 10 : 1); muta(d => { const m = pianoDi(d).mobili?.find(o => o.id === A.sel); if (!m) return false; m.x = +(+m.x + fr[0] * st).toFixed(3); m.y = +(+m.y + fr[1] * st).toFixed(3); }); });
+  return false;
+}
+/* qui si possono posare i mobili trascinati dal pannello (in ✏️ Modifica) */
+const punto2d = (x, y) => { const r = E.el.querySelector(".c3tela").getBoundingClientRect(); return aMondo(x - r.left, y - r.top); };
+POSA.add({
+  attivo: () => !!E.el?.isConnected && E.modifica && UI.page === "casa3d",
+  tela: () => E.el?.querySelector(".c3tela"),
+  punto: punto2d,
+  f: () => E.f,
+  /* il centro della vista; se lì non c'è una stanza, la stanza più vicina */
+  centro: () => {
+    const p = aMondo(E.W / 2, E.H / 2), P = piano(E.f); if (stanzaIn(P, p) || !P.stanze.length) return p;
+    return P.stanze.filter(s => s.pts?.length >= 3).map(s => G.puntoEtichetta(s.pts)).sort((a, b) => G.dist(a, p) - G.dist(b, p))[0] || p;
+  },
+  sopra: (k, x, y) => {
+    if (!k) { if (E.fantasma) { E.fantasma = null; ridisegna(); } return; }
+    const p = punto2d(x, y), r = appoggia({ id: "_f", k, x: p[0], y: p[1], a: 0 }, piano(E.f), cfg(), { libero: true, muri: conti().muri });
+    E.fantasma = { id: "_f", k, x: r.x, y: r.y, a: r.a }; ridisegna();
+  },
+});
+
 /* ---------- la lente sopra il dito (telefono e tablet) ---------- */
 function lente() {
   const el = E.el.querySelector(".c3lente"); const s = E.lente;
@@ -904,6 +981,7 @@ function lente() {
 document.addEventListener("keydown", e => {
   if (UI.page !== "casa3d" || !E.modifica || !E.el?.isConnected || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.getElementById("sheet")?.classList.contains("open")) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (E.tool === "mobili" && A.sel && tastoMobile(e, k, mod)) return;
   if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); ACT.c3annulla(); }
   else if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); ACT.c3ripeti(); }
   else if ((k === "delete" || k === "backspace") && E.sel) { e.preventDefault(); elimina(E.sel); }
