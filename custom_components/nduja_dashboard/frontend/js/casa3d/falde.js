@@ -9,6 +9,7 @@
    (un controsoffitto). */
 import * as G from "./geometria.js";
 import { D, piano, cfg, tettoDi } from "./dati.js";
+import { sopra as sopraDi, quota, altezza } from "./piani.js";
 
 export const SPORTO = .4, PASSO = .25, ABITABILE = 1.5, MIN0 = 1.2;
 
@@ -103,17 +104,23 @@ export const mansarda = f => { const m = D.dati?.piani?.[f]?.mansarda; return !!
 export const altMin = f => { const v = +D.dati?.piani?.[f]?.mansarda?.min; return v >= .3 && v <= 4 ? v : MIN0; };
 const CACHE = new Map();
 /**
- * Il soffitto del piano f, se è un sottotetto: { h(p) → altezza del soffitto da terra (m), min, colmo, max, g, tetto } | null.
- * Con il tetto piano non c'è niente di inclinato: null.
+ * Il soffitto del piano f, se è un sottotetto: { h(p) → altezza del soffitto da terra (m), hc(p) (per la «Completa»: 7 cm sotto le tegole),
+ * min, colmo, max, g, tetto, sopra (nome del piano di sopra, se ha stanze) } | null. Con il tetto piano non c'è niente di inclinato: null.
+ * Se sopra c'è un altro piano con le stanze, il soffitto è inclinato solo dove sopra non c'è niente: sotto le stanze di sopra resta dritto
+ * all'altezza del piano (come il tetto della «Completa», che lì non c'è).
  */
 export function soffitto(f) {
   if (!mansarda(f)) return null;
   const c = cfg(), tetto = tettoDi(c); if (tetto.tipo === "piano") return null;
-  const P = piano(f), R = alChiuso(P), min = altMin(f), cap = +D.dati?.piani?.[f]?.alt || Infinity;
-  const k = [JSON.stringify(R.map(s => s.pts)), tetto.tipo, tetto.pend, min, cap].join("|");
+  const P = piano(f), R = alChiuso(P), min = altMin(f), cap = +D.dati?.piani?.[f]?.alt || Infinity, su = sopraDi(f);
+  const S = su ? piano(su).stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05) : [];
+  const pieno = altezza(f), maxSu = su ? Math.max(.3, quota(su) + altezza(su) - (quota(f) + min) - .15) : 99;
+  const k = [JSON.stringify(R.map(s => s.pts)), JSON.stringify(S.map(s => s.pts)), tetto.tipo, tetto.pend, min, cap, pieno, maxSu].join("|");
   if (CACHE.get(f)?.k === k) return CACHE.get(f).v;
-  const g = griglia(R, [], min, tetto, 99);
-  const v = g ? { g, min, tetto, colmo: g.top, max: Math.max(min, Math.min(cap, g.top)), cap, h: p => Math.max(min, Math.min(cap, quotaIn(g, p) ?? min)) } : null;
+  const g = griglia(R, S, min, tetto, maxSu);
+  const sottoS = p => S.some(s => G.dentro(p, s.pts));
+  const h = (p, giu = 0) => { const z = quotaIn(g, p); return z == null ? (sottoS(p) ? pieno : min) : Math.max(min, Math.min(cap, z) - giu); };
+  const v = g ? { g, min, tetto, colmo: g.top, max: Math.max(min, Math.min(cap, g.top), S.length ? pieno : 0), cap, h, hc: p => h(p, .07), falda: p => quotaIn(g, p) != null, sopra: S.length ? su : null } : null;
   CACHE.set(f, { k, v }); return v;
 }
 

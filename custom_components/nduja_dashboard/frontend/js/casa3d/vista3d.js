@@ -130,7 +130,7 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   const sof = soffitto(f), P = piano(f), alt = sof ? sof.max : altezza(f), giu = sotto(f), Ls = giu ? scaleDi(piano(giu)) : [], hs = giu ? salita(giu) : 0;
   const ter = base && ["prato", "cortile"].includes(c.terreno) ? c.terreno : null;
   const mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()), alt, buchi: Ls.map(sc => forma(sc, hs).pts), terreno: ter, ...(spesso ? { solaio: Math.max(.12, solaio()) } : {}),
-    ...(sof ? { soffitto: V.completa ? p => sof.h(p) - .07 : sof.h } : {}) });
+    ...(sof ? { soffitto: V.completa ? sof.hc : sof.h } : {}) });
   const taglio = modo === "tagliata" ? mod.H : null;
   const sca = costruisciScale(scaleDi(P), salita(f), V.MS, { taglio, ombre: alta });
   const rin = ringhiere(Ls, hs, mod.fori, G.muri(P, c).muri, V.MS, { alt, modo });

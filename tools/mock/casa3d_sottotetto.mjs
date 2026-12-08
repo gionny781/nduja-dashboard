@@ -56,6 +56,12 @@ if (tocca("pianta")) {
   ok(vicino(s.colmo, 2.12, .01), `altezza al colmo ${s.colmo.toFixed(2)} m`);
   ok(vicino(s.valle, 1.16, .015) && vicino(s.lato, s.lato2, .01), `angolo rientrante: compluvio dritto a 45° (sulla linea ${s.valle.toFixed(2)} m, ai due lati ${s.lato.toFixed(2)} = ${s.lato2.toFixed(2)} m)`);
   ok(s.primo === null, "il primo piano non è un sottotetto: soffitto dritto");
+  /* sottotetto acceso per sbaglio su un piano che ha un altro piano sopra: inclinato solo dove sopra non c'è niente, niente buco tra i piani */
+  const q = await V(async () => { const d = await import("./js/casa3d/dati.js"), F = await import("./js/casa3d/falde.js");
+    d.muta(x => { x.piani.primo.mansarda = { min: 1.2 }; x.piani.sotto.stanze = x.piani.sotto.stanze.filter(r => r.id !== "tri"); }); const so = F.soffitto("primo"), r = { sotto: so.h([5, 2.8]), terrazzo: so.h([1.6, 8]), sopra: so.sopra, max: so.max };
+    d.annulla(); return r; });
+  ok(vicino(q.sotto, 2.7) && q.sopra === "sotto" && q.max >= 2.7, `sottotetto su un piano con un piano sopra: sotto le stanze di sopra il soffitto resta a ${q.sotto} m (niente buco tra i piani)`);
+  ok(q.terrazzo < 2.7, `dove sopra non c'è niente (il guardaroba, senza il ripostiglio sopra) il soffitto è inclinato (${q.terrazzo.toFixed(2)} m)`);
   ok(s.alta > 30 && s.alta < s.tot - 30, `m² abitabili: ${s.alta.toFixed(1)} su ${s.tot.toFixed(1)}`);
   ok(await f.locator(".c3h150").count() === 1, "pianta: c'è la linea tratteggiata dei 1,50 m");
   ok(await f.locator(".c3luc").count() === 3 && await f.locator(".c3luc.aperta").count() === 1, "pianta: tre lucernari, quello col sensore aperto è arancione");

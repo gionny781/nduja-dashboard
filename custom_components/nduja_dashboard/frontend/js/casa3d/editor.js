@@ -745,6 +745,7 @@ function nuovoLucernario(p) {
   if (!sof) return toast(mansarda(E.f) ? t("Con il tetto piano non ci sono falde: scegli un tetto a falde in ⚙️.", "A flat roof has no slopes: choose a pitched roof in ⚙️.")
     : t("I lucernari vanno nel tetto del sottotetto: in ⚙️ accendi «Sottotetto» per questo piano.", "Roof windows go in the attic roof: in ⚙️ turn on «Attic» for this floor."), true);
   if (!piano(E.f).stanze.some(s => !G.fuoriDi(s) && s.pts?.length >= 3 && G.dentro(p, s.pts))) return toast(t("Tocca dentro una stanza del sottotetto.", "Tap inside an attic room."), true);
+  if (!sof.falda(p)) return toast(t("Lì sopra c'è un altro piano, non il tetto: metti il lucernario dove sopra c'è il tetto.", "There's another floor above there, not the roof: put the roof window where the roof is above."), true);
   const pg = passoGriglia(), id = nuovoId();
   if (muta(d => { const P = pianoDi(d); P.lucernari = [...(P.lucernari || []), { id, x: +(Math.round(p[0] / pg) * pg).toFixed(3), y: +(Math.round(p[1] / pg) * pg).toFixed(3), w: LUC_W, l: LUC_L }]; })) {
     E.sel = { tipo: "lucernario", id }; toast("🪟 " + t("Lucernario messo: lo giro io lungo la falda", "Roof window placed: I line it up with the slope"));

@@ -162,3 +162,9 @@ la lavanderia con lavatrice e asciugatrice affiancate, mobili per ingresso, cuci
     ognuno col suo; duplicando non si copia nessuno dei due.
 - Finto HA: `mockSottotetto` (con `mockPiani`): terzo piano «Sottotetto» con studio, soffitta, ripostiglio, tre lucernari, la botola dal corridoio
   del primo piano e il mobile della lavanderia nel guardaroba. Prove: `casa3d_sottotetto.mjs` (pianta, lucernari, mobili, botola, tre, completa).
+
+**0.8.20.4 · Correzione (segnalata da Giovanni: nella «Completa» un piano staccato da quello sotto, con il tetto in mezzo).** Il «Sottotetto» acceso
+su un piano che ha un altro piano sopra abbassava i muri sotto quel piano e lasciava un buco. Ora `soffitto(f)` usa anche le stanze del piano di sopra
+(come il tetto): sotto di loro il soffitto resta dritto all'altezza del piano, inclinato solo dove sopra c'è il tetto (`falda(p)`; lì niente lucernari).
+In ⚙️ l'interruttore sta nella sezione «Questo piano · <nome>» (prima era tra quelle di tutta la casa) e avvisa se sopra c'è ancora un piano.
+Prova: `casa3d_sottotetto.mjs pianta`.
