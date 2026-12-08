@@ -236,6 +236,49 @@ if (tocca("scale", PASSI) && !TEL) {
   await foto("88-terrazzo-2d");
 }
 
+/* ================= 🪜 scala a U e «Su misura» (0.8.20.2) ================= */
+if (tocca("u", PASSI) && !TEL) {
+  await apri({ mockPiani: "1", mockCasa3dDemo: "1", nduja_c3piano: "terra", nduja_c3q: "2d" });
+  await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(x => { x.piani.terra.scale = []; }); });
+  await modifica(); await strumento("scalini");
+  await f.locator('[data-act="c3tipoScala"][data-v="u"]').click(); await pausa(200);
+  await p.mouse.click(...await da2d(11.9, 7.25)); await pausa(700);
+  const forma = () => V(async () => { const d = await import("./js/casa3d/dati.js"), s = await import("./js/casa3d/scale.js"), q = await import("./js/casa3d/piani.js"); const sc = d.piano("terra").scale[0], F = s.forma(sc, q.salita("terra"));
+    return { sc, n: F.x.n, ped: +F.pedata.toFixed(3), pts: F.pts.length, rip: F.gradini.filter(g => g.ripiano).length, gr: F.gradini.length, top: +F.gradini.at(-1).y1.toFixed(3), bx: +F.x.bx.toFixed(2), bz: +F.x.bz.toFixed(2) }; });
+  let x = await forma();
+  ok(x.sc?.tipo === "u" && x.rip === 1 && x.gr === 17 && x.top === 3, `scala a U: prima rampa, pianerottolo, seconda rampa; 17 gradini fino a 3,00 m (${JSON.stringify({ rip: x.rip, gr: x.gr, top: x.top })})`);
+  ok(x.bx === 1.9 && x.pts === 8, `due rampe da 90 cm con 10 cm in mezzo (ingombro ${x.bx} × ${x.bz} m, con lo spazio tra le rampe)`);
+  await foto("95-scala-u-2d");
+  await f.locator('[data-act="c3scVerso"][data-v="-1"]').click(); await pausa(400);
+  ok((await forma()).sc.verso === -1, "«Torna a sinistra»: la seconda rampa dall'altra parte");
+  await f.locator('[data-chg="c3scNumV"][data-k="gap"]').fill("30"); await f.locator('[data-chg="c3scNumV"][data-k="gap"]').press("Enter"); await pausa(400);
+  ok((await forma()).bx === 2.1, "spazio tra le rampe 30 cm: ingombro 2,10 m");
+  /* da U a «Su misura»: parte dagli stessi pezzi */
+  await f.locator('[data-act="c3scTipo"][data-v="composta"]').click(); await pausa(500);
+  x = await forma();
+  ok(x.sc.tipo === "composta" && x.sc.pezzi?.length === 3 && x.sc.pezzi[1].g === "u_sinistra" && x.bx === 2.1, "«Su misura» parte dalla U: rampa, pianerottolo «indietro a sinistra», rampa");
+  ok(await f.locator(".c3pz").count() === 3, "nel pannello i tre pezzi, dal basso");
+  await f.locator('[data-act="c3scPzAgg"][data-v="p"]').click(); await pausa(300);
+  await f.locator('[data-act="c3scPzAgg"][data-v="r"]').click(); await pausa(300);
+  await f.locator('[data-act="c3scPzGira"][data-i="1"][data-v="destra"]').click(); await pausa(300);
+  await f.locator('[data-act="c3scPzGira"][data-i="3"][data-v="destra"]').click(); await pausa(300);
+  for (const [i, v] of [[0, "120"], [2, "100"], [4, "140"]]) { const el = f.locator(`[data-chg="c3scPzV"][data-i="${i}"]`); await el.fill(v); await el.press("Enter"); await pausa(300); }
+  x = await forma();
+  ok(x.sc.pezzi.map(z => z.t + (z.g ? ":" + z.g : "")).join(",") === "r,p:destra,r,p:destra,r" && x.rip === 2 && x.gr === 17 && x.top === 3,
+    `su misura: rampa, pianerottolo a destra, rampa, pianerottolo a destra, rampa (2 pianerottoli, 15 gradini nelle rampe, arriva a 3,00 m)`);
+  await foto("96-su-misura-2d");
+  await f.locator('[data-act="c3scPzVia"][data-i="4"]').click(); await pausa(300);
+  ok((await forma()).sc.pezzi.length === 4, "× toglie un pezzo");
+  await f.locator('[data-act="c3annulla"]').click(); await pausa(300);
+  ok((await forma()).sc.pezzi.length === 5, "↶ Annulla lo rimette");
+  /* al piano di sopra il buco segue la forma */
+  await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(x => { x.piani.terra.scale = [{ id: "u1", tipo: "u", x: 11.9, y: 7.25, a: 0, verso: -1, mat: "legno" }]; }); });
+  await modifica(); await V(() => { localStorage.setItem("nduja_c3q", "alta"); localStorage.setItem("nduja_c3piano", "primo"); }); await V(async () => (await import("./js/core.js")).render(true)); await pausa(3500);
+  const fori = await V(async () => { const m = await import("./js/casa3d/vista3d.js"); return m.V.parti[0].mod.fori.map(b => b.length); });
+  ok(fori.length === 1 && fori[0] === 8, `primo piano: il buco nel pavimento ha la forma della U (${JSON.stringify(fori)})`);
+  await foto("97-u-buco-3d", f.locator(".c33tela"));
+}
+
 /* ================= 📷 foto della vista ================= */
 if (tocca("foto", PASSI) && !TEL) {
   await apri({ mockPiani: "1", mockCasa3dDemo: "1", nduja_c3piano: "terra", nduja_c3tutti: "1" });

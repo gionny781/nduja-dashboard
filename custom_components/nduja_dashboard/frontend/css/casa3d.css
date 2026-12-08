@@ -400,3 +400,9 @@ body.light .c3sc .c3scf{fill:rgba(60,70,90,.08)}
 body.light .c3sc.giu .c3scf{fill:rgba(60,70,90,.16)}
 body.light .c3bzt{fill:#5b1b80;stroke:rgba(255,255,255,.9)}
 body.light .c3bzx{fill:rgba(191,90,242,.1);stroke:#9b3fd0}
+/* 0.8.20.2: scala su misura, i pezzi uno sotto l'altro */
+.c3pz{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.03)}
+.c3pzh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.c3pz .c3nr{margin:6px 0 2px}.c3pz .c3chips button{padding:5px 9px;font-size:12px}
+.c3pzx{width:26px;height:26px;font-size:16px}
+body.light .c3pz{background:rgba(0,0,0,.02)}

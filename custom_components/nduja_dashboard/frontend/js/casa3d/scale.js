@@ -4,14 +4,29 @@
    punto, si apre il buco nel pavimento con la ringhiera.
    - dritta: una rampa larga w e lunga l;
    - elle (a L): una rampa lunga l, il pianerottolo w × w e la seconda rampa lunga l2, che gira a destra (verso = 1) o a sinistra (−1);
-   - chiocciola: gradini a spicchio intorno a un palo, raggio r; verso = 1 sale in senso orario, −1 antiorario.
+   - chiocciola: gradini a spicchio intorno a un palo, raggio r; verso = 1 sale in senso orario, −1 antiorario;
+   - u (0.8.20.2): prima rampa lunga l, pianerottolo largo quanto le due rampe, seconda rampa lunga l2 che torna indietro di fianco alla prima
+     (a destra con verso = 1, a sinistra con −1), gap = lo spazio tra le due rampe;
+   - composta («Su misura», 0.8.20.2): pezzi = [{ t: "r" (rampa) | "p" (pianerottolo), l, g }] uno dopo l'altro; dopo un pianerottolo si va
+     g = dritto | destra | sinistra | u_destra | u_sinistra (torna indietro di fianco). La U è una composta già pronta: rampa, pianerottolo, rampa.
    Le misure mancanti si calcolano dall'altezza da salire: alzata di circa 17,5 cm e pedata di 27 cm (2a + p ≈ 62 cm, la regola di Blondel).
    I gradini sono «pieni» (scala in muratura) per dritta ed elle, lastre sospese intorno al palo per la chiocciola. */
 import * as G from "./geometria.js";
 import { inPianta, nelMobile } from "./arreda.js";
 import { t, fnum } from "../core.js";
 
-export const TIPI_SCALA = () => [["dritta", "▮", t("Dritta", "Straight")], ["elle", "⌐", t("A L", "L-shaped")], ["chiocciola", "◌", t("A chiocciola", "Spiral")]];
+export const TIPI_SCALA = () => [["dritta", "▮", t("Dritta", "Straight")], ["elle", "⌐", t("A L", "L-shaped")], ["u", "⊔", t("A U", "U-shaped")], ["chiocciola", "◌", t("A chiocciola", "Spiral")], ["composta", "✎", t("Su misura", "Custom")]];
+/** dove si va dopo un pianerottolo: [chiave, icona, nome] */
+export const GIRI = () => [["dritto", "⬆", t("Dritto", "Straight on")], ["destra", "↱", t("A destra", "Right")], ["sinistra", "↰", t("A sinistra", "Left")],
+  ["u_destra", "⮎", t("Indietro a destra", "Back on the right")], ["u_sinistra", "⮌", t("Indietro a sinistra", "Back on the left")]];
+const GK = ["dritto", "destra", "sinistra", "u_destra", "u_sinistra"];
+/** i pezzi di una scala su misura, puliti (al massimo 8, almeno una rampa) */
+export function pezziPuliti(L, w, corsa) {
+  const P = (Array.isArray(L) ? L : []).slice(0, 8).filter(x => x && (x.t === "r" || x.t === "p"))
+    .map(x => x.t === "r" ? { t: "r", l: num(x.l, 1.5, .3, 12) } : { t: "p", l: num(x.l, w, .3, 6), g: GK.includes(x.g) ? x.g : "dritto" });
+  if (P.some(x => x.t === "r")) return P;
+  const m = Math.round(corsa / 2 * 20) / 20; return [{ t: "r", l: m }, { t: "p", l: w, g: "u_destra" }, { t: "r", l: m }];
+}
 export const MAT_SCALA = () => [["pietra", t("Pietra", "Stone")], ["legno", t("Legno", "Wood")], ["metallo", t("Metallo", "Metal")]];
 const ALZ = .175, PED = .27, CUT = 1.2, RI = .07;
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,14 +36,83 @@ const num = (v, d, a, b) => { const x = +v; return Number.isFinite(x) && x >= a 
 export const nGradini = h => cl(Math.round(h / ALZ), 3, 30);
 /** le misure della scala, con quelle mancanti calcolate dall'altezza h */
 export function misure(sc, h) {
-  const n = nGradini(h), tipo = ["dritta", "elle", "chiocciola"].includes(sc.tipo) ? sc.tipo : "dritta", corsa = (n - 1) * PED;
-  const w = num(sc.w, tipo === "chiocciola" ? .7 : .9, .5, 3);
+  const n = nGradini(h), tipo = ["dritta", "elle", "u", "chiocciola", "composta"].includes(sc.tipo) ? sc.tipo : "dritta", corsa = (n - 1) * PED;
+  const w = num(sc.w, tipo === "chiocciola" ? .7 : .9, .5, 3), gap = num(sc.gap, .1, 0, 1.5);
+  if (tipo === "u") { const m = Math.round(corsa / 2 * 20) / 20, l = num(sc.l, m, .5, 10), l2 = num(sc.l2, m, .5, 10), verso = (sc.verso ?? 1) >= 0 ? 1 : -1;
+    return dimensioni({ tipo, n, h, w, gap, l, l2, verso, pezzi: [{ t: "r", l }, { t: "p", l: w, g: verso > 0 ? "u_destra" : "u_sinistra" }, { t: "r", l: l2 }] }); }
+  if (tipo === "composta") return dimensioni({ tipo, n, h, w, gap, pezzi: pezziPuliti(sc.pezzi, w, corsa) });
   if (tipo === "chiocciola") { const r = num(sc.r, .8, .5, 2); return { tipo, n, h, w: r * 2, r, verso: (sc.verso ?? 1) >= 0 ? 1 : -1 }; }
   if (tipo === "elle") return { tipo, n, h, w, l: num(sc.l, Math.round(corsa * .6 * 20) / 20, .5, 10), l2: num(sc.l2, Math.round(corsa * .4 * 20) / 20, .3, 10), verso: (sc.verso ?? 1) >= 0 ? 1 : -1 };
   return { tipo, n, h, w, l: num(sc.l, Math.round(n * PED * 20) / 20, .6, 12) };
 }
 /** quanto è grande l'ingombro (larghezza lungo x e profondità lungo la salita, prima della rotazione) */
-export function ingombro(x) { return x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
+export function ingombro(x) { return x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
+
+/* ---------- scale a pezzi (u e su misura): una «tartaruga» che parte in basso e sale verso l'alto della pianta ---------- */
+const destraDi = u => [-u[1], u[0]], sinistraDi = u => [u[1], -u[0]];
+/** i pezzi messi in fila, prima della rotazione e senza centrare: rettangoli { r: [x0,y0,x1,y1], tipo, u, p, l, k } */
+function percorso(x) {
+  let p = [0, 0], u = [0, -1]; const out = [], w = x.w, gap = x.gap;
+  const rett = (p, u, d, a, b) => { const r = destraDi(u), Q = [G.add(p, G.mul(r, a)), G.add(p, G.mul(r, b)), G.add(G.add(p, G.mul(r, b)), G.mul(u, d)), G.add(G.add(p, G.mul(r, a)), G.mul(u, d))];
+    const B = G.riquadro(Q); return [B.x0, B.y0, B.x1, B.y1]; };
+  for (const z of x.pezzi) {
+    if (z.t === "r") { out.push({ tipo: "r", r: rett(p, u, z.l, -w / 2, w / 2), p: [...p], u: [...u], l: z.l }); p = G.add(p, G.mul(u, z.l)); continue; }
+    const g = z.g, d = g === "dritto" || g.startsWith("u_") ? z.l : Math.max(z.l, w);
+    if (g === "dritto") { out.push({ tipo: "p", r: rett(p, u, d, -w / 2, w / 2), p: [...p], u: [...u], l: d }); p = G.add(p, G.mul(u, d)); }
+    else if (g === "destra" || g === "sinistra") {
+      out.push({ tipo: "p", r: rett(p, u, d, -w / 2, w / 2), p: [...p], u: [...u], l: d, c: G.add(p, G.mul(u, d / 2)) });
+      const n = g === "destra" ? destraDi(u) : sinistraDi(u); p = G.add(G.add(p, G.mul(u, d / 2)), G.mul(n, w / 2)); u = n;
+    } else {
+      const s = g === "u_destra" ? 1 : -1, a = s > 0 ? -w / 2 : -(w / 2 + gap + w), b = s > 0 ? w / 2 + gap + w : w / 2;
+      out.push({ tipo: "p", r: rett(p, u, d, a, b), p: [...p], u: [...u], l: d, c: G.add(G.add(p, G.mul(u, d / 2)), G.mul(destraDi(u), s * (w + gap) / 2)) });
+      p = G.add(p, G.mul(destraDi(u), s * (w + gap))); u = G.mul(u, -1);
+    }
+  }
+  return { pezzi: out, fine: p, u };
+}
+/** l'ingombro (bx × bz) e il centro di una scala a pezzi */
+function dimensioni(x) {
+  const P = percorso(x), xs = P.pezzi.flatMap(z => [z.r[0], z.r[2]]), ys = P.pezzi.flatMap(z => [z.r[1], z.r[3]]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return { ...x, bx: x1 - x0, bz: y1 - y0, c0: [(x0 + x1) / 2, (y0 + y1) / 2] };
+}
+/** la forma di una scala a pezzi (stessa uscita di forma()) */
+function formaPezzi(sc, x, alz, P) {
+  const W = percorso(x), C = x.c0, Q = q => P(q[0] - C[0], q[1] - C[1]), out = { gradini: [] }, w = x.w;
+  /* i gradini: un livello per ogni pianerottolo, il resto diviso tra le rampe secondo la loro lunghezza (almeno uno ciascuna) */
+  const R = W.pezzi.filter(z => z.tipo === "r"), np = W.pezzi.length - R.length, T = Math.max(R.length, x.n - np), tot = R.reduce((s, z) => s + z.l, 0);
+  R.forEach(z => { z.k = Math.max(1, Math.round(T * z.l / tot)); });
+  let diff = T - R.reduce((s, z) => s + z.k, 0);
+  while (diff) { const z = diff > 0 ? R.reduce((a, b) => b.l / b.k > a.l / a.k ? b : a) : R.filter(z => z.k > 1).reduce((a, b) => b.l / b.k < a.l / a.k ? b : a, R.find(z => z.k > 1)); if (!z) break; z.k += Math.sign(diff); diff -= Math.sign(diff); }
+  let c = 0, ped = Infinity; const linea = [];
+  for (const z of W.pezzi) {
+    if (z.tipo === "r") {
+      const s = z.l / z.k, r = destraDi(z.u), A = G.mul(r, -w / 2), B = G.mul(r, w / 2); ped = Math.min(ped, s);
+      for (let j = 0; j < z.k; j++) {
+        const n0 = G.add(z.p, G.mul(z.u, j * s)), n1 = G.add(z.p, G.mul(z.u, (j + 1) * s)), q = [G.add(n0, A), G.add(n0, B), G.add(n1, B), G.add(n1, A)].map(Q);
+        out.gradini.push({ pts: q, y0: 0, y1: (c + j + 1) * alz, bordo: [q[3], q[2]] });
+      }
+      c += z.k; linea.push(Q(G.add(z.p, G.mul(z.u, linea.length ? 0 : .12))), Q(G.add(z.p, G.mul(z.u, z.l))));
+    } else {
+      const [x0, y0, x1, y1] = z.r; out.gradini.push({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(Q), y0: 0, y1: (c + 1) * alz, ripiano: true }); c++;
+      linea.push(Q(z.c || G.add(z.p, G.mul(z.u, z.l / 2))));
+    }
+  }
+  /* l'arrivo: il bordo davanti all'ultimo pezzo */
+  const ult = W.pezzi[W.pezzi.length - 1], r = destraDi(W.u);
+  out.arrivo = [Q(G.add(W.fine, G.mul(r, -w / 2))), Q(G.add(W.fine, G.mul(r, w / 2)))];
+  if (ult.tipo === "r") { const L = linea[linea.length - 1], pr = linea[linea.length - 2]; linea[linea.length - 1] = G.add(L, G.mul(G.norm(G.sub(pr, L)), .12)); }
+  out.linea = linea.filter((q, i) => i === 0 || G.dist(q, linea[i - 1]) > .01);
+  /* l'ingombro: l'unione dei rettangoli (sono tutti dritti prima della rotazione) */
+  const xs = [...new Set(W.pezzi.flatMap(z => [z.r[0], z.r[2]]).map(v => +v.toFixed(4)))].sort((a, b) => a - b), ys = [...new Set(W.pezzi.flatMap(z => [z.r[1], z.r[3]]).map(v => +v.toFixed(4)))].sort((a, b) => a - b);
+  const celle = [];
+  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) { const m = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
+    if (W.pezzi.some(z => m[0] > z.r[0] && m[0] < z.r[2] && m[1] > z.r[1] && m[1] < z.r[3])) celle.push([i, j]); }
+  const K = G.contornoCelle(celle) || [[0, 0], [xs.length - 1, 0], [xs.length - 1, ys.length - 1], [0, ys.length - 1]];
+  out.pts = K.map(([i, j]) => Q([xs[i], ys[j]]));
+  out.pedata = ped === Infinity ? .27 : ped;
+  return out;
+}
 
 /**
  * La forma della scala sc nella pianta, per salire h metri:
@@ -37,6 +121,7 @@ export function ingombro(x) { return x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r
  */
 export function forma(sc, h) {
   const x = misure(sc, h), P = (u, v) => G.pulito(inPianta(sc, u, v)), alz = h / x.n, out = { x, gradini: [], palo: null, alzata: alz };
+  if (x.pezzi) return { ...out, ...formaPezzi(sc, x, alz, P) };
   if (x.tipo === "dritta") {
     const p = x.l / x.n, w2 = x.w / 2, l2 = x.l / 2;
     for (let i = 0; i < x.n; i++) { const q = [[-w2, l2 - i * p], [w2, l2 - i * p], [w2, l2 - (i + 1) * p], [-w2, l2 - (i + 1) * p]].map(q => P(...q)); out.gradini.push({ pts: q, y0: 0, y1: (i + 1) * alz, bordo: [q[3], q[2]] }); }

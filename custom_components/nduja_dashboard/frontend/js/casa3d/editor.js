@@ -18,7 +18,7 @@ import { luciPiano, posIcone, TIPI, nascosta } from "./icone.js";
 import { def } from "./catalogo.js";
 import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
-import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, TIPI_SCALA, MAT_SCALA } from "./scale.js";
+import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, TIPI_SCALA, MAT_SCALA, GIRI } from "./scale.js";
 import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
 
@@ -318,7 +318,7 @@ function aiuto() {
   patch(el, `<div class="c3ai">${T}</div><span class="c3sv ${D.stato}" ${D.stato === "errore" ? 'data-act="c3riprova" role="button"' : ""}>${SALVA()[D.stato] || ""}</span>`);
 }
 const tipoFin = () => sGet("c3tipoFin") === "portafinestra" ? "portafinestra" : "finestra";
-const tipoScala = () => ["elle", "chiocciola"].includes(sGet("c3tipoScala")) ? sGet("c3tipoScala") : "dritta";
+const tipoScala = () => ["elle", "u", "chiocciola", "composta"].includes(sGet("c3tipoScala")) ? sGet("c3tipoScala") : "dritta";
 ACT.c3tipoScala = el => { sSet("c3tipoScala", el.dataset.v); ridisegna(); };
 ACT.c3angoli = el => { sSet("c3angoli", el.dataset.v); ridisegna(); };
 ACT.c3tipoMuro = el => { sSet("c3muroEst", el.dataset.v); ridisegna(); };
@@ -1053,10 +1053,12 @@ function insScala(sc) {
   const sopra = su ? piano(su).stanze.filter(o => o.pts?.length >= 3) : [], buco = !su || !sopra.length || sopra.some(o => F.pts.every(q => G.dentro(q, o.pts)) && !o.pts.some(q => G.dentro(q, F.pts)));
   return `<div class="c3h">🪜 ${t("Scala", "Stairs")}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     <div class="seg c3seg2">${TIPI_SCALA().map(([k, , n]) => `<button class="${x.tipo === k ? "act" : ""}" data-act="c3scTipo" data-v="${k}">${n}</button>`).join("")}</div>
-    ${x.tipo === "chiocciola" ? num("r", x.r, t("Raggio", "Radius"), .5, 2) : num("w", x.w, t("Larghezza", "Width"), .5, 3)}
-    ${x.tipo !== "chiocciola" ? num("l", x.l, x.tipo === "elle" ? t("Prima rampa", "First flight") : t("Lunghezza", "Length"), .6, 12) : ""}
-    ${x.tipo === "elle" ? num("l2", x.l2, t("Seconda rampa", "Second flight"), .3, 10) : ""}
-    ${x.tipo !== "dritta" ? `<div class="seg c3seg2">${[[1, x.tipo === "elle" ? t("Gira a destra", "Turns right") : t("Sale in senso orario", "Goes up clockwise")], [-1, x.tipo === "elle" ? t("Gira a sinistra", "Turns left") : t("Antiorario", "Anticlockwise")]].map(([k, n]) => `<button class="${x.verso === k ? "act" : ""}" data-act="c3scVerso" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+    ${x.tipo === "chiocciola" ? num("r", x.r, t("Raggio", "Radius"), .5, 2) : num("w", x.w, x.pezzi ? t("Larghezza delle rampe", "Flight width") : t("Larghezza", "Width"), .5, 3)}
+    ${["dritta", "elle", "u"].includes(x.tipo) ? num("l", x.l, x.tipo === "dritta" ? t("Lunghezza", "Length") : t("Prima rampa", "First flight"), .5, 12) : ""}
+    ${["elle", "u"].includes(x.tipo) ? num("l2", x.l2, t("Seconda rampa", "Second flight"), .3, 10) : ""}
+    ${x.pezzi && x.pezzi.some(z => z.g?.startsWith("u_")) ? num("gap", x.gap, t("Spazio tra le rampe", "Gap between flights"), 0, 1.5) : ""}
+    ${["elle", "u", "chiocciola"].includes(x.tipo) ? `<div class="seg c3seg2">${[[1, x.tipo === "elle" ? t("Gira a destra", "Turns right") : x.tipo === "u" ? t("Torna a destra", "Comes back on the right") : t("Sale in senso orario", "Goes up clockwise")], [-1, x.tipo === "elle" ? t("Gira a sinistra", "Turns left") : x.tipo === "u" ? t("Torna a sinistra", "Comes back on the left") : t("Antiorario", "Anticlockwise")]].map(([k, n]) => `<button class="${x.verso === k ? "act" : ""}" data-act="c3scVerso" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+    ${x.tipo === "composta" ? pezziScala(x) : ""}
     <div class="c3lbl">${t("Gradini", "Treads")}</div>
     <div class="seg c3seg2">${MAT_SCALA().map(([k, n]) => `<button class="${(["legno", "metallo"].includes(sc.mat) ? sc.mat : x.tipo === "chiocciola" ? "metallo" : "pietra") === k ? "act" : ""}" data-act="c3scMat" data-v="${k}">${n}</button>`).join("")}</div>
     <div class="c3num"><b>${x.n}</b><span>${t("gradini", "steps")}</span><b>${fnum(F.alzata * 100, 1)} cm</b><span>${t("alzata", "rise")}</span><b>${fnum(F.pedata * 100, 0)} cm</b><span>${t("pedata", "tread")}</span></div>
@@ -1065,11 +1067,37 @@ function insScala(sc) {
     ${buco ? "" : `<p class="small c3warn">⚠️ ${t(`Al piano «${esc(nomePiano(su))}» la scala non cade dentro una sola stanza: disegna lì una stanza che la contenga tutta (il corridoio, il disimpegno…), così si apre il buco nel pavimento.`, `On «${esc(nomePiano(su))}» the stairs don't fall inside a single room: draw a room there that contains them completely (the corridor, the landing…), so the floor opens.`)}</p>`}
     <div class="row c3rw"><button class="btn sm" data-act="c3scGira">↻ 90°</button><button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina", "Delete")}</button></div>`;
 }
-ACT.c3scTipo = el => modScala(sc => { if (sc.tipo === el.dataset.v) return false; sc.tipo = el.dataset.v; delete sc.l; delete sc.l2; delete sc.w; delete sc.r; });
+ACT.c3scTipo = el => modScala(sc => {
+  const v = el.dataset.v; if (sc.tipo === v) return false;
+  /* «Su misura» parte dalla forma che c'era (una U diventa rampa, pianerottolo, rampa), così si ritocca invece di ricominciare */
+  if (v === "composta") { const x = misureScala(sc, salita(E.f));
+    sc.pezzi = x.pezzi ? x.pezzi.map(z => ({ ...z })) : x.tipo === "elle" ? [{ t: "r", l: x.l }, { t: "p", l: x.w, g: x.verso > 0 ? "destra" : "sinistra" }, { t: "r", l: x.l2 }] : x.tipo === "dritta" ? [{ t: "r", l: x.l }] : undefined;
+    if (!sc.pezzi) delete sc.pezzi; sc.tipo = v; delete sc.l; delete sc.l2; delete sc.r; return; }
+  sc.tipo = v; delete sc.l; delete sc.l2; delete sc.w; delete sc.r; delete sc.pezzi; });
+/* ✎ scala su misura: i pezzi dal basso, uno dopo l'altro */
+function pezziScala(x) {
+  const P = x.pezzi, nR = P.filter(z => z.t === "r").length;
+  const riga = (z, i) => {
+    const via = P.length > 1 && !(z.t === "r" && nR === 1) ? `<button class="x c3pzx" data-act="c3scPzVia" data-i="${i}" aria-label="${t("Togli", "Remove")}">×</button>` : "";
+    const misura = `<div class="c3nr"><span>${t("Lungo", "Long")}</span><button data-act="c3scPzNum" data-i="${i}" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3scPzV" data-i="${i}" value="${fnum(z.l * 100, 0)}"><small>cm</small><button data-act="c3scPzNum" data-i="${i}" data-d="0.05" aria-label="+">＋</button></div>`;
+    return `<div class="c3pz"><div class="c3pzh"><b>${i + 1}. ${z.t === "r" ? "🪜 " + t("Rampa", "Flight") : "▭ " + t("Pianerottolo", "Landing")}</b>${via}</div>${misura}
+      ${z.t === "p" ? `<div class="c3lbl">${t("Poi si va", "Then go")}</div><div class="c3chips">${GIRI().map(([k, ic, n]) => `<button class="${z.g === k ? "pro" : ""}" data-act="c3scPzGira" data-i="${i}" data-v="${k}" aria-pressed="${z.g === k}">${ic} ${n}</button>`).join("")}</div>` : ""}</div>`;
+  };
+  return `<div class="c3lbl">${t("I pezzi, dal basso", "The pieces, from the bottom")}</div>${P.map(riga).join("")}
+    ${P.length < 8 ? `<div class="row c3rw"><button class="btn sm" data-act="c3scPzAgg" data-v="r">＋ 🪜 ${t("Rampa", "Flight")}</button><button class="btn sm" data-act="c3scPzAgg" data-v="p">＋ ▭ ${t("Pianerottolo", "Landing")}</button></div>` : ""}
+    <p class="small muted">${t("I gradini si dividono da soli tra le rampe secondo la loro lunghezza; ogni pianerottolo è un gradino.", "Steps are shared out among the flights by their length; each landing counts as one step.")}</p>`;
+}
+const modPezzi = fn => modScala(sc => { const x = misureScala(sc, salita(E.f)); if (!x.pezzi) return false; const P = x.pezzi.map(z => ({ ...z })); if (fn(P, x) === false) return false; sc.pezzi = P; });
+ACT.c3scPzAgg = el => modPezzi((P, x) => { if (P.length >= 8) return false; P.push(el.dataset.v === "r" ? { t: "r", l: 1.5 } : { t: "p", l: x.w, g: "dritto" }); });
+ACT.c3scPzVia = el => modPezzi(P => { const i = +el.dataset.i; if (P.length <= 1 || (P[i]?.t === "r" && P.filter(z => z.t === "r").length <= 1)) return false; P.splice(i, 1); });
+ACT.c3scPzNum = el => modPezzi(P => { const z = P[+el.dataset.i]; if (!z) return false; z.l = Math.round(cl(z.l + +el.dataset.d, .3, z.t === "r" ? 12 : 6) * 100) / 100; });
+CHG.c3scPzV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return ridisegna();
+  modPezzi(P => { const z = P[+el.dataset.i]; if (!z) return false; z.l = Math.round(cl(v / 100, .3, z.t === "r" ? 12 : 6) * 100) / 100; }); };
+ACT.c3scPzGira = el => modPezzi(P => { const z = P[+el.dataset.i]; if (!z || z.t !== "p" || z.g === el.dataset.v) return false; z.g = el.dataset.v; });
 ACT.c3scVerso = el => modScala(sc => { const v = +el.dataset.v; if ((sc.verso ?? 1) === v) return false; sc.verso = v; });
 ACT.c3scMat = el => modScala(sc => { sc.mat = el.dataset.v; });
 ACT.c3scGira = () => modScala(sc => { sc.a = normAng((+sc.a || 0) + 90); });
-const LIM_SC = { w: [.5, 3], l: [.6, 12], l2: [.3, 10], r: [.5, 2] };
+const LIM_SC = { w: [.5, 3], l: [.5, 12], l2: [.3, 10], r: [.5, 2], gap: [0, 1.5] };
 ACT.c3scNum = el => modScala(sc => { const k = el.dataset.k, x = misureScala(sc, salita(E.f)); sc[k] = Math.round(cl((x[k] ?? 0) + +el.dataset.d, ...LIM_SC[k]) * 100) / 100; });
 CHG.c3scNumV = el => { const v = parseFloat(String(el.value).replace(",", ".")), k = el.dataset.k; if (!Number.isFinite(v) || !LIM_SC[k]) return ridisegna();
   modScala(sc => { sc[k] = Math.round(cl(v / 100, ...LIM_SC[k]) * 100) / 100; }); };

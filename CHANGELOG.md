@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.20.2
+- 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
+- 🇬🇧 🧪 Work on an upcoming feature, not visible yet.
+
 ## 0.8.20.1
 - 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
 - 🇬🇧 🧪 Work on an upcoming feature, not visible yet.

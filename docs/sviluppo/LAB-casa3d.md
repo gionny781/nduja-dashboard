@@ -118,3 +118,15 @@ niente tocchi sulle stanze, il tetto sopra. Il vecchio ⇕ «uniti senza tetto»
 - `dati.js → tettoDi(cfg)`: `cfg.tetto = { tipo: padiglione | due_falde | piano, pend (%, 5–100, 30 di partenza), col: coppi | ardesia }`, in ⚙️
   «Tetto e intorno · tutta la casa» (con «Intorno», spostato lì dalla sezione del dispositivo).
 - Prove: `casa3d_piani.mjs piani` controlla Completa, i tre tetti e che sopra il terrazzo non ci sia tetto.
+
+**0.8.20.2 · Scala a U e «Su misura» (richiesta di Giovanni dell'8 dicembre: la sua scala è a U).** In `scale.js` un motore «a pezzi»
+(`percorso()`: una tartaruga che parte in basso e sale verso l'alto della pianta, svolte di 90° e 180°, tutto dritto prima della rotazione):
+- `tipo: "u"`: prima rampa `l`, pianerottolo largo quanto le due rampe più lo spazio `gap` (10 cm), seconda rampa `l2` che torna indietro a destra
+  (`verso` = 1) o a sinistra (−1). Misure di partenza: le due rampe uguali, metà della corsa ciascuna.
+- `tipo: "composta"` («✎ Su misura»): `pezzi = [{ t: "r", l } | { t: "p", l, g }]`, al massimo 8, almeno una rampa; dopo un pianerottolo
+  `g` = dritto | destra | sinistra | u_destra | u_sinistra. Ogni pianerottolo vale un gradino, gli altri si dividono tra le rampe secondo la lunghezza.
+  Scegliendo «Su misura» si parte dalla forma che c'era (una U diventa rampa, pianerottolo «indietro», rampa; una L rampa, pianerottolo, rampa).
+- L'ingombro è l'unione dei rettangoli dei pezzi (`contornoCelle` su una griglia non uniforme, esatto): il buco al piano di sopra ha la stessa forma.
+  3D, corrimano, ringhiera del buco e disegno 2D usano gli stessi `gradini` (con `ripiano` per i pianerottoli): niente da cambiare lì.
+- Editor: «A U» e «Su misura» tra i tipi; per la U prima e seconda rampa, spazio tra le rampe, «Torna a destra/sinistra»; per «Su misura» l'elenco
+  dei pezzi dal basso (lunghezza, «Poi si va», ×) con «＋ Rampa» e «＋ Pianerottolo». Prove: `casa3d_piani.mjs u`.
