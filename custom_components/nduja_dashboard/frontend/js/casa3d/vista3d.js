@@ -27,7 +27,7 @@ import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, elettroAcceso } from "./arredaui.js";
 import { misure } from "./catalogo.js";
-import { disegnati, quote, altezza, salita, sotto, solaio } from "./piani.js";
+import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi } from "./piani.js";
 import { scaleDi, forma } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
 import { costruisciTetto } from "./tetto.js";
@@ -132,7 +132,8 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   const mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()), alt, buchi: Ls.map(sc => forma(sc, hs).pts), terreno: ter, ...(spesso ? { solaio: Math.max(.12, solaio()) } : {}),
     ...(sof ? { soffitto: V.completa ? sof.hc : sof.h } : {}) });
   const taglio = modo === "tagliata" ? mod.H : null;
-  const sca = costruisciScale(scaleDi(P), salita(f), V.MS, { taglio, ombre: alta });
+  /* nella «Completa» una scala dell'ultimo piano (che sale verso il tetto) si ferma al soffitto: niente pezzi che bucano il tetto */
+  const sca = costruisciScale(scaleDi(P), salita(f), V.MS, V.completa && !sopraDi(f) ? { taglio: alt - .05, ombre: alta, fantasmi: false } : { taglio, ombre: alta });
   const rin = ringhiere(Ls, hs, mod.fori, G.muri(P, c).muri, V.MS, { alt, modo });
   /* un piano da solo: nel buco si vedono gli ultimi gradini della scala che sale da sotto (solo quelli che cadono in un buco aperto) */
   let vano = null;
@@ -140,7 +141,8 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
     const L2 = Ls.filter(sc => { const p0 = forma(sc, hs).pts; return mod.fori.some(b => b.length === p0.length && b.every((q, i) => G.dist(q, p0[i]) < 1e-6)); });
     if (L2.length) { vano = costruisciScale(L2, hs, V.MS, { ombre: alta, da: hs - .75 }); vano.gruppo.position.y = -hs; }
   }
-  const arr = costruisciArredo(P, V.MM, { taglio, ombre: alta });
+  /* nella «Completa» la casa si guarda da fuori: i mobili non si vedono (e non bucano il tetto se sono più alti del soffitto inclinato) */
+  const arr = costruisciArredo(V.completa ? { ...P, mobili: [] } : P, V.MM, { taglio, ombre: alta });
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);

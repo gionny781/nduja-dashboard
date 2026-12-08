@@ -32,7 +32,7 @@ export const alChiuso = P => P.stanze.filter(s => Array.isArray(s.pts) && s.pts.
  * maxSu = quanto può salire contro un piano più alto. Restituisce null se non c'è niente da coprire, altrimenti
  * { xs, ys, nx, ny, T (celle coperte), H (quota dei nodi), bordi: [[a, b, contro, "h"|"v"]], top, piano, base }.
  */
-export function griglia(R, S, base, tetto, maxSu = 6) {
+export function griglia(R, S, base, tetto, maxSu = 6, tolS = 0) {
   if (!R.length) return null;
   const piano = tetto.tipo === "piano", sp = piano ? .12 : SPORTO, k = tetto.pend / 100;
   const B = G.riquadro(R.flatMap(s => s.pts)), xs0 = [...R, ...S].flatMap(s => s.pts.map(p => p[0])), ys0 = [...R, ...S].flatMap(s => s.pts.map(p => p[1]));
@@ -42,7 +42,9 @@ export function griglia(R, S, base, tetto, maxSu = 6) {
   const coperta = new Uint8Array(nx * ny), sopra = new Uint8Array(nx * ny), T = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const c = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
-    sopra[id(i, j)] = S.length && dentroUna(c, S) ? 1 : 0;
+    /* coperta dai piani di sopra: dentro una loro stanza o a meno di tolS dal bordo (i disegni dei piani non combaciano mai al centimetro:
+       senza tolleranza verrebbero strisce di tetto e grondaie tra un piano e l'altro) */
+    sopra[id(i, j)] = S.length && (dentroUna(c, S) || (tolS > 0 && S.some(s => G.lati(s.pts).some(([a, b]) => G.suSegmento(c, a, b).d < tolS)))) ? 1 : 0;
     coperta[id(i, j)] = !sopra[id(i, j)] && dentroUna(c, R) ? 1 : 0;
   }
   /* la gronda: le celle libere vicine (entro lo sporto) a una cella coperta; con le due falde solo davanti e dietro (i timpani sono a filo) */
@@ -98,6 +100,14 @@ export function quotaIn(g, p) {
 }
 
 /* ================= il soffitto inclinato del sottotetto ================= */
+/** le stanze di tutti i piani sopra f (quello subito sopra, e quelli ancora più su): dove c'è un piano sopra non c'è tetto */
+export function stanzeSopra(f) {
+  const out = []; let su = sopraDi(f);
+  while (su) { out.push(...piano(su).stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05)); su = sopraDi(su); }
+  return out;
+}
+/** quanto può non combaciare il disegno di un piano con quello di sotto (metri) */
+export const TOL_SOPRA = .2;
 /** è un sottotetto? */
 export const mansarda = f => { const m = D.dati?.piani?.[f]?.mansarda; return !!m && typeof m === "object"; };
 /** l'altezza dei muretti del sottotetto f (metri) */
@@ -113,11 +123,11 @@ export function soffitto(f) {
   if (!mansarda(f)) return null;
   const c = cfg(), tetto = tettoDi(c); if (tetto.tipo === "piano") return null;
   const P = piano(f), R = alChiuso(P), min = altMin(f), cap = +D.dati?.piani?.[f]?.alt || Infinity, su = sopraDi(f);
-  const S = su ? piano(su).stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05) : [];
+  const S = stanzeSopra(f);
   const pieno = altezza(f), maxSu = su ? Math.max(.3, quota(su) + altezza(su) - (quota(f) + min) - .15) : 99;
   const k = [JSON.stringify(R.map(s => s.pts)), JSON.stringify(S.map(s => s.pts)), tetto.tipo, tetto.pend, min, cap, pieno, maxSu].join("|");
   if (CACHE.get(f)?.k === k) return CACHE.get(f).v;
-  const g = griglia(R, S, min, tetto, maxSu);
+  const g = griglia(R, S, min, tetto, maxSu, TOL_SOPRA);
   const sottoS = p => S.some(s => G.dentro(p, s.pts));
   const h = (p, giu = 0) => { const z = quotaIn(g, p); return z == null ? (sottoS(p) ? pieno : min) : Math.max(min, Math.min(cap, z) - giu); };
   const v = g ? { g, min, tetto, colmo: g.top, max: Math.max(min, Math.min(cap, g.top), S.length ? pieno : 0), cap, h, hc: p => h(p, .07), falda: p => quotaIn(g, p) != null, sopra: S.length ? su : null } : null;

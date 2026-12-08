@@ -185,3 +185,10 @@ dispositivo, e se non c'è un disegno un messaggio invece del benvenuto. Il Labo
 `app.js`); `pianta.js` resta solo per «🗺️ Parti dalla vecchia Mappa» della Casa 3D (legge `LAYOUT.map`, che non si cancella). Nel Colpo
 d'occhio «Stanze» e «Persone» aprono la Casa 3D. «⬇️ Esporta le impostazioni» mette anche `casa3d` (l'importazione lo rimetteva già).
 Manuale: tolta la pagina Mappa, rifatte tutte le schermate (il menu è cambiato).
+
+**0.8.20.8 · La «Completa» sulla casa vera di Giovanni** (export dell'8 dicembre: tre piani, al primo piano niente stanza sul vano scala e stanze
+staccate di 15 cm, i piani disegnati su planimetrie diverse che non combaciano). Il tetto di un piano ora manca dove c'è una stanza di **qualsiasi**
+piano più alto (`stanzeSopra`, non solo quello subito sopra) e a meno di 20 cm (`TOL_SOPRA`) dai loro bordi: niente tetto nel vano scala, niente
+grondaie tra due piani quasi uguali. Con il solaio vero i muri scendono fino a sotto il solaio e il fianco del solaio è color muro (prima una fascia
+scura che sembrava un buco). Nella «Completa» le scale dell'ultimo piano si fermano al soffitto, senza fantasmi, e i mobili non si costruiscono.
+Il finto HA accetta `mockFloors` (i piani su misura) per rifare una casa vera.

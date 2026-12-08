@@ -153,6 +153,8 @@ const ruotaY = d => Math.atan2(-d[1], d[0]);   // la rotazione intorno a Y che p
  *               B (riquadro), H (altezza dei muri), alt, libera() }.
  */
 export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV, soffitto = null } = {}) {
+  /* con il solaio vero (tutti i piani: piani sopra il primo) i muri scendono fino a sotto il solaio: la facciata è continua, senza la fascia scura */
+  const giuMuri = solaio > SP_PAV ? solaio : 0;
   const gruppo = new THREE.Group(), alt = altPiano || +cfg.alt || 2.7, H = altezzaMuri(modo, alt);
   /* sottotetto (0.8.20.3): i muri finiscono sotto il soffitto inclinato; Hp(p) = quanto può salire un muro nel punto p */
   const Hp = soffitto ? p => Math.min(H, soffitto(p)) : () => H;
@@ -169,7 +171,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     for (const b of buchi) if (b.every(p => G.dentro(p, s.pts)) && !s.pts.some(p => G.dentro(p, b))) { sh.holes.push(new THREE.Path(b.map(p => new THREE.Vector2(p[0], -p[1])))); fori.push(b); }
     const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: solaio, bevelEnabled: false, curveSegments: 1 }));
     g.rotateX(-Math.PI / 2); g.translate(0, -solaio, 0);
-    const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), M.bordo]); m.receiveShadow = ombre; m.userData = { stanza: s.id };
+    const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), giuMuri && !G.fuoriDi(s) ? M.muro : M.bordo]); m.receiveShadow = ombre; m.userData = { stanza: s.id };
     gruppo.add(m);
     const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2);
     stanze.set(s.id, { s, centro: G.puntoEtichetta(s.pts), B: G.riquadro(s.pts), geo, mesh: m });
@@ -189,11 +191,11 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     const buchi = (vani.get(m) || []).map(x => ({ x, t0: x.t0, t1: x.t1 })).sort((a, b) => a.t0 - b.t0);
     let t = 0;
     const pieno = (t0, t1, y0, y1, ea, eb, conBs) => {
-      const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb));
+      const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb)), yb = y0 === 0 && modo !== "pavimenti" ? -giuMuri : y0;
       if (soffitto && y1 >= H - 1e-6) {   /* fino al soffitto: a pezzi di al più 25 cm, la cima segue la falda */
         const LL = G.dist(a, b), n = Math.max(1, Math.ceil(LL / .25));
-        for (let i = 0; i < n; i++) { const p = G.lerp(a, b, i / n), q = G.lerp(a, b, (i + 1) / n); pz.scatolaInclinata(p, q, m.sp, y0, Hp(p), Hp(q)); }
-      } else pz.scatola(a, b, m.sp, y0, y1);
+        for (let i = 0; i < n; i++) { const p = G.lerp(a, b, i / n), q = G.lerp(a, b, (i + 1) / n); pz.scatolaInclinata(p, q, m.sp, yb, Hp(p), Hp(q)); }
+      } else pz.scatola(a, b, m.sp, yb, y1);
       if (conBs && y0 === 0 && modo !== "pavimenti") for (const s of [1, -1]) if (s === 1 ? l1 : l2) {
         const off = G.mul(n, s * (m.sp / 2 + .006)); bs.scatola(G.add(a, off), G.add(b, off), .012, 0, Math.min(.08, y1));
       }

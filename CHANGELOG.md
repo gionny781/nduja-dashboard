@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.20.8
+- 🇮🇹 🏠 Casa 3D, vista «Completa» più pulita: niente pezzi di tetto dentro la casa dove un piano non ha disegnato una stanza (vano scala, corridoi) se più su c'è ancora la casa, niente strisce di tetto quando i disegni dei piani non combaciano al centimetro, facciata continua tra un piano e l'altro, le scale dell'ultimo piano e i mobili non bucano più il tetto.
+- 🇬🇧 🏠 3D home, cleaner «Whole» view: no roof pieces inside the home where a floor has no room drawn (stairwell, corridors) if the home goes on higher up, no roof strips when the floors' drawings don't match to the centimetre, a continuous façade between floors, top-floor stairs and furniture no longer poke through the roof.
+
 ## 0.8.20.7
 - 🇮🇹 🗺️ **La pagina Mappa non c'è più**: la casa stanza per stanza ora è la **🏠 Casa 3D** (una sola pianta della casa, non due). Chi aveva sistemato le stanze nella Mappa le ritrova nella Casa 3D con «🗺️ Parti dalla vecchia Mappa». Nel Colpo d'occhio le schede Stanze e Persone aprono la Casa 3D.
 - 🇮🇹 ⬇️ «Esporta le impostazioni» mette nel file anche il disegno della Casa 3D (e «Importa» lo rimette).

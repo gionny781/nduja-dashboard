@@ -2353,7 +2353,8 @@ export function casaFinta(O = {}) {
         case "lovelace/dashboards/delete": { localStorage.setItem("mockDash", JSON.stringify(JSON.parse(localStorage.getItem("mockDash") || "[]").filter(d => d.id !== m.dashboard_id))); console.log("WS", JSON.stringify(m)); return null; }
         case "lovelace/config/save": console.log("WS", JSON.stringify(m)); return null;
         /* mockPiani: due piani (prova delle stanze divise per piano) */
-        case "config/floor_registry/list": return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }, ...(localStorage.getItem("mockSottotetto") ? [{ floor_id: "sotto", name: "Sottotetto", level: 2 }] : [])] : [];
+        case "config/floor_registry/list": if (localStorage.getItem("mockFloors")) return JSON.parse(localStorage.getItem("mockFloors"));   // piani su misura (per rifare una casa vera nelle prove)
+          return localStorage.getItem("mockPiani") ? [{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "primo", name: "Primo piano", level: 1 }, ...(localStorage.getItem("mockSottotetto") ? [{ floor_id: "sotto", name: "Sottotetto", level: 2 }] : [])] : [];
         case "recorder/statistic_during_period": if (EN_AP[m.statistic_id] && PUNTI(EN_AP[m.statistic_id][0])) { const [pw, k] = EN_AP[m.statistic_id], d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1);
             return { change: +(tratto(PUNTI(pw), d0.getTime(), Date.now()).wh / k).toFixed(4) }; }   // elettrodomestici (0.8.11): kWh di oggi dalla potenza finta
           if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)

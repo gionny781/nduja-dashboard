@@ -10,7 +10,7 @@
 import * as THREE from "../vendor/three/three.module.min.js";
 import * as G from "./geometria.js";
 import { tettoDi } from "./dati.js";
-import { griglia, alChiuso } from "./falde.js";
+import { griglia, alChiuso, TOL_SOPRA } from "./falde.js";
 
 /* ---------- le tegole, disegnate da noi ---------- */
 const TEX = new Map();
@@ -36,8 +36,8 @@ function texTegole(col) {
  * Il tetto di un piano. R = stanze al chiuso del piano, S = stanze del piano di sopra (quello che copre), base = quota della cima dei muri,
  * tetto = tettoDi(cfg), maxSu = quanto può salire contro un piano più alto. Aggiunge a out { sopra, sotto, muro, bordo, muretto } i vertici.
  */
-function falde(R, S, base, tetto, maxSu, out) {
-  const g = griglia(R, S, base, tetto, maxSu); if (!g) return;
+function falde(R, S, base, tetto, maxSu, out, tolS = 0) {
+  const g = griglia(R, S, base, tetto, maxSu, tolS); if (!g) return;
   const { xs, ys, nx, ny, T, H, id, hid, bordi, top, piano } = g;
   /* superficie (sopra: tegole; sotto: il sottotetto scuro, 6 cm più in basso) */
   const v = (i, j, dy = 0) => [xs[i], H[hid(i, j)] + dy, ys[j]];
@@ -77,8 +77,10 @@ export function costruisciTetto(parti, cfg, { ombre = false } = {}) {
   const tetto = tettoDi(cfg), out = { sopra: [], sotto: [], muro: [], bordo: [], muretto: [], top: -Infinity };
   parti.forEach((x, i) => {
     const R = alChiuso(x.P);
-    const su = parti[i + 1], S = su ? su.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05) : [];
-    falde(R, S, x.y + x.alt, tetto, su ? Math.max(.3, su.y + su.alt - (x.y + x.alt) - .15) : 6, out);
+    /* coperte da un piano sopra: le stanze di tutti i piani più alti (un vano scala o un buco non disegnati al piano subito sopra non devono
+       avere un pezzo di tetto dentro la casa), con un po' di tolleranza perché i disegni non combaciano al centimetro */
+    const su = parti[i + 1], S = parti.slice(i + 1).flatMap(x => x.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05));
+    falde(R, S, x.y + x.alt, tetto, su ? Math.max(.3, su.y + su.alt - (x.y + x.alt) - .15) : 6, out, TOL_SOPRA);
   });
   const gruppo = new THREE.Group(), geos = [], mats = [];
   const metti = (pos, mat, uv, cast) => { if (!pos.length) return; const g = geo(pos, uv); geos.push(g); mats.push(mat); const m = new THREE.Mesh(g, mat); m.castShadow = cast && ombre; m.receiveShadow = ombre; m.userData.tetto = true; gruppo.add(m); };

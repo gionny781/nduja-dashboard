@@ -54,7 +54,7 @@ function unite(L) {
 /**
  * Le scale del piano: { gruppo, libera() }. L = le scale (scale.js → scaleDi), h = quanto salgono, taglio = altezza dei muri tagliati (null = intere).
  */
-export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0 } = {}) {
+export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0, fantasmi = true } = {}) {
   const gruppo = new THREE.Group(), geos = [];
   for (const sc of L) {
     const F = forma(sc, h), T = taglio ?? Infinity, mat = ["legno", "metallo"].includes(sc.mat) ? sc.mat : F.x.tipo === "chiocciola" ? "metallo" : "pietra";
@@ -74,10 +74,10 @@ export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0
       const mid = G.lerp(c.a, c.b, .5), fondo = G.add(mid, G.mul(dir, dz + .02)), pz = new THREE.BoxGeometry(G.dist(c.a, c.b) - .02, L, .03);
       pz.translate(0, -L / 2, 0); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(fondo[0] - mid[0], -dy, fondo[1] - mid[1]).normalize());
       const yaw = Math.atan2(c.b[0] - c.a[0], c.b[1] - c.a[1]) - Math.PI / 2; pz.rotateY(yaw); pz.applyQuaternion(q); pz.translate(mid[0], h - .01, mid[1]); geos.push(pz);
-      const lm = new THREE.Mesh(pz, h - dy > T ? MS.fantasma() : MS.pedata("legno")); lm.castShadow = ombre; if (!da) g.add(lm);
+      const lm = new THREE.Mesh(pz, h - dy > T ? MS.fantasma() : MS.pedata("legno")); lm.castShadow = ombre; if (!da && (fantasmi || h - dy <= T)) g.add(lm);
       const mat2 = ["legno", "metallo"].includes(sc.mat) ? sc.mat : "legno";
       if (legno.length) { const gg = unite(legno); geos.push(gg); const m = new THREE.Mesh(gg, MS.pedata(mat2)); m.castShadow = ombre; g.add(m); }
-      if (legnoG.length) { const gg = unite(legnoG); geos.push(gg); const m = new THREE.Mesh(gg, MS.fantasma()); m.renderOrder = 3; g.add(m); }
+      if (legnoG.length && fantasmi) { const gg = unite(legnoG); geos.push(gg); const m = new THREE.Mesh(gg, MS.fantasma()); m.renderOrder = 3; g.add(m); }
       gruppo.add(g); continue;
     }
     for (const st of F.gradini) {
@@ -120,9 +120,9 @@ export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0
       const m = new THREE.Mesh(gg, mats); m.castShadow = cast; m.receiveShadow = ombre && !ghostM; if (ghostM) m.renderOrder = 3; g.add(m);
     };
     const lato = F.x.tipo === "chiocciola" ? MS.pedata(mat) : MS.fianco();
-    add(pieni, [lato, MS.pedata(mat)], ombre); add(cap, [lato, MS.taglio()], ombre); add(ghost, [MS.fantasma(), MS.fantasma()], false, true);
+    add(pieni, [lato, MS.pedata(mat)], ombre); add(cap, [lato, MS.taglio()], ombre); if (fantasmi) add(ghost, [MS.fantasma(), MS.fantasma()], false, true);
     if (ferro.length) { const gg = unite(ferro); geos.push(gg); const m = new THREE.Mesh(gg, MS.ferro()); m.castShadow = ombre; g.add(m); }
-    if (ferroG.length) { const gg = unite(ferroG); geos.push(gg); const m = new THREE.Mesh(gg, MS.fantasma()); m.renderOrder = 3; g.add(m); }
+    if (ferroG.length && fantasmi) { const gg = unite(ferroG); geos.push(gg); const m = new THREE.Mesh(gg, MS.fantasma()); m.renderOrder = 3; g.add(m); }
     gruppo.add(g);
   }
   return { gruppo, libera: () => geos.forEach(x => x.dispose()) };
