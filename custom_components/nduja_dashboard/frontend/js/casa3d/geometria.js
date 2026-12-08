@@ -215,3 +215,46 @@ export function contornoCelle(celle) {
   }
   return giri.sort((a, b) => area(b) - area(a))[0] || null;
 }
+
+/* ================= stanze staccate (0.8.20.5): lo spazio tra due stanze vicine diventa un muro interno ================= */
+/* Chi ricalca la planimetria sul filo interno dei muri lascia uno spazio tra le stanze: così ognuna fa il suo muro esterno (30 cm) e tra
+   due stanze vengono due muri grossi. Qui si trovano i lati che si guardano a meno di 45 cm e si portano tutti e due a metà strada. */
+const versoFuori = (P, a, b) => { const u = norm(sub(b, a)), n = perp(u), m = lerp(a, b, .5); return dentro(add(m, mul(n, .01)), P) ? mul(n, -1) : n; };
+/** le coppie di lati che si guardano con uno spazio in mezzo: [{ i, k (stanza e lato), j, l, g (spazio, metri), o (quanto si sovrappongono) }] */
+export function staccate(stanze, maxG = .45) {
+  const R = stanze.map(s => (Array.isArray(s.pts) && s.pts.length >= 3 && !fuoriDi(s) ? s.pts : null)), out = [];
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+    if (!R[i] || !R[j]) continue;
+    for (const [a, b, k] of lati(R[i])) {
+      const L = dist(a, b); if (L < .2) continue;
+      const u = mul(sub(b, a), 1 / L), n = versoFuori(R[i], a, b);
+      for (const [c, d, l] of lati(R[j])) {
+        if (Math.abs(cross(u, norm(sub(d, c)))) > .02) continue;
+        const g = dot(sub(c, a), n), g2 = dot(sub(d, a), n); if (Math.abs(g - g2) > .02 || g <= TOL || g > maxG) continue;
+        if (dot(versoFuori(R[j], c, d), n) > -.98) continue;   // devono guardarsi
+        const s1 = dot(sub(c, a), u), s2 = dot(sub(d, a), u), o = Math.min(L, Math.max(s1, s2)) - Math.max(0, Math.min(s1, s2));
+        if (o > .3) out.push({ i, k, j, l, g: (g + g2) / 2, o });
+      }
+    }
+  }
+  return out;
+}
+/** le stanze con i lati staccati portati a metà strada (un nuovo elenco; le stanze che verrebbero storte restano com'erano) */
+export function avvicina(stanze, maxG = .45) {
+  const C = staccate(stanze, maxG), sp = new Map();   // "stanza:lato" → { d, o }: di quanto si sposta il lato verso fuori
+  const metti = (i, k, d, o) => { const q = sp.get(i + ":" + k); if (!q || o > q.o) sp.set(i + ":" + k, { d, o }); };
+  for (const c of C) { metti(c.i, c.k, c.g / 2, c.o); metti(c.j, c.l, c.g / 2, c.o); }
+  return stanze.map((s, i) => {
+    if (![...sp.keys()].some(k => k.startsWith(i + ":"))) return s;
+    const P = s.pts, n = P.length, N = lati(P).map(([a, b]) => versoFuori(P, a, b)), D = P.map((_, k) => sp.get(i + ":" + k)?.d || 0);
+    const nuovi = P.map((p, k) => {
+      const k0 = (k + n - 1) % n, n0 = N[k0], n1 = N[k], d0 = D[k0], d1 = D[k];
+      if (!d0 && !d1) return p;
+      const det = cross(n0, n1);
+      if (Math.abs(det) < .05) return pulito(add(p, mul(n1, Math.max(d0, d1))));   // lati quasi dritti uno dopo l'altro
+      /* il punto che sta a d0 dalla retta del lato prima e a d1 da quella del lato dopo */
+      return pulito(add(p, [(d0 * n1[1] - d1 * n0[1]) / det, (n0[0] * d1 - n1[0] * d0) / det]));
+    });
+    return siIncrocia(nuovi) || Math.abs(area(nuovi) - area(P)) > area(P) * .3 ? s : { ...s, pts: semplifica(nuovi, .004) };
+  });
+}

@@ -136,6 +136,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.20.2 ✅ | mar 8 dic | 🧪 Novità in arrivo: rifinitura (nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
 | 0.8.20.3 ✅ | mar 8 dic | 🧪 Novità in arrivo: rifinitura (nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
 | 0.8.20.4 ✅ | mar 8 dic | 🧪 Novità in arrivo: correzione (nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
+| 0.8.20.5 ✅ | mar 8 dic | 🧪 Novità in arrivo: rifinitura (nascosta) — vedi docs/sviluppo/LAB-casa3d.md |
 | 0.8.21 | sab 12 dic | 🍳 Cucina con Mealie: menu di oggi e della settimana, ricettario, ricetta a caso, ingredienti nella spesa · 📷 Arlo con Eisenberg (#38) · ✨ riassunto ogni ora e richieste in più per l'IA (#24, #38) |
 | 0.8.22 | dom 13 dic | 🔔 Citofono completo: diretta e ultima istantanea, apri cancello e cancelletto, stato, cosa è successo oggi (squilli, movimenti, aperture e con cosa), impostazioni, video che si apre quando suonano — per tutti i citofoni |
 | 0.8.23 | lun 14 dic | 🅿 Garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |

@@ -4,7 +4,7 @@
 // 📐 mobile «sotto il tetto» che passa il soffitto e «Adatta al tetto», lavatrice e asciugatrice affiancate (due cestelli),
 // muri del sottotetto che seguono la falda, la casa «🏠 Completa» con il tetto a più falde e i compluvi dritti.
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso):
-//   node tools/mock/casa3d_sottotetto.mjs [cartella] [passi]     passi: tutti (predefinito) | pianta | lucernari | mobili | botola | tre | completa
+//   node tools/mock/casa3d_sottotetto.mjs [cartella] [passi]     passi: tutti (predefinito) | pianta | lucernari | mobili | botola | tre | completa | muri
 // Variabili: L=1 tema chiaro; W/H dimensioni (1280 × 900).
 import { chromium } from "playwright-core";
 import { mkdirSync } from "fs";
@@ -192,6 +192,23 @@ if (tocca("completa")) {
   ok(z.luc === 3, "i lucernari sul tetto");
   await foto("90-completa", f.locator(".c33tela"));
   await camera([20, 14, 20], [6.5, 6, 5]); await foto("91-completa-lucernari", f.locator(".c33tela"));
+}
+
+/* ================= 🧲 stanze staccate (0.8.20.5) ================= */
+if (tocca("muri")) {
+  await apri({ nduja_c3piano: "terra", nduja_c3q: "2d" });
+  await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(x => { const c = x.piani.terra.stanze.find(s => s.id === "cuc"); c.pts = c.pts.map(p => [p[0] === 6 ? 6.3 : p[0], p[1]]); }); });
+  const muro = () => V(async () => { const G = await import("./js/casa3d/geometria.js"), d = await import("./js/casa3d/dati.js"); return G.muri(d.piano("terra"), d.cfg()).muri.filter(m => Math.abs(m.a[0] - m.b[0]) < 1e-6 && m.a[0] > 5.9 && m.a[0] < 6.4 && Math.min(m.a[1], m.b[1]) < 2).map(m => [m.a[0], m.sp, m.est]); });
+  ok((await muro()).filter(m => m[2]).length === 2, "cucina staccata di 30 cm dal soggiorno: tra loro due muri esterni da 30 cm");
+  await modifica();
+  ok(/staccate/.test(await f.locator(".c3ins").innerText()) && await f.locator('[data-act="c3avvicina"]').count() === 1, "il riepilogo lo dice e propone «🧲 Unisci le stanze vicine»");
+  await foto("92-stanze-staccate");
+  await f.locator('[data-act="c3avvicina"]').click(); await pausa(600);
+  const m = await muro(), P = await pianoDi("terra"), cuc = P.stanze.find(s => s.id === "cuc"), sog = P.stanze.find(s => s.id === "sog"), p2 = P.aperture.find(a => a.id === "p2");
+  ok(m.length >= 1 && m.every(x => !x[2] && vicino(x[0], 6.15) && vicino(x[1], .1)), `unite: un muro interno da 10 cm a metà strada (${JSON.stringify(m)})`);
+  ok(Math.min(...cuc.pts.map(q => q[0])) === 6.15 && Math.max(...sog.pts.map(q => q[0])) === 6.15, "cucina e soggiorno ora si toccano");
+  ok(vicino(p2.x, 6.15), `la porta tra le due stanze è sul muro nuovo (x ${p2.x})`);
+  ok(!(await f.locator('[data-act="c3avvicina"]').count()), "niente più avviso");
 }
 
 console.log(falliti ? `\n✗ ${falliti} prove fallite` : "\n✓ tutte le prove passate", errori ? `· ${errori} errori nella pagina` : "");

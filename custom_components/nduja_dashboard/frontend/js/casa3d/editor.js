@@ -364,9 +364,28 @@ function riepilogo(c) {
     ${daCopiare ? `<button class="btn sm" data-act="c3copiaSotto">⧉ ${t(`Parti dalle ${daCopiare} stanze di «${nomePiano(giu)}»`, `Start from the ${daCopiare} rooms of «${nomePiano(giu)}»`)}</button>
       <p class="small muted">${t("Copio le forme (senza nomi, porte e mobili): poi unisci, cancella e sposta quello che serve.", "I copy the shapes (without names, doors or furniture): then merge, delete and move what you need.")}</p>` : ""}
     ${senza ? `<p class="small muted">${t(`${senza} senza area di Home Assistant: toccale con ✋ Sposta per collegarle, così mostrano luci e temperature.`, `${senza} without a Home Assistant area: tap them with ✋ Move to link them, so they show lights and temperatures.`)}</p>` : ""}
+    ${staccateBox(c)}
     ${c.pos.some(x => x.orfana) ? `<p class="small c3warn">⚠️ ${t("Alcune porte o finestre non stanno più su un muro (pallino rosso): spostale o cancellale.", "Some doors or windows are no longer on a wall (red dot): move or delete them.")}</p>` : ""}
     <p class="small muted">${t("Disegna lungo il centro dei muri: due stanze vicine si toccano sullo stesso lato e il muro tra loro diventa interno da solo.", "Draw along the middle of the walls: two neighbouring rooms touch on the same side and the wall between them becomes an inner wall by itself.")}</p>`;
 }
+/* stanze staccate (0.8.20.5): tra due stanze vicine con uno spazio in mezzo vengono due muri esterni grossi invece di uno interno */
+function staccateBox(c) {
+  const L = G.staccate(c.P.stanze); if (!L.length) return "";
+  const nomi = [...new Set(L.flatMap(x => [x.i, x.j]))].slice(0, 4).map(i => esc(c.P.stanze[i].nome || t("Stanza", "Room"))).join(", ");
+  return `<p class="small c3warn">⚠️ ${t(`${L.length === 1 ? "Due stanze sono staccate" : `${L.length} coppie di stanze sono staccate`} (${nomi}…): tra loro c'è uno spazio, così ognuna fa il suo muro esterno da ${cm(cfg().muroEst)} invece di un muro interno da ${cm(cfg().muroInt)}.`,
+    `${L.length === 1 ? "Two rooms are apart" : `${L.length} pairs of rooms are apart`} (${nomi}…): there's a gap between them, so each one makes its own ${cm(cfg().muroEst)} outer wall instead of one ${cm(cfg().muroInt)} inner wall.`)}</p>
+    <button class="btn sm c3pro" data-act="c3avvicina">🧲 ${t("Unisci le stanze vicine", "Join neighbouring rooms")}</button>
+    <p class="small muted">${t("Porto i lati che si guardano a metà strada: il muro tra loro diventa interno. ↶ Annulla lo rimette com'era.", "I move the facing sides to meet halfway: the wall between them becomes an inner wall. ↶ Undo puts it back.")}</p>`;
+}
+ACT.c3avvicina = () => {
+  const n = G.staccate(piano(E.f).stanze).length;
+  if (muta(d => { const P = pianoDi(d), prima = JSON.stringify(P.stanze); P.stanze = G.avvicina(P.stanze); if (JSON.stringify(P.stanze) === prima) return false;
+    /* porte e finestre: sul muro nuovo più vicino */
+    const { muri } = G.muri(P, { ...cfg(), ...(d.cfg || {}) });
+    for (const ap of P.aperture || []) { const w = G.muroDi([ap.x, ap.y], muri, .5); if (w) { ap.x = +w.q[0].toFixed(3); ap.y = +w.q[1].toFixed(3); } } }))
+    toast("🧲 " + t(`Unite: ${n === 1 ? "un muro ora è interno" : n + " muri ora sono interni"}`, `Joined: ${n === 1 ? "one wall is now inner" : n + " walls are now inner"}`), false, [t("Annulla", "Undo"), () => ACT.c3annulla()]);
+  else toast(t("Non sono riuscito a unirle: spostale a mano con ✋ Sposta.", "I couldn't join them: move them by hand with ✋ Move."), true);
+};
 /** area proposta dal nome della stanza (le aree già usate in questo piano dopo) */
 export function areaDalNome(nome, f, tranne) {
   const n = nomeNorm(nome); if (n.length < 3) return null;

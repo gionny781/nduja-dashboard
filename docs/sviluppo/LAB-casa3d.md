@@ -168,3 +168,9 @@ su un piano che ha un altro piano sopra abbassava i muri sotto quel piano e lasc
 (come il tetto): sotto di loro il soffitto resta dritto all'altezza del piano, inclinato solo dove sopra c'è il tetto (`falda(p)`; lì niente lucernari).
 In ⚙️ l'interruttore sta nella sezione «Questo piano · <nome>» (prima era tra quelle di tutta la casa) e avvisa se sopra c'è ancora un piano.
 Prova: `casa3d_sottotetto.mjs pianta`.
+
+**0.8.20.5 · Stanze staccate (Giovanni: «i muri tra le stanze sono troppo grossi, i divisori sono da 10, non da 30»).** Chi ricalca sul filo interno
+dei muri lascia uno spazio tra le stanze: ogni lato diventa un muro esterno (30 cm) e tra due stanze ne vengono due. `geometria.js → staccate()`
+trova i lati che si guardano a meno di 45 cm (sovrapposti per almeno 30 cm), `avvicina()` li porta a metà strada (gli angoli si spostano
+all'incrocio delle rette spostate; una stanza che verrebbe storta resta com'era). Nel riepilogo di ✏️ l'avviso con «🧲 Unisci le stanze vicine»
+(un passo di ↶; porte e finestre si rimettono sul muro nuovo più vicino). Prova: `casa3d_sottotetto.mjs muri`.
