@@ -140,7 +140,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
 ## Idee dagli utenti
-- **#24 · Riassunto della casa anche ogni ora** (facoltativo, con le ore in cui farlo) e, se l'IA non risponde, il testo di prima con «non aggiornato alle…»: previsto nella 0.8.11, rimandato.
+- **#24, #38 · Riassunto della casa anche ogni ora** (facoltativo, con le ore in cui farlo) e, se l'IA non risponde, il testo di prima con «non aggiornato alle…»: previsto nella 0.8.11, rimandato; ora nella scheda 0.8.15.1 (parte D).
 - **#2 · Planimetria da una foto o da un'immagine** della pianta, giardino compreso. Prima, più semplice: caricare l'immagine della pianta come **sfondo** della mappa 2D, con i riquadri delle stanze disegnati sopra. Poi, più avanti, il riconoscimento automatico con l'IA.
 - **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione).
 - **#1, #25 · Movimento con l'allarme «fuori casa»** (facoltativo): notifica sul telefono, o avviso in cima alla Home, con la foto e la descrizione dell'IA, e i tasti «Tieni» / «Butta» (la foto sparisce del tutto).
@@ -156,6 +156,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#24 · Cronotermostato dentro la scheda Caldaia**: per chi non ha la caldaia collegata, il cronotermostato nella scheda Caldaia invece che nel Clima (insieme alla «Caldaia animata dal termostato» di #25).
 - **#40 · Sanificazione annunciata da Alexa**: il promemoria «fai un lavaggio di sanificazione» di lavatrice e lavastoviglie anche su Alexa (oggi solo negli Avvisi della Home).
 - **#40 · Titolo in «Segnala un problema»**: un campo breve per il titolo, invece dei primi 70 caratteri del messaggio.
+- **#41 · Ore di lavoro e presenze** (idea futura, da valutare quando è finito il resto): entrata e uscita dalla zona «Lavoro» col tracker (dopo X minuti dentro o fuori), turno per ogni persona (orario fisso o a turni), giorni lavorativi abituali, straordinari, giorni di assenza segnati da soli con la scelta ferie/malattia/altro, e il resoconto delle ore.
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
