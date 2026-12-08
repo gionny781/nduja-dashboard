@@ -4,7 +4,7 @@
    Le auto le gestisce la pagina Auto: qui dico solo che ne è arrivata una nuova.
    Serve anche a ＋ Aggiungi (edit.js) per la sezione «Suggeriti». */
 import { S, REG, AREAS, DEVICES, UI, ACT, LAYOUT, PAGES, HOOKS, DEFAULT_OFF, OPENING, t, LOC, esc, nm, ok, domain, deviceClass, areaOf, areasSorted,
-  VISTE, isAdmin, isTV, tvInMedia, isManual, manualKind, saveLayout, toast, openSheet, closeSheet, render, go, pronto, tutteLeEntita, memoGen } from "./core.js";
+  VISTE, isAdmin, isTV, tvInMedia, sGet, sSet, isManual, manualKind, saveLayout, toast, openSheet, closeSheet, render, go, pronto, tutteLeEntita, memoGen } from "./core.js";
 import { manualeNovita } from "./manuale.js";
 
 /* tipi di dispositivi che la plancia ricorda */
@@ -125,12 +125,22 @@ function foglio() {
     <p class="small muted" style="margin-top:10px">${t("«Ho visto» li toglie dagli avvisi. Puoi sempre aggiungere o togliere con ✏️ Modifica in ogni pagina.", "«Got it» clears them from the alerts. You can always add or remove with ✏️ Edit on every page.")}</p>`;
 }
 
+/* ---------- 🏠 la Casa 3D è arrivata (0.8.20.6): una riga per tutti, finché su questo dispositivo non si tocca «Ho visto» ---------- */
+function casa3dNuova() {
+  if (sGet("c3nuova") === "1" || !PAGES.casa3d) return "";
+  return `<div class="nv1r"><span class="nv1i" aria-hidden="true">🏠</span><div class="nv1t"><b>${t("Novità: la Casa 3D", "New: the 3D home")}</b>
+      <span>${t("Disegna la tua casa sulla planimetria vera (anche con una bozza fatta dall'IA), con più piani, scale, sottotetto e mobili, e guardala in 3D dal vivo.", "Draw your home over the real floor plan (even with a draft made by the AI), with several floors, stairs, attic and furniture, and watch it live in 3D.")}</span></div>
+    <div class="nv1b"><button class="btn sm pri" data-act="c3nuovaApri">🏠 ${t("Apri", "Open")}</button><button class="btn sm" data-act="c3nuovaVisto">👍 ${t("Ho visto", "Got it")}</button></div></div>`;
+}
+ACT.c3nuovaApri = () => { sSet("c3nuova", "1"); go("casa3d"); };
+ACT.c3nuovaVisto = () => { sSet("c3nuova", "1"); render(true); };
+
 /* ---------- avviso nella Home (in cima) e negli Avvisi ---------- */
 const nomi = L => { const n = L.slice(0, 3).map(id => esc(nm(id))).join(", "); const r = L.length - 3;
   return r > 0 ? n + (r === 1 ? t(" e un altro", " and 1 more") : t(` e altri ${r}`, ` and ${r} more`)) : n; };
 export function novitaHome() {
   /* «C'è il manuale» la vedono tutti (finché su questo dispositivo non si tocca «Ho visto»); i dispositivi nuovi solo gli amministratori */
-  const M = manualeNovita(), L = isAdmin() ? nuovi() : [], C = isAdmin() ? autoNuove() : [];
+  const M = manualeNovita() + casa3dNuova(), L = isAdmin() ? nuovi() : [], C = isAdmin() ? autoNuove() : [];
   const AG = isAdmin() ? (() => { try { return VISTE.aggiungiNovita?.() || ""; } catch { return ""; } })() : "";   // «✨ Puoi aggiungere 3 cose a 'Nduja» (aggiungi.js, 0.8.14)
   if (!L.length && !C.length && !M && !AG) return "";
   return `<section class="card span3 nv1">

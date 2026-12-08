@@ -4,7 +4,7 @@
 // 📐 mobile «sotto il tetto» che passa il soffitto e «Adatta al tetto», lavatrice e asciugatrice affiancate (due cestelli),
 // muri del sottotetto che seguono la falda, la casa «🏠 Completa» con il tetto a più falde e i compluvi dritti.
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso):
-//   node tools/mock/casa3d_sottotetto.mjs [cartella] [passi]     passi: tutti (predefinito) | pianta | lucernari | mobili | botola | tre | completa | muri
+//   node tools/mock/casa3d_sottotetto.mjs [cartella] [passi]     passi: tutti (predefinito) | pianta | lucernari | mobili | botola | tre | completa | muri | utente
 // Variabili: L=1 tema chiaro; W/H dimensioni (1280 × 900).
 import { chromium } from "playwright-core";
 import { mkdirSync } from "fs";
@@ -209,6 +209,19 @@ if (tocca("muri")) {
   ok(Math.min(...cuc.pts.map(q => q[0])) === 6.15 && Math.max(...sog.pts.map(q => q[0])) === 6.15, "cucina e soggiorno ora si toccano");
   ok(vicino(p2.x, 6.15), `la porta tra le due stanze è sul muro nuovo (x ${p2.x})`);
   ok(!(await f.locator('[data-act="c3avvicina"]').count()), "niente più avviso");
+}
+
+/* ================= 👤 chi non è amministratore (0.8.20.6) ================= */
+if (tocca("utente")) {
+  await apri({ nduja_c3piano: "sotto", mockNoAdmin: "1" });
+  ok(await f.locator(".c33tela").count() === 1, "utente: vede la casa in 3D");
+  ok(!(await f.locator('[data-act="edToggle"]:visible').count()), "utente: niente ✏️ Modifica");
+  ok(await f.locator(".c33ar").evaluate(e => e.hidden), "utente: niente 🛋️ Arreda");
+  await f.locator('[data-act="c3cfg"]').first().click(); await pausa(700);
+  ok(!(await f.locator('[data-act="c3mans"]').count()) && !(await f.locator('[data-chg="c3cfgN"]').count()) && await f.locator('[data-act="c3qSet"]').count() > 0, "utente: in ⚙️ solo le scelte di questo dispositivo (grafica, muri, riquadri)");
+  await foto("93-utente-impostazioni");
+  await apri({ mockNoAdmin: "1", mockCasa3dDemo: "", mockPiani: "", mockSottotetto: "" });
+  ok(/non è ancora disegnata/.test(await f.locator(".c3card").innerText()), "utente, casa non disegnata: lo dice (disegnarla tocca a un amministratore)");
 }
 
 console.log(falliti ? `\n✗ ${falliti} prove fallite` : "\n✓ tutte le prove passate", errori ? `· ${errori} errori nella pagina` : "");

@@ -61,7 +61,7 @@ async function apri(lang, s, w, h) {
   });
   await p.clock.setFixedTime(new Date(s.ora || ORA));
   await p.goto(BASE + "/tools/mock/host.html");
-  const ls = { nduja_manuale: "1", ...(s.ls || {}) };   // la riga «C'è il manuale» della Home non serve nelle schermate
+  const ls = { nduja_manuale: "1", nduja_c3nuova: "1", ...(s.ls || {}) };   // le righe «C'è il manuale» e «Novità: la Casa 3D» della Home non servono nelle schermate
   const lay = s.lay === "3d" ? casa3d : s.lay || "";
   await p.evaluate(([lay, chiaro, ls, sess]) => { localStorage.clear(); sessionStorage.clear(); if (lay) localStorage.setItem("mockLayout", lay); if (chiaro) localStorage.setItem("nduja_theme", "light");
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); for (const [k, v] of Object.entries(sess)) sessionStorage.setItem(k, v); }, [lay, !!s.chiaro, ls, s.sess || {}]);
@@ -267,7 +267,7 @@ for (const lang of LINGUE.length ? LINGUE : ["it", "en"]) {
   if (process.env.HTML) execFileSync("pdftoppm", ["-r", "45", "-png", fine, join(OUT, `pag-${lang}`)]);
   META[lang] = { byte, pagine, indice: T.capitoli.map(c => c.titolo) };
 }
-writeFileSync(join(DEST, "manuale.json"), JSON.stringify({ versione, data: dataISO, it: META.it, en: META.en }, null, 1) + "\n");
+writeFileSync(join(DEST, "manuale.json"), JSON.stringify({ versione, data: dataISO, it: META.it, en: META.en, ...(META.casa3d ? { casa3d: META.casa3d } : {}) }, null, 1) + "\n");   // casa3d: il manuale a parte (casa3d.mjs)
 /* tieni le schermate di questo giro (solo se il manuale è venuto bene) */
 if (!errori) { CI.commit = git("rev-parse", "HEAD") || CI.commit; mkdirSync(CACHE, { recursive: true }); writeFileSync(IDX, JSON.stringify(CI, null, 1) + "\n"); }
 await browser.close(); server.close();

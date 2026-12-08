@@ -15,7 +15,7 @@
    - 0.8.20.1: «🏠 Completa» (f = "#"): tutti i piani uniti alla loro quota, muri interi e il tetto sopra (tetto.js), la casa vista da fuori. */
 import * as THREE from "../vendor/three/three.module.min.js";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
-import { S, ACT, UI, AREAS, VERS, t, esc, fnum, sGet, sSet, toast, patch, isOn, ok, nm, attr, moreInfo, svc, menoMoto, render, go, visible, lightsOn, luciContate, roomTempSrc, openSheet, LOC } from "../core.js";
+import { S, ACT, UI, AREAS, VERS, isAdmin, t, esc, fnum, sGet, sSet, toast, patch, isOn, ok, nm, attr, moreInfo, svc, menoMoto, render, go, visible, lightsOn, luciContate, roomTempSrc, openSheet, LOC } from "../core.js";
 import { coloreDi, iconaPiccola } from "../luce.js";
 import { momentiBottoni } from "../momenti.js";
 import * as G from "./geometria.js";
@@ -204,7 +204,7 @@ function ricostruisci() {
   V.anim = V.anim.filter(a => a.tipo === "cam"); for (const mo of V.mod.mobili) mo.f = -1;
   V.ver = -1; statiCambiati();
   V.el.querySelector(".c33hint").textContent = completa ? t("La casa vista da fuori: scegli un piano o «Piani» per guardarci dentro", "The home seen from outside: pick a floor or «Floors» to look inside") : t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it");
-  V.el.querySelector(".c33ar").hidden = tutti;
+  V.el.querySelector(".c33ar").hidden = tutti || !isAdmin();   // arredare cambia il disegno: solo gli amministratori
   if (V.arreda) { pannello3d(); selezione3d(); }
 }
 /** le linee tratteggiate tra la cima delle scale e il piano di sopra (solo con i piani staccati) */
@@ -675,6 +675,7 @@ function giraCestelli() {
 
 /* ---------- «🛋️ Arreda»: il pannello dei mobili sopra la casa (a sinistra sul PC, sotto sul telefono) ---------- */
 ACT.c3arreda = () => {
+  if (!isAdmin()) return;
   if (V.f === "*") return toast(t("Per arredare scegli un piano.", "To furnish, pick a floor."));
   V.arreda = !V.arreda;
   if (V.arreda) { A.ridisegna = ridisegnaArreda; A.f = V.f; V.el.querySelector(".c33st").hidden = true; }

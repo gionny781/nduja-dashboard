@@ -1,15 +1,15 @@
 /* Mappa della casa: le stanze di ogni piano disegnate su una griglia, con luci accese, finestre aperte,
    clima, movimento e temperatura. Si costruisce da sola dalle aree; in ✏️ Modifica (amministratori) ci sono quattro strumenti:
    🧱 Stanze (sposti e ridimensioni le stanze, la piantina sotto), 🚪 Porte e finestre (tocchi un muro), 💡 Dispositivi (li trascini
-   al loro posto), 🛋️ Arredo (mobili da aggiungere, trascinare e ruotare); «🏠 Tetto e piani» sceglie tetto, altezze e pavimenti.
-   In 3D (casa3d.js) la stessa pianta diventa la casa intera. La pianta in comune sta in pianta.js. */
+   al loro posto), 🛋️ Arredo (mobili da aggiungere, trascinare e ruotare). La pianta in comune sta in pianta.js.
+   Dalla 0.8.20.6 la casa in 3D è la pagina «🏠 Casa 3D» (pages/casa3d.js): la vecchia 3D della Mappa non c'è più, al suo posto il pulsante
+   che apre la Casa 3D (che può partire dalle stanze già sistemate qui, «Parti dalla Mappa 2D»). */
 import { climaLavora, S, AREAS, ACT, CHG, LAYOUT, UI, t, esc, fnum, ok, isOn, inArea, areaOf, roomTemp, roomHum, lightsOn, luciContate, luciComando,
-  deviceClass, svc, toast, card, empty, page, sGet, sSet, render, isAdmin, openSheet, closeSheet, nm, moreInfo, myHA, manca, linkBtn, comeFare, leggera, menoMoto, roomPresence } from "../core.js";
+  deviceClass, svc, toast, card, empty, page, sGet, sSet, render, go, isAdmin, openSheet, closeSheet, nm, moreInfo, myHA, manca, linkBtn, comeFare, leggera, menoMoto, roomPresence } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { COL, mp, custom, nomeStanza, piani, posizioni, pezzi, righeDi, muri, proprietari, bordi, chiaveMuro, aperture, unita, mappaAperture, statoAp, usateAperture, propostePer, posCover,
-  dispositivi, posOggetti, mobili, casaCfg, FINITURE, finitura, finituraAuto, moltPiano, TETTI, tetto } from "../pianta.js";
+  dispositivi, posOggetti, mobili } from "../pianta.js";
 import { ARREDO, ingombro, svgMobile, postoLibero, proposteStanza, celle, spazio, zoneLibere } from "../arredo.js";
-import { vista3d, segPiani3d, monta3d, guardaCasa, haStanze3d } from "../casa3d.js";
 import { chipD as CHIP } from "../pianta.js";
 import { elettroStanza as VEL } from "./elettrodomestici.js";
 export { nomeStanza, dispositivi } from "../pianta.js";
@@ -96,10 +96,10 @@ function livello(f, pos, stanze, righe, tool, G) {
   return out.length ? `<div class="mpov" data-f="${esc(f)}" data-righe="${righe}">${out.join("")}</div>` : "";
 }
 
-function testata(P, cur, tool, in3d) {
+function testata(P, cur, tool) {
   const admin = isAdmin() && UI.edit;
-  const vista = `<div class="seg">${["2D", "3D"].map(v => `<button class="${(sGet("map3") === "1") === (v === "3D") ? "act" : ""}" data-act="m3Toggle" data-v="${v}">${v}</button>`).join("")}</div>`;
-  const pianiSeg = in3d ? segPiani3d() : `<div class="seg">${P.map(p => `<button class="${p.f === cur.f ? "act" : ""}" data-act="mpFloor" data-v="${p.f}">${esc(p.nome)}</button>`).join("")}</div>`;
+  const vista = `<button class="btn sm" data-act="mpCasa3d" title="${t("La casa in 3D, disegnata in metri veri", "The home in 3D, drawn in real metres")}">🏠 ${t("Casa 3D", "3D home")}</button>`;
+  const pianiSeg = `<div class="seg">${P.map(p => `<button class="${p.f === cur.f ? "act" : ""}" data-act="mpFloor" data-v="${p.f}">${esc(p.nome)}</button>`).join("")}</div>`;
   if (!admin) return `<div class="ch"><div class="row" style="gap:8px;flex-wrap:wrap">${vista}${pianiSeg}</div></div>`;
   const pos = posizioni(cur.f, cur.stanze), quanteSpostate = Object.keys(mp(cur.f).pos || {}).length, quantiMobili = mobili(cur.f, pos).length;
   const extra = {
@@ -111,30 +111,29 @@ function testata(P, cur, tool, in3d) {
       : `<button class="btn sm pri" data-act="mpArAuto" data-v="${cur.f}">✨ ${t("Arreda per me", "Furnish for me")}</button>${quantiMobili ? `<button class="btn sm bad" data-act="mpArClear" data-v="${cur.f}">🗑 ${t("Togli tutti i mobili", "Remove all furniture")}</button>` : ""}`,
   }[tool];
   return `<div class="ch"><div class="row" style="gap:8px;flex-wrap:wrap">${vista}${pianiSeg}</div>
-      <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="mpCasa">🏠 ${t("Tetto e piani", "Roof and floors")}</button><button class="btn sm pri" data-act="m3Vedi">🏠 ${t("Guarda la tua casa in 3D", "See your house in 3D")}</button><button class="btn sm" data-act="mpCfg" title="${t("Cosa mostrare", "What to show")}" aria-label="${t("Cosa mostrare", "What to show")}">⚙️</button></span></div>
+      <span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="mpCfg" title="${t("Cosa mostrare", "What to show")}" aria-label="${t("Cosa mostrare", "What to show")}">⚙️</button></span></div>
     <div class="mpst1"><div class="seg">${STRUMENTI().map(([k, ic, n]) => `<button class="${tool === k ? "act" : ""}" data-act="mpTool" data-v="${k}">${ic} ${n}</button>`).join("")}</div><span class="row" style="gap:6px;flex-wrap:wrap">${extra}</span></div>`;
 }
 const AIUTO = () => ({
   stanze: t("«＋ Stanza» aggiunge una stanza solo nella mappa (anche se non esiste in Home Assistant: ripostiglio, scale, terrazzo…). ← ↑ ↓ → sposta, ⇠ ⇢ larghezza, ⇡ ⇣ altezza. «＋ pezzo (L)» aggiunge un altro rettangolo alla stanza: mettilo accanto per fare una stanza a L, a T o di qualsiasi forma; i muri si uniscono da soli. «Piantina» mette sotto un'immagine (/local/piantina.png).", "«＋ Room» adds a room only on the map (even if it doesn't exist in Home Assistant: closet, stairs, terrace…). ← ↑ ↓ → move, ⇠ ⇢ width, ⇡ ⇣ height. «＋ piece (L)» adds another rectangle to the room: put it alongside to make an L, T or any shape; walls join automatically. «Floor plan» puts an image underneath (/local/plan.png)."),
-  aperture: t("Porte e finestre si vedono nel 2D sopra i muri e nel 3D aperte o chiuse con lo stato vero: collegale a un sensore di apertura o a una tapparella. Le linee rosse tratteggiate sono aperture rimaste dove una stanza non c'è più: toccale per toglierle.", "Doors and windows show on the walls in 2D and open or closed with their real state in 3D: link them to an opening sensor or a cover. Dashed red lines are openings left where a room no longer is: tap them to remove them."),
+  aperture: t("Porte e finestre si vedono sopra i muri, arancioni quando sono aperte: collegale a un sensore di apertura o a una tapparella. Le linee rosse tratteggiate sono aperture rimaste dove una stanza non c'è più: toccale per toglierle.", "Doors and windows show on the walls, orange when they're open: link them to an opening sensor or a cover. Dashed red lines are openings left where a room no longer is: tap them to remove them."),
   disp: t("Trascina i dispositivi dove sono davvero (sul telefono: tieni premuto e poi sposta). Quelli tratteggiati sono messi da soli, dal centro della stanza verso i bordi. ＋ aggiunge, ✕ toglie. Fuori dalla Modifica, quelli che hai spostato restano nel loro punto anche nel 2D.", "Drag devices to where they really are (on a phone: press and hold, then move). Dashed ones were placed automatically, from the centre of the room outwards. ＋ adds, ✕ removes. Outside Edit, the ones you moved stay in their spot in 2D too."),
-  arredo: t("«＋ 🛋️» in una stanza aggiunge un mobile; trascinalo per spostarlo, toccalo per ruotarlo o toglierlo. «Arreda per me» propone i mobili dal nome delle stanze ancora vuote. L'arredo si vede nella casa in 3D.", "«＋ 🛋️» in a room adds a piece of furniture; drag it to move it, tap it to rotate or remove it. «Furnish for me» suggests furniture from the names of rooms that are still empty. Furniture shows in the 3D house."),
+  arredo: t("«＋ 🛋️» in una stanza aggiunge un mobile; trascinalo per spostarlo, toccalo per ruotarlo o toglierlo. «Arreda per me» propone i mobili dal nome delle stanze ancora vuote. Per la casa arredata in 3D c'è «🏠 Casa 3D».", "«＋ 🛋️» in a room adds a piece of furniture; drag it to move it, tap it to rotate or remove it. «Furnish for me» suggests furniture from the names of rooms that are still empty. For a furnished home in 3D there's «🏠 3D home»."),
 });
 
 function pagina() {
   const P = piani();
   if (!P.length) return `<div class="g">${card("🗺️ " + t("Mappa", "Map"), empty(t("Crea le aree in Home Assistant (Impostazioni → Aree) e assegna i dispositivi: la mappa si disegna da sola.", "Create areas in Home Assistant (Settings → Areas) and assign devices: the map draws itself.")) + manca(t("Servono le aree di Home Assistant, una per stanza.", "It needs Home Assistant areas, one per room."), linkBtn(t("Aree di Home Assistant", "Home Assistant areas"), myHA("areas"), "pri") + comeFare("mappa")))}</div>`;
   const cur = P.find(p => p.f === sGet("mapFloor")) || P[0], pos = posizioni(cur.f, cur.stanze), tool = strumento();
-  const in3d = sGet("map3") === "1" && !UI.edit && haStanze3d();
   const righe = righeDi(pos), img = LAYOUT.map?.[cur.f]?.img;
   const G = posOggetti(cur.f, cur.stanze, pos), spostati = new Set([...G].filter(([, g]) => g.salvato).map(([k]) => k));
-  const corpo = in3d ? vista3d() : `<div class="mpw1 ${tool ? "t-" + tool : ""}"><div class="mpg1 ${UI.edit ? "edit" : ""}" style="grid-template-rows:repeat(${righe},64px)${img ? `;background-image:url('${esc(img)}')` : ""}">${cur.stanze.map(a => stanza(a, pos[a], cur.f, tool === "disp" || tool === "arredo" ? new Set() : spostati, tool)).join("")}</div>
+  const corpo = `<div class="mpw1 ${tool ? "t-" + tool : ""}"><div class="mpg1 ${UI.edit ? "edit" : ""}" style="grid-template-rows:repeat(${righe},64px)${img ? `;background-image:url('${esc(img)}')` : ""}">${cur.stanze.map(a => stanza(a, pos[a], cur.f, tool === "disp" || tool === "arredo" ? new Set() : spostati, tool)).join("")}</div>
       <svg class="mpm1" viewBox="0 0 ${COL} ${righe}" preserveAspectRatio="none" aria-hidden="true"><path d="${muri(pos, cur.stanze)}"/>${svgAperture(cur.f, pos, cur.stanze, tool)}</svg>
       ${tool === "aperture" ? `<svg class="mph1" viewBox="0 0 ${COL} ${righe}" preserveAspectRatio="none">${svgTocco(cur.f, pos, cur.stanze)}</svg>` : ""}
       ${livello(cur.f, pos, cur.stanze, righe, tool, G)}</div>`;
-  return `<div class="g"><section class="card mp1">${testata(P, cur, tool, in3d)}${corpo}
+  return `<div class="g"><section class="card mp1">${testata(P, cur, tool)}${corpo}
     ${tool === "stanze" && cur.nascoste.length ? `<div class="fl1">${t("Tolte dalla mappa", "Removed from the map")}</div><div class="vr1">${cur.nascoste.map(a => `<button data-act="mpShow" data-id="${a}" data-f="${cur.f}">👁 ${esc(nomeStanza(a, cur.f))}</button>`).join("")}</div>` : ""}
-    ${in3d ? "" : `<p class="small muted" style="margin-top:10px">${tool ? AIUTO()[tool] : t("Tocca una stanza per comandarla, 💡 per spegnere o accendere le sue luci. Con 3D vedi la casa intera.", "Tap a room to control it, 💡 to switch its lights. 3D shows the whole house.")}</p>`}
+    <p class="small muted" style="margin-top:10px">${tool ? AIUTO()[tool] : t("Tocca una stanza per comandarla, 💡 per spegnere o accendere le sue luci. La casa in 3D è in «🏠 Casa 3D».", "Tap a room to control it, 💡 to switch its lights. The home in 3D is in «🏠 3D home».")}</p>
   </section></div>`;
 }
 
@@ -156,12 +155,10 @@ async function conAnnulla(f, fn, msg) {
   await mapSet(f, fn);
   toast(msg, false, [t("Annulla", "Undo"), () => cambia(l => { l.map = { ...(l.map || {}) }; const v = JSON.parse(prima); if (v == null) delete l.map[f]; else l.map[f] = v; }, "↶ " + t("Come prima", "Back as it was"))]);
 }
-const casaSet = (fn, msg) => cambia(l => { l.map = { ...(l.map || {}) }; l.map.casa = JSON.parse(JSON.stringify(l.map.casa || {})); fn(l.map.casa); }, msg);
 const pianoDi = f => piani().find(p => p.f === f);
 
 Object.assign(ACT, {
-  m3Toggle: el => { sSet("map3", el.dataset.v === "3D" ? "1" : "0"); render(true); },
-  m3Vedi: () => { UI.edit = false; sSet("map3", "1"); guardaCasa(); render(true); },
+  mpCasa3d: () => { UI.edit = false; go("casa3d"); },
   mpTool: el => { sSet("mapTool", el.dataset.v); SEL = null; render(true); },
   mpFloor: el => { sSet("mapFloor", el.dataset.v); SEL = null; render(true); },
   mpLights: el => { const a = el.dataset.id, on = lightsOn(a); luciComando(on.length ? on : luciContate(a), !on.length); },
@@ -245,7 +242,7 @@ function apSheet() {
     ${rigaEnt(ap.ent, "mpApEnt", "mpApEntNo", t("Nessun sensore", "No sensor"), ap.auto?.ent && ap.auto.ent === ap.ent)}
     <div class="fl1">${ap.tipo === "porta" ? t("Basculante o serranda (facoltativa)", "Garage or roller door (optional)") : t("Tapparella (facoltativa)", "Cover (optional)")}</div>
     ${rigaEnt(ap.cover, "mpApCov", "mpApCovNo", t("Nessuna", "None"), ap.auto?.cover && ap.auto.cover === ap.cover)}
-    <p class="small muted" style="margin:10px 0">${t("Nel 3D si vede com'è adesso: ", "In 3D it shows as it is now: ")}${st.aperta ? "🟠 " + t("aperta", "open") : t("chiusa", "closed")}${st.pos != null ? " · " + (ap.tipo === "porta" ? t("alzata al ", "raised to ") : t("tapparella al ", "cover at ")) + st.pos + "%" : ""}.</p>
+    <p class="small muted" style="margin:10px 0">${t("Adesso è ", "Right now it's ")}${st.aperta ? "🟠 " + t("aperta", "open") : t("chiusa", "closed")}${st.pos != null ? " · " + (ap.tipo === "porta" ? t("alzata al ", "raised to ") : t("tapparella al ", "cover at ")) + st.pos + "%" : ""}.</p>
     <button class="btn bad" data-act="mpApDel">🗑 ${ap.tipo === "porta" ? t("Togli la porta", "Remove the door") : t("Togli la finestra", "Remove the window")}</button>`;
 }
 const apMod = (fn, msg) => mapSet(AP.f, m => { const ap = (m.aperture || []).find(x => x.id === apQui()?.id); if (ap) fn(ap, m); }, msg);
@@ -260,7 +257,7 @@ Object.assign(ACT, {
   mpApCovNo: () => apMod(ap => { delete ap.cover; }),
   mpApDel: () => { const id = apQui()?.id; closeSheet(); conAnnulla(AP.f, m => { m.aperture = (m.aperture || []).filter(x => x.id !== id); if (!m.aperture.length) delete m.aperture; }, "🗑 " + t("Tolta", "Removed")); },
   mpApEnt: () => { const ap = apQui(), f = AP.f, k = { ...AP }, usate = usateAperture(); usate.delete(ap?.ent);
-    scegli({ titolo: "🔌 " + t("Sensore di apertura", "Opening sensor"), sotto: t("Porta, finestra, garage o apertura: nel 3D l'anta si gira quando è aperto.", "Door, window, garage or opening: in 3D the leaf swings when it's open."), area: stanzeDelMuro()[0] || null, auto: false, attuale: ap?.ent || null,
+    scegli({ titolo: "🔌 " + t("Sensore di apertura", "Opening sensor"), sotto: t("Porta, finestra, garage o apertura: nella mappa diventa arancione quando è aperto.", "Door, window, garage or opening: it turns orange on the map when it's open."), area: stanzeDelMuro()[0] || null, auto: false, attuale: ap?.ent || null,
       filtro: id => id.startsWith("binary_sensor.") && ["door", "window", "opening", "garage_door"].includes(deviceClass(id)) && !usate.has(id),
       onPick: id => { Object.assign(AP, k); if (id) mapSet(f, m => { const a = (m.aperture || []).find(x => x.id === ap.id); if (a) a.ent = id; }, "🔌 " + nm(id)); openSheet(apSheet); } }); },
   mpApCov: () => { const ap = apQui(), f = AP.f, k = { ...AP }, usate = usateAperture(); usate.delete(ap?.cover);
@@ -268,30 +265,6 @@ Object.assign(ACT, {
       filtro: id => id.startsWith("cover.") && !usate.has(id),
       onPick: id => { Object.assign(AP, k); if (id) mapSet(f, m => { const a = (m.aperture || []).find(x => x.id === ap.id); if (a) a.cover = id; }, "🪟 " + nm(id)); openSheet(apSheet); } }); },
 });
-
-/* ================= 🏠 tetto, altezze e pavimenti ================= */
-function casaSheet() {
-  const P = piani().filter(p => p.stanze.length), c = casaCfg();
-  return `<div class="sh-head"><div><h3>🏠 ${t("Tetto e piani", "Roof and floors")}</h3><div class="small muted">${t("Come si vede la casa in 3D. Vale per tutta la casa.", "How the house looks in 3D. It applies to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <div class="fl1">${t("Tetto", "Roof")}</div>
-    <div class="seg">${TETTI().map(([k, ic, n]) => `<button class="${tetto() === k ? "act" : ""}" data-act="mpTetto" data-v="${k}">${ic} ${n}</button>`).join("")}</div>
-    <p class="small muted" style="margin:6px 0 0">${t("Le falde coprono la casa quando è un rettangolo: con una forma a L, o un giardino o una terrazza in mezzo, il tetto resta piano.", "Pitched roofs cover the house when it is a rectangle: with an L shape, or a garden or terrace in between, the roof stays flat.")}</p>
-    <div class="fl1">${t("Altezza dei muri", "Wall height")}</div>
-    <p class="small muted" style="margin:0 0 6px">${t("Alzala se la casa sembra schiacciata, abbassala per guardare meglio dentro le stanze. 100% = come le altre case.", "Raise it if the house looks squashed, lower it to see better into the rooms. 100% = like other houses.")}</p>
-    <div class="stack">${P.map(p => `<label class="li"><span class="ic">🏢</span><div class="tx"><b>${esc(p.nome)}</b><span>${Math.round(moltPiano(p.f) * 100)}%</span></div><input type="range" min="60" max="160" step="5" value="${Math.round(moltPiano(p.f) * 100)}" data-chg="mpAlt" data-f="${esc(p.f)}" aria-label="${t("Altezza dei muri", "Wall height")} ${esc(p.nome)}"></label>`).join("")}</div>
-    <div class="fl1">${t("Pavimenti", "Floors")}</div>
-    <p class="small muted" style="margin:0 0 6px">${t("✨ li sceglie dal nome della stanza. «Prato» e «Terrazza» sono all'aperto: niente muri alti né tetto sopra.", "✨ picks them from the room's name. «Lawn» and «Terrace» are outdoors: no tall walls and no roof above.")}</p>
-    ${P.map(p => `${P.length > 1 ? `<div class="small muted" style="margin:8px 0 4px"><b>${esc(p.nome)}</b></div>` : ""}<div class="stack">${p.stanze.map(a => { const s = c.pav?.[a], auto = finituraAuto(a, p.f);
-      return `<div class="li mppv1"><div class="tx"><b>${esc(nomeStanza(a, p.f))}</b><span>${esc((FINITURE().find(x => x[0] === finitura(a, p.f)) || [])[2] || "")}${!s ? " · ✨" : ""}</span></div><div class="mppv2">
-        <button class="${!s ? "act" : ""}" data-act="mpPav" data-a="${esc(a)}" data-v="" title="✨ ${t("Automatico", "Automatic")}" aria-label="✨ ${t("Automatico", "Automatic")}">✨</button>
-        ${FINITURE().map(([k, ic, n, rgb]) => `<button class="${s === k ? "act" : ""} ${!s && auto === k ? "au" : ""}" data-act="mpPav" data-a="${esc(a)}" data-v="${k}" title="${esc(n)}" aria-label="${esc(n)}" style="--pv:rgb(${rgb.join(",")})"></button>`).join("")}</div></div>`; }).join("")}</div>`).join("")}`;
-}
-Object.assign(ACT, {
-  mpCasa: () => openSheet(casaSheet),
-  mpTetto: el => casaSet(c => { c.tetto = el.dataset.v; }, TETTI().find(x => x[0] === el.dataset.v)?.[1] + " " + TETTI().find(x => x[0] === el.dataset.v)?.[2]),
-  mpPav: el => casaSet(c => { c.pav = { ...(c.pav || {}) }; if (el.dataset.v) c.pav[el.dataset.a] = el.dataset.v; else delete c.pav[el.dataset.a]; if (!Object.keys(c.pav).length) delete c.pav; }),
-});
-CHG.mpAlt = el => casaSet(c => { c.alt = { ...(c.alt || {}) }; const v = +el.value / 100; if (Math.abs(v - 1) < .01) delete c.alt[el.dataset.f]; else c.alt[el.dataset.f] = v; if (!Object.keys(c.alt).length) delete c.alt; }, "📏 " + el.value + "%");
 
 /* ================= 🛋️ arredo ================= */
 const arSheet = (a, f) => `<div class="sh-head"><div><h3>＋ 🛋️ ${esc(nomeStanza(a, f))}</h3><div class="small muted">${t("Scegli un mobile: lo metto in un posto libero, poi lo sposti trascinandolo.", "Pick a piece: I put it in a free spot, then you drag it where you want.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
@@ -376,4 +349,4 @@ const RICHIEDE = {
   passi: [t("Impostazioni → Aree, etichette e zone → Crea area: una per stanza (e i piani, se la casa ne ha più d'uno).", "Settings → Areas, labels & zones → Create area: one per room (and the floors, if your home has more than one)."),
     t("Apri ogni dispositivo e scegli la sua area: la mappa si disegna da sola.", "Open each device and choose its area: the map draws itself.")],
   link: [[t("Aree di Home Assistant", "Home Assistant areas"), myHA("areas")]] };
-page("mappa", { richiede: RICHIEDE, title: t("Mappa", "Map"), short: t("Mappa", "Map"), icon: "🗺️", order: 5, editable: true, show: () => Object.keys(AREAS).length > 0 || isAdmin(), render: pagina, after: monta3d });
+page("mappa", { richiede: RICHIEDE, title: t("Mappa", "Map"), short: t("Mappa", "Map"), icon: "🗺️", order: 5, editable: true, show: () => Object.keys(AREAS).length > 0 || isAdmin(), render: pagina });

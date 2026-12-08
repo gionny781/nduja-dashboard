@@ -17,7 +17,7 @@ const G = [
   { n: "home-chiaro", p: "home", inverti: true },
   { n: "colpo", p: "colpo" },
   { n: "mappa", p: "mappa", ls: { mockPiani: "1" }, lay: "3d" },
-  { n: "mappa-3d", p: "mappa", ls: { mockPiani: "1", nduja_map3: "1", nduja_map3cut: "1" }, lay: "3d" },
+  { n: "casa3d", p: "casa3d", ls: { mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3tutti: "casa", nduja_c3q: "alta" }, attesa: 6000 },
   { n: "luci", p: "luci" },
   { n: "energia", p: "energia" },
   { n: "acqua", p: "acqua" },
@@ -70,7 +70,7 @@ async function schermo(g, w, h, chiaro, tel) {
   await p.clock.setFixedTime(new Date(g.ora || ORA));
   await p.goto(`http://localhost:${process.env.PORT || 8765}/tools/mock/host.html`);
   const lay = g.lay === "3d" ? await casa3d() : g.lay || "";
-  const ls = { ...(g.ls || {}), ...(tel && g.telLs || {}) };
+  const ls = { nduja_c3nuova: "1", ...(g.ls || {}), ...(tel && g.telLs || {}) };
   await p.evaluate(([lay, chiaro, ls]) => { localStorage.clear(); if (lay) localStorage.setItem("mockLayout", lay); if (chiaro) localStorage.setItem("nduja_theme", "light");
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); }, [lay, chiaro, ls]);
   await p.reload(); await p.waitForTimeout(2500);

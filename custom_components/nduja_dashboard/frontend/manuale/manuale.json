@@ -1,8 +1,8 @@
 {
- "versione": "0.8.16",
- "data": "2026-12-07",
+ "versione": "0.8.20.6",
+ "data": "2026-12-08",
  "it": {
-  "byte": 5952951,
+  "byte": 5979179,
   "pagine": 75,
   "indice": [
    "Benvenuto",
@@ -15,7 +15,7 @@
   ]
  },
  "en": {
-  "byte": 5877770,
+  "byte": 5898015,
   "pagine": 75,
   "indice": [
    "Welcome",
@@ -26,5 +26,39 @@
    "Common problems",
    "Glossary"
   ]
+ },
+ "casa3d": {
+  "versione": "0.8.20.6",
+  "data": "2026-12-08",
+  "it": {
+   "byte": 1282560,
+   "pagine": 14,
+   "indice": [
+    "Cos'è la Casa 3D",
+    "Planimetria e scala",
+    "La bozza automatica",
+    "Stanze, muri, porte e finestre",
+    "Più piani e scale",
+    "Sottotetto, lucernari e botola",
+    "Arredare",
+    "La casa in 3D, dal vivo",
+    "Impostazioni e copie"
+   ]
+  },
+  "en": {
+   "byte": 1251715,
+   "pagine": 14,
+   "indice": [
+    "What the 3D home is",
+    "Floor plan and scale",
+    "The automatic draft",
+    "Rooms, walls, doors and windows",
+    "Several floors and stairs",
+    "Attic, roof windows and hatch",
+    "Furnishing",
+    "The home in 3D, live",
+    "Settings and copies"
+   ]
+  }
  }
 }

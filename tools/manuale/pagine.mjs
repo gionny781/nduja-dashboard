@@ -157,7 +157,7 @@ export const PAGINE = [
       tocchi: [
         "**Tocco su una stanza**: la sua finestra con tutti i comandi; 💡 accende o spegne le sue luci.",
         "**Tocco su un dispositivo**: lo accende o lo spegne; **pressione lunga**: i dettagli.",
-        "**2D / 3D** in alto passa alla casa in 3D (pagina seguente).",
+        "**🏠 Casa 3D** in alto apre la casa in 3D (pagina seguente).",
       ],
       sola: "Disegna da sola una stanza per ogni area di Home Assistant e mette i dispositivi dal centro della stanza verso i bordi.",
       consigli: [
@@ -171,7 +171,7 @@ export const PAGINE = [
       tocchi: [
         "**Tap a room**: its window with all the controls; 💡 turns its lights on or off.",
         "**Tap a device**: turns it on or off; **long press**: the details.",
-        "**2D / 3D** at the top switches to the 3D house (next page).",
+        "**🏠 3D home** at the top opens the home in 3D (next page).",
       ],
       sola: "It draws a room for each Home Assistant area and places devices from the centre of the room towards the walls.",
       consigli: [
@@ -181,35 +181,35 @@ export const PAGINE = [
     },
   },
   {
-    id: "casa3d", dopo: "mappa", icona: "🏠", scatto: { p: "mappa", ls: { mockPiani: "1", nduja_map3: "1", nduja_map3cut: "1" }, lay: "3d" },
+    id: "casa3d", icona: "🏠", scatto: { p: "casa3d", ls: { mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3q: "alta", nduja_c3tutti: "casa" }, attesa: 5500 },
     it: {
-      titolo: "Casa in 3D",
-      sotto: "La casa intera, piani uno sopra l'altro, viva come quella vera.",
-      serve: "Nella Mappa, con **3D**, la casa si vede tutta insieme con il **tetto**. Le luci accese **illuminano pavimento e muri** del loro colore vero, porte e finestre sono aperte o chiuse davvero, le tapparelle alla loro altezza, la TV accesa brilla, il robot è nella stanza dove pulisce.",
+      titolo: "Casa 3D",
+      sotto: "La tua casa disegnata sulla planimetria vera, in 3D e dal vivo. Ha un manuale tutto suo.",
+      serve: "La casa in **metri veri**, piano per piano, ricalcata sulla planimetria (anche partendo da una **bozza fatta dall'IA**): più piani con le **scale**, terrazzi, **sottotetto** con il soffitto inclinato e i lucernari, **mobili**. In 3D è viva: luci accese col loro colore, porte e finestre che si aprono col sensore, tapparelle, temperatura, CO₂ e chi c'è.",
       tocchi: [
-        "**Un dito** ruota, **due dita** (o la rotella) avvicinano, due dita o il tasto destro spostano; ⟲ ⟳ ⤒ ⤓ ＋ − e «Vista iniziale» fanno lo stesso.",
-        "**Tocco su un piano** (o 🏠 di lato): il tetto si solleva e guardi dentro quel piano.",
-        "**Tocco su un dispositivo**: comando; **pressione lunga**: dettagli.",
+        "**Un dito** gira, **due dita** avvicinano; **tocco su una stanza**: i suoi comandi; **tocco lungo**: la inquadra.",
+        "In alto un piano, **▦ Piani** (staccati) o **🏠 Completa** (con il tetto); **3D / 2D** a destra.",
+        "📷 fotografa la vista; 🛋️ **Arreda** (amministratori) mette i mobili.",
       ],
-      sola: "La costruisce dalla mappa 2D. «✨ Arreda per me» propone l'arredo dal nome delle stanze.",
+      sola: "Con un'IA che legge le immagini propone le stanze dalla planimetria; si alleggerisce da sola se il dispositivo fa fatica.",
       consigli: [
-        "In **✏️ Modifica** ci sono quattro strumenti: 🧱 Stanze, 🚪 Porte e finestre (sui muri, collegate al loro sensore), 💡 Dispositivi (trascinali dove sono davvero), 🛋️ Arredo. In «🏠 Tetto e piani» scegli il tipo di tetto.",
-        "Sui tablet lenti attiva la grafica leggera: niente bagliori né ombre.",
+        "Tutto è spiegato nel **📖 Manuale della Casa 3D**, in ⚙️ Impostazioni accanto a questo e nel ⚙️ della pagina.",
+        "La vedono tutti; disegnarla e cambiarla è per gli amministratori (✏️ Modifica).",
       ],
     },
     en: {
-      titolo: "3D house",
-      sotto: "The whole house, floors stacked, alive like the real one.",
-      serve: "In the Map, with **3D**, you see the whole house with its **roof**. Lights that are on **light up floors and walls** in their real colour, doors and windows really open or close, covers sit at their height, a TV that is on glows, the vacuum is in the room it's cleaning.",
+      titolo: "3D home",
+      sotto: "Your home drawn over the real floor plan, in 3D and live. It has a manual of its own.",
+      serve: "The home in **real metres**, floor by floor, traced over the floor plan (even starting from a **draft made by the AI**): several floors with **stairs**, terraces, an **attic** with sloping ceiling and roof windows, **furniture**. In 3D it's alive: lights on in their colour, doors and windows opening with their sensor, covers, temperature, CO₂ and who's there.",
       tocchi: [
-        "**One finger** rotates, **two fingers** (or the wheel) zoom, two fingers or the right button pan; ⟲ ⟳ ⤒ ⤓ ＋ − and «Initial view» do the same.",
-        "**Tap a floor** (or 🏠 on the side): the roof lifts and you look inside that floor.",
-        "**Tap a device**: control; **long press**: details.",
+        "**One finger** turns, **two fingers** zoom; **tap a room**: its controls; **long press**: frames it.",
+        "At the top one floor, **▦ Floors** (pulled apart) or **🏠 Whole** (with the roof); **3D / 2D** on the right.",
+        "📷 takes a picture of the view; 🛋️ **Furnish** (admins) places furniture.",
       ],
-      sola: "It builds the house from the 2D map. «✨ Furnish for me» suggests furniture from the room names.",
+      sola: "With an AI that reads images it proposes the rooms from the floor plan; it gets lighter by itself if the device struggles.",
       consigli: [
-        "**✏️ Edit** has four tools: 🧱 Rooms, 🚪 Doors and windows (on the walls, linked to their sensor), 💡 Devices (drag them where they really are), 🛋️ Furniture. «🏠 Roof and floors» sets the roof type.",
-        "On slow tablets turn on light graphics: no glows or shadows.",
+        "Everything is explained in the **📖 3D home manual**, in ⚙️ Settings next to this one and in the page's ⚙️.",
+        "Everyone sees it; drawing and changing it is for admins (✏️ Edit).",
       ],
     },
   },

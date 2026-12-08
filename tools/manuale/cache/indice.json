@@ -1,5 +1,5 @@
 {
- "commit": "654beecfec12a9c91a65afb111d1cfbe00976de7",
+ "commit": "626ca51897dbbca279d3378913039b71fcddc354",
  "voci": {
   "it:p:home": {
    "firma": "173870498a41",
@@ -22,7 +22,7 @@
    "file": "it/p_mappa.jpg"
   },
   "it:p:casa3d": {
-   "firma": "2bd2fbdb8e99",
+   "firma": "c866789258c8",
    "file": "it/p_casa3d.jpg"
   },
   "it:p:luci": {
@@ -316,7 +316,7 @@
    "file": "en/p_mappa.jpg"
   },
   "en:p:casa3d": {
-   "firma": "2bd2fbdb8e99",
+   "firma": "c866789258c8",
    "file": "en/p_casa3d.jpg"
   },
   "en:p:luci": {

@@ -104,7 +104,7 @@ function differenze(copia, casaOra, casa3dOra) {
   if (altre.size) R.push([t("Altre scelte della plancia", "Other dashboard choices"), altre.size]);
   if (copia.casa && casaOra) for (const s of [...new Set([...Object.keys(copia.casa), ...Object.keys(casaOra)])].sort())
     if (!["pause", "irrigazione", "riassunto", "distacco"].includes(s) && !uguale(casaOra[s] || {}, copia.casa[s] || {})) R.push([nomeSezione(s), 0, true]);
-  /* 🧪 il disegno della Casa 3D (0.8.20): solo con il Laboratorio acceso; una copia senza disegno lo lascia com'è */
+  /* il disegno della Casa 3D (0.8.20; per tutti dalla 0.8.20.6): una copia senza disegno lo lascia com'è */
   if (copia.casa3d && casa3dOra && !uguale(copia.casa3d, casa3dOra)) R.push(["🏠 " + t("Casa 3D (il disegno)", "3D home (the drawing)"), 0, true]);
   return R;
 }
@@ -132,7 +132,7 @@ Object.assign(ACT, {
     CP.conferma = { copia: c, diff: [], carica: true }; render(true);
     try {
       const [x, casa, c3] = await Promise.all([contenuto(c.id), ws({ type: "nduja_dashboard/casa_get" }).catch(() => null),
-        LAYOUT.lab?.casa3d ? ws({ type: "nduja_dashboard/casa3d_get" }).catch(() => null) : null]);
+        ws({ type: "nduja_dashboard/casa3d_get" }).catch(() => null)]);
       if (CP.conferma?.copia !== c) return;
       const ora = casa?.sezioni ? Object.fromEntries(Object.entries(casa.sezioni).map(([k, v]) => [k, v.dati || {}])) : null;
       CP.conferma = { copia: c, diff: differenze(x, ora, c3 ? c3.dati || {} : null), carica: false };

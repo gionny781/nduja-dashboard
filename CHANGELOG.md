@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.20.6
+- 🇮🇹 **🏠 Casa 3D**, nuova pagina per tutti: la casa disegnata in metri veri sopra la planimetria (scala, stanze, muri, porte e finestre; bozza automatica con l'IA o dai muri dell'immagine, sempre da confermare; «🧲 Unisci le stanze vicine»), più piani con scale dritte, a L, a U, a chiocciola, su misura e botola, terrazzi e giardini, sottotetto con il soffitto inclinato, m² abitabili e lucernari, più di 60 mobili (anche lavanderia con lavatrice e asciugatrice, su misura e sotto il tetto), casa in 3D dal vivo (luci, porte, tapparelle, temperature), tutti i piani staccati o la casa completa con il tetto, foto della vista. La vedono tutti, la disegnano gli amministratori; il disegno è nelle copie di sicurezza. Ha il suo **manuale PDF** (⚙️ Impostazioni e ⚙️ della pagina).
+- 🇮🇹 🗺️ **Mappa**: la vecchia vista 3D lascia il posto alla Casa 3D (pulsante «🏠 Casa 3D» in alto); «Parti dalla Mappa 2D» usa le stanze già sistemate.
+- 🇬🇧 **🏠 3D home**, a new page for everyone: the home drawn in real metres over the floor plan (scale, rooms, walls, doors and windows; automatic draft with the AI or from the image's walls, always to confirm; «🧲 Join neighbouring rooms»), several floors with straight, L, U, spiral, custom stairs and hatch, terraces and gardens, an attic with sloping ceiling, liveable m² and roof windows, more than 60 pieces of furniture (laundry with washer and dryer, custom and under-roof too), the live 3D home (lights, doors, covers, temperatures), all floors pulled apart or the whole home with the roof, a picture of the view. Everyone sees it, admins draw it; the drawing is in the safety copies. It has its own **PDF manual** (⚙️ Settings and the page's ⚙️).
+- 🇬🇧 🗺️ **Map**: the old 3D view makes room for the 3D home («🏠 3D home» button at the top); «Start from the 2D map» uses the rooms you already arranged.
+
 ## 0.8.20.5
 - 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile.
 - 🇬🇧 🧪 Work on an upcoming feature, not visible yet.

@@ -1,4 +1,5 @@
-/* 'Nduja Dashboard — 🧪 Laboratorio (0.8.17): funzioni in prova, nascoste a tutti.
+/* 'Nduja Dashboard — 🧪 Laboratorio (0.8.17): funzioni in prova, nascoste a tutti. Dalla 0.8.20.6 la Casa 3D è uscita dal Laboratorio
+   (è per tutti, qui in fondo): il Laboratorio resta, vuoto, per le prove future (senza funzioni non si apre nemmeno).
    Non compare in nessun menu. In ⚙️ Impostazioni, in fondo, c'è il numero di versione: un amministratore che lo tocca 7 volte
    di fila fa comparire la sezione «🧪 Laboratorio», con un interruttore per ogni funzione in prova (dopo, altri tocchi non fanno niente).
    Le scelte stanno in LAYOUT.lab = { casa3d: true } (tutta la casa, solo amministratori). La sezione resta visibile finché una funzione
@@ -9,16 +10,14 @@ import { ACT, HOOKS, LAYOUT, PAGES, UI, t, esc, isAdmin, page, render, toast, go
 import { cambia } from "./edit.js";
 
 /** [chiave, icona, nome, cosa fa] delle funzioni in prova */
-const FUNZIONI = () => [["casa3d", "🏠", t("Casa 3D (in prova)", "3D home (preview)"),
-  t("Carichi la planimetria, segni la scala e disegni stanze, muri, porte e finestre; poi vedi la casa in 3D con le luci vere, le porte che si aprono e le icone delle stanze da toccare. Compare nel menu come «Casa 3D», solo per gli amministratori.",
-    "Load the floor plan, set the scale and draw rooms, walls, doors and windows; then you see the home in 3D with the real lights, doors that open and room icons to tap. It appears in the menu as «3D home», for admins only.")]];
+const FUNZIONI = () => [];
 export const labAcceso = k => LAYOUT.lab?.[k] === true;
 const qualcosaAcceso = () => FUNZIONI().some(([k]) => labAcceso(k));
 
 /* ---------- i 7 tocchi sul numero di versione ---------- */
 let aperto = false, tocchi = 0, ultimo = 0;
 ACT.labVer = () => {
-  if (!isAdmin() || aperto || qualcosaAcceso()) return;
+  if (!isAdmin() || aperto || qualcosaAcceso() || !FUNZIONI().length) return;
   const ora = Date.now(); tocchi = ora - ultimo < 1500 ? tocchi + 1 : 1; ultimo = ora;
   if (tocchi < 7) return;
   aperto = true; tocchi = 0; try { navigator.vibrate?.(20); } catch {}
@@ -35,14 +34,15 @@ ACT.labSw = el => {
 export const labPiede = () => UI.version ? `<p class="small muted" style="text-align:center;margin:2px 0 6px"><button data-act="labVer" style="padding:8px 14px;border-radius:12px;color:inherit;font:inherit">🌶️ 'Nduja Dashboard · v${esc(UI.version)}</button></p>` : "";
 /** la sezione «🧪 Laboratorio» delle Impostazioni (solo amministratori, solo dopo i 7 tocchi o con una funzione accesa) */
 export function labCard() {
-  if (!isAdmin() || !(aperto || qualcosaAcceso())) return "";
+  if (!isAdmin() || !FUNZIONI().length || !(aperto || qualcosaAcceso())) return "";
   return `<section class="card" id="lab1"><div class="ch"><h2>🧪 ${t("Laboratorio", "Lab")}</h2></div>
     <p class="small muted" style="margin:0 0 10px">${t("Funzioni in prova, non ancora finite: possono cambiare o sparire. Le vedono solo gli amministratori e valgono per tutta la casa.", "Features being tested, not finished yet: they may change or disappear. Only admins see them and they apply to the whole home.")}</p>
     <div class="stack">${FUNZIONI().map(([k, ic, n, d]) => `<div class="li"><span class="ic">${ic}</span><div class="tx"><b>${esc(n)}</b><span style="white-space:normal">${esc(d)}</span></div>
       <button class="sw ${labAcceso(k) ? "on" : ""}" data-act="labSw" data-k="${k}" role="switch" aria-checked="${labAcceso(k)}" aria-label="${esc(n)}"><i></i></button></div>`).join("")}</div></section>`;
 }
 
-/* ---------- 🏠 Casa 3D: la pagina esiste solo con il Laboratorio acceso; il codice si scarica quando la si apre ---------- */
+/* ---------- 🏠 Casa 3D (dalla 0.8.20.6 per tutti): la pagina c'è sempre, il codice si scarica solo quando la si apre ----------
+   La vedono tutti (il disegno è di tutta la casa); disegnarla e cambiarla è solo per gli amministratori (✏️ Modifica, «tutta la casa» in ⚙️, Arreda). */
 let MOD = null, inCarico = false, errore = null;
 function carica() {
   if (!inCarico && !MOD) {
@@ -52,14 +52,9 @@ function carica() {
   }
   return `<div class="g"><section class="card"><div class="empty">${errore ? "⚠️ " + t("Non riesco a caricare la Casa 3D: ricarica la pagina.", "Can't load the 3D home: reload the page.") : "🏠 " + t("Carico la Casa 3D…", "Loading the 3D home…")}</div></section></div>`;
 }
-const PAGINA = {
-  title: t("Casa 3D", "3D home"), short: t("Casa 3D", "3D home"), icon: "🏠", order: 5.5, admin: true, editable: true,
-  show: () => labAcceso("casa3d") && isAdmin(),
+page("casa3d", {
+  title: t("Casa 3D", "3D home"), short: t("Casa 3D", "3D home"), icon: "🏠", order: 5.5, editable: true,
+  show: () => true,
   render: () => MOD ? MOD.pagina() : carica(),
   after: () => MOD?.dopo?.(),
-};
-HOOKS.push(() => {
-  const on = labAcceso("casa3d");
-  if (on && !PAGES.casa3d) page("casa3d", PAGINA);
-  else if (!on && PAGES.casa3d) { delete PAGES.casa3d; MOD?.chiudi?.(); if (UI.page === "casa3d") setTimeout(() => go("home"), 0); }
 });

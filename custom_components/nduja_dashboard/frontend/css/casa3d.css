@@ -2,7 +2,6 @@
    Temi: i colori comuni sono variabili qui sotto, ridefinite per il tema chiaro (body.light) in fondo. */
 .c3card{--c3linea:#e9edf4;--c3muro:#e3e8f0;--c3et:#fff;--c3ombra:rgba(4,7,14,.62);--c3vetro:rgba(10,14,24,.62);padding:14px 14px 16px}
 .c3testa{margin-bottom:10px;gap:10px;flex-wrap:wrap}
-.c3lab{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(191,90,242,.18);color:#dcb0ff;border:1px solid rgba(191,90,242,.38);white-space:nowrap}
 .c3w{position:relative}
 .c3{display:flex;flex-direction:column;gap:10px}
 
@@ -281,7 +280,6 @@ body.light .c3lf{fill:#eef2f8}body.light .c3lb2{stroke:#1c1c1e}
 body.light .c3ins{background:rgba(255,255,255,.6)}
 body.light .c3tools{background:rgba(0,0,0,.06)}body.light .c3tb.act{background:#fff;box-shadow:0 3px 10px rgba(31,45,80,.15)}
 body.light .c3tb:hover{background:rgba(0,0,0,.04)}
-body.light .c3lab{color:#8a2fc2;background:rgba(191,90,242,.12)}
 body.light .c3noar{fill:#c76a00}
 body.light .c3qa{stroke:#fff}
 body.light .c3nr input{background:#fff}

@@ -174,3 +174,9 @@ dei muri lascia uno spazio tra le stanze: ogni lato diventa un muro esterno (30 
 trova i lati che si guardano a meno di 45 cm (sovrapposti per almeno 30 cm), `avvicina()` li porta a metà strada (gli angoli si spostano
 all'incrocio delle rette spostate; una stanza che verrebbe storta resta com'era). Nel riepilogo di ✏️ l'avviso con «🧲 Unisci le stanze vicine»
 (un passo di ↶; porte e finestre si rimettono sul muro nuovo più vicino). Prova: `casa3d_sottotetto.mjs muri`.
+
+**0.8.20.6 · Uscita per tutti** (vedi `casa3d-uscita.md`). `laboratorio.js` registra sempre la pagina (`show: () => true`, niente `admin`); il codice
+si scarica ancora solo aprendola. Chi non è amministratore: niente ✏️ (`puoModificare`), niente 🛋️ Arreda nel 3D, in ⚙️ solo le scelte del
+dispositivo, e se non c'è un disegno un messaggio invece del benvenuto. Il Laboratorio resta (vuoto: i 7 tocchi non aprono niente finché
+`FUNZIONI` è vuoto). Mappa: tolti `js/casa3d.js`, le regole `.m3*` di `nduja.css` e `light_extra.css`, il foglio «Tetto e piani»; al posto di
+2D/3D il pulsante «🏠 Casa 3D». Prove: `casa3d.mjs spento` (ora «per tutti»), `casa3d_sottotetto.mjs utente`.

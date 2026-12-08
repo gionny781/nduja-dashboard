@@ -1,4 +1,4 @@
-// 🧪 Prova della Casa 3D (Laboratorio, 0.8.17) sul finto Home Assistant: dal Laboratorio spento (niente file 3D scaricati)
+// 🏠 Prova della Casa 3D (dalla 0.8.17; per tutti dalla 0.8.20.6) sul finto Home Assistant: la pagina c'è ma non scarica niente finché non la apri
 // ai 7 tocchi sulla versione, poi planimetria, scala, stanze, muri, porte, finestre, sposta, cancella, annulla, vista con le luci.
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso):
 //   node tools/mock/casa3d.mjs [cartella-screenshot] [passi]      passi: tutti (predefinito) | spento | demo | mappa | tocco (con W=390)
@@ -28,29 +28,23 @@ const f = p.frames()[1];
 const vai = async id => { await f.evaluate(id => location.hash = id, id); await pausa(1200); };
 const tela = async () => f.locator(".c3tela").boundingBox();
 
-/* ---------- 1. Laboratorio spento: niente pagina, niente file ---------- */
+/* ---------- 1. Per tutti (0.8.20.6): la pagina c'è sempre, ma il suo codice si scarica solo aprendola ---------- */
 if (!["demo", "tocco"].includes(PASSI)) {
   for (const pg of ["home", "impostazioni", "mappa", "luci"]) await vai(pg);
   await pausa(1500);
   const casa3d = rete.filter(u => /casa3d\/|pages\/casa3d|casa3d\.css|vendor\/three/.test(u));
-  ok(!casa3d.length, "Laboratorio spento: nessun file della Casa 3D scaricato (nemmeno three.js)" + (casa3d.length ? " → " + casa3d.join(", ") : ""));
-  ok(await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return !PAGES.casa3d; }), "Laboratorio spento: la pagina non esiste");
-  ok(!(await f.locator('#rail [data-id="casa3d"]').count()), "Laboratorio spento: niente voce nel menu");
-  await vai("casa3d"); ok(await f.evaluate(() => location.hash) !== "#casa3d", "Laboratorio spento: #casa3d riporta alla Home");
+  ok(!casa3d.length, "senza aprirla: nessun file della Casa 3D scaricato (nemmeno three.js)" + (casa3d.length ? " → " + casa3d.join(", ") : ""));
+  ok(await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return !!PAGES.casa3d; }), "la pagina c'è (niente Laboratorio)");
+  ok(await f.locator('#rail [data-id="casa3d"]').count() === 1 || TEL, "«Casa 3D» nel menu");
+  ok(/Novità: la Casa 3D/.test(await f.evaluate(() => { location.hash = "home"; return new Promise(r => setTimeout(() => r(document.body.innerText), 1200)); })), "Home: la riga «Novità: la Casa 3D»");
+  await vai("mappa");
+  ok(await f.locator('[data-act="mpCasa3d"]').count() === 1 && !(await f.locator('[data-act="m3Toggle"]').count()), "Mappa: niente più 2D/3D, c'è «🏠 Casa 3D»");
   await vai("impostazioni");
-  ok(!(await f.locator("#lab1").count()), "Impostazioni: niente sezione Laboratorio prima dei 7 tocchi");
   const ver = f.locator('[data-act="labVer"]'); await ver.scrollIntoViewIfNeeded();
-  for (let i = 0; i < 6; i++) { await ver.click(); await pausa(120); }
-  await pausa(300); ok(!(await f.locator("#lab1").count()), "6 tocchi: ancora niente");
-  await ver.click(); await pausa(700);
-  ok(await f.locator("#lab1").count() === 1, "7 tocchi: compare «🧪 Laboratorio»");
-  await f.locator("#lab1").scrollIntoViewIfNeeded(); await foto("01-laboratorio");
+  for (let i = 0; i < 7; i++) { await ver.click(); await pausa(120); }
+  await pausa(500); ok(!(await f.locator("#lab1").count()), "Laboratorio vuoto: i 7 tocchi non aprono niente");
+  ok((await f.locator('[data-act="mnApri"][data-k="casa3d"]').count()) === 1, "Impostazioni: c'è il «Manuale della Casa 3D»");
   if (PASSI === "spento") { console.log(errori ? `✗ ${errori} errori` : "✓ niente errori"); await b.close(); process.exit(falliti || errori ? 1 : 0); }
-  await f.locator('[data-act="labSw"][data-k="casa3d"]').click(); await pausa(900);
-  ok(await f.evaluate(async () => { const { LAYOUT } = await import("./js/core.js"); return LAYOUT.lab?.casa3d === true; }), "Interruttore: LAYOUT.lab.casa3d = true");
-  ok(await f.locator('#rail [data-id="casa3d"]').count() === 1 || TEL, "Laboratorio acceso: «Casa 3D» nel menu");
-} else {
-  await f.evaluate(async () => { const { LAYOUT, saveLayout } = await import("./js/core.js"); await saveLayout({ ...LAYOUT, lab: { casa3d: true } }); });
 }
 await vai("casa3d"); await pausa(1500);
 await foto(["demo", "tocco"].includes(PASSI) ? "10-vista" : "02-benvenuto");

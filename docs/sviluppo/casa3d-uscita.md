@@ -1,5 +1,11 @@
 # 🏠 Casa 3D — cosa manca per l'uscita pubblica (la decide Giovanni)
 
+> ✅ **Uscita il 8 dicembre 2026 con la 0.8.20.6** (Giovanni: «pubblicalo per tutti, poi le modifiche le rivediamo strada facendo»).
+> Fatto: pagina per tutti (la vedono tutti, la cambiano gli amministratori), Laboratorio vuoto, 3D della Mappa tolta (pulsante «🏠 Casa 3D»),
+> manuale PDF a parte (`tools/manuale/casa3d.mjs` + `testi_casa3d.mjs` → `Nduja-casa3d-<lingua>.pdf`, voce «casa3d» di manuale.json, link in
+> ⚙️ Impostazioni e nel ⚙️ della pagina), pagina «Casa 3D» nel manuale principale che rimanda lì, README, CHANGELOG, riga «Novità: la Casa 3D»
+> nella Home (finché non si tocca «Ho visto»), galleria (`docs/galleria/casa3d.webp`). Il resto di questo file è la storia.
+
 Stato al 8 dicembre 2026 (0.8.20): le 4 parti sono fatte e pubblicate **nascoste** (solo con il 🧪 Laboratorio).
 Questo file è un promemoria: **niente di quello che c'è qui è pubblicato** (README, manuale, Novità e CHANGELOG non citano la funzione).
 Quando Giovanni dice «è pronta», l'uscita è una versione a parte che segue questa lista.
