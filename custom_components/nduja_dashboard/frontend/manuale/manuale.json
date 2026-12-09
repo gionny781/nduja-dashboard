@@ -29,9 +29,9 @@
  },
  "casa3d": {
   "versione": "0.8.20.12",
-  "data": "2026-12-08",
+  "data": "2026-12-09",
   "it": {
-   "byte": 1310971,
+   "byte": 1319729,
    "pagine": 16,
    "indice": [
     "Cos'è la Casa 3D",
@@ -46,7 +46,7 @@
    ]
   },
   "en": {
-   "byte": 1278106,
+   "byte": 1287035,
    "pagine": 16,
    "indice": [
     "What the 3D home is",
