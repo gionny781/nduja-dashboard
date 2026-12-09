@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.22.3
+- 🇮🇹 🔧 Casa 3D, sottotetto su misura: niente più «spuntoni» di muro sopra le tegole alle estremità di un muro sotto un lato senza gronda (timpano): anche lo spessore del muro segue il tetto.
+- 🇬🇧 🔧 3D home, custom attic: no more wall stubs sticking out of the tiles at the ends of a wall under a side without eaves (gable): the wall's thickness follows the roof too.
+
 ## 0.8.22.2
 - 🇮🇹 🔧 Casa 3D, tetto su misura: il tetto di un piano che sporge subito sotto il sottotetto **continua le falde** del sottotetto, alla stessa quota e con la stessa pendenza (per esempio la striscia di tegole davanti a un muro arretrato è il prolungamento della falda accanto, non un tetto più basso a sé).
 - 🇬🇧 🔧 3D home, custom roof: the roof of a floor sticking out right under the attic **continues the attic's slopes**, at the same height and pitch (for example the strip of tiles in front of a set-back wall carries on the slope next to it instead of being a lower roof of its own).

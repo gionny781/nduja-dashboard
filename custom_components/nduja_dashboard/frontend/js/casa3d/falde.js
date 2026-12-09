@@ -355,7 +355,12 @@ export function soffitto(f) {
     return Math.max(...vic.map(s => soffStanza(s) ?? Infinity));
   };
   const sottoS = p => S.some(s => G.dentro(p, s.pts));
-  const h = (p, giu = 0) => { const z = quotaIn(g, p); return z == null ? (sottoS(p) ? pieno : min) : Math.max(lo, Math.min(Math.min(cap, z) - giu, capIn(p))); };
+  /* 0.8.22.3: un punto appena fuori dalla superficie del tetto (lo spessore di un muro esterno sotto un lato senza gronda, la punta di un
+     muro che gira l'angolo) prende la quota del tetto lì vicino: prima valeva l'altezza minima e restava uno spuntone di muro sopra le tegole */
+  const vicino = p => { if (!nuovo) return null; let z = null;
+    for (const r of [.12, .25, .4]) { for (let a = 0; a < 8; a++) { const q = quotaIn(g, [p[0] + r * Math.cos(a * Math.PI / 4), p[1] + r * Math.sin(a * Math.PI / 4)]); if (q != null) z = z == null ? q : Math.min(z, q); } if (z != null) return z; }
+    return null; };
+  const h = (p, giu = 0) => { let z = quotaIn(g, p); if (z == null && !sottoS(p)) z = vicino(p); return z == null ? (sottoS(p) ? pieno : min) : Math.max(lo, Math.min(Math.min(cap, z) - giu, capIn(p))); };
   const capCella = !RS.length ? () => Infinity : (i, j) => { const c2 = [(g.xs[i] + g.xs[i + 1]) / 2, (g.ys[j] + g.ys[j + 1]) / 2], st = R.find(s => G.dentro(c2, s.pts)); return soffStanza(st) ?? Infinity; };
   const nodo = (i, j, cc = Infinity) => Math.max(lo, Math.min(cap, cc, g.H[g.hid(i, j)]));
   const v = g ? { g, min, lo, tetto, colmo: g.top, max: Math.max(min, Math.min(cap, g.top), S.length ? pieno : 0), cap, h, hc: nuovo ? p => h(p) : p => h(p, .07), falda: p => quotaIn(g, p) != null, sopra: S.length ? su : null,
