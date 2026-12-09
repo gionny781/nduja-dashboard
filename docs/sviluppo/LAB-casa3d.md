@@ -232,3 +232,9 @@ arreda.js). Ruoli nuovi `pel`, `pel2`, `leg`, `spe` (specchio), `acq`. Categoria
 l'arco e l'altezza delle aperture; la cima di un muro più basso del soffitto è color muro (`cimaS`). `spRimappa` sposta anche `hm`.
 Scheda della stanza: «↕ Altezza del muro» sotto lo spessore. Prova: `casa3d_spessori.mjs` (muretto a 95 cm, muro del sottotetto a 1,10 m).
 
+**9 dicembre (esce con la 0.8.21) · Piani allo stesso livello** (Giovanni: la «Completa» ancora spezzata; in Home Assistant ha «Giardino Fuori» al
+livello 0 come il «Piano Terra», disegnato). piani.js: `gruppi()` per livello, `quote()` dà la stessa quota ai piani dello stesso livello (alto
+quanto il più alto); `sopra`/`sotto` cercano il livello successivo/precedente e, se lì ci sono più piani, quello con le scale e più stanze al chiuso.
+vista3d.js: nell'esplosa lo stesso posto e niente solaio per i piani allo stesso livello. tetto.js: coprono solo i piani più in alto (prima il
+giardino, che veniva dopo nell'elenco, schiacciava il tetto del piano terra). Prova: `casa3d_gradini.mjs` (giardino disegnato al livello 0).
+

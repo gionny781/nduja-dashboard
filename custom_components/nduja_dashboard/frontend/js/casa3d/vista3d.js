@@ -160,7 +160,9 @@ function ricostruisci() {
   const F = tutti ? disegnati() : [V.f], Q = quote(), esp = V.f === "*", gap = esp ? Math.max(2.2, (+c.alt || 2.7) * .9) : 0; V.tutti = tutti; V.completa = completa;
   const base = F.find(f => (Q.get(f) ?? 0) === 0) ?? F[0];
   /* con tutti i piani, sotto ogni piano (tranne il più basso) il solaio intero: tra un piano e l'altro non resta il vuoto */
-  const parti = F.map((f, i) => parte(f, tutti ? (Q.get(f) ?? 0) + i * gap : 0, modo, alta, c, f === base, tutti && i > 0));
+  /* i piani allo stesso livello di Home Assistant (la casa e il giardino) stanno alla stessa quota: stesso posto anche nell'esplosa, niente solaio sotto */
+  const QQ = [...new Set(F.map(f => Q.get(f) ?? 0))].sort((a, b) => a - b), rango = f => QQ.indexOf(Q.get(f) ?? 0);
+  const parti = F.map(f => parte(f, tutti ? (Q.get(f) ?? 0) + rango(f) * gap : 0, modo, alta, c, f === base, tutti && rango(f) > 0));
   const gruppo = new THREE.Group(); parti.forEach(x => gruppo.add(x.g));
   /* in «esplosa» una linea tratteggiata unisce la cima di ogni scala al buco del piano di sopra */
   const linee = esp ? collegamenti(parti) : null; if (linee) gruppo.add(linee);

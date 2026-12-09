@@ -79,7 +79,8 @@ export function costruisciTetto(parti, cfg, { ombre = false } = {}) {
     const R = alChiuso(x.P);
     /* coperte da un piano sopra: le stanze di tutti i piani più alti (un vano scala o un buco non disegnati al piano subito sopra non devono
        avere un pezzo di tetto dentro la casa), con un po' di tolleranza perché i disegni non combaciano al centimetro */
-    const su = parti[i + 1], S = parti.slice(i + 1).flatMap(x => x.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05));
+    /* solo i piani più in alto (un piano allo stesso livello, come il giardino, non copre niente) */
+    const alti = parti.filter(o => o.y > x.y + .01).sort((a, b) => a.y - b.y), su = alti[0], S = alti.flatMap(x => x.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05));
     falde(R, S, x.y + x.alt, tetto, su ? Math.max(.3, su.y + su.alt - (x.y + x.alt) - .15) : 6, out, TOL_SOPRA);
   });
   const gruppo = new THREE.Group(), geos = [], mats = [];

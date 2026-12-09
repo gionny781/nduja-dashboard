@@ -76,6 +76,11 @@ await foto("02-gradini-3d", f.locator(".c33tela"));
 await apri({ nduja_c3tutti: "casa", mockFloors: JSON.stringify([{ floor_id: "terra", name: "Piano terra", level: 0 }, { floor_id: "esterno", name: "Esterno", level: null }, { floor_id: "primo", name: "Primo piano", level: 1 }]) });
 x = await V(async () => { const P = await import("./js/casa3d/piani.js"), m = await import("./js/casa3d/vista3d.js"); return { q: P.quota("primo"), su: P.sopra("terra"), giu: P.sotto("primo"), y: m.V.parti.map(o => [o.f, +o.y.toFixed(2)]) }; });
 ok(Math.abs(x.q - 3) < 1e-6 && x.su === "primo" && x.giu === "terra", `piano «Esterno» vuoto in mezzo: il primo piano sta a ${x.q} m, le scale salgono al primo piano (${JSON.stringify(x.y)})`);
+/* …e disegnato (il giardino allo stesso livello della casa, come «Giardino Fuori» di Giovanni): stessa quota del piano terra, niente vuoto */
+await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(dd => { dd.piani.esterno = { stanze: [{ id: "gz", nome: "Giardino", pav: "prato", fuori: "giardino", pts: [[14, 0], [22, 0], [22, 8], [14, 8]] }], muri: [], aperture: [] }; }); }); await pausa(2500);
+x = await V(async () => { const P = await import("./js/casa3d/piani.js"), m = await import("./js/casa3d/vista3d.js"); return { q: P.quota("primo"), qe: P.quota("esterno"), su: P.sopra("terra"), giu: P.sotto("primo"), y: m.V.parti.map(o => [o.f, +o.y.toFixed(2)]) }; });
+ok(Math.abs(x.q - 3) < 1e-6 && x.qe === 0 && x.su === "primo" && x.giu === "terra", `giardino disegnato allo stesso livello: sta a ${x.qe} m come la casa, il primo piano a ${x.q} m, le scale vanno dal terra al primo (${JSON.stringify(x.y)})`);
+await foto("04-completa-giardino", f.locator(".c33tela"));
 await foto("03-completa-piano-vuoto", f.locator(".c33tela"));
 
 console.log(falliti ? `\n✗ ${falliti} controlli falliti` : "\n✓ tutto ok", errori ? `· ${errori} errori nella pagina` : "");
