@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.23.2
+- 🇮🇹 🔧 Casa 3D: una scala che arriva in parte fuori dalla stanza di sopra (per esempio sotto una falda davanti a un muro arretrato) non sparisce più: il buco nel pavimento è la parte che sta dentro la stanza e la ringhiera gira solo intorno a quella.
+- 🇬🇧 🔧 3D home: a staircase that partly ends up outside the room above (for example under a slope in front of a set-back wall) no longer disappears: the floor opening is the part inside the room and the railing only runs around that.
+
 ## 0.8.23.1
 - 🇮🇹 🔧 Casa 3D, tetto su misura: dove una falda finisce contro un muro più alto (il gradino di una casa a L, un muro con la finestra sopra la falda) il tetto scende quasi a piombo invece di fare una rampa larga una cella che copriva il muro e la finestra.
 - 🇬🇧 🔧 3D home, custom roof: where a slope ends against a taller wall (the step of an L-shaped home, a wall with a window above the slope) the roof now drops almost straight down instead of a one-cell ramp that covered the wall and the window.

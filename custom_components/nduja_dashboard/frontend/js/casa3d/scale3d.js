@@ -137,11 +137,12 @@ export function ringhiere(L, h, fori, muri, MS, { alt = 2.7, modo = "tagliata" }
   if (!hp) return { gruppo, libera: () => {} };
   const pezzi = [];
   for (const sc of L) {
-    const F = forma(sc, h); if (F.x.tipo === "botola" || !fori.some(b => b.length === F.pts.length && b.every((p, i) => G.dist(p, F.pts[i]) < 1e-6))) continue;
+    const F = forma(sc, h), fb = F.x.tipo === "botola" ? null : fori.find(b => b.length === F.pts.length && b.every((p, i) => G.dist(p, F.pts[i]) < 1e-6)); if (!fb) continue;
     const [A1, A2] = F.arrivo, sulMuro = (a, b) => { const c = G.lerp(a, b, .5); return muri.some(m => G.suSegmento(c, m.a, m.b).d < m.sp / 2 + .03); };
-    const n = F.pts.length, curvo = F.x.tipo === "chiocciola";
+    /* 0.8.23.2: un buco tagliato dalla stanza (la scala arriva in parte fuori): la ringhiera gira solo intorno alla parte aperta */
+    const PT = fb.taglio || F.pts, n = PT.length, curvo = F.x.tipo === "chiocciola" && !fb.taglio;
     for (let i = 0; i < n; i++) {
-      const a = F.pts[i], b = F.pts[(i + 1) % n], c = G.lerp(a, b, .5);
+      const a = PT[i], b = PT[(i + 1) % n], c = G.lerp(a, b, .5);
       if (curvo) {   /* chiocciola: libero l'ultimo spicchio (dove si arriva) */
         const ang = Math.atan2(c[1] - F.palo.c[1], c[0] - F.palo.c[0]), fine = Math.atan2(A2[1] - F.palo.c[1], A2[0] - F.palo.c[0]), al = F.giro / F.x.n;
         let d = (fine - ang) * F.x.verso; while (d < 0) d += 2 * Math.PI; while (d >= 2 * Math.PI) d -= 2 * Math.PI;

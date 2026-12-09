@@ -169,6 +169,25 @@ const ruotaY = d => Math.atan2(-d[1], d[0]);   // la rotazione intorno a Y che p
  *               mobili: [{ ap, ante: [{ pivot, aC, delta }], f, porta }], tapp: [{ mesh, ap, h }], sensori: [{ ap, c, porta }],
  *               B (riquadro), H (altezza dei muri), alt, libera() }.
  */
+/** il buco b tagliato con i lati della stanza (pts) che lo attraversano: per ogni lato, il semipiano dalla parte della stanza (Sutherland–Hodgman) */
+function tagliaBuco(b, pts) {
+  const B = G.riquadro(b); let P = b.slice();
+  const area2 = q => { let a = 0; for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length]; a += u[0] * v[1] - v[0] * u[1]; } return a; };
+  const verso = Math.sign(area2(pts)) || 1;
+  for (let i = 0; i < pts.length && P.length >= 3; i++) {
+    const a = pts[i], c = pts[(i + 1) % pts.length], lo = [Math.min(a[0], c[0]), Math.min(a[1], c[1])], hi = [Math.max(a[0], c[0]), Math.max(a[1], c[1])];
+    if (hi[0] < B.x0 || lo[0] > B.x1 || hi[1] < B.y0 || lo[1] > B.y1) continue;   // solo i lati che passano sopra il buco
+    const lato = q => verso * ((c[0] - a[0]) * (q[1] - a[1]) - (c[1] - a[1]) * (q[0] - a[0]));   // > 0: dalla parte della stanza
+    const out = [];
+    for (let k = 0; k < P.length; k++) {
+      const u = P[k], v = P[(k + 1) % P.length], du = lato(u), dv = lato(v);
+      if (du >= 0) out.push(u);
+      if ((du >= 0) !== (dv >= 0)) { const t = du / (du - dv); out.push([u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]); }
+    }
+    P = out;
+  }
+  return P.length >= 3 ? P : null;
+}
 export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV, soffitto = null } = {}) {
   /* con il solaio vero (tutti i piani: piani sopra il primo) i muri scendono fino a sotto il solaio: la facciata è continua, senza la fascia scura */
   const giuMuri = solaio > SP_PAV ? solaio : 0;
@@ -185,7 +204,13 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
   const fori = [];
   for (const s of R) {
     const sh = new THREE.Shape(s.pts.map(p => new THREE.Vector2(p[0], -p[1])));
-    for (const b of buchi) if (b.every(p => G.dentro(p, s.pts)) && !s.pts.some(p => G.dentro(p, b))) { sh.holes.push(new THREE.Path(b.map(p => new THREE.Vector2(p[0], -p[1])))); fori.push(b); }
+    for (const b of buchi) {
+      let f = b.every(p => G.dentro(p, s.pts)) && !s.pts.some(p => G.dentro(p, b)) ? b : null;
+      /* 0.8.23.2: una scala che arriva in parte fuori dalla stanza (sotto una falda o oltre un muro arretrato): il buco è la parte che sta
+         dentro, tagliata sui lati della stanza che la attraversano; la scala si vede lo stesso */
+      if (!f && b.some(p => G.dentro(p, s.pts))) { const c = tagliaBuco(b, s.pts); if (c && G.area(c) > .3 && c.every(p => G.dentro(p, s.pts) || G.spazioIntorno(p, s.pts) < .02)) f = c; }
+      if (f) { sh.holes.push(new THREE.Path(f.map(p => new THREE.Vector2(p[0], -p[1])))); if (f !== b) b.taglio = f; fori.push(b); }
+    }
     const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: solaio, bevelEnabled: false, curveSegments: 1 }));
     g.rotateX(-Math.PI / 2); g.translate(0, -solaio, 0);
     const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), giuMuri && !G.fuoriDi(s) ? M.muro : M.bordo]); m.receiveShadow = ombre; m.userData = { stanza: s.id };
