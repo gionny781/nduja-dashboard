@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.23.1
+- 🇮🇹 🔧 Casa 3D, tetto su misura: dove una falda finisce contro un muro più alto (il gradino di una casa a L, un muro con la finestra sopra la falda) il tetto scende quasi a piombo invece di fare una rampa larga una cella che copriva il muro e la finestra.
+- 🇬🇧 🔧 3D home, custom roof: where a slope ends against a taller wall (the step of an L-shaped home, a wall with a window above the slope) the roof now drops almost straight down instead of a one-cell ramp that covered the wall and the window.
+
 ## 0.8.23
 - 🇮🇹 🅿 **Garage controllato con la telecamera** (Sicurezza → ✏️ della porta del garage → «📷 Controllo con la telecamera», amministratori): la tua IA di Home Assistant che accetta immagini (la stessa di «✨ Cosa vede?») guarda la telecamera che inquadra la porta e dice se è **aperta o chiusa**; la plancia lo confronta con lo stato della porta o con il suo sensore aperto/chiuso. Si sceglie la telecamera (proposta da sola), la **domanda** all'IA, **ogni quanto** controllare (da 15 minuti a 12 ore, oppure mai) e **quanti minuti dopo** un'apertura o una chiusura (1 se non scegli), e a quali **telefoni** scrivere se non sono d'accordo.
 - 🇮🇹 🅿 La plancia crea e tiene aggiornata l'automazione «'Nduja · garage · …», che lavora anche a plancia chiusa (servizio nuovo `nduja_dashboard.controlla_garage`: dopo l'aggiornamento **riavvia Home Assistant**). Cambiando le scelte si riscrive da sola, spegnendo il controllo si toglie.

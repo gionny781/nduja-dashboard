@@ -210,7 +210,7 @@ export function regoleDi(f, T = tettoDi(cfg())) {
 export function grigliaFalde(R, base, RG) {
   if (!R.length || !RG) return null;
   const sp = SPORTO, B = G.riquadro(R.flatMap(s => s.pts)), xs0 = R.flatMap(s => s.pts.map(p => p[0])), ys0 = R.flatMap(s => s.pts.map(p => p[1]));
-  /* 0.8.22.4: anche una riga a 4 cm da ogni angolo, così dove una falda finisce (il gradino di una casa a L) il tetto scende quasi a piombo
+  /* 0.8.23.1: anche una riga a 4 cm da ogni angolo, così dove una falda finisce (il gradino di una casa a L) il tetto scende quasi a piombo
      invece di fare una rampa larga una cella sopra il muro */
   const angoli = RG.lati.flatMap(l => [l.a, l.b]), vic = (k, a, b) => angoli.map(q => q[k]).filter(v => v > a + .05 && v < b - .05).flatMap(v => [v - .04, v + .04]);   // solo i gradini del perimetro dentro il riquadro
   const xs = linee([...xs0, ...vic(0, B.x0, B.x1), ...xs0.map(v => v - sp), ...xs0.map(v => v + sp)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...vic(1, B.y0, B.y1), ...ys0.map(v => v - sp), ...ys0.map(v => v + sp)], B.y0 - sp, B.y1 + sp);

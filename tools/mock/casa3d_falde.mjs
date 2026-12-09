@@ -135,7 +135,7 @@ if (tocca("compat")) {
       let max = 0, n = 0, dove = null;
       const stesse = g0.xs.length === g1.xs.length && g0.ys.length === g1.ys.length && g0.xs.every((v, i) => Math.abs(v - g1.xs[i]) < 1e-9) && g0.ys.every((v, i) => Math.abs(v - g1.ys[i]) < 1e-9);
       const G = await import("./js/casa3d/geometria.js"), S = d.piano("sotto").stanze; let bordo = 0, nb = 0;
-      /* 0.8.22.4: la griglia delle falde ha qualche riga in più vicino ai gradini del perimetro: si confronta la quota nello stesso punto */
+      /* 0.8.23.1: la griglia delle falde ha qualche riga in più vicino ai gradini del perimetro: si confronta la quota nello stesso punto */
       const h1 = q => F.quotaIn(g1, q), area = g => { let a = 0; for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (g.T[g.id(i, j)]) a += (g.xs[i + 1] - g.xs[i]) * (g.ys[j + 1] - g.ys[j]); return a; };
       for (let j = 0; j < g0.ny; j++) for (let i = 0; i < g0.nx; i++) { if (!g0.T[g0.id(i, j)]) continue;
         for (const [ii, jj] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) { const q = [g0.xs[ii], g0.ys[jj]], z1 = h1(q); if (z1 == null) continue; const e = Math.abs(g0.H[g0.hid(ii, jj)] - z1);
