@@ -11,6 +11,8 @@
    - Comandi per tutti (volume uguale, Ferma tutto, muto) e «Chiedi ad Alexa» (play_media con media_content_type custom).
    - Altrove: scheda della Home «Manda un messaggio» (HOME_EXTRA), blocchi del Colpo d'occhio (COLPO), pannello del
      salvaschermo «Casa» (VISTE.alexaSS), collegamento dalla Musica.
+   0.8.23: 📢 Annunci (annunci.js): nei messaggi anche gli altoparlanti non Alexa (Google, Sonos… con tts.speak), volume di giorno e di notte e
+   messaggi a orario. Senza Echo ma con altoparlanti che parlano la pagina c'è lo stesso e si chiama «Annunci».
    Scelte della casa in LAYOUT.alexa: { mostra: { id: true|false }, colori: { id: "#rrggbb" }, frasi: [testo], tipo: "announce"|"tts", ss: false };
    l'ordine in LAYOUT.ordine.alexa; i nomi in LAYOUT.names (come nel resto della plancia). */
 import { VERS, memoGen, memoVer, S, REG, DEVICES, AREAS, ACT, CHG, UI, LAYOUT, PAGES, HOME_EXTRA, COLPO, VISTE, HOOKS, t, esc, nmHA, ok, attr, idsDi,
@@ -19,6 +21,7 @@ import { VERS, memoGen, memoVer, S, REG, DEVICES, AREAS, ACT, CHG, UI, LAYOUT, P
 import { cambia } from "../edit.js";
 import { TRASCINA, salvaOrdine, inModifica } from "../trascina.js";
 import { disegnoEcho } from "../disegni.js";
+import { casseAnn, isAlexa, parlaTts, annunciCard, ECHI, motore } from "../annunci.js";
 
 const F = { PAUSE: 1, VOL: 4, MUTE: 8, PLAY_MEDIA: 512, STOP: 4096 };
 const ha = (id, f) => ((attr(id, "supported_features") || 0) & f) === f;
@@ -76,7 +79,7 @@ export const nome = id => LAYOUT.names?.[id] || nomeAuto(id);
 
 /* ---------- colori: una tavolozza 'Nduja, uno diverso per Echo, cambiabile con ✏️ ---------- */
 const TAVOLOZZA = ["#0a84ff", "#30d158", "#ff9f0a", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ff6b3d", "#5e5ce6", "#2fd3b5"];
-const ORDINE_C = memoGen(() => echi().slice().sort());
+const ORDINE_C = memoGen(() => [...echi().slice().sort(), ...casseAnn()]);
 /* nello stile in linea il colore va come rgb(): light.css cambia il colore del testo degli elementi con certi esadecimali nello stile */
 const rgb = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",")})`;
 const colore = id => { const c = AX().colori?.[id]; return /^#[0-9a-f]{6}$/i.test(c || "") ? c : TAVOLOZZA[Math.max(0, ORDINE_C().indexOf(id)) % TAVOLOZZA.length]; };
@@ -196,26 +199,27 @@ const tipoDef = () => AX().tipo === "tts" ? "tts" : "announce";
 let TIPO = null;
 const tipoOra = () => TIPO || tipoDef();
 /** a chi mandarlo: scelta di questo dispositivo ("tutti" o un elenco) */
-const destinatari = () => [...griglia(), ...gruppi()].filter(ok);
+const destinatari = () => [...griglia(), ...gruppi(), ...casseAnn()].filter(ok);
+const conAlexa = () => [...griglia(), ...gruppi()].some(ok);
 function scelta() { try { const v = JSON.parse(sGet("alexa_a") || '"tutti"'); return Array.isArray(v) ? v.filter(id => destinatari().includes(id)) : "tutti"; } catch { return "tutti"; } }
 const tutti = () => { const s = scelta(); return s === "tutti" || !s.length; };
-const scelti = () => tutti() ? griglia().filter(ok) : scelta();
+const scelti = () => tutti() ? [...griglia(), ...casseAnn()].filter(ok) : scelta();
 function chip(id) {
   const on = !tutti() && scelta().includes(id);
   return `<button class="ax1c ${on ? "on" : ""} ${tipo(id) === "gruppo" ? "grp" : ""}" style="--axc:${rgb(colore(id))}" data-act="axChi" data-id="${esc(id)}" aria-pressed="${on}">${mini(id)}<span>${esc(nome(id))}</span></button>`;
 }
 function chips() {
-  const G = griglia().filter(ok), R = gruppi().filter(ok);
-  return `<div class="ax1cs" role="group" aria-label="${t("A chi", "To whom")}"><button class="ax1c tut ${tutti() ? "on" : ""}" data-act="axChi" data-id="" aria-pressed="${tutti()}"><span>🏠 ${t("Tutti", "Everyone")}</span></button>${G.map(chip).join("")}${R.length ? `<span class="ax1cg" aria-hidden="true"></span>${R.map(chip).join("")}` : ""}</div>`;
+  const G = griglia().filter(ok), R = gruppi().filter(ok), A = casseAnn().filter(ok);
+  return `<div class="ax1cs" role="group" aria-label="${t("A chi", "To whom")}"><button class="ax1c tut ${tutti() ? "on" : ""}" data-act="axChi" data-id="" aria-pressed="${tutti()}"><span>🏠 ${t("Tutti", "Everyone")}</span></button>${G.map(chip).join("")}${R.length ? `<span class="ax1cg" aria-hidden="true"></span>${R.map(chip).join("")}` : ""}${A.length && (G.length || R.length) ? `<span class="ax1cg" aria-hidden="true"></span>` : ""}${A.map(chip).join("")}</div>`;
 }
-const tipoSeg = () => `<div class="seg ax1ts">${[["announce", "📢 " + t("Annuncio", "Announce")], ["tts", "🗣️ " + t("Parla", "Speak")]].map(([k, n]) => `<button class="${tipoOra() === k ? "act" : ""}" data-act="axTipo" data-v="${k}" aria-pressed="${tipoOra() === k}">${n}</button>`).join("")}</div>`;
+const tipoSeg = () => !conAlexa() ? "" : `<div class="seg ax1ts">${[["announce", "📢 " + t("Annuncio", "Announce")], ["tts", "🗣️ " + t("Parla", "Speak")]].map(([k, n]) => `<button class="${tipoOra() === k ? "act" : ""}" data-act="axTipo" data-v="${k}" aria-pressed="${tipoOra() === k}">${n}</button>`).join("")}</div>`;
 const casella = () => `<div class="ax1in"><input class="ax1q" type="text" maxlength="400" enterkeyhint="send" autocomplete="off" placeholder="${esc(t("Scrivi qui il messaggio…", "Type your message here…"))}" aria-label="${esc(t("Messaggio", "Message"))}">
   <button class="btn pri ax1go" data-act="axInvia" aria-label="${t("Invia", "Send")}">➤<span> ${t("Invia", "Send")}</span></button></div>`;
 /* ---------- servizi ---------- */
 const servizi = () => cached("axsvc", 5 * 60000, () => ws({ type: "get_services" }));
 const notifyAlexa = sv => Object.keys(sv?.notify || {}).filter(k => k === "alexa_media" || k.startsWith("alexa_media_"));
 function mancaServizio() {
-  const sv = servizi(); if (!sv) return "";
+  const sv = servizi(); if (!sv || !conAlexa()) return "";
   if (notifyAlexa(sv).length) return "";
   return `<div class="ax1no">⚠️ ${t("Non trovo il servizio notify.alexa_media: in Home Assistant controlla che Alexa Media Player sia caricato (Impostazioni → Dispositivi e servizi) e, se serve, ricaricalo.", "I can't find the notify.alexa_media service: in Home Assistant check that Alexa Media Player is loaded (Settings → Devices & services) and reload it if needed.")}</div>`;
 }
@@ -227,19 +231,24 @@ async function manda(testo, chi, k, a = chi) {
   uncache("axsvc"); let sv;
   try { sv = await ws({ type: "get_services" }); } catch { sv = servizi(); }
   const n = sv?.notify || {}, data = { type: k === "tts" ? "tts" : "announce" };
+  /* 0.8.23: gli Echo con notify.alexa_media, gli altri altoparlanti (Google, Sonos…) con tts.speak (annunci.js) */
+  const al = chi.filter(isAlexa), altri = chi.filter(id => !isAlexa(id));
   let mancano = [];
   try {
-    if (n.alexa_media) await svc("notify", "alexa_media", { message: testo, target: chi, data });
+    if (altri.length && !motore()) { mancano.push(...altri); }
+    else if (altri.length) await parlaTts(testo, altri);
+    if (!al.length) { /* niente Echo */ }
+    else if (n.alexa_media) await svc("notify", "alexa_media", { message: testo, target: al, data });
     else {
-      const per = chi.map(id => [id, "alexa_media_" + id.split(".")[1]]), si = per.filter(([, s]) => n[s]);
-      if (!si.length) { toast(t("Manca il servizio notify.alexa_media: controlla Alexa Media Player in Home Assistant.", "The notify.alexa_media service is missing: check Alexa Media Player in Home Assistant."), true); return false; }
+      const per = al.map(id => [id, "alexa_media_" + id.split(".")[1]]), si = per.filter(([, s]) => n[s]);
+      if (!si.length && !altri.length) { toast(t("Manca il servizio notify.alexa_media: controlla Alexa Media Player in Home Assistant.", "The notify.alexa_media service is missing: check Alexa Media Player in Home Assistant."), true); return false; }
       await Promise.all(si.map(([, s]) => svc("notify", s, { message: testo, data })));
-      mancano = per.filter(([, s]) => !n[s]).map(([id]) => id);
+      mancano.push(...per.filter(([, s]) => !n[s]).map(([id]) => id));
     }
   } catch { return false; }
   ricorda(testo, a, data.type);
   if (mancano.length) toast(t("Non arriva a: ", "Not delivered to: ") + mancano.map(nome).join(", "), true);
-  else toast((data.type === "tts" ? "🗣️ " : "📢 ") + t("Mandato a ", "Sent to ") + (a === "tutti" ? t("tutti", "everyone") : chi.length > 2 ? chi.length + " Echo" : chi.map(nome).join(", ")));
+  else toast((data.type === "tts" ? "🗣️ " : "📢 ") + t("Mandato a ", "Sent to ") + (a === "tutti" ? t("tutti", "everyone") : chi.length > 2 ? chi.length + (altri.length ? t(" altoparlanti", " speakers") : " Echo") : chi.map(nome).join(", ")));
   return true;
 }
 /* ---------- ultimi mandati (su questo dispositivo) ---------- */
@@ -264,7 +273,7 @@ function messaggio(dove = "pg") {
   if (!destinatari().length) return dove === "pg" ? card(`💬 ${t("Manda un messaggio", "Send a message")}`, `<div class="empty">${t("Nessun Echo raggiungibile adesso.", "No Echo reachable right now.")}</div>`, { cls: "span2" }) : "";
   const pg = dove === "pg", mod = pg && UI.edit && isAdmin();
   return card(`💬 ${t("Manda un messaggio", "Send a message")}`, `<div class="ax1msg">${mancaServizio()}${chips()}${casella()}
-    <div class="ax1op">${tipoSeg()}${pg ? `<small class="muted">${tipoOra() === "tts" ? t("Solo la voce, senza il suono di avviso.", "Just the voice, no chime.") : t("Con il suono di avviso prima.", "With a chime first.")}</small>` : ""}</div>
+    <div class="ax1op">${tipoSeg()}${pg && conAlexa() ? `<small class="muted">${tipoOra() === "tts" ? t("Solo la voce, senza il suono di avviso.", "Just the voice, no chime.") : t("Con il suono di avviso prima.", "With a chime first.")}</small>` : ""}</div>
     ${pg ? `<div class="fl1">⚡ ${t("Frasi pronte", "Quick phrases")}${mod ? ` <button class="btn sm" data-act="axFrasi">✏️ ${t("Cambia", "Change")}</button>` : ""}</div><div class="ax1fz">${frasi().map((f, i) => `<button data-act="axFrase" data-i="${i}">${esc(f)}</button>`).join("") || `<small class="muted">${t("Nessuna.", "None.")}</small>`}</div>${recentiHtml()}` : ""}</div>`,
     pg ? { cls: "span2 ax1mc" } : { cls: "ax1mc " + dove, link: [t("Alexa", "Alexa"), "alexa"] });
 }
@@ -340,7 +349,7 @@ Object.assign(ACT, {
     try { if (await manda(q.value, scelti(), tipoOra(), tutti() ? "tutti" : scelti())) q.value = ""; } finally { el.disabled = false; }
   },
   axFrase: el => { const f = frasi()[+el.dataset.i]; if (f) manda(f, scelti(), tipoOra(), tutti() ? "tutti" : scelti()); },
-  axRimanda: el => { const r = recenti()[+el.dataset.i]; if (!r) return; manda(r.x, r.a === "tutti" ? griglia().filter(ok) : (r.a || []).filter(id => S[id] && ok(id)), r.k, r.a === "tutti" ? "tutti" : (r.a || [])); },
+  axRimanda: el => { const r = recenti()[+el.dataset.i]; if (!r) return; manda(r.x, r.a === "tutti" ? [...griglia(), ...casseAnn()].filter(ok) : (r.a || []).filter(id => S[id] && ok(id)), r.k, r.a === "tutti" ? "tutti" : (r.a || [])); },
   /* ✕ toglie un messaggio dagli ultimi mandati (trovato per ora d'invio, non per posizione: l'elenco può essere cambiato), con «Annulla» */
   axTogli: el => {
     const L = recenti(), i = L.findIndex(r => String(r.t) === el.dataset.t);
@@ -399,12 +408,12 @@ TRASCINA.alexa = { nome, salva: ({ ids }) => salvaOrdine("alexa", griglia(), ids
 function pagina() {
   controlla();
   const dx = tuttiCard() + chiediCard();
-  return `<div class="g g3 ax1pg">${grigliaCard()}${messaggio("pg")}${dx ? `<div class="ax1col">${dx}</div>` : ""}${gruppiCard()}${altriCard()}${impostazioniCard()}</div>`;
+  return `<div class="g g3 ax1pg">${echi().length ? grigliaCard() : ""}${messaggio("pg")}${dx ? `<div class="ax1col">${dx}</div>` : ""}${annunciCard()}${gruppiCard()}${altriCard()}${echi().length ? impostazioniCard() : ""}</div>`;
 }
 
 /* ================= altrove ================= */
 /* Home: «Manda un messaggio» (casella + chip + invia), da mettere o togliere come le altre; nel Colpo d'occhio è il blocco «Messaggio ad Alexa» */
-HOME_EXTRA.alexa = { title: () => t("Messaggio ad Alexa", "Message to Alexa"), render: () => { controlla(); return messaggio("hm"); }, show: () => pagAttiva() && destinatari().length > 0 };
+HOME_EXTRA.alexa = { title: () => echi().length ? t("Messaggio ad Alexa", "Message to Alexa") : t("Annuncio", "Announcement"), render: () => { controlla(); return messaggio("hm"); }, show: () => pagAttiva() && destinatari().length > 0 };
 /* Colpo d'occhio: il messaggio c'è già come scheda della Home («Messaggio ad Alexa» tra i blocchi); qui una tessera del volume per ogni Echo */
 function tesseraVolume(id, dim) {
   controlla();
@@ -428,7 +437,7 @@ VISTE.alexaSS = () => {
 };
 /** per la Musica: c'è la pagina Alexa (per il collegamento dalla scheda di un Echo) */
 /* riassunto della casa (riassunto.js, 0.7.67): gli Echo a cui leggerlo e la lettura con la voce di Alexa */
-VISTE.alexaEchi = () => { try { return pagAttiva() ? destinatari() : []; } catch { return []; } };
+VISTE.alexaEchi = () => { try { return pagAttiva() ? [...griglia(), ...gruppi()].filter(ok) : []; } catch { return []; } };
 VISTE.alexaParla = (testo, chi) => manda(testo, chi, "tts");
 VISTE.alexaNome = id => nome(id);
 VISTE.alexaPagina = () => { try { return !!PAGES.alexa?.show() && pagAttiva(); } catch { return false; } };
@@ -441,4 +450,7 @@ const RICHIEDE = {
   passi: [t("Nell'integrazione accedi con il tuo account Amazon: gli Echo compaiono da soli.", "In the integration sign in with your Amazon account: the Echo devices show up by themselves.")],
   anteprima: [["🗣️", "Echo Show 8 · " + t("Cucina", "Kitchen"), t("Inattivo", "Idle"), "40%", 40], ["🔵", "Echo Dot · " + t("Camera", "Bedroom"), t("In riproduzione", "Playing"), "25%", 25]] };
 page("alexa", { richiede: RICHIEDE, title: "Alexa", short: "Alexa", icon: "🗣️", order: 34, editable: true,
-  show: () => echi().length > 0, badge: () => griglia().some(ascolta), render: pagina });
+  show: () => echi().length > 0 || casseAnn().length > 0, badge: () => griglia().some(ascolta), render: pagina });
+/* 📢 annunci.js: gli Echo, i loro nomi e l'invio dei messaggi; senza Echo la pagina si chiama «Annunci» (0.8.23) */
+Object.assign(ECHI, { f: () => [...griglia(), ...gruppi()], griglia, nome, manda: (testo, ids, tipo) => manda(testo, ids, tipo, ids) });
+HOOKS.push(() => { const P = PAGES.alexa; if (!P) return; const solo = !echi().length; P.title = P.short = solo ? t("Annunci", "Announcements") : "Alexa"; P.icon = solo ? "📢" : "🗣️"; });

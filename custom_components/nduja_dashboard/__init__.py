@@ -25,6 +25,7 @@ from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TIT
                     DOMAIN, PANEL_URL, STATIC_URL, VERSION)
 from .copie import ESCLUSE, async_remove_copie, async_setup_copie, segna_chi
 from .distacco import async_remove_distacco, async_setup_distacco
+from .garage import async_remove_garage, async_setup_garage
 from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
 from .piante import async_remove_piante, async_setup_piante
 from .riassunto import async_remove_riassunto, async_setup_riassunto
@@ -129,6 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_riassunto(hass, _casa_leggi, _casa_scrivi)   # riassunto della casa: il testo dell'automazione (riassunto.py)
     async_setup_distacco(hass, _casa_leggi, _casa_scrivi, EVENT_CASA)   # distacco dei carichi: prese staccate e registro (distacco.py)
     async_setup_irrigazione(hass, _casa_leggi, _casa_scrivi)   # programmi dell'irrigazione: registro e sospensione (irrigazione.py)
+    async_setup_garage(hass, _casa_leggi, _casa_scrivi)   # 🅿 garage controllato con la telecamera: foto, IA ed esito (garage.py, 0.8.23)
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
     async_setup_mealie(hass)   # 🍳 Cucina: voci di Mealie e foto delle ricette firmate (mealie.py, 0.8.21)
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
@@ -186,6 +188,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_riassunto(hass)
     async_remove_distacco(hass)
     async_remove_irrigazione(hass)
+    async_remove_garage(hass)
     await async_remove_chat(hass)
     async_remove_codice(hass)
     await async_cancella_codice(hass)

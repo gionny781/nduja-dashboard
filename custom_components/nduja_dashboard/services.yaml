@@ -170,3 +170,22 @@ azzera_codice:
     Toglie il codice che la plancia chiede per aprire cancello, garage, portone e serrature (pagina Sicurezza → ⚙️),
     con i tentativi sbagliati e l'avviso. Serve se il codice è stato dimenticato: la possono usare solo gli amministratori.
     Poi, se vuoi, scegli un codice nuovo dalla plancia.
+controlla_garage:
+  name: Controlla il garage con la telecamera
+  description: >-
+    Prende l'immagine della telecamera scelta per la porta del garage, chiede alla tua IA (ai_task con immagini) se è aperta o chiusa
+    e la confronta con il sensore. L'esito si vede nella plancia (Sicurezza → Accessi) e torna come risposta
+    (esito, sensore, accordo, avvisa). La usa l'automazione «'Nduja · garage · …» creata dalla plancia; telecamera e domanda
+    si scelgono nella plancia, in ✏️ della porta.
+  fields:
+    porta:
+      name: Porta del garage
+      description: L'entità della porta del garage (di solito una cover).
+      required: true
+      example: cover.garage
+      selector:
+        entity:
+          domain:
+            - cover
+            - switch
+            - lock

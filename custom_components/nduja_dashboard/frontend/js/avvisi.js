@@ -133,7 +133,8 @@ export function avvisi() {
   pericoli().forEach(id => A.push({ k: "pe:" + id + S[id].last_changed, ic: { smoke: "🔥", gas: "💨", carbon_monoxide: "☠️", moisture: "💧" }[deviceClass(id)] || "⚠️", b: esc(nm(id)), s: t("rilevato", "detected") + " · " + ago(S[id].last_changed), id, cls: "alert" }));
   try { A.push(...(VISTE.codiceAvvisi?.() || [])); } catch {}
   if (inHome("aperture")) try { A.push(...(VISTE.accessiAvvisi?.(R.portaMin) || [])); } catch {}   // porta chiusa ma non a chiave (pages/sicurezza.js)   // codici sbagliati per aprire gli accessi (codice.js)
-  try { A.push(...(VISTE.citofonoAvvisi?.() || [])); } catch {}   // cancello del citofono aperto da più dei minuti scelti (pages/citofono.js)
+  try { A.push(...(VISTE.citofonoAvvisi?.() || [])); } catch {}
+  try { A.push(...(VISTE.garageAvvisi?.() || [])); } catch {}   // 🅿 la telecamera non è d'accordo con il sensore del garage (garage.js)   // cancello del citofono aperto da più dei minuti scelti (pages/citofono.js)
   try { A.push(...(VISTE.meteoAvvisi?.() || [])); } catch {}   // allerte meteo da arancione in su (pages/meteo.js)
   try { A.push(...(VISTE.ariaAvvisi?.() || [])); } catch {}   // aria scarsa da più di 30 minuti, o dei minuti scelti (pages/aria.js)
   try { A.push(...(VISTE.acquaAvvisi?.() || [])); } catch {}   // possibile perdita d'acqua dal sensore di portata (pages/acqua.js)
@@ -179,7 +180,7 @@ export function avvisi() {
 
 export function avvisiCard() {
   const A = avvisi().map(a => { const f = a.ogg ? frase(a.ogg, { avviso: true, testo: true }) : null; return f ? { ...a, b: esc(f) } : a; }), n = A.length;
-  return card(`🔔 ${t("Avvisi", "Alerts")} <span class="tag ${n ? "warn" : "ok"}">${n || t("tutto ok", "all good")}</span>`, n ? `<div class="stack">${A.map(a => `<div class="li av3 ${a.cls || ""}" ${a.act ? `data-act="${a.act}"` : a.go ? `data-act="go" data-id="${a.go}"` : a.id ? `data-act="more" data-id="${a.id}"` : ""} role="button">
+  return card(`🔔 ${t("Avvisi", "Alerts")} <span class="tag ${n ? "warn" : "ok"}">${n || t("tutto ok", "all good")}</span>`, n ? `<div class="stack">${A.map(a => `<div class="li av3 ${a.cls || ""}" ${a.act ? `data-act="${a.act}"${a.aid ? ` data-id="${esc(a.aid)}"` : ""}` : a.go ? `data-act="go" data-id="${a.go}"` : a.id ? `data-act="more" data-id="${a.id}"` : ""} role="button">
       <span class="ic">${a.ic}</span><div class="tx"><b>${a.b}</b><span>${a.s}</span></div><button class="x3" data-act="avHide" data-k="${esc(a.k)}" aria-label="${t("Nascondi", "Dismiss")}">✕</button></div>`).join("")}</div>`
     : `<div class="small muted">${t("Nessuna finestra aperta, nessuna pila scarica, nessun aggiornamento.", "No open windows, no low batteries, no updates.")}</div>`,
     { right: isAdmin() ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${LAYOUT.notifiche?.servizi?.length ? " ✓" : ""}</button></div>` : "" });

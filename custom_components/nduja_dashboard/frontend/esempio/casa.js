@@ -665,6 +665,8 @@ export function casaFinta(O = {}) {
     ENT["conversation.gemini_finto"] = st("unknown", { friendly_name: "Gemini finto", supported_features: 1 });
   }
   ENT["conversation.home_assistant"] = st("unknown", { friendly_name: "Home Assistant", supported_features: 1 });
+  /* 📢 annunci (0.8.23): due motori di sintesi vocale (mockNoTTS: nessuno) per gli altoparlanti non Alexa (Sonos, Google Nest) */
+  if (!localStorage.getItem("mockNoTTS")) { ENT["tts.google_translate_it_it"] = st("unknown", { friendly_name: "Google Translate it it" }); ENT["tts.piper"] = st("unknown", { friendly_name: "Piper" }); }
   { const d = new Date(Date.now() - 5400e3), dd = n => String(n).padStart(2, "0");
     ENT["input_text.riassunto_casa"] = st(`☀️ Oggi nuvoloso, domani pioviggine (minima 3 °C, massima 8 °C). Nessuna allerta. 💧 Terreno umido al punto giusto: niente irrigazione. 🏠 CO2 alta in soggiorno: apri 10 minuti. ${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()} ${dd(d.getHours())}:${dd(d.getMinutes())}`,
       { friendly_name: "Riassunto casa", max: 255, min: 0, mode: "text" }, 5400); }
@@ -1276,6 +1278,7 @@ export function casaFinta(O = {}) {
   /* LS mockRobotXiaomi = modello (es. "dreame.vacuum.p2009", "roborock.vacuum.a15", "viomi.vacuum.v8"): Ambrogio collegato con l'integrazione Xiaomi, senza mappa */
   const ROBOT_MI = localStorage.getItem("mockRobotXiaomi");
   if (ROBOT_MI) { delete ENT["camera.ambrogio_map"]; delete ENT["camera.ambrogio_map_data"]; }
+  if (localStorage.getItem("mockNoEcho")) for (const id of Object.keys(ALEXA)) delete ENT[id];   // 📢 annunci (0.8.23): casa senza Echo, solo Google e Sonos
   /* LS mockAggNduja: c'è l'aggiornamento di 'Nduja dalla 0.8.12 alla 0.8.14 (Novità con le integrazioni delle funzioni nuove) */
   if (localStorage.getItem("mockAggNduja")) ENT["update.nduja_dashboard_update"] = st("on", { friendly_name: "'Nduja Dashboard update", title: "'Nduja Dashboard", installed_version: "0.8.12", latest_version: "0.8.14",
     release_url: "https://github.com/gionny781/nduja-dashboard/releases/v0.8.14", supported_features: 23 });
@@ -2160,7 +2163,7 @@ export function casaFinta(O = {}) {
       finestre: [A(3, 0, 1.6), A(8.1, 0, 1.2), A(13, 2.2, .8), A(2.6, 10, 1.4), A(0, 7.8, 1), A(6.6, 10, .6), A(10.5, 10, 1.4), A(13, 7.8, 1)],
       quota: { da: N(6, -.4), a: N(10.2, -.4), metri: 4.2 } }) + "\n```";
   }
-  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
+  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto", "garage"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
   const copieLeggi = () => { const d = JSON.parse(localStorage.getItem("mockCopie") || "{}"); return { versione: d.versione ?? null, copie: d.copie || [], dati: d.dati || {}, chi: d.chi || [] }; };
   const copieScrivi = d => localStorage.setItem("mockCopie", JSON.stringify(d));
   const ordJ = x => Array.isArray(x) ? x.map(ordJ) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ordJ(x[k])])) : x;
@@ -2462,7 +2465,8 @@ export function casaFinta(O = {}) {
             return { change: acs ? (mese ? (g ? 4.1 : 9.8) : (g ? 0.8 : 1.1)) : g ? (mese ? 21.5 : (localStorage.getItem("mockIbrida") === "hp" ? 0 : 9.4)) : (mese ? 96.4 : hp ? 6.2 : 0) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
-        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }) } }),
+        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }), ...(localStorage.getItem("mockNoServGarage") ? {} : { controlla_garage: {} }) } }),
+          ...(Object.keys(ENT).some(id => id.startsWith("tts.")) ? { tts: { speak: {}, clear_cache: {} } } : {}),
           ...(localStorage.getItem("mockArloNoSvc") ? {} : { aarlo: { camera_request_snapshot: {}, camera_request_snapshot_to_file: {}, camera_start_stream: {}, camera_stop_activity: {} } }),   // hass-aarlo (0.8.11)
           ...(EIS.length && !localStorage.getItem("mockEisNoSvc") ? { eisenberg: { snapshot: {}, arm: {}, disarm: {} } } : {}),
           ...(MLF.ws ? { mealie: { get_recipes: {}, get_recipe: {}, get_mealplan: {}, set_mealplan: {}, delete_mealplan: {}, import_recipe: {}, ...(localStorage.getItem("mockMealieNoRandom") ? {} : { set_random_mealplan: {} }) } } : {}),
@@ -2578,6 +2582,7 @@ export function casaFinta(O = {}) {
           if (JF && m.media_content_id.startsWith("media-source://jellyfin/")) { const id = m.media_content_id.split("/").pop();
             return { url: jfUrl(id), mime_type: { "1": "audio/mpeg", "2": "audio/flac", "3": "audio/mp4" }[id.slice(-1)] || "audio/mpeg" }; }
           if (/\/nduja\/telecamere\//.test(m.media_content_id)) { const f = window.mockCamFoto?.[m.media_content_id.split("/").pop()]; if (!f || f.cartella === "buttata") throw { code: "resolve_media_failed", message: "Unknown" }; return { url: IMG + (f.nuova ? "cam-arlo-nuova.svg" : "cam-arlo-vecchia.svg"), mime_type: "image/jpeg" }; }   // foto di «Cosa vede?» (0.8.11)
+          if (/\/nduja\/garage\//.test(m.media_content_id)) return { url: IMG + "cam-garage.svg", mime_type: "image/jpeg" };   // immagine guardata dal controllo del garage (0.8.23)
           if (/\/Salvaschermo\//.test(m.media_content_id)) return { url: IMG + m.media_content_id.split("/").pop(), mime_type: "image/svg+xml" };
           return { url: brano(m.media_content_id), mime_type: "audio/wav" };
         case "auth/sign_path": return { path: /\/chat_foto\//.test(m.path) ? IMG + "cam-hd.svg?authSig=finto" : m.path + "?authSig=finto" };
@@ -2650,6 +2655,19 @@ export function casaFinta(O = {}) {
             if ((m.service_data?.testo || "").trim()) { Object.assign(d, { testo: m.service_data.testo.trim(), quando: ora, fonte: "auto" }); delete d.errore; } else d.errore = { msg: m.service_data?.errore || "vuoto", quando: ora };
             C.riassunto = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "riassunto", rev: x.rev + 1 }), 30); return { response: null }; }
           /* distacco dei carichi (0.8.3): come distacco.py in Home Assistant (prese staccate, registro, sensore) */
+          /* 🅿 garage (0.8.23): come garage.py. mockGarageIA = "aperta" | "chiusa" (predefinita) | "boh" | "errore": cosa «vede» l'IA finta */
+          if (m.domain === "nduja_dashboard" && m.service === "controlla_garage") { const porta = m.service_data?.porta, g = LAYOUT.garage?.[porta] || {}, sens = LAYOUT.accessi?.voci?.[porta]?.sensore;
+            if (!g.cam || !ENT[g.cam]) throw { code: "service_validation_error", message: "scegli la telecamera del garage nella plancia" };
+            await new Promise(r => setTimeout(r, +(localStorage.getItem("mockIARitardo") || 900)));
+            const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.garage || { rev: 0, dati: {} }, prima = x.dati[porta] || {}, ora = new Date().toISOString(), v = localStorage.getItem("mockGarageIA") || "chiusa";
+            const ps = ENT[porta]?.s, ss = sens && ENT[sens]?.s, so = ps === "opening" || ps === "closing" ? "muove" : ss === "on" ? "aperta" : ss === "off" ? "chiusa" : { open: "aperta", closed: "chiusa" }[ps] || "non_so";
+            let voce, avvisa = false;
+            if (v === "errore") voce = { ...prima, errore: "Error generating content: 429 RESOURCE_EXHAUSTED", errore_quando: ora, camera: g.cam, ia: "ai_task.gemini_finto" };
+            else { const esito = v === "boh" ? "incerta" : v, accordo = esito === "incerta" || !["aperta", "chiusa"].includes(so) ? null : esito === so; avvisa = accordo === false && !prima.avvisato;
+              voce = { quando: ora, camera: g.cam, ia: "ai_task.gemini_finto", esito, sensore: so, accordo, risposta: v === "boh" ? "Non riesco a vedere bene la porta: l'immagine è buia." : v === "aperta" ? "Aperta" : "Chiusa",
+                foto: "media-source://media_source/local/nduja/garage/" + porta.split(".")[1] + ".jpg", mime: "image/jpeg", avvisato: accordo === false }; }
+            C.garage = { rev: x.rev + 1, dati: { ...x.dati, [porta]: voce } }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "garage", rev: x.rev + 1 }), 30);
+            return { response: { esito: voce.esito || "incerta", sensore: so, accordo: v === "errore" ? null : voce.accordo, risposta: voce.risposta || "", quando: ora, errore: voce.errore && v === "errore" ? voce.errore : "", avvisa, camera: g.cam } }; }
           if (m.domain === "nduja_dashboard" && m.service === "distacco") { mockDistacco(m.service_data || {}); return { response: null }; }
           if (m.domain === "nduja_dashboard" && m.service === "irrigazione") { mockIrrigazione(m.service_data || {}); return { response: null }; }
           if (m.domain === "script" && m.service === "turn_on" && [].concat(m.target?.entity_id).includes("script.nduja_irrigazione_programmi")) { mockProgramma(m.service_data?.variables); return { response: null }; }

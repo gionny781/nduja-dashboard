@@ -10,6 +10,7 @@ import { anteprima, telecamere, gruppiCam, gruppoDi } from "../video.js";
 import { registra, tocca, schedeGrandi, quanto, em, frase } from "../oggetti.js";
 import { disegnoCancello, disegnoPorta } from "../disegni.js";
 import { codiceRiga, codiceAttivo, codiceChiudi, protetti } from "../codice.js";
+import { rigaGarage, voceConfig, apriCfg, allinea as allineaGarage } from "../garage.js";
 
 const sc = () => LAYOUT.sicurezza || {};
 const PERICOLO = ["smoke", "gas", "carbon_monoxide", "moisture", "safety", "tamper"], MOVIMENTO = ["motion", "occupancy", "presence"];
@@ -75,6 +76,8 @@ function formaAuto(id) {
 }
 const formaDi = a => FORME().some(([k]) => k === a.icona) ? a.icona : formaAuto(a.id);
 const nomeDi = a => a.nome || shortName(a.id);
+/* per 🅿 il controllo del garage con la telecamera (garage.js, 0.8.23) */
+export { formaDi as formaAccesso, nomeDi as nomeAccesso, statoDi as statoAccesso };
 /** comandi possibili: il primo è quello di partenza */
 function comandiDi(id) {
   const d = domain(id), f = +attr(id, "supported_features") || 0;
@@ -160,7 +163,7 @@ function riassunto(a, st) {
 function accesso(a, i, n) {
   const st = statoDi(a), P = pulsanti(a, st);
   const html = `<div class="ac1 st-${st.k || "na"} ${raggiungibile(a.id) ? "" : "dis"}">
-    <div class="ac1h">${disegnoTocca(a, st)}<div class="tx"><b>${esc(nomeDi(a))}</b><span>${riassunto(a, st)}</span></div></div>
+    <div class="ac1h">${disegnoTocca(a, st)}<div class="tx"><b>${esc(nomeDi(a))}</b><span>${riassunto(a, st)}</span></div></div>${rigaGarage(a)}
     <div class="acb1 ${P.length > 1 ? "tre" : ""}">${P.map(p => bottone(a, p)).join("")}</div></div>`;
   if (!UI.edit) return rqAvvolgi("accessi", a.id, html);   // misura scelta in ✏️ (0.8.12, misure.js)
   return `<div class="ed1 ${rqCls("accessi", a.id)}" data-tri="${a.id}">${html}<div class="edb">${rqBtn("accessi", a.id, "s", nomeDi(a))}<button data-act="acMove" data-id="${a.id}" data-v="-1" ${i ? "" : "disabled"} aria-label="${t("Sposta prima", "Move earlier")}">◀</button><button data-act="acMove" data-id="${a.id}" data-v="1" ${i < n - 1 ? "" : "disabled"} aria-label="${t("Sposta dopo", "Move later")}">▶</button>
@@ -168,6 +171,7 @@ function accesso(a, i, n) {
 }
 function accessiCard() {
   const L = accessi(); if (!L.length && !UI.edit) return "";
+  allineaGarage();   // 🅿 automazioni del controllo con la telecamera (al massimo una volta al minuto, solo amministratori)
   return card("🚪 " + t("Accessi", "Access"), `<div class="rqc"><div class="acg1" ${UI.edit ? `data-tr="accessi"` : ""}>${L.map((a, i) => accesso(a, i, L.length)).join("")}
     ${UI.edit ? `<button class="add1" data-act="acAdd"><span>＋</span>${t("Aggiungi accesso", "Add access")}</button>` : ""}</div></div>
     ${UI.edit && !L.length ? `<p class="small muted" style="margin-top:10px">${t("Cancello, cancelletto, porta del garage, portone: qualsiasi serratura, cover, interruttore, pulsante o script.", "Gate, pedestrian gate, garage door, main door: any lock, cover, switch, button or script.")}</p>` : ""}`, { cls: "span3", right: L.length && isAdmin() ? `<button class="btn sm" data-act="kcCfg" title="${t("Codice per aprire", "Code to open")}" aria-label="${t("Impostazioni degli accessi", "Access settings")}">⚙️</button>` : "" });
@@ -373,6 +377,7 @@ function config() {
     ${tipoOggetto(a) === "cancello" ? `<div class="fl1">📌 ${t("Tieni aperto (facoltativo)", "Hold open (optional)")}</div>
     <button class="li" data-act="acTieni" style="width:100%;text-align:left"><span class="ic">📌</span><div class="tx"><b>${tieniDi(a) ? esc(nm(tieniDi(a))) : t("Nessuno", "None")}${tieniDi(a) && !a.tieni ? " · ✨ " + t("trovato da solo", "found by itself") : ""}</b>
       <span>${t("L'interruttore, il pulsante o lo script della centralina che tiene il cancello aperto. Nella scheda grande: tieni premuto il cancello per aprirlo e tenerlo aperto.", "The controller's switch, button or script that keeps the gate open. On the big card: press and hold the gate to open it and keep it open.")}</span></div><span class="st">›</span></button>` : ""}
+    ${nuovo ? "" : voceConfig(a)}
     <div class="acpv1 st-${st.k || "na"}"><span class="aci1">${disegnoAccesso(formaDi(a), st.k)}</span><span>${t("Adesso", "Now")}: <b>${esc(parola(st.k, formaDi(a) === "porta") || t("stato non noto", "state unknown"))}</b></span></div>
     <div class="li" style="margin-top:10px"><span class="ic">🏠</span><div class="tx"><b>${t("Nella scheda della Home", "On the Home card")}</b><span>${t("Spento: resta solo qui nella pagina Sicurezza.", "Off: it stays only here on the Security page.")}</span></div>
       <button class="sw ${a.home !== false ? "on" : ""}" data-act="acHome" aria-pressed="${a.home !== false}" aria-label="${t("Nella scheda della Home", "On the Home card")}"><i></i></button></div>
@@ -397,6 +402,8 @@ Object.assign(ACT, {
     scegli({ titolo: "📡 " + t("Sensore aperto / chiuso", "Open / closed sensor"), sotto: t("Acceso vuol dire aperto.", "On means open."), filtro: id => id.startsWith("binary_sensor."),
       area: areaOf(keep.id), attuale: keep.sensore || "none", auto: false, nessuno: true, onPick: id => apri({ ...keep, sensore: id && id !== "none" ? id : undefined }, n) }); },
   acAper: el => { bz.apertura = el.dataset.v || undefined; render(); },
+  /* 🅿 controllo con la telecamera (garage.js): si salva da solo; «‹ Torna alla porta» riapre ✏️ con le modifiche non ancora salvate */
+  acGarage: () => { const keep = { ...bz, nome: document.getElementById("ac1n")?.value.trim() ?? bz.nome }, n = nuovo; apriCfg(keep.id, () => apri(keep, n)); },
   acTieni: () => { const keep = { ...bz, nome: document.getElementById("ac1n")?.value.trim() ?? bz.nome }, n = nuovo;
     scegli({ titolo: "📌 " + t("Tieni aperto", "Hold open"), sotto: t("Acceso (o premuto) vuol dire: resta aperto.", "On (or pressed) means: stay open."),
       filtro: id => /^(switch|button|input_boolean|input_button|script)\./.test(id) && id !== keep.id, area: areaOf(keep.id), attuale: keep.tieni || "", auto: tieniAuto(keep.id) || false, nessuno: true,
@@ -423,8 +430,9 @@ Object.assign(ACT, {
 const inHome = () => accessi().filter(a => a.home !== false);
 function homeCard() {
   const L = inHome(); if (!L.length) return "";
+  allineaGarage();
   return card("🚪 " + t("Accessi", "Access"), `<div class="ach1">${L.map(a => { const st = statoDi(a), p = pulsanti(a, st).find(x => x[4]) || pulsanti(a, st)[0];
-    return `<div class="st-${st.k || "na"} ${raggiungibile(a.id) ? "" : "dis"}">${disegnoTocca(a, st)}<div class="tx"><b>${esc(nomeDi(a))}</b><span>${riassunto(a, st)}</span></div>${bottone(a, p)}</div>`; }).join("")}</div>`,
+    return `<div class="st-${st.k || "na"} ${raggiungibile(a.id) ? "" : "dis"}">${disegnoTocca(a, st)}<div class="tx"><b>${esc(nomeDi(a))}</b><span>${riassunto(a, st)}</span></div>${bottone(a, p)}</div>${rigaGarage(a, true)}`; }).join("")}</div>`,
     { link: [t("Tutti", "All"), "sicurezza"] });
 }
 /* senza cancello, garage o portone la scheda non c'è: in «✨ Cosa puoi aggiungere» (aggiungi.js) spiego cosa serve; se gli accessi ci sono ma li hai tolti dalla Home è una scelta, non manca niente */

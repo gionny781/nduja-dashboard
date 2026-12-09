@@ -810,8 +810,9 @@ export const PAGINE = [
         "**Barra del volume**: trascinala; 🔈 accanto = muto.",
         "**Messaggi**: scegli a chi, scrivi, **📢 Annuncio** o **🗣️ Parla**; frasi pronte e ultimi messaggi a un tocco (✕ ne toglie uno, «Cancella tutti» li toglie tutti).",
         "**✨ Chiedi ad Alexa**: scrivi un comando come se lo dicessi.",
+        "**📢 Annunci** (amministratori): **volume di giorno e di notte** da solo agli orari (con «Applica adesso»), **messaggi a orario** (giorni, più testi a caso, «solo se c'è qualcuno in casa») con interruttore, ✏️ e 🗑.",
       ],
-      sola: "Compare con **Alexa Media Player** (dal Marketplace). Fire TV, Echo Auto e quelli non disponibili vanno in «Altri».",
+      sola: "Compare con **Alexa Media Player** (dal Marketplace). Fire TV, Echo Auto e quelli non disponibili vanno in «Altri». I messaggi arrivano anche a **Google, Nest e Sonos** con la sintesi vocale di Home Assistant: senza Echo la pagina si chiama «Annunci».",
       consigli: [
         "Con ✏️ scegli colore, nome, ordine e le frasi pronte. In Home c'è la scheda «Manda un messaggio».",
       ],
@@ -823,8 +824,9 @@ export const PAGINE = [
         "**Volume bar**: drag it; 🔈 next to it = mute.",
         "**Messages**: choose who, type, **📢 Announce** or **🗣️ Speak**; ready phrases and recent messages in one tap (✕ removes one, «Delete all» clears them).",
         "**✨ Ask Alexa**: type a command as if you were saying it.",
+        "**📢 Announcements** (admins): **day and night volume** set by itself at the chosen times (with «Apply now»), **timed messages** (days, several texts at random, «only if someone is home») with a switch, ✏️ and 🗑.",
       ],
-      sola: "It appears with **Alexa Media Player** (from the Marketplace). Fire TV, Echo Auto and unavailable ones go to «Others».",
+      sola: "It appears with **Alexa Media Player** (from the Marketplace). Fire TV, Echo Auto and unavailable ones go to «Others». Messages also reach **Google, Nest and Sonos** with Home Assistant's text-to-speech: without an Echo the page is called «Announcements».",
       consigli: [
         "With ✏️ choose colour, name, order and ready phrases. Home has a «Send a message» card.",
       ],
@@ -1256,7 +1258,7 @@ export const PAGINE = [
         "**Allarme**: scegli come inserirlo (in casa, fuori casa, notte…) e scrivi il codice sul tastierino.",
         "**⚙️**: quali sensori danno l'allarme, quanti sensori di movimento e quali telecamere mostrare.",
       ],
-      sola: "Mette negli Accessi da sola cancelli, garage, porte e serrature.",
+      sola: "Mette negli Accessi da sola cancelli, garage, porte e serrature. **🅿 Garage** (✏️ della porta): l'IA guarda la telecamera e ti avvisa se il sensore sbaglia.",
       consigli: [
         "**🔐 Codice per aprire** (⚙️ della scheda Accessi): un codice di 4-8 cifre, per tutti gli accessi o solo alcuni, col tastierino. Vale anche in Home, Colpo d'occhio e assistente vocale. Non sostituisce la sicurezza di Home Assistant.",
         "Con ✏️ → ＋ Aggiungi accesso usi anche un relè o uno script, con il sensore che dice se è aperto.",
@@ -1270,7 +1272,7 @@ export const PAGINE = [
         "**Alarm**: choose how to arm it (home, away, night…) and type the code on the keypad.",
         "**⚙️**: which sensors trigger the alarm, how many motion sensors and which cameras to show.",
       ],
-      sola: "It puts gates, garages, doors and locks in Access by itself.",
+      sola: "It puts gates, garages, doors and locks in Access by itself. **🅿 Garage** (the door's ✏️): the AI looks at the camera and warns you if the sensor is wrong.",
       consigli: [
         "**🔐 Code to open** (⚙️ on the Access card): a 4-8 digit code, for all access points or only some, with a keypad. It also applies on Home, At a glance and the voice assistant. It doesn't replace Home Assistant's security.",
         "With ✏️ → ＋ Add access you can also use a relay or a script, with the sensor that says if it's open.",

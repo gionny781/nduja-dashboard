@@ -349,3 +349,9 @@ body.light .in1ok{color:#1d7a35}
 body.light .agm1n{background:rgba(255,190,0,.22)!important;color:#7a5400}
 body.light .in1nv{border-color:rgba(200,150,0,.35)!important;background:linear-gradient(135deg,rgba(255,214,10,.14),rgba(191,90,242,.06))!important}
 body.light .av3.ag1av .ic{background:rgba(255,190,0,.18)!important}
+/* 🅿 garage controllato con la telecamera (0.8.23): i colori dell'esito leggibili sul chiaro */
+body.light .gr1.k-ok .tx,body.light .gr1e.k-ok b{color:#1d7a35}
+body.light .gr1.k-bad .tx,body.light .gr1e.k-bad b{color:#c71c00}
+body.light .gr1.k-run .tx{color:#0062cc}
+body.light .gr1err{color:#8a5200}
+body.light .gr1q{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}

@@ -643,3 +643,13 @@ node tools/mock/cucina.mjs /tmp/cucina          # prova completa con le schermat
 
 **Riassunto ogni ora** (0.8.21): `tools/mock/riassunto.mjs` (parte 13) scrive l'automazione con «ogni ora» in `/tmp/nduja-riassunto-aut-ora.json`;
 `/tmp/hav/bin/python tools/mock/riassunto_ora_ha.py` la fa controllare a Home Assistant e ne valuta le condizioni ora per ora.
+
+**🅿 Garage con la telecamera e 📢 Annunci** (0.8.23): `cover.garage` (aperta) con `camera.garage` e l'IA finta; il servizio finto `nduja_dashboard.controlla_garage`
+risponde come garage.py (`mockGarageIA` = `chiusa` predefinita, `aperta`, `boh`, `errore`; `mockNoServGarage`: Home Assistant non ancora riavviato).
+Per gli annunci due motori `tts.*` (`mockNoTTS` li toglie) e `mockNoEcho` toglie gli Echo (resta la pagina «Annunci» con Google e Sonos).
+```bash
+node tools/mock/garage.mjs /tmp/schermate        # plancia: impostazioni, automazione, esiti, avvisi
+node tools/mock/annunci.mjs /tmp/schermate       # plancia: invio misto, volume giorno/notte, messaggi a orario
+/tmp/hav/bin/python tools/mock/garage_ha.py      # Home Assistant vero: servizio e automazione del garage
+/tmp/hav/bin/python tools/mock/annunci_ha.py     # Home Assistant vero: automazioni del volume e dei messaggi
+```
