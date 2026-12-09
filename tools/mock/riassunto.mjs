@@ -78,13 +78,22 @@ async function aspettaTesto(f, re, ms = 12000) { for (let i = 0; i < ms / 250; i
 /* 4) errore dell'IA: spiegato, e il testo di prima resta */
 {
   const { p, f } = await apri({ mockIAErr: "chiave", mockCasa: JSON.stringify({ riassunto: { rev: 1, dati: { testo: "☀️ Testo di prima.", quando: new Date(Date.now() - 3600e3).toISOString() } } }) });
-  await f.click('[data-act="rsAgg"]'); const s = await aspettaTesto(f, /non è riuscito/);
-  ok(/chiave dell'IA non è valida o è scaduta/.test(s) && /Testo di prima/.test(s) && /Resta il testo di prima/.test(s), "chiave scaduta: spiegata in italiano, resta il testo di prima");
+  await f.click('[data-act="rsAgg"]'); const s = await aspettaTesto(f, /non aggiornato/);
+  /* 0.8.21 (#24): con un testo di prima l'errore è una riga piccola «non aggiornato alle HH:MM: motivo» e il testo resta */
+  ok(/chiave dell'IA non è valida o è scaduta/.test(s) && /Testo di prima/.test(s) && /non aggiornato alle \d{2}:\d{2}: la chiave/.test(s), "chiave scaduta: resta il testo di prima e sotto, piccolo, «non aggiornato alle HH:MM: motivo»");
+  ok(await f.evaluate(() => !document.querySelector(".rz1er") && !!document.querySelector(".rz1ne")), "…come riga piccola, non come avviso grande");
   await shot(p, "errore");
   await p.close();
-  const q = await apri({ mockIAErr: "limite" }); await q.f.click('[data-act="rsAgg"]');
-  ok(/limite del tuo piano/.test(await aspettaTesto(q.f, /non è riuscito/)), "limite raggiunto: spiegato");
+  const q = await apri({ mockIAErr: "limite", mockCasa: JSON.stringify({ riassunto: { rev: 1, dati: { testo: "☀️ Testo di prima.", quando: new Date(Date.now() - 3600e3).toISOString() } } }) }); await q.f.click('[data-act="rsAgg"]');
+  ok(/limite del tuo piano/.test(await aspettaTesto(q.f, /non aggiornato/)), "limite raggiunto: spiegato");
   await q.p.close();
+}
+/* 4b) errore senza un testo di prima: l'avviso resta grande (la scheda non è vuota) */
+{
+  const { p, f } = await apri({ mockIAErr: "limite" }, null);
+  await f.click('[data-act="rsAgg"]'); const s = await aspettaTesto(f, /non è riuscito/);
+  ok(/non è riuscito/.test(s) && await f.evaluate(() => !!document.querySelector(".rz1er")), "senza testo di prima: l'avviso «L'ultimo aggiornamento non è riuscito»");
+  await p.close();
 }
 /* 5) nessuna IA: l'amministratore vede come aggiungerla; chi non è amministratore non vede niente */
 {
@@ -176,6 +185,53 @@ async function aspettaTesto(f, re, ms = 12000) { for (let i = 0; i < ms / 250; i
   await f.click(`[data-act="rzVoce"][data-id="${voci.find(id => id.startsWith("media_player.echo"))}"]`); await p.waitForTimeout(800);
   const n = (await svcs(f)).find(x => x.startsWith("notify.alexa_media")) || "";
   ok(/Sole tutto il giorno\. Aria buona\./.test(n) && /"type":"tts"/.test(n) && !/☀|🏠/.test(n), "l'Echo legge il testo, senza emoji");
+  await p.close();
+}
+/* 13) ogni ora (0.8.21, #24 e #38): stessa automazione, fascia dalle/alle, niente doppioni con mattina e sera; richiesta in più per l'IA */
+{
+  const EXTRA = "di' anche com'è il meteo di oggi";
+  const { p, f, log } = await apri({}, { riassunto: { mattina: "06:30", sera: "19:30" } });
+  await p.waitForTimeout(1500);
+  const post = () => log.filter(l => /^API POST .*nduja_riassunto/.test(l)), cfgN = i => JSON.parse(post()[i].replace(/^API POST \S+ /, ""));
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(600);
+  ok(await f.evaluate(() => { const b = document.querySelector('[data-act="rsOgniOra"]'); return !!b && b.getAttribute("aria-pressed") === "false" && document.querySelector('[data-chg="rsOraDa"]').disabled; }), "«🕐 Ogni ora» c'è ed è spenta di base");
+  await f.click('[data-act="rsOgniOra"]'); await p.waitForTimeout(1800);
+  ok(await f.evaluate(() => document.querySelector('[data-chg="rsOraDa"]').value === "7" && document.querySelector('[data-chg="rsOraA"]').value === "23"), "acceso: dalle 07:00 alle 23:00 (di base)");
+  const c = cfgN(post().length - 1);
+  writeFileSync("/tmp/nduja-riassunto-aut-ora.json", JSON.stringify(c, null, 1));
+  ok(JSON.stringify(c.triggers) === JSON.stringify([{ trigger: "time_pattern", minutes: 0, id: "ogni_ora" }, { trigger: "time", at: "06:30:00", id: "mattina" }]), "trigger: ogni ora piena + la mattina delle 06:30 (fuori fascia); la sera delle 19:30 no (dentro: niente doppioni)");
+  ok(/> 1800/.test(c.conditions[0].value_template), "resta il limite di un riassunto automatico ogni 30 minuti");
+  const fascia = c.conditions[1]?.conditions?.[1];
+  ok(c.conditions[1]?.condition === "or" && fascia?.condition === "time" && fascia.after === "07:00:00" && fascia.before === "23:00:01", "condizione della fascia 07:00–23:00 (solo per l'ora piena)");
+  /* come la valuta Home Assistant (anche alle 23:30): tools/mock/riassunto_ora_ha.py, con il Home Assistant vero, su /tmp/nduja-riassunto-aut-ora.json */
+  await f.selectOption('[data-chg="rsOraDa"]', "6"); await p.waitForTimeout(1800);
+  const c2 = cfgN(post().length - 1);
+  ok(c2.conditions[1].conditions[1].after === "06:00:00" && c2.triggers.length === 1, "dalle 06:00: anche la mattina delle 06:30 è dentro → resta solo «ogni ora»");
+  await f.fill('[data-chg="rsExtra"]', EXTRA); await f.press('[data-chg="rsExtra"]', "Tab"); await p.waitForTimeout(1800);
+  const c3 = cfgN(post().length - 1), ist = JSON.stringify(c3.actions);
+  ok(ist.includes(EXTRA.replace(/'/g, "\u0027").replace(/'/g, "'")) || ist.includes(EXTRA), "la richiesta in più va nel YAML dell'automazione");
+  ok(/L'automazione la scrive la plancia: le modifiche fatte a mano in Home Assistant si perdono/.test(await f.evaluate(() => document.getElementById("sheet").innerText)), "sotto il campo: «le modifiche fatte a mano si perdono, scrivi qui»");
+  await f.click('[data-act="rsAnte"]'); await p.waitForTimeout(2500);
+  ok((await f.evaluate(() => document.querySelector(".rz1pre")?.textContent || "")).includes(EXTRA), "la richiesta in più compare nell'anteprima («Vedi cosa mando all'IA»)");
+  await shot(p, "ogni-ora");
+  await f.fill('[data-chg="rsExtra"]', "x".repeat(400) + " {{ states('x') }}"); await f.press('[data-chg="rsExtra"]', "Tab"); await p.waitForTimeout(1500);
+  const sal = await f.evaluate(() => JSON.parse(window.parent.localStorage.getItem("mockLayout")).riassunto.extra || "");
+  ok(sal.length <= 300 && !/[{}]/.test(sal), "al massimo 300 caratteri, senza graffe (non diventa un modello di Home Assistant)");
+  await f.click('[data-act="sheetClose"]'); await p.waitForTimeout(300);
+  await f.click('[data-act="rsAgg"]'); await aspettaTesto(f, /ombrello/);
+  ok(((await ia(f)).at(-1)?.dati.instructions || "").includes("xxxxxxxx"), "con «Aggiorna» la richiesta in più va all'IA");
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(500);
+  await f.click('[data-act="rsOgniOra"]'); await p.waitForTimeout(1800);
+  ok(JSON.stringify(cfgN(post().length - 1).triggers.map(x => x.at)) === JSON.stringify(["06:30:00", "19:30:00"]), "spento «ogni ora»: tornano mattina e sera");
+  ok(!log.some(l => l.startsWith("PAGEERR")), "nessun errore della pagina");
+  await p.close();
+}
+/* 14) ⚙️ del riassunto sul telefono, chiaro e scuro (con «ogni ora») */
+for (const light of [false, true]) {
+  const { p, f } = await apri(light ? { nduja_theme: "light" } : {}, { riassunto: { ora: true, oraDa: 6, extra: "di' anche com'è il meteo di oggi" } }, 390, 844);
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(700);
+  await f.evaluate(() => document.querySelector('[data-act="rsOgniOra"]').scrollIntoView({ block: "start" })); await p.waitForTimeout(300);
+  await shot(p, "ogni-ora-telefono-" + (light ? "chiaro" : "scuro"));
   await p.close();
 }
 console.log(`\n${prove - fallite} su ${prove} prove riuscite`);

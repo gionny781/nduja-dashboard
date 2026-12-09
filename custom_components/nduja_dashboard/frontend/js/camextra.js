@@ -67,24 +67,26 @@ export function comandiCam(cam) {
   return candidatiCmd(cam).filter(c => sc[c.id] != null ? !!sc[c.id] : c.auto);
 }
 const acceso = x => domain(x) !== "button" && S[x]?.state === "on";
-const statoCmd = x => !ok(x) ? t("non raggiungibile", "unavailable") : domain(x) === "button" ? "" : acceso(x) ? t("acceso", "on") : t("spento", "off");
+/** si può usare? Un pulsante mai premuto ha lo stato «unknown» (0.8.21: il pulsante «Snapshot» di Eisenberg compariva «non raggiungibile») */
+const usabile = x => domain(x) === "button" ? !!S[x] && S[x].state !== "unavailable" : ok(x);
+const statoCmd = x => !usabile(x) ? t("non raggiungibile", "unavailable") : domain(x) === "button" ? "" : acceso(x) ? t("acceso", "on") : t("spento", "off");
 /** icone sulla tessera della griglia (in alto a destra, sopra l'anteprima): niente sirena, al massimo 4 */
 export function comandiTessera(cam) {
   const L = comandiCam(cam).filter(c => c.tipo !== "sirena").slice(0, 4);
   if (!L.length) return "";
   return `<div class="cmk1">${L.map(c => { const n = etichettaCmd(c.id, cam), s = statoCmd(c.id);
-    return `<button class="${acceso(c.id) ? "on" : ""}" data-act="camCmd" data-id="${c.id}" data-cam="${cam}" ${ok(c.id) ? "" : "disabled"} title="${esc(n + (s ? " · " + s : ""))}" aria-label="${esc(n + (s ? ", " + s : ""))}" ${domain(c.id) === "button" ? "" : `aria-pressed="${acceso(c.id)}"`}>${c.ic}</button>`; }).join("")}</div>`;
+    return `<button class="${acceso(c.id) ? "on" : ""}" data-act="camCmd" data-id="${c.id}" data-cam="${cam}" ${usabile(c.id) ? "" : "disabled"} title="${esc(n + (s ? " · " + s : ""))}" aria-label="${esc(n + (s ? ", " + s : ""))}" ${domain(c.id) === "button" ? "" : `aria-pressed="${acceso(c.id)}"`}>${c.ic}</button>`; }).join("")}</div>`;
 }
 /** riga dei comandi nella telecamera aperta: icona, nome e stato */
 export function comandiFoglio(cam) {
   const L = comandiCam(cam);
   if (!L.length) return "";
   return `<div class="cmk2" role="group" aria-label="${t("Comandi della telecamera", "Camera controls")}">${L.map(c => { const n = etichettaCmd(c.id, cam), s = statoCmd(c.id);
-    return `<button class="${acceso(c.id) ? "on" : ""} ${c.tipo === "sirena" ? "sir" : ""}" data-act="camCmd" data-id="${c.id}" data-cam="${cam}" ${ok(c.id) ? "" : "disabled"} ${domain(c.id) === "button" ? "" : `aria-pressed="${acceso(c.id)}"`}><i aria-hidden="true">${c.ic}</i><span><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ""}</span></button>`; }).join("")}</div>`;
+    return `<button class="${acceso(c.id) ? "on" : ""} ${c.tipo === "sirena" ? "sir" : ""}" data-act="camCmd" data-id="${c.id}" data-cam="${cam}" ${usabile(c.id) ? "" : "disabled"} ${domain(c.id) === "button" ? "" : `aria-pressed="${acceso(c.id)}"`}><i aria-hidden="true">${c.ic}</i><span><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ""}</span></button>`; }).join("")}</div>`;
 }
 ACT.camCmd = el => {
   const x = el.dataset.id, d = domain(x), k = tipoCmd(x), on = acceso(x), n = etichettaCmd(x, el.dataset.cam || x);
-  if (!S[x] || !ok(x)) return;
+  if (!S[x] || !usabile(x)) return;
   /* sirena: secondo tocco per farla suonare (per spegnerla basta uno) */
   if (k.tipo === "sirena" && !on && !sicuro(el, d === "button" ? t("Tocca ancora", "Tap again") : t("Tocca ancora: suona", "Tap again: it sounds"))) return;
   if (d === "button") return svc("button", "press", {}, { entity_id: x }).then(() => toast(k.ic + " " + n));
@@ -119,7 +121,19 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
    (servizio dell'integrazione o pulsante «istantanea» dello stesso dispositivo) e aspetto che l'immagine cambi, al massimo ATTESA_FOTO.
    Solo per queste integrazioni (FOTO_SALVATA): le telecamere dal vivo (Reolink, Tapo, ONVIF…) danno già l'immagine di adesso,
    e premere un loro pulsante «snapshot» farebbe solo aspettare (o fare altro). */
-export const FOTO_SALVATA = ["aarlo", "arlo", "blink", "ring", "eufy_security", "eufy"];   // integrazioni che danno l'ultima foto salvata
+export const FOTO_SALVATA = ["aarlo", "arlo", "eisenberg", "blink", "ring", "eufy_security", "eufy"];   // integrazioni che danno l'ultima foto salvata
+/* 0.8.21 (#38): non solo dal nome dell'integrazione. Eisenberg (vjt/ha-eisenberg) collega le Arlo e mancava: le sue telecamere erano trattate
+   «dal vivo» e all'IA andava la miniatura dell'ultimo movimento. Ora conta anche il produttore del dispositivo (Arlo, Blink, Ring, Eufy),
+   così la prossima integrazione per queste telecamere funziona da sola. Le integrazioni dal vivo restano sempre fuori. */
+const DAL_VIVO = ["reolink", "tapo", "tapo_control", "onvif", "generic", "unifiprotect", "frigate", "hikvision", "dahua", "amcrest", "foscam", "axis", "synology_dsm", "go2rtc", "webrtc", "mjpeg", "ffmpeg", "nest", "yi", "doorbird", "ezviz", "ezviz_hp7", "xiaomi_home", "tuya"];
+const MARCHE = /\b(arlo|netgear arlo|blink|ring|eufy|anker)\b/i;
+/** la telecamera dà l'ultima foto salvata (e non quella di adesso)? Dall'integrazione, altrimenti dal produttore del dispositivo */
+export function fotoSalvata(x) {
+  const pl = REG[x]?.platform;
+  if (FOTO_SALVATA.includes(pl)) return true;
+  if (DAL_VIVO.includes(pl)) return false;
+  return MARCHE.test(String(DEVICES[REG[x]?.device]?.maker || ""));
+}
 const VECCHIA_MS = 60e3;
 /** quanti secondi aspettare la foto nuova (0.8.13, #38): 8, o quelli scelti in ✏️ della telecamera (da 3 a 30) */
 export const attesaFoto = cam => { const n = Math.round(+voce(cam).attesa); return n >= 3 && n <= 30 ? n : 8; };
@@ -128,12 +142,15 @@ const serviziOra = async () => servizi() || await ws({ type: "get_services" }).c
 const SCATTA = /snapshot|istantan|scatta|take.?(a.?)?(photo|picture|image)|(refresh|update|aggiorna).?(image|immagine|foto|snapshot)/i;
 /** come chiedere una foto nuova alla telecamera x (tile = telecamera della plancia): { dom, srv, target } oppure null */
 export async function modoScatto(x, tile = x) {
-  const pl = REG[x]?.platform; if (!FOTO_SALVATA.includes(pl)) return null;
+  const pl = REG[x]?.platform; if (!fotoSalvata(x)) return null;
   const SV = await serviziOra();
   if (pl === "aarlo" || pl === "arlo") { const s = ["camera_request_snapshot", "request_snapshot", "aarlo_request_snapshot"].find(k => SV?.[pl]?.[k]); if (s) return { dom: pl, srv: s, target: x }; }
+  /* Eisenberg (0.8.21, #38): servizio eisenberg.snapshot con la telecamera come destinazione; senza, il pulsante «Snapshot» del dispositivo (sotto) */
+  if (pl === "eisenberg" && SV?.eisenberg?.snapshot) return { dom: "eisenberg", srv: "snapshot", target: x };
   if (pl === "blink" && SV?.blink?.trigger_camera) return { dom: "blink", srv: "trigger_camera", target: x };
   const devs = [...new Set([REG[x]?.device, REG[tile]?.device].filter(Boolean))];
-  const b = devs.flatMap(idsDispositivo).find(y => domain(y) === "button" && S[y] && ok(y) && SCATTA.test(testo(y)) && !TECNICI.test(testo(y)));
+  /* un pulsante mai premuto ha lo stato «unknown» (lo stato è l'ora dell'ultima pressione): va bene, basta che non sia «unavailable» (0.8.21) */
+  const b = devs.flatMap(idsDispositivo).find(y => domain(y) === "button" && S[y] && S[y].state !== "unavailable" && SCATTA.test(testo(y)) && !TECNICI.test(testo(y)));
   return b ? { dom: "button", srv: "press", target: b } : null;
 }
 /* ---------- quando la foto è davvero nuova (0.8.13, #38) ----------
@@ -218,6 +235,14 @@ async function sceltaFoto(cam, azione, muto) {
   f.lavora = false; render();
 }
 
+/** perché la telecamera non ha scattato, in parole semplici: in standby (Arlo disattivata) o un altro errore */
+function motivoScatto(e, x) {
+  const m = String(e?.message || e?.code || e || ""), arloN = /arlo/i.test(String(DEVICES[REG[x]?.device]?.maker || "") + " " + (REG[x]?.platform || "") + " " + nmHA(x));
+  if (/disarm|stand.?by|privacy|disattiv|not armed|camera is off|turned off|asleep|sleep/i.test(m))
+    return arloN ? t("L'Arlo è disattivata: in standby non scatta foto nuove.", "The Arlo is turned off: in standby it doesn't take new photos.")
+      : t("La telecamera è disattivata: in standby non scatta foto nuove.", "The camera is turned off: in standby it doesn't take new photos.");
+  return t("La telecamera non ha scattato la foto nuova: ", "The camera didn't take the new photo: ") + m.replace(/\s+/g, " ").slice(0, 140);
+}
 /** chiede all'IA cosa vede la telecamera (flusso: quello scelto per l'IA in ✏️, di solito quello della diretta).
     ultima = true: senza chiedere una foto nuova, con l'ultima salvata (dopo «La telecamera non ha dato una foto nuova» → «Usa l'ultima») */
 export async function chiediVista(cam, flusso = cam, ultima = false) {
@@ -229,19 +254,23 @@ export async function chiediVista(cam, flusso = cam, ultima = false) {
   Object.assign(v, { lavora: true, fase: "foto", errore: "", ia, foto: null, ferma: null }); render();
   const t0 = Date.now();
   /* 1. una foto nuova, se la telecamera la sa fare */
-  let scatto = { chiesta: ultima, nuova: false };
+  let scatto = { chiesta: ultima, nuova: false }, motivo = "";
   if (!ultima) try {
     const modo = await modoScatto(flusso, cam);
     if (modo) {
       v.fase = "scatto"; render();
       const prima = await fotoPrima(flusso);
-      await ws({ type: "call_service", domain: modo.dom, service: modo.srv, service_data: {}, target: { entity_id: modo.target } });
-      scatto = { chiesta: true, ...await aspettaFoto(flusso, prima, attesaFoto(cam) * 1000, t0) };
+      scatto = { chiesta: true, nuova: false };
+      /* la telecamera rifiuta lo scatto (0.8.21, #38: un'Arlo disattivata, Eisenberg «Cannot snapshot while disarmed»): niente attesa inutile */
+      try { await ws({ type: "call_service", domain: modo.dom, service: modo.srv, service_data: {}, target: { entity_id: modo.target } }); }
+      catch (e) { console.warn("nduja scatto rifiutato", e); motivo = motivoScatto(e, flusso); }
+      if (!motivo) scatto = { chiesta: true, ...await aspettaFoto(flusso, prima, attesaFoto(cam) * 1000, t0) };
     }
   } catch (e) { console.warn("nduja foto nuova", e); }
-  /* 0.8.13 (#38): la foto nuova non è arrivata in tempo. All'IA non mando quella vecchia come se fosse di adesso: lo dico e scegli tu */
+  /* 0.8.13 (#38): la foto nuova non è arrivata in tempo (o la telecamera non l'ha scattata). All'IA non mando quella vecchia come se fosse
+     di adesso: lo dico e scegli tu */
   if (scatto.chiesta && !scatto.nuova && !ultima) {
-    Object.assign(v, { lavora: false, fase: "", testo: "", errore: "", ferma: { flusso, ora: oraFotoSalvata(flusso), attesa: attesaFoto(cam) } }); render();
+    Object.assign(v, { lavora: false, fase: "", testo: "", errore: "", ferma: { flusso, ora: oraFotoSalvata(flusso), attesa: attesaFoto(cam), motivo } }); render();
     return;
   }
   /* 2. la foto salvata nei media: la stessa per l'IA, la miniatura e «Tieni» («tieni sempre» e le ore le legge Home Assistant dal layout) */
@@ -255,7 +284,7 @@ export async function chiediVista(cam, flusso = cam, ultima = false) {
   const att = f?.media_content_id ? { media_content_id: f.media_content_id, media_content_type: f.mime || "image/jpeg" } : { media_content_id: "media-source://camera/" + flusso, media_content_type: "image/jpeg" };
   /* di quando è l'immagine: foto nuova → adesso; telecamera dal vivo → il momento in cui Home Assistant l'ha presa;
      foto salvata (Arlo, Blink…) senza una nuova → la data che dà l'integrazione, se la dà (altrimenti «non so di quando») */
-  const salvata = FOTO_SALVATA.includes(REG[flusso]?.platform);
+  const salvata = fotoSalvata(flusso);
   let ora, vecchia = false, ignota = false;
   if (scatto.nuova) { ora = scatto.ora; ignota = ora == null; }
   /* «Usa l'ultima» (0.8.13): vale la data della foto; se nel frattempo è arrivata quella nuova, è nuova */
@@ -308,9 +337,10 @@ export function cosaVede(cam) {
   /* la foto nuova non è arrivata (0.8.13, #38): «↻ Riprova» o «Usa l'ultima», niente IA finché non scegli */
   if (v.ferma && !v.lavora) { const F = v.ferma, q = F.ora != null ? quandoFoto(F.ora) : "";
     return `<div class="cv1"><div class="cv1h"><b>✨ ${t("Cosa vede", "What it sees")}</b><span class="small muted">${esc(nomeIA(v.ia))}</span></div>
-      <div class="cv1t err" aria-live="polite">📷 ${t(`La telecamera non ha dato una foto nuova (ho aspettato ${F.attesa} secondi).`, `The camera didn't give a new photo (I waited ${F.attesa} seconds).`)}</div>
+      <div class="cv1t err" aria-live="polite">📷 ${F.motivo ? esc(F.motivo) + " " + (F.ora != null ? t("Vuoi usare l'ultima?", "Do you want to use the last one?") : t("Vuoi usare l'ultima (ora non nota)?", "Do you want to use the last one (time unknown)?"))
+        : t(`La telecamera non ha dato una foto nuova (ho aspettato ${F.attesa} secondi).`, `The camera didn't give a new photo (I waited ${F.attesa} seconds).`)}</div>
       <div class="cv1k"><button class="btn sm pri" data-act="camVede" data-id="${cam}">↻ ${t("Riprova", "Try again")}</button><button class="btn sm" data-act="camVedeUltima" data-id="${cam}">${q ? t(`Usa l'ultima (delle ${esc(q)})`, `Use the last one (from ${esc(q)})`) : t("Usa l'ultima (ora non nota)", "Use the last one (time unknown)")}</button></div>
-      <p class="small muted cv1n">${t("Le telecamere a batteria possono metterci di più: l'attesa si allunga in ✏️ della telecamera.", "Battery cameras can take longer: make the wait longer in the camera's ✏️.")}</p></div>`; }
+      ${F.motivo ? "" : `<p class="small muted cv1n">${t("Le telecamere a batteria possono metterci di più: l'attesa si allunga in ✏️ della telecamera.", "Battery cameras can take longer: make the wait longer in the camera's ✏️.")}</p>`}</div>`; }
   return `<div class="cv1"><div class="cv1h"><b>✨ ${t("Cosa vede", "What it sees")}</b><span class="small muted">${v.quando && !v.lavora ? esc(hhmm(v.quando)) + " · " : ""}${esc(nomeIA(v.ia))}</span>${btn}</div>
     <div class="cv1t ${v.errore && !v.lavora ? "err" : ""}" aria-live="polite">${v.lavora ? `<span class="cv1w" aria-hidden="true"><i></i><i></i><i></i></span><span class="muted">${attesa}</span>`
       : v.errore ? "⚠️ " + esc(v.errore.charAt(0).toUpperCase() + v.errore.slice(1)) : esc(v.testo).replace(/\n+/g, "<br>")}</div>

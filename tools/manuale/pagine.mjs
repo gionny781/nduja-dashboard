@@ -62,11 +62,11 @@ export const PAGINE = [
       serve: "In cima alla **Home** (e, se vuoi, nel **Colpo d'occhio** e nel salvaschermo **«La giornata»**) poche frasi su **meteo** di oggi e di domani (minima e massima), **pioggia in arrivo** e allerte, **terreno** e irrigazione, **aria** delle stanze fuori posto, **energia** di oggi, **porte e finestre** aperte e **avvisi**: ogni argomento con il suo emoji e un consiglio pratico. Lo scrive l'IA che hai in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), oppure mostra un **testo che hai già**, scritto da una tua automazione.",
       tocchi: [
         "**↻ Aggiorna**: un riassunto nuovo (poi si aspetta un minuto). **🔊 Leggi**: ad alta voce qui o su un Echo.",
-        "**⚙️** (amministratori): da dove arriva il testo, quale IA, tono, lunghezza, argomenti e orari (**ogni mattina** e/o **ogni sera**); **👁️ Vedi cosa mando all'IA** mostra la richiesta esatta.",
+        "**⚙️** (amministratori): da dove arriva il testo, quale IA, tono, lunghezza, argomenti e orari (**ogni mattina**, **ogni sera** e/o **🕐 ogni ora** dalle… alle…); **✍️ Aggiungi qualcosa per l'IA** (per esempio «di' anche com'è il meteo di oggi»); **👁️ Vedi cosa mando all'IA** mostra la richiesta esatta.",
       ],
-      sola: "Compare da sola se in Home Assistant c'è un'IA. Manda solo i dati che hai scelto: nomi delle persone, impegni e prezzi del ⛽ carburante solo se li accendi. Gli orari usano l'automazione «'Nduja · riassunto», anche a plancia chiusa. Se l'IA non risponde lo spiega e tiene il testo di prima.",
+      sola: "Compare da sola se in Home Assistant c'è un'IA. Manda solo i dati che hai scelto: nomi delle persone, impegni e prezzi del ⛽ carburante solo se li accendi. Gli orari usano l'automazione «'Nduja · riassunto», anche a plancia chiusa: la scrive la plancia, quindi quello che vuoi in più lo scrivi in ⚙️, non nell'automazione. Se l'IA non risponde tiene il testo di prima e sotto scrive piccolo «non aggiornato alle…» con il motivo.",
       consigli: [
-        "Se la tua IA è a pagamento, un riassunto al mattino basta e avanza.",
+        "Se la tua IA è a pagamento, un riassunto al mattino basta e avanza; con «ogni ora» scegli una fascia, così di notte non consuma.",
         "Hai già un riassunto in un input_text o in un sensore? In ⚙️ scegli «📝 Testo che hai già».",
       ],
     },
@@ -76,11 +76,11 @@ export const PAGINE = [
       serve: "At the top of **Home** (and, if you like, in **Glance** and in the **«Your day»** screensaver) a few sentences on today's and tomorrow's **weather** (low and high), **incoming rain** and alerts, **soil** and irrigation, room **air** that's off, today's **energy**, open **doors and windows** and **alerts**: each topic with its emoji and practical advice. It's written by the AI you have in Home Assistant (Google Gemini, OpenAI, Anthropic, Ollama…), or it shows **a text you already have**, written by one of your automations.",
       tocchi: [
         "**↻ Update**: a new summary (then a one-minute wait). **🔊 Read**: aloud here or on an Echo.",
-        "**⚙️** (admins): where the text comes from, which AI, tone, length, topics and times (**every morning** and/or **every evening**); **👁️ See what I send to the AI** shows the exact request.",
+        "**⚙️** (admins): where the text comes from, which AI, tone, length, topics and times (**every morning**, **every evening** and/or **🕐 every hour** from… to…); **✍️ Add something for the AI** (for example «also say what today's weather is like»); **👁️ See what I send to the AI** shows the exact request.",
       ],
-      sola: "It shows up by itself if there's an AI in Home Assistant. It only sends the data you chose: people's names, events and ⛽ fuel prices only if you turn them on. Times use the «'Nduja · summary» automation, even with the dashboard closed. If the AI doesn't answer it explains why and keeps the previous text.",
+      sola: "It shows up by itself if there's an AI in Home Assistant. It only sends the data you chose: people's names, events and ⛽ fuel prices only if you turn them on. Times use the «'Nduja · summary» automation, even with the dashboard closed: the dashboard writes it, so what else you want goes in ⚙️, not in the automation. If the AI doesn't answer it keeps the previous text and writes «not updated at…» underneath, small, with the reason.",
       consigli: [
-        "If your AI is a paid plan, one summary in the morning is plenty.",
+        "If your AI is a paid plan, one summary in the morning is plenty; with «every hour» pick a window, so it uses nothing at night.",
         "Already have a summary in an input_text or a sensor? In ⚙️ pick «📝 A text you already have».",
       ],
     },
@@ -1038,6 +1038,39 @@ export const PAGINE = [
       sola: "It guesses the aisle of each item; if it's wrong, tap the icon next to it: it remembers for the whole house.",
       consigli: [
         "⭐ on a list puts it on Home, with a field to add things on the fly.",
+      ],
+    },
+  },
+  {
+    id: "cucina", scatto: { p: "cucina" },
+    it: {
+      sotto: "Il menu di oggi e della settimana, le ricette e la spesa, da Mealie.",
+      serve: "In alto **Oggi a tavola** e **Domani**: i piatti del menu di Mealie (colazione, pranzo, cena, e contorno o dolce se ci sono). Sotto **la settimana**, sette giorni per tre pasti, e il **ricettario** con le foto, la ricerca e le etichette più usate come filtri.",
+      tocchi: [
+        "**Spazio vuoto** o **＋ Aggiungi**: scegli la ricetta (o scrivi una nota, «pizza da asporto»); **🎲** ne sceglie una a caso.",
+        "**✕** su un piatto, due volte: lo toglie dal menu.",
+        "**Tocco su una ricetta**: foto, tempi, porzioni, valori per porzione, ingredienti con la spunta, passaggi e **📅 Metti nel menu**.",
+        "**🛒 Metti nella spesa**: gli ingredienti spuntati vanno nella lista della spesa, senza ripetere quelli che ci sono già.",
+      ],
+      sola: "Sale, olio, acqua, pepe e «q.b.» partono senza spunta: li hai in casa (l'elenco si cambia in ✏️). Il menu è lo stesso di Mealie, anche nella sua app. In Home la scheda «🍽 Oggi a tavola», nel salvaschermo la riga con pranzo e cena.",
+      consigli: [
+        "Serve Mealie con la sua integrazione in Home Assistant: la pagina compare da sola.",
+        "Con più liste della spesa, in ✏️ scegli dove vanno gli ingredienti.",
+      ],
+    },
+    en: {
+      sotto: "Today's and this week's menu, recipes and shopping, from Mealie.",
+      serve: "At the top **On the table today** and **Tomorrow**: the dishes of Mealie's menu (breakfast, lunch, dinner, and side or dessert if any). Below, **the week**, seven days by three meals, and the **recipe book** with photos, search and the most used tags as filters.",
+      tocchi: [
+        "**Empty slot** or **＋ Add**: pick the recipe (or write a note, «takeaway pizza»); **🎲** picks one at random.",
+        "**✕** on a dish, twice: removes it from the menu.",
+        "**Tap a recipe**: photo, times, servings, nutrition per serving, ingredients with ticks, steps and **📅 Add to the menu**.",
+        "**🛒 Put on the shopping list**: the ticked ingredients go on the shopping list, without repeating those already there.",
+      ],
+      sola: "Salt, oil, water, pepper and «to taste» start unticked: you have them at home (change the list in ✏️). The menu is Mealie's own, in its app too. On Home the «🍽 On the table today» card, in the screensaver the line with lunch and dinner.",
+      consigli: [
+        "It needs Mealie with its Home Assistant integration: the page shows up by itself.",
+        "With more than one shopping list, in ✏️ choose where the ingredients go.",
       ],
     },
   },

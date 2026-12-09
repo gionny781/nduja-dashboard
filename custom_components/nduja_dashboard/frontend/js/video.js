@@ -14,7 +14,7 @@
    il lettore si monta da solo quando compare e si smonta quando sparisce. data-cam è la telecamera della plancia: il flusso
    e il metodo li leggo dalle scelte fatte con ✏️ (diretta = flusso principale, anteprima = flusso leggero, in piccolo e senza comandi). */
 import { S, REG, ACT, LAYOUT, UI, conn, t, esc, nm, nmHA, ok, attr, ws, sGet, sSet, openSheet, closeSheet, render, areaOf, AREAS, toast, $, LOC, ents, excluded, isManual, HOOKS, idsDi, cached } from "./core.js";
-import { comandiFoglio, cosaVede, oraFotoSalvata, quandoFoto } from "./camextra.js";
+import { comandiFoglio, cosaVede, oraFotoSalvata, quandoFoto, fotoSalvata } from "./camextra.js";
 
 const ORDINE = ["webrtc", "hls", "mjpeg", "foto"];
 const NOME = { webrtc: "WebRTC", hls: "HLS", mjpeg: "MJPEG", foto: t("Foto", "Photo") };
@@ -182,7 +182,7 @@ function ferma(p) { p.gen = 0; pulisci(p); }
 function stato(p, fase, dettaglio = "") {
   const b = p.box.querySelector(".vpb1"), e = p.box.querySelector(".vpe1");
   if (!b) return;
-  const salvata = fase === "live" && p.metodo === "foto" && !p.mini && arlo(p.id);   // Arlo: la foto è quella salvata, non la diretta
+  const salvata = fase === "live" && p.metodo === "foto" && !p.mini && (arlo(p.id) || fotoSalvata(p.id));   // Arlo, Eisenberg, Blink…: la foto è quella salvata, non la diretta (0.8.21)
   b.className = "vpb1 " + fase + (fase === "live" && p.metodo === "foto" ? " foto" : "");
   b.querySelector("span").textContent = salvata ? "📷 " + t("Ultima foto", "Last photo") : fase === "live" ? (p.metodo === "foto" ? t("Foto ogni 2 s", "Photo every 2 s") : "LIVE · " + NOME[p.metodo])
     : fase === "errore" ? t("Non disponibile", "Not available")

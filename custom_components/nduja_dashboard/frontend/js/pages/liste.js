@@ -26,15 +26,18 @@ const MAX_USO = 150, MAX_REPARTI = 500;
 const PIATT_SPESA = ["shopping_list", "bring", "ourgroceries", "anylist", "picnic", "grocy", "mealie"];
 const spesaAuto = id => PIATT_SPESA.includes(REG[id]?.platform) || /spes|shopping|grocer|einkauf|courses|compra|supermerc|market|alimentari/i.test(id + " " + nm(id));
 /** lista della spesa: le voci si raggruppano per reparto e ci sono i suggerimenti della spesa (scelta dell'amministratore, altrimenti automatico) */
-const isSpesa = id => { const v = LAYOUT.liste?.spesa?.[id]; return v == null ? spesaAuto(id) : !!v; };
+export const isSpesa = id => { const v = LAYOUT.liste?.spesa?.[id]; return v == null ? spesaAuto(id) : !!v; };
 /** liste che hanno una pagina tutta loro (Scadenze): funzioni registrate dalle altre pagine */
 export const ESCLUSE = [];
 const esclusa = id => ESCLUSE.some(f => { try { return f(id); } catch { return false; } });
 const tutte = () => allEnts("todo", id => !esclusa(id)).sort((a, b) => isSpesa(b) - isSpesa(a) || nm(a).localeCompare(nm(b), LOC));
 /** le liste della plancia (senza quelle nascoste dall'amministratore) */
 export const liste = () => tutte().filter(id => !(LAYOUT.liste?.nascoste || []).includes(id));
+/** le liste della spesa della plancia (0.8.21: la Cucina ci mette gli ingredienti) */
+export const listeSpesa = () => liste().filter(isSpesa);
 const aperta = () => { const L = liste(), s = sGet("listaSel"); return L.includes(s) ? s : L[0] || null; };
-const diHome = () => { const L = liste(), s = sGet("listaHome"); return L.includes(s) ? s : L.find(isSpesa) || L[0] || null; };
+/** la lista della scheda della Home su questo dispositivo (quella «⭐ in Home»; di partenza la prima della spesa) */
+export const diHome = () => { const L = liste(), s = sGet("listaHome"); return L.includes(s) ? s : L.find(isSpesa) || L[0] || null; };
 const vista = id => isSpesa(id) ? (sGet("listaVista_" + id) || "reparti") : "ordine";
 const icona = id => isSpesa(id) ? "🛒" : "📝";
 const PIATT = { shopping_list: t("Lista della spesa", "Shopping list"), local_todo: "Local To-do", google_tasks: "Google Tasks", todoist: "Todoist", bring: "Bring!",
@@ -157,6 +160,27 @@ async function aggiungi(id, testo) {
   }
   if (V[id]?.voci) { V[id].voci = [...V[id].voci, { uid: "nd-tmp-" + (++tmpN), summary: testo, status: "needs_action", due: null, description: "", tmp: true }]; render(); }
   if (await cmd(id, "add_item", { item: testo })) toast("＋ " + testo);
+}
+/** aggiunge più voci in una volta (0.8.21, «🛒 Ingredienti nella spesa» della Cucina): salta quelle già da fare (stesso testo o stessa
+    chiave, cioè senza quantità), rimette da fare quelle già fatte, impara le voci per i suggerimenti. nota: descrizione, se la lista la accetta.
+    Restituisce { aggiunte: [testo], gia: [testo], errori: n } */
+export async function aggiungiVoci(id, testi, { nota = "", salta = () => false } = {}) {
+  const out = { aggiunte: [], gia: [], errori: 0 };
+  if (!id || !puo(id, F_ADD)) { out.errori = testi.length; return out; }
+  if (!V[id]?.voci) { voci(id); await leggi(id); }
+  const L = [...(V[id]?.voci || [])];
+  for (let testo of testi) {
+    testo = String(testo || "").replace(/\s+/g, " ").trim().slice(0, 255); if (!testo) continue;
+    testo = testo[0].toLocaleUpperCase(LOC) + testo.slice(1);
+    const x = L.find(y => uguale(y.summary) === uguale(testo) || (chiave(y.summary) && chiave(y.summary) === chiave(testo)) || salta(y.summary, testo));
+    if (x && x.status !== "completed") { out.gia.push(testo); continue; }
+    impara(id, testo);
+    const ok1 = x && puo(id, F_UPD) ? await cmd(id, "update_item", { item: x.uid, status: "needs_action" })
+      : await cmd(id, "add_item", { item: testo, ...(nota && puo(id, F_DESC) ? { description: String(nota).slice(0, 1000) } : {}) });
+    if (ok1) { out.aggiunte.push(testo); if (x) x.status = "needs_action"; else L.push({ summary: testo, status: "needs_action" }); } else out.errori++;
+  }
+  leggi(id);
+  return out;
 }
 async function segna(id, uid) {
   const x = trova(id, uid); if (!x || x.tmp) return;

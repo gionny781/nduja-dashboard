@@ -11,7 +11,9 @@
       chiusa (dati con i modelli di Home Assistant) e salva il testo con il servizio nduja_dashboard.salva_riassunto.
    Limiti: «Aggiorna» si blocca per 60 s dopo l'uso (per tutti i dispositivi); al massimo un riassunto automatico ogni 30 minuti.
    Errori dell'IA spiegati in italiano: la scheda tiene l'ultimo testo buono.
-   LAYOUT.riassunto = { on, modo, ent, attr, agg, ia, tono, lung, arg: { k: bool }, tmin, tmax, mattina, sera, firma, lingua }
+   0.8.21 (#24, #38): anche «🕐 Ogni ora» dalle/alle (ora: true, oraDa, oraA: ore 0–23) nella stessa automazione, e «✍️ Aggiungi qualcosa per l'IA»
+   (extra, al massimo 300 caratteri) in coda alle istruzioni, per «Aggiorna» e per l'automazione (le modifiche a mano all'automazione si perdono).
+   LAYOUT.riassunto = { on, modo, ent, attr, agg, ia, tono, lung, arg: { k: bool }, tmin, tmax, mattina, sera, ora, oraDa, oraA, extra, firma, lingua }
    sezione «riassunto» = { testo, quando, fonte: "plancia"|"auto", ia, errore: { msg, quando }, chiesto } */
 import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, AREAS, VISTE, IT, t, LOC, esc, fnum, nm, nmHA, ok, val, attr, unit, watts, ents, idsDi, areasSorted,
   roomTemp, roomTempSrc, openings, isOn, weatherEnt, WX, tempFuori, forecast, svc, svcResp, ws, api, cached, uncache, toast, openSheet, closeSheet, render,
@@ -415,7 +417,14 @@ const TONI = () => [["semplice", t("Semplice", "Simple")], ["simpatico", t("Simp
 const LUNG = () => [["breve", t("Breve", "Short")], ["medio", t("Medio", "Medium")]];
 const tono = () => TONI().some(x => x[0] === C().tono) ? C().tono : "semplice";
 const lung = () => C().lung === "medio" ? "medio" : "breve";
+/** le richieste in più dell'amministratore (0.8.21): senza graffe, così nell'automazione non diventano un modello di Home Assistant */
+export const MAX_EXTRA = 300;
+const extra = () => String(C().extra || "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_EXTRA);
 function istruzioni() {
+  const x = extra();
+  return istruzioni0() + (x ? "\n" + t("Richiesta in più di chi vive in casa (seguila, sempre con le regole sopra e solo con i dati qui sotto): ", "Extra request from the people who live here (follow it, still with the rules above and only with the data below): ") + x : "");
+}
+function istruzioni0() {
   const n = lung() === "medio" ? 4 : 3;
   const T = { semplice: t("semplice e chiaro, come parlerebbe una persona di famiglia", "simple and clear, like a family member would talk"),
     simpatico: t("simpatico e caldo, con un pizzico di ironia ma senza esagerare", "friendly and warm, with a touch of humour but not too much"),
@@ -545,7 +554,11 @@ export function scheda() {
   const fino = bloccatoFino(), blocco = fino > Date.now();
   if (blocco) sveglia(fino);
   const puoAgg = m === "ia" ? !!ia : !!(C().agg && S[C().agg]);
-  const err = m === "ia" && c.errore && !STATO.lavora ? `<div class="rz1er" role="alert">⚠️ ${t("L'ultimo aggiornamento non è riuscito: ", "The last update failed: ")}${esc(c.errore.msg)}${cap.length ? " " + t("Resta il testo di prima.", "The previous text stays.") : ""}</div>` : "";
+  /* 0.8.21 (#24): con un testo di prima l'errore è una riga piccola («non aggiornato alle 15:00: motivo»), il testo resta; senza testo, l'avviso */
+  const qe = c.errore ? Date.parse(c.errore.quando) : NaN;
+  const err = m !== "ia" || !c.errore || STATO.lavora ? "" : cap.length
+    ? `<p class="rz1ne" role="status">⚠️ ${t("non aggiornato", "not updated")}${isNaN(qe) ? "" : t(" alle ", " at ") + esc(hhmm(qe))}: ${esc(c.errore.msg)}</p>`
+    : `<div class="rz1er" role="alert">⚠️ ${t("L'ultimo aggiornamento non è riuscito: ", "The last update failed: ")}${esc(c.errore.msg)}</div>`;
   const leggi = cap.length && !STATO.lavora && (puoParlare() || echi().length) ? `<button class="btn sm ${STATO.voce ? "on" : ""}" data-act="rsLeggi" aria-pressed="${STATO.voce}">${STATO.voce ? "⏹ " + t("Ferma", "Stop") : "🔊 " + t("Leggi", "Read")}</button>` : "";
   piede = `<div class="rz1f"><span class="rz1q">${quando ? "🕒 " + esc(quandoTx(quando)) : ""}${vero.fonte && quando ? " · " + esc(vero.fonte) : ""}</span>
     <span class="rz1b">${puoAgg ? `<button class="btn sm" data-act="rsAgg" ${STATO.lavora || blocco ? "disabled" : ""} title="${blocco && !STATO.lavora ? esc(t("Si può aggiornare di nuovo tra poco", "You can update again shortly")) : ""}">${STATO.lavora ? "⏳" : "↻"} ${t("Aggiorna", "Update")}</button>` : ""}${leggi}</span></div>`;
@@ -566,7 +579,18 @@ let ANTE = null;   // anteprima dei dati: { testo } mentre la preparo
 const servizi = () => cached("services", 3600e3, () => ws({ type: "get_services" }));
 const haServizio = () => { const s = servizi(); return s ? !!s.nduja_dashboard?.salva_riassunto : null; };
 const orari = () => ["mattina", "sera"].map(k => [k, /^\d{2}:\d{2}$/.test(C()[k] || "") ? C()[k] : ""]).filter(([, v]) => v);
+/* 🕐 ogni ora (0.8.21): dalle oraDa alle oraA comprese (predefinito 7–23); fuori da quella fascia non aggiorna, così di notte non consuma */
+const ORA_DA = 7, ORA_A = 23;
+const oraOn = () => C().ora === true;
+const oreN = (v, d) => { const n = Math.round(+v); return v !== "" && v != null && n >= 0 && n <= 23 ? n : d; };
+const oraDa = () => oreN(C().oraDa, ORA_DA), oraA = () => oreN(C().oraA, ORA_A);
+/** l'ora h è nella fascia? (anche se passa la mezzanotte, per esempio dalle 22 alle 2) */
+const inFascia = h => oraDa() <= oraA() ? h >= oraDa() && h <= oraA() : h >= oraDa() || h <= oraA();
+const hh = n => String(n).padStart(2, "0");
+/** c'è almeno un orario automatico */
+const automatico = () => oraOn() || orari().length > 0;
 const minuti = hm => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
+const oreFascia = () => oraDa() <= oraA() ? oraA() - oraDa() + 1 : 24 - oraDa() + oraA() + 1;
 function foglio() {
   const c = C(), m = modo(), I = iaDisponibili(), ia = iaScelta(), ck = (on, act, k, n, sub = "", dis = false) => `<button class="ck1 ${on ? "on" : ""}" data-act="${act}" data-k="${esc(k)}" ${dis ? "disabled" : ""} aria-pressed="${on}"><span class="bx"></span><span class="tx"><b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
   const seg = (L, cur, act) => `<div class="seg">${L.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${n}</button>`).join("")}</div>`;
@@ -586,8 +610,16 @@ function foglio() {
     <div class="fl1">⏰ ${t("Quando", "When")}</div>
     <p class="small muted rz1n">${t("Sempre con un tocco su «Aggiorna». Se scegli un orario creo in Home Assistant l'automazione «'Nduja · riassunto»: prepara il riassunto anche a plancia chiusa e lo salva per tutti i dispositivi.", "Always with a tap on «Update». If you pick a time I create the «'Nduja · summary» automation in Home Assistant: it prepares the summary even with the dashboard closed and saves it for every device.")}</p>
     <div class="row rz1tm">${[["mattina", "☀️ " + t("Ogni mattina", "Every morning"), "07:00"], ["sera", "🌙 " + t("Ogni sera", "Every evening"), "19:30"]].map(([k, n, d]) => `<div class="rz1or">${ck(!!c[k], "rsOra", k, n)}<input type="time" value="${esc(c[k] || d)}" data-chg="rsOraV" data-k="${k}" ${c[k] ? "" : "disabled"} aria-label="${esc(n)}"></div>`).join("")}</div>
-    ${orari().length && haServizio() === false ? `<div class="note1">⚠️ ${t("Per gli orari riavvia Home Assistant (Impostazioni → Sistema → ⏻ Riavvia): l'aggiornamento ha aggiunto il servizio che salva il riassunto. Appena riavviato, l'automazione si crea da sola.", "For the schedule restart Home Assistant (Settings → System → ⏻ Restart): the update added the service that saves the summary. Once restarted, the automation is created by itself.")}</div>` : ""}
-    ${orari().length && S[autId()] ? `<p class="small muted rz1n">✓ ${t("Automazione «'Nduja · riassunto» attiva", "«'Nduja · summary» automation on")}${attr(autId(), "last_triggered") ? " · " + t("ultima volta ", "last ran ") + esc(quandoTx(Date.parse(attr(autId(), "last_triggered")))) : ""}. ${t(`Al massimo un riassunto automatico ogni ${AUTO_MIN} minuti.`, `At most one automatic summary every ${AUTO_MIN} minutes.`)}</p>` : ""}
+    <div class="rz1or rz1oo">${ck(oraOn(), "rsOgniOra", "ora", "🕐 " + t("Ogni ora", "Every hour"))}
+      <span class="rz1fs"><label class="rz1fa"><span>${t("dalle", "from")}</span><select data-chg="rsOraDa" ${oraOn() ? "" : "disabled"} aria-label="${t("Ogni ora: dalle", "Every hour: from")}">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === oraDa() ? "selected" : ""}>${hh(h)}:00</option>`).join("")}</select></label>
+      <label class="rz1fa"><span>${t("alle", "to")}</span><select data-chg="rsOraA" ${oraOn() ? "" : "disabled"} aria-label="${t("Ogni ora: alle", "Every hour: to")}">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === oraA() ? "selected" : ""}>${hh(h)}:00</option>`).join("")}</select></label></span></div>
+    ${oraOn() ? `<p class="small muted rz1n">${t(`Un riassunto a ogni ora piena, dalle ${hh(oraDa())}:00 alle ${hh(oraA())}:00 (${oreFascia()} al giorno): fuori da questa fascia non aggiorna, così di notte non consuma.`, `A summary on every full hour, from ${hh(oraDa())}:00 to ${hh(oraA())}:00 (${oreFascia()} a day): outside this window it doesn't update, so it uses nothing at night.`)}${orari().some(([, v]) => inFascia(+v.slice(0, 2))) ? " " + t("Gli orari di mattina e sera dentro la fascia non servono più: li copre «ogni ora».", "Morning and evening times inside the window aren't needed: «every hour» covers them.") : ""}</p>` : ""}
+    ${automatico() && haServizio() === false ? `<div class="note1">⚠️ ${t("Per gli orari riavvia Home Assistant (Impostazioni → Sistema → ⏻ Riavvia): l'aggiornamento ha aggiunto il servizio che salva il riassunto. Appena riavviato, l'automazione si crea da sola.", "For the schedule restart Home Assistant (Settings → System → ⏻ Restart): the update added the service that saves the summary. Once restarted, the automation is created by itself.")}</div>` : ""}
+    ${automatico() && S[autId()] ? `<p class="small muted rz1n">✓ ${t("Automazione «'Nduja · riassunto» attiva", "«'Nduja · summary» automation on")}${attr(autId(), "last_triggered") ? " · " + t("ultima volta ", "last ran ") + esc(quandoTx(Date.parse(attr(autId(), "last_triggered")))) : ""}. ${t(`Al massimo un riassunto automatico ogni ${AUTO_MIN} minuti.`, `At most one automatic summary every ${AUTO_MIN} minutes.`)}</p>` : ""}
+    <div class="fl1">✍️ ${t("Aggiungi qualcosa per l'IA", "Add something for the AI")}</div>
+    <textarea class="rz1x" rows="2" maxlength="${MAX_EXTRA}" data-chg="rsExtra" placeholder="${esc(t("es. di' anche com'è il meteo di oggi", "e.g. also say what today's weather is like"))}" aria-label="${esc(t("Aggiungi qualcosa per l'IA", "Add something for the AI"))}">${esc(c.extra || "")}</textarea>
+    <p class="small muted rz1n">${t(`Facoltativo, al massimo ${MAX_EXTRA} caratteri: va in fondo alla richiesta, sia per «Aggiorna» sia agli orari.`, `Optional, up to ${MAX_EXTRA} characters: it goes at the end of the request, both for «Update» and on schedule.`)}</p>
+    <p class="small muted rz1n">${t("L'automazione la scrive la plancia: le modifiche fatte a mano in Home Assistant si perdono, scrivi qui cosa vuoi in più.", "The dashboard writes the automation: changes made by hand in Home Assistant are lost, write here what else you want.")}</p>
     <div class="fl1">🔒 ${t("Costi e privacy", "Cost and privacy")}</div>
     <p class="small muted rz1n">${t("Ogni riassunto è una richiesta alla tua IA (può costare, se è a pagamento). I dati della casa vanno solo al servizio che hai scelto in Home Assistant: valori, nomi delle stanze, delle piante e dei dispositivi; i nomi delle persone e gli impegni solo se li scegli. Dopo ogni «Aggiorna» si aspetta un minuto.", "Each summary is a request to your AI (it may cost, if it's a paid plan). The home data only goes to the service you chose in Home Assistant: values and the names of rooms, plants and devices; people's names and events only if you choose them. After each «Update» there's a one-minute wait.")}</p>
     <details class="rz1d" ${ANTE ? "open" : ""}><summary data-act="rsAnte">👁️ ${t("Vedi cosa mando all'IA", "See what I send to the AI")}</summary>${ANTE ? `<pre class="rz1pre">${esc(ANTE.testo)}</pre>` : `<p class="small muted">${t("Lo preparo…", "Preparing it…")}</p>`}</details>`;
@@ -607,7 +639,7 @@ function foglio() {
 
 /* ================= l'automazione degli orari ================= */
 const autId = () => { const L = idsDi("automation"); return L.find(e => attr(e, "id") === AUT) || null; };
-const vuoleAut = () => accesa() && modo() === "ia" && !!iaScelta() && orari().length > 0;
+const vuoleAut = () => accesa() && modo() === "ia" && !!iaScelta() && automatico();
 /** la configurazione dell'automazione «'Nduja · riassunto» */
 function automazione() {
   const ia = iaScelta(), D = datiModello(), msg = istruzioni() + "\n" + D.testo;
@@ -617,8 +649,13 @@ function automazione() {
   const ERR = ia.startsWith("ai_task.") ? `${JSON.stringify(t("l'IA non ha risposto: guarda il registro di Home Assistant.", "the AI didn't answer: check the Home Assistant log."))}` : `(risposta.response.speech.plain.speech | default(${JSON.stringify(t("l'IA non ha risposto", "the AI didn't answer"))}) if risposta is defined else ${JSON.stringify(t("l'IA non ha risposto: guarda il registro di Home Assistant.", "the AI didn't answer: check the Home Assistant log."))})`;
   return { id: AUT, alias: "'Nduja · " + t("riassunto", "summary"),
     description: t("Creata da 'Nduja Dashboard (✨ Riassunto della casa): agli orari scelti chiede il riassunto alla tua IA e lo salva nella plancia. Si cambia dalla plancia.", "Created by 'Nduja Dashboard (✨ Home summary): at the chosen times it asks your AI for the summary and saves it in the dashboard. Change it from the dashboard."),
-    triggers: orari().map(([, v]) => ({ trigger: "time", at: v + ":00" })),
-    conditions: [{ condition: "template", value_template: `{% set u = this.attributes.last_triggered if this is defined and this.attributes is defined else none %}{{ u is none or (as_timestamp(now()) - as_timestamp(u, 0)) > ${AUTO_MIN * 60} }}` }],
+    /* con «ogni ora» gli orari di mattina e sera dentro la fascia sono già coperti: restano solo quelli fuori (niente doppioni nella stessa ora) */
+    triggers: [...(oraOn() ? [{ trigger: "time_pattern", minutes: 0, id: "ogni_ora" }] : []),
+      ...orari().filter(([, v]) => !oraOn() || !inFascia(+v.slice(0, 2))).map(([k, v]) => ({ trigger: "time", at: v + ":00", id: k }))],
+    conditions: [{ condition: "template", value_template: `{% set u = this.attributes.last_triggered if this is defined and this.attributes is defined else none %}{{ u is none or (as_timestamp(now()) - as_timestamp(u, 0)) > ${AUTO_MIN * 60} }}` },
+      /* la fascia vale solo per l'ora piena (mattina e sera, se fuori fascia, passano lo stesso); «before» è escluso: :01 tiene l'ultima ora */
+      ...(oraOn() ? [{ condition: "or", conditions: [{ condition: "not", conditions: [{ condition: "trigger", id: "ogni_ora" }] },
+        { condition: "time", after: hh(oraDa()) + ":00:00", before: hh(oraA()) + ":00:01" }] }] : [])],
     actions: [...D.pre, chiedi,
       { if: [{ condition: "template", value_template: `{{ risposta is defined and ${TX} | trim != '' }}` }],
         then: [{ action: "nduja_dashboard.salva_riassunto", data: { testo: `{{ ${TX} | trim }}` } }],
@@ -698,6 +735,12 @@ Object.assign(ACT, {
     filtro: id => /^(automation|script)\./.test(id),
     onPick: id => scelta(r => { if (id && id !== "none") r.agg = id; else delete r.agg; }).then(() => openSheet(foglio)) }),
 });
+ACT.rsOgniOra = () => scelta(r => { if (r.ora) { delete r.ora; } else r.ora = true; }, oraOn() ? "🕐 " + t("Ogni ora: spento", "Every hour: off") : "🕐 " + t(`Ogni ora dalle ${hh(oraDa())} alle ${hh(oraA())}`, `Every hour from ${hh(oraDa())} to ${hh(oraA())}`));
+CHG.rsOraDa = el => { const v = oreN(el.value, ORA_DA); if (v === oraA()) { el.value = oraDa(); return toast(t("«Dalle» e «alle» devono essere diverse", "«From» and «to» must be different"), true); } scelta(r => { if (v === ORA_DA) delete r.oraDa; else r.oraDa = v; }, "🕐 " + hh(v) + ":00"); };
+CHG.rsOraA = el => { const v = oreN(el.value, ORA_A); if (v === oraDa()) { el.value = oraA(); return toast(t("«Dalle» e «alle» devono essere diverse", "«From» and «to» must be different"), true); } scelta(r => { if (v === ORA_A) delete r.oraA; else r.oraA = v; }, "🕐 " + hh(v) + ":00"); };
+CHG.rsExtra = el => { const v = String(el.value || "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_EXTRA);
+  if (v === (C().extra || "")) return;
+  scelta(r => { if (v) r.extra = v; else delete r.extra; }, "✍️ " + (v ? t("Richiesta in più salvata", "Extra request saved") : t("Richiesta in più tolta", "Extra request removed"))); };
 CHG.rsAttr = el => scelta(r => { if (el.value) r.attr = el.value; else delete r.attr; });
 CHG.rsTmin = el => { const v = lim(el.value, 5, 30, 18); if (v >= tMax()) return toast(t("Deve essere sotto la temperatura «calda»", "It must be below the «warm» temperature"), true); scelta(r => { if (v === 18) delete r.tmin; else r.tmin = v; }, "🌡️ " + fnum(v) + "°"); };
 CHG.rsTmax = el => { const v = lim(el.value, 15, 40, 26); if (v <= tMin()) return toast(t("Deve essere sopra la temperatura «fredda»", "It must be above the «cold» temperature"), true); scelta(r => { if (v === 26) delete r.tmax; else r.tmax = v; }, "🌡️ " + fnum(v) + "°"); };

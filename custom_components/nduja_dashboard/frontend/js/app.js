@@ -22,6 +22,6 @@ import "./pages/colpo.js";
 import "./pages/custom.js";
 import "./pages/impostazioni.js";
 
-const DOPO = ["luci", "clima", "aria", "caldaia", "energia", "acqua", "meteo", "tapparelle", "dispositivi", "batterie", "elettrodomestici", "musica", "alexa", "media", "film", "robot", "irrigazione", "piante", "auto", "carburante", "sicurezza", "telecamere", "calendario", "liste", "scadenze", "faccende", "bacheca", "chat", "squadra", "formula1", "natale", "automazioni", "rete", "aggiornamenti"];
+const DOPO = ["luci", "clima", "aria", "caldaia", "energia", "acqua", "meteo", "tapparelle", "dispositivi", "batterie", "elettrodomestici", "musica", "alexa", "media", "film", "robot", "irrigazione", "piante", "auto", "carburante", "sicurezza", "telecamere", "calendario", "liste", "cucina", "scadenze", "faccende", "bacheca", "chat", "squadra", "formula1", "natale", "automazioni", "rete", "aggiornamenti"];
 const carica = () => Promise.all(DOPO.map(p => import(`./pages/${p}.js`).catch(e => console.error("nduja", p, e)))).then(tuttePronte);
 (window.requestIdleCallback || (f => setTimeout(f, 200)))(carica, { timeout: 1200 });

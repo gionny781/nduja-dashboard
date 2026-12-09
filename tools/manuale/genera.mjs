@@ -2,7 +2,7 @@
 // Uso, dalla radice del repo (una volta: npm i --no-save playwright-core):
 //   node tools/manuale/genera.mjs            i due manuali
 //   node tools/manuale/genera.mjs it         solo l'italiano
-// Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 40 dalla 0.8.16: con 42 e la pagina Film e TV l'italiano arriva a 6,05 MB; 42 dalla 0.8.13: con 45 e la pagina Carburante l'italiano arriva a 6,05 MB; 45 dalla 0.8.12, prima 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
+// Variabili: CHROME = percorso di Chromium (predefinito /opt/pw-browsers/chromium); Q = qualità JPEG delle schermate (predefinita 38 dalla 0.8.21: con 40 e la pagina Cucina l'italiano arriva a 6,03 MB; 40 dalla 0.8.16: con 42 e la pagina Film e TV l'italiano arriva a 6,05 MB; 42 dalla 0.8.13: con 45 e la pagina Carburante l'italiano arriva a 6,05 MB; 45 dalla 0.8.12, prima 48: con 48 voci a 62 si superano i 6 MB, 0.8.5; con 49 a 56 l'italiano arriva a 6,04 MB, 0.8.7; con 51 a 53 l'italiano arriva a 6,06 MB, 0.8.10; con 52 a 50 l'italiano arriva a 6,04 MB, 0.8.11: 48);
 //   HTML=1 lascia in tools/manuale/out/ anche l'HTML di stampa e le pagine del PDF in PNG (per controllarle).
 //   SCHERMATE: dalla 0.8.12.2 le schermate stanno in tools/manuale/cache/ (nel repo) e si rifanno solo quando serve:
 //     - quelle che mancano o la cui ricetta (pagina, clic, layout, qualità…) è cambiata;
@@ -28,7 +28,7 @@ import { TESTI } from "./testi.mjs";
 const QUI = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(QUI, "../..");
 const DEST = join(ROOT, "custom_components/nduja_dashboard/frontend/manuale");
 const OUT = join(QUI, "out");
-const MAX = 6e6, Q = +(process.env.Q || 40);   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
+const MAX = 6e6, Q = +(process.env.Q || 38);   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
 const ORA = "2026-11-25T11:00";            // stessa ora della galleria: un mercoledì mattina col sole
 const LINGUE = process.argv.slice(2).filter(l => ["it", "en"].includes(l));
 const versione = JSON.parse(readFileSync(join(ROOT, "custom_components/nduja_dashboard/manifest.json"), "utf8")).version;

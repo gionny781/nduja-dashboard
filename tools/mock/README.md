@@ -627,3 +627,19 @@ collegato a `climate.termostato_corridoio` (scalda) e il termosifone a `climate.
 ```bash
 node tools/mock/casa3d_porte.mjs /tmp/cp                  # L=1 tema chiaro
 ```
+
+**🍳 Cucina con Mealie** (0.8.21): il Mealie finto sta in `frontend/esempio/mealie.js` (15 ricette inventate, piano pasti di 7 giorni con qualche buco,
+foto disegnate al volo; la «Torta di mele» ha una foto che non si apre, la «Frittata» nessuna foto). Scelte in `LS`: `mockNoMealie` (niente Mealie),
+`mockMealieCmd` = `no` (Home Assistant non riavviato: niente `mealie_info` né foto), `mockMealieErr` = `spento`, `mockMealieNoRandom`, `mockMealieDue`
+(due voci di Mealie), `mockMealieLista` (anche `todo.mealie_spesa`), `mockMealieVuoto` (menu vuoto), `mockMealieLento` (ms di attesa). Le chiamate compaiono come `MEALIE`.
+```bash
+node tools/mock/cucina.mjs /tmp/cucina          # prova completa con le schermate (telefono, tablet, desktop, chiaro e scuro)
+/tmp/hav/bin/python tools/mock/mealie_ha.py     # mealie.py con il Home Assistant vero: voci, foto firmate, token che non esce
+```
+
+**Arlo con Eisenberg** (0.8.21, #38): con `mockEisenberg` in `LS` ci sono `camera.arlo_vialetto` (Eisenberg, foto nuova 3 s dopo lo scatto),
+`camera.arlo_retro` (in standby: lo scatto fallisce come in Eisenberg) e `camera.arlo_portico` (integrazione sconosciuta, produttore Arlo, solo pulsante «Snapshot»).
+`mockEisNoSvc` toglie il servizio `eisenberg.snapshot`, `mockEisRitardo` = secondi prima della foto nuova. Prova: `node tools/mock/eisenberg.mjs /tmp/eis`.
+
+**Riassunto ogni ora** (0.8.21): `tools/mock/riassunto.mjs` (parte 13) scrive l'automazione con «ogni ora» in `/tmp/nduja-riassunto-aut-ora.json`;
+`/tmp/hav/bin/python tools/mock/riassunto_ora_ha.py` la fa controllare a Home Assistant e ne valuta le condizioni ora per ora.

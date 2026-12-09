@@ -80,3 +80,15 @@ body.light .rz1b .btn.on{background:rgba(10,132,255,.18)}
 @media (prefers-reduced-motion:reduce){.ssgg7t{animation:none;white-space:normal;padding-left:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ssgg7m{-webkit-mask-image:none;mask-image:none}}
 body.rm .ssgg7t{animation:none;white-space:normal;padding-left:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 body.rm .ssgg7m{-webkit-mask-image:none;mask-image:none}
+/* 0.8.21: ogni ora (dalle/alle), richiesta in più per l'IA, errore piccolo sotto il testo di prima */
+.rz1oo{flex-wrap:wrap}.rz1oo .ck1{flex:1 1 150px}
+.rz1fs{display:inline-flex;gap:10px;align-items:center;flex-wrap:nowrap}
+.rz1fa{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--tx2)}
+.rz1fa select{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px}
+.rz1fa select option{color:#111}
+.rz1fa select:disabled{opacity:.45}
+.rz1x{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:14px;line-height:1.4;resize:vertical;min-height:58px}
+.rz1ne{margin:2px 0 0;font-size:12px;line-height:1.4;color:var(--orange);opacity:.9}
+body.light .rz1fa select,body.light .rz1x{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
+body.light .rz1ne{color:#b35f00}
+

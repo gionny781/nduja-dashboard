@@ -12,6 +12,7 @@
    Restituisce { conn, auth, fetch }: la connessione, l'autenticazione finta e fetch(url, opzioni), che risponde alle chiamate REST
    di Home Assistant che conosce (null per le altre). Le immagini sono disegni nostri in questa cartella. */
 import { jellyfinFinto } from "./jellyfin.js";
+import { mealieFinto } from "./mealie.js";
 const IMG = new URL("./", import.meta.url).href;
 
 export function casaFinta(O = {}) {
@@ -43,6 +44,9 @@ export function casaFinta(O = {}) {
       vt("Garanzia della lavatrice", { description: "🏷️ Documenti\nscontrino nel cassetto dello studio" }), vt("Assicurazione casa", { status: "completed", due: gg(-6), description: "🏷️ Casa · 💰 186,00 €" })],
   };
   const TODO_F = { "todo.shopping_list": 79, "todo.cose_da_fare": 127, "todo.commissioni": 95, "todo.scadenze": 127 };
+  /* 🍳 Mealie (0.8.21): ricette, piano pasti e foto inventate (mealie.js; mockNoMealie lo toglie, mockMealieLista aggiunge la sua lista della spesa) */
+  const MLF = mealieFinto({ ls: localStorage });
+  Object.assign(TODO, MLF.todo); for (const k in MLF.todo) TODO_F[k] = 15;
   /* mockNoScadenze: niente lista delle scadenze (prova di «Crea la lista Scadenze»; mockNoFlow = Local To-do non si può creare da qui) */
   if (localStorage.getItem("mockNoScadenze")) delete TODO["todo.scadenze"];
   const TODO_SUB = {};
@@ -1284,6 +1288,16 @@ export function casaFinta(O = {}) {
   /* Film e TV (0.8.16): Jellyfin finto con la sua libreria, i lettori e qBittorrent (jellyfin.js; mockNoJF lo toglie) */
   const JFF = jellyfinFinto({ ls: localStorage, IMG });
   Object.assign(ENT, JFF.ent);
+  Object.assign(ENT, MLF.ent);
+  /* Arlo con Eisenberg (0.8.21, #38; mockEisenberg = "1"): come vjt/ha-eisenberg la camera non dice di quando è la foto (solo access_token,
+     motion_detection, entity_picture), lo scatto è eisenberg.snapshot o il pulsante «Snapshot»; la foto nuova arriva 3 s dopo.
+     arlo_retro è disattivata (standby: lo scatto fallisce come in Eisenberg); arlo_portico ha un'integrazione sconosciuta ma il produttore è Arlo,
+     solo col pulsante. mockEisNoSvc = Home Assistant senza il servizio eisenberg.snapshot (si usa il pulsante); mockEisRitardo = secondi prima della foto nuova (3) */
+  const EIS = localStorage.getItem("mockEisenberg") ? ["vialetto", "retro", "portico"] : [];
+  for (const k of EIS) {
+    ENT["camera.arlo_" + k] = st("idle", { friendly_name: "Arlo " + k[0].toUpperCase() + k.slice(1), entity_picture: IMG + "cam-arlo-vecchia.svg?token=" + k, access_token: "x" + k, motion_detection: true, supported_features: 2 }, 5 * 3600);
+    ENT["button.arlo_" + k + "_snapshot"] = st("unknown", { friendly_name: "Arlo " + k[0].toUpperCase() + k.slice(1) + " Snapshot" });
+  }
   if (JFF.ws && ENT["media_player.tv_soggiorno"]) ENT["media_player.tv_soggiorno"].a.source_list.push("Jellyfin");
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
@@ -1291,6 +1305,8 @@ export function casaFinta(O = {}) {
       id.startsWith("media_player.ma_") ? "music_assistant" : id.includes("model_3") ? "tesla_fleet" : ALEXA[id] ? "alexa_media" : id.startsWith("media_player.sonos") ? "sonos" : /^media_player\.(nest|casa_tutta)/.test(id) ? "cast" : undefined,
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
   if (CB) for (const e of REG.entities) { const r = CB.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.tk = r.tk; e.ai = null; } }
+  for (const e of REG.entities) { const m = /^(camera|button)\.arlo_(vialetto|retro|portico)(_snapshot)?$/.exec(e.ei); if (m && EIS.length) { e.di = "dev_eis_" + m[2]; e.pl = m[2] === "portico" ? "arlo_nuova" : "eisenberg"; e.ai = "esterno"; } }
+  for (const e of REG.entities) { const r = MLF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.ai = null; if (r.ec != null) e.ec = r.ec; } }
   for (const e of REG.entities) { const r = JFF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; if ("ai" in r) e.ai = r.ai; if (r.tk) e.tk = r.tk; if (r.ec != null) e.ec = r.ec; } }
   /* wallbox (0.8.11): Easee (HACS «easee») in garage, go-e (HACS «goecharger_api2») senza stanza; online e blocco del cavo sono «diagnostica» / «configurazione» */
   for (const e of REG.entities) {
@@ -2313,6 +2329,9 @@ export function casaFinta(O = {}) {
         case "nduja_dashboard/jf_info": case "nduja_dashboard/jf_items": case "nduja_dashboard/jf_item": case "nduja_dashboard/jf_episodi": case "nduja_dashboard/jf_tv":
           if (!JFF.ws) { if (m.type === "nduja_dashboard/jf_info") return { server: null, servers: [] }; throw { code: "jf_manca", message: "no Jellyfin" }; }
           return JFF.ws(m);
+        case "nduja_dashboard/mealie_info": case "nduja_dashboard/mealie_foto":
+          if (!MLF.ws) { if (m.type === "nduja_dashboard/mealie_info") return { voci: [] }; throw { code: "not_found", message: "Mealie non c'è" }; }
+          return MLF.ws(m);
         case "nduja_dashboard/config": await copieAvvio(); return { version: VER, options: {}, layout: LAYOUT };
         case "nduja_dashboard/save_layout": LAYOUT = m.layout; localStorage.setItem("mockLayout", JSON.stringify(LAYOUT)); copieChi(); return { ok: true };
         case "nduja_dashboard/copie_lista": case "nduja_dashboard/copie_crea": case "nduja_dashboard/copie_get": case "nduja_dashboard/copie_elimina": case "nduja_dashboard/copie_ripristina":
@@ -2321,11 +2340,12 @@ export function casaFinta(O = {}) {
         case "config/entity_registry/list_for_display": return REG;
         /* voci delle integrazioni (0.8.13: Fuel Prices Italy, la seconda rinominata «Lavoro» dall'utente) */
         /* senza dominio (0.8.14, integrazioni.js): una voce per ogni integrazione delle entità finte, più Google Drive se il backup lo usa */
-        case "config_entries/get": if (!m.domain) return [...new Set([...REG.entities.map(e => e.pl).filter(Boolean), ...(() => { try { return BKM.ws({ type: "backup/agents/info" }).agents || []; } catch { return []; } })().filter(a => a.agent_id.startsWith("google_drive.")).map(() => "google_drive")])].map((d, i) => ({ entry_id: "finta_" + i, domain: d, title: d, state: "loaded", source: "user" }));
+        case "config_entries/get": if (m.domain === "mealie") { if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" }; return MLF.entries ? MLF.entries() : []; }
+          if (!m.domain) return [...new Set([...REG.entities.map(e => e.pl).filter(Boolean), ...(() => { try { return BKM.ws({ type: "backup/agents/info" }).agents || []; } catch { return []; } })().filter(a => a.agent_id.startsWith("google_drive.")).map(() => "google_drive")])].map((d, i) => ({ entry_id: "finta_" + i, domain: d, title: d, state: "loaded", source: "user" }));
           return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat(JFF.devices || [], [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat(JFF.devices || [], MLF.devices || [], EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -2365,6 +2385,8 @@ export function casaFinta(O = {}) {
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
         case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }) } }),
           ...(localStorage.getItem("mockArloNoSvc") ? {} : { aarlo: { camera_request_snapshot: {}, camera_request_snapshot_to_file: {}, camera_start_stream: {}, camera_stop_activity: {} } }),   // hass-aarlo (0.8.11)
+          ...(EIS.length && !localStorage.getItem("mockEisNoSvc") ? { eisenberg: { snapshot: {}, arm: {}, disarm: {} } } : {}),
+          ...(MLF.ws ? { mealie: { get_recipes: {}, get_recipe: {}, get_mealplan: {}, set_mealplan: {}, delete_mealplan: {}, import_recipe: {}, ...(localStorage.getItem("mockMealieNoRandom") ? {} : { set_random_mealplan: {} }) } } : {}),
           ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
         case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || CASA_PRS || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
@@ -2486,6 +2508,14 @@ export function casaFinta(O = {}) {
         case "call_service":
           /* ogni comando finisce in window.mockSvc («dominio.servizio {dati} → {destinazione}»): per controllare che i pulsanti chiamino i servizi giusti */
           (window.mockSvc = window.mockSvc || []).push(m.domain + "." + m.service + " " + JSON.stringify(m.service_data || {}) + " → " + JSON.stringify(m.target || {}));
+          /* Eisenberg finto (0.8.21): scatto → la foto nuova dopo 3 s (byte diversi, nessuna data); arlo_retro in standby rifiuta */
+          { const bt = m.domain === "button" && m.service === "press" ? /^button\.arlo_(vialetto|retro|portico)_snapshot$/.exec([].concat(m.target?.entity_id || [])[0] || "") : null;
+            const cam = m.domain === "eisenberg" && m.service === "snapshot" ? [].concat(m.target?.entity_id || m.service_data?.entity_id || [])[0] : bt ? "camera.arlo_" + bt[1] : null;
+            if (cam && EIS.length) { console.log("EISENBERG scatto", cam, m.domain);
+              if (cam === "camera.arlo_retro") throw { code: "home_assistant_error", message: "Cannot snapshot while disarmed. Arm the camera first." };
+              const e = ENT[cam]; if (e) setTimeout(() => { e.a = { ...e.a, entity_picture: IMG + "cam-arlo-nuova.svg?token=" + cam }; window.mockStati?.({ c: { [cam]: { "+": { a: e.a } } } }); }, +(localStorage.getItem("mockEisRitardo") || 3) * 1000);
+              return { response: null }; } }
+          if (m.domain === "mealie") { const r = await MLF.svc(m); if (r) return { response: m.return_response ? r : null }; }
           if (JFF.svc(m, ENT, window.mockStati)) { console.log("SVC", JSON.stringify(m)); return { response: null }; }
           if (m.domain === "calendar" && m.service === "get_events") { const ids = [].concat(m.target.entity_id), da = new Date(m.service_data?.start_date_time || Date.now()), a = new Date(m.service_data?.end_date_time || Date.now() + 7 * 864e5);
             return { response: Object.fromEntries(ids.map(id => [id, { events: occorrenze(id, da, a).map(e => ({ start: e.start, end: e.end, summary: e.summary, ...(e.description ? { description: e.description } : {}), ...(e.location ? { location: e.location } : {}) })) }])) }; }

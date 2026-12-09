@@ -7,7 +7,7 @@ import { S, REG, ACT, CHG, UI, AREAS, FLOORS, LAYOUT, t, LOC, esc, nm, nmHA, ok,
   openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, tecnica, myHA, linkIntegrazione, idsDi, toast } from "../core.js";
 import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
-import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre, FOTO_SALVATA } from "../camextra.js";
+import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre, fotoSalvata } from "../camextra.js";
 import { anteprima, telecamere, flussi, proposta, gruppiCam, gruppoDi, padreDi, fotoCam, METODI, NOME_METODO } from "../video.js";
 import { funzione, rigaFunzione, IA_IMMAGINI } from "../integrazioni.js";
 
@@ -160,7 +160,7 @@ function schedaVede() {
    per questa telecamera; si salva con 💾. 8 secondi se non scegli, da 3 a 30. */
 function schedaAttesa(e, dir, ant) {
   const x = e.ia === "anteprima" ? ant : dir;
-  if (!vedeAttivo() || !FOTO_SALVATA.includes(REG[x]?.platform)) return "";
+  if (!vedeAttivo() || !fotoSalvata(x)) return "";
   return `<label class="fld1"><span>⏱️ ${t("Attesa della foto nuova (secondi)", "Wait for the new photo (seconds)")}</span><input id="cm1at" type="number" min="3" max="30" step="1" inputmode="numeric" value="${esc(e.attesa || "")}" placeholder="8" style="width:120px"></label>
     <p class="small muted cmn2">${t("Con «Cosa vede?» chiedo una foto nuova e la aspetto al massimo così (da 3 a 30, predefinito 8). Le telecamere a batteria a volte ci mettono di più: se dice spesso «non ha dato una foto nuova», allunga l'attesa.", "With «What does it see?» I ask for a new photo and wait for it at most this long (3 to 30, default 8). Battery cameras sometimes take longer: if it often says «didn't give a new photo», make the wait longer.")}</p>`;
 }

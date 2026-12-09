@@ -155,6 +155,8 @@ function quando(ev) {
   return (oggi ? "" : nomeGiorno(s) + " ") + oraTxt(s);
 }
 const corto = (s, n = 34) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+/** il menu di oggi della Cucina («🍽️ Pranzo: … · Cena: …»), se c'è Mealie: "" altrimenti */
+const menuOggi = () => { try { return VISTE.cucinaSS?.() || ""; } catch { return ""; } };
 /** le informazioni scelte, come pillole: meteo, temperatura di casa, persone, prossimo impegno */
 function pillole(info) {
   const w = weatherEnt(), out = [];
@@ -163,6 +165,8 @@ function pillole(info) {
     if (k === "temp") { const v = tempCasa(); if (v != null) out.push(`<span>🏠 ${fnum(v, 1)}°</span>`); }
     if (k === "persone" && ents("person").length) out.push(`<span>👥 ${inCasa()} <small>${t("in casa", "home")}</small></span>`);
     if (k === "impegno") { const ev = prossimo(); if (ev) out.push(`<span class="ev">📅 <small>${esc(quando(ev))}</small> ${esc(corto(ev.summary))}</span>`); }
+    /* 🍳 il menu di oggi (0.8.21, pages/cucina.js): dalle 10 alle 21, con le righe degli impegni */
+    if (k === "impegno") { const mn = menuOggi(); if (mn) out.push(`<span class="ev">${esc(corto(mn, 70))}</span>`); }
   }
   return out.join("");
 }
@@ -506,6 +510,8 @@ function giornata(d, c, x) {
     `<section class="ssgg1"><h3>📅 ${ancora.length || !domani.length ? t("Oggi", "Today") : t("Domani", "Tomorrow")}</h3>${evs.length ? `<div class="ssq5">${evs.map(evRiga).join("")}</div>`
       : `<p class="ssgg0">${calendari().length ? t("Niente in programma: giornata libera.", "Nothing planned: a free day.") : t("Nessun calendario nella plancia.", "No calendars on the dashboard.")}</p>`}</section>`,
     R ? `<section class="ssgg1"><h3>♻️ ${sera ? t("Stasera esponi", "Put out tonight") : t("Oggi si ritira", "Collected today")}</h3>${rf.length ? `<div class="ssgg2">${rf.map(z => `<span style="--c:${z.c}">${z.e} ${esc(z.n)}</span>`).join("")}</div>` : `<p class="ssgg0">${t("Niente da esporre.", "Nothing to put out.")}</p>`}</section>` : "",
+    (() => { const mn = menuOggi(); return mn ? `<section class="ssgg1"><h3>🍽️ ${t("A tavola", "On the table")}</h3><div class="ssq5">${mn.replace(/^🍽️\s*/, "").split(" · ").map(x => { const i = x.indexOf(": ");
+      return `<div style="--cc:#ff9f0a"><span>${esc(i > 0 ? x.slice(0, i) : "")}</span><b>${esc(corto(i > 0 ? x.slice(i + 2) : x, 46))}</b></div>`; }).join("")}</div></section>` : ""; })(),
     lst ? `<section class="ssgg1"><h3>⏰ ${t("Scadenze", "Deadlines")}</h3>${SC == null ? `<p class="ssgg0">…</p>` : SC.length ? `<div class="ssgg3">${SC.slice(0, 4).map(z => `<div class="${z.cls}"><b>${esc(corto(z.titolo, 40))}</b><span>${esc(z.quando)}</span></div>`).join("")}</div>`
       : `<p class="ssgg0">${t(`Niente nei prossimi ${N} giorni.`, `Nothing in the next ${N} days.`)}</p>`}</section>` : "",
   ].filter(Boolean);

@@ -29,6 +29,7 @@ from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
 from .piante import async_remove_piante, async_setup_piante
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_setup_jellyfin
+from .mealie import async_setup_mealie
 from .telecamere import async_setup_telecamere
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
@@ -129,6 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_distacco(hass, _casa_leggi, _casa_scrivi, EVENT_CASA)   # distacco dei carichi: prese staccate e registro (distacco.py)
     async_setup_irrigazione(hass, _casa_leggi, _casa_scrivi)   # programmi dell'irrigazione: registro e sospensione (irrigazione.py)
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
+    async_setup_mealie(hass)   # 🍳 Cucina: voci di Mealie e foto delle ricette firmate (mealie.py, 0.8.21)
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     if not data.get("pause_avviate"):
