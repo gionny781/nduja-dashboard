@@ -2,6 +2,10 @@
 
 > **Dal 28 novembre 2026 niente più `-dev`** (decisione di Giovanni): ogni versione esce come **aggiornamento normale**, che arriva a tutti da solo.
 > Numeri: la scheda `docs/sviluppo/0.7.N-dev.md` si pubblica come **`0.7.N`**; una correttiva della stessa versione come **`0.7.N.1`**, `0.7.N.2`…
+> ⚠️ **Le correttive si fermano a `.9`** (9 dicembre 2026): GitHub mette le release in ordine di nome, quindi `v0.8.20.10` finisce *sotto* `v0.8.20.9`
+> e HACS, che prende la prima della lista, non offre l'aggiornamento (successo con la 0.8.20.10–0.8.20.12). Dopo la `.9` si passa al numero
+> successivo (`0.8.21`), spostando di uno le schede in programma, oppure si mette il lavoro nella prossima versione già prevista. Prima di pubblicare
+> controlla che la nuova release sia la prima di `gh api "repos/gionny781/nduja-dashboard/releases?per_page=3" --jq '.[].tag_name'`.
 > Per contare a che punto siamo, `0.7.N`, `0.7.N.M` e le vecchie `0.7.N-devM` valgono tutte **0.7.N**. I nomi dei file delle schede restano `0.7.N-dev.md`.
 
 Fino alla versione ufficiale **0.8.0** le novità escono come **anteprime**: release GitHub segnate come
