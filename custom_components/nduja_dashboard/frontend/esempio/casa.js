@@ -1293,6 +1293,81 @@ export function casaFinta(O = {}) {
      motion_detection, entity_picture), lo scatto è eisenberg.snapshot o il pulsante «Snapshot»; la foto nuova arriva 3 s dopo.
      arlo_retro è disattivata (standby: lo scatto fallisce come in Eisenberg); arlo_portico ha un'integrazione sconosciuta ma il produttore è Arlo,
      solo col pulsante. mockEisNoSvc = Home Assistant senza il servizio eisenberg.snapshot (si usa il pulsante); mockEisRitardo = secondi prima della foto nuova (3) */
+  /* 🔔 citofoni (0.8.22): «Citofono cancello» come l'EZVIZ HP7 (integrazione ezviz_hp7, con le sue chiavi di traduzione; nomi, rete e versioni inventati)
+     e il campanello «Ring» (event ding e movimento, pila) sullo stesso dispositivo di camera.campanello. mockSuona("ezviz" | "ring") fa suonare;
+     i pulsanti di apertura aprono il cancello finto per 8 s (o la serratura per 3 s). Cronologia finta di oggi e di ieri in citStoria(). mockNoCitofono = senza citofoni */
+  const CIT = localStorage.getItem("mockNoCitofono") ? [] : [
+    ["camera.citofono_cancello_live", "idle", { friendly_name: "Citofono cancello Live", entity_picture: IMG + "cam-ingresso.svg", access_token: "x", supported_features: 2 }, "live"],
+    ["camera.citofono_cancello_istantanea", "idle", { friendly_name: "Citofono cancello Ultima istantanea", entity_picture: IMG + "cam-hd.svg", access_token: "x" }, "last_snapshot"],
+    ["button.citofono_cancello_sblocca_cancello", "unknown", { friendly_name: "Citofono cancello Sblocca cancello" }, "unlock_gate"],
+    ["button.citofono_cancello_sblocca_porta", "unknown", { friendly_name: "Citofono cancello Sblocca porta" }, "unlock_door"],
+    ["binary_sensor.citofono_cancello_campanello_suonato", "off", { friendly_name: "Citofono cancello Campanello suonato", icon: "mdi:doorbell" }, "doorbell_ringing"],
+    ["binary_sensor.citofono_cancello_rilevamento_movimento", "off", { friendly_name: "Citofono cancello Rilevamento movimento", device_class: "motion" }, "motion_trigger"],
+    ["binary_sensor.citofono_cancello_allarme_rilevamento_intelligente", "off", { friendly_name: "Citofono cancello Allarme rilevamento intelligente" }, "smart_detection_alarm"],
+    ["binary_sensor.citofono_cancello_cancello_aperto", "off", { friendly_name: "Citofono cancello Cancello aperto" }, "gate_open"],
+    ["binary_sensor.citofono_cancello_serratura_aperta", "off", { friendly_name: "Citofono cancello Serratura aperta" }, "unlock_lock"],
+    ["binary_sensor.citofono_cancello_sblocco_rfid", "off", { friendly_name: "Citofono cancello Sblocco RFID" }, "unlock_rfid"],
+    ["binary_sensor.citofono_cancello_sblocco_volto", "off", { friendly_name: "Citofono cancello Sblocco volto" }, "unlock_face"],
+    ["binary_sensor.citofono_cancello_sblocco_palmo", "off", { friendly_name: "Citofono cancello Sblocco palmo" }, "unlock_palm"],
+    ["binary_sensor.citofono_cancello_sblocco_codice", "off", { friendly_name: "Citofono cancello Sblocco codice" }, "unlock_code"],
+    ["binary_sensor.citofono_cancello_sblocco_app", "off", { friendly_name: "Citofono cancello Sblocco app" }, "unlock_app"],
+    ["binary_sensor.citofono_cancello_muto", "off", { friendly_name: "Citofono cancello Muto" }, "feature_mute", "diagnostic"],
+    ["binary_sensor.citofono_cancello_rilevamento_persone", "on", { friendly_name: "Citofono cancello Rilevamento persone" }, "feature_human_detection", "diagnostic"],
+    ["sensor.citofono_cancello_stato", "online", { friendly_name: "Citofono cancello Stato" }, "status"],
+    ["sensor.citofono_cancello_movimento", "none", { friendly_name: "Citofono cancello Movimento" }, "motion"],
+    ["sensor.citofono_cancello_ultimo_allarme", "@-95m", { friendly_name: "Citofono cancello Ultimo allarme", device_class: "timestamp" }, "last_alarm_time"],
+    ["sensor.citofono_cancello_tipo_allarme", "Smart Detection Alarm", { friendly_name: "Citofono cancello Tipo allarme" }, "alarm_name"],
+    ["sensor.citofono_cancello_secondi_ultimo_movimento", "5640", { friendly_name: "Citofono cancello Secondi ultimo movimento", unit_of_measurement: "s", device_class: "duration" }, "seconds_last_trigger", "diagnostic"],
+    ["sensor.citofono_cancello_wifi_segnale", "82", { friendly_name: "Citofono cancello WiFi segnale", unit_of_measurement: "%" }, "signal", "diagnostic"],
+    ["sensor.citofono_cancello_ssid_wifi", "CasaDemo", { friendly_name: "Citofono cancello SSID WiFi" }, "ssid", "diagnostic"],
+    ["sensor.citofono_cancello_ip_locale", "192.0.2.10", { friendly_name: "Citofono cancello IP locale" }, "local_ip", "diagnostic"],
+    ["sensor.citofono_cancello_firmware", "V1.0.0 build 260101", { friendly_name: "Citofono cancello Firmware" }, "version"],
+    ["sensor.citofono_cancello_aggiornamento_disponibile", "no", { friendly_name: "Citofono cancello Aggiornamento disponibile" }, "upgrade_available", "diagnostic"],
+    ["sensor.citofono_cancello_volume_microfono", "70", { friendly_name: "Citofono cancello Volume microfono", unit_of_measurement: "%" }, "mic_volume", "diagnostic"],
+    ["sensor.citofono_cancello_nome_dispositivo", "Citofono", { friendly_name: "Citofono cancello Nome dispositivo" }, "name"],
+    ["switch.citofono_cancello_suono_campanello", "on", { friendly_name: "Citofono cancello Suono campanello" }, "chime_sound"],
+    ["switch.citofono_cancello_non_disturbare", "off", { friendly_name: "Citofono cancello Non disturbare" }, "dnd"],
+    ["switch.citofono_cancello_privacy", "off", { friendly_name: "Citofono cancello Privacy" }, "privacy"],
+    ["switch.citofono_cancello_allarme_armato", "on", { friendly_name: "Citofono cancello Allarme armato" }, "defence"],
+    ["switch.citofono_cancello_luce_targhetta", "on", { friendly_name: "Citofono cancello Luce targhetta" }, "label_light"],
+    ["switch.citofono_cancello_allerta_movimento", "off", { friendly_name: "Citofono cancello Allerta movimento" }, "chime_pir"],
+    ["number.citofono_cancello_volume_campanello", "5", { friendly_name: "Citofono cancello Volume campanello", min: 0, max: 7, step: 1, mode: "slider" }, "chime_volume"],
+    ["number.citofono_cancello_suoneria_campanello", "2", { friendly_name: "Citofono cancello Suoneria campanello", min: 0, max: 15, step: 1, mode: "slider" }, "chime_ringtone"],
+    ["number.citofono_cancello_suoneria_movimento", "1", { friendly_name: "Citofono cancello Suoneria movimento", min: 0, max: 15, step: 1, mode: "slider" }, "chime_pir_ringtone"],
+    ["event.campanello_ding", "@-260m", { friendly_name: "Campanello Ding", device_class: "doorbell", event_types: ["ding"], event_type: "ding" }, "ding", null, "ring"],
+    ["event.campanello_movimento", "@-265m", { friendly_name: "Campanello Movimento", device_class: "motion", event_types: ["motion"], event_type: "motion" }, "motion", null, "ring"],
+    ["sensor.campanello_batteria", "76", { friendly_name: "Campanello Batteria", device_class: "battery", unit_of_measurement: "%" }, "battery", "diagnostic", "ring"],
+    /* lo stesso «Citofono cancello» anche con l'integrazione ufficiale EZVIZ (come capita davvero): trovato solo dal modello, non deve fare doppione */
+    ["camera.postazione_prova", "idle", { friendly_name: "Postazione prova", entity_picture: IMG + "cam-ingresso.svg", access_token: "x" }, null, null, "ezviz", "dev_cit_ezviz"],
+    ["binary_sensor.postazione_prova_movimento", "off", { friendly_name: "Postazione prova Movimento", device_class: "motion" }, null, null, "ezviz", "dev_cit_ezviz"],
+    ["image.postazione_prova_ultima_immagine", "@-30m", { friendly_name: "Postazione prova Ultima immagine motion", entity_picture: IMG + "cam-hd.svg?img=1" }, "last_motion_image", null, "ezviz", "dev_cit_ezviz"],
+  ];
+  const quando = v => typeof v === "string" && /^@-\d+m$/.test(v) ? new Date(Date.now() - +v.slice(2, -1) * 6e4).toISOString() : v;
+  for (const [id, s, a] of CIT) ENT[id] = st(quando(s), a, 3600);
+  /* cronologia finta: [inizio, fine] per i binary_sensor, ore degli eventi per event e button; solo quello che è già passato */
+  const citStoria = () => {
+    const m0 = new Date().setHours(0, 0, 0, 0), ora = Date.now(), at = (g, h, mi, sec = 0) => m0 - g * 864e5 + ((h * 60 + mi) * 60 + sec) * 1000;
+    const sp = (x, sec) => [x, x + sec * 1000], P = "binary_sensor.citofono_cancello_";
+    const M = {
+      [P + "campanello_suonato"]: [sp(at(1, 17, 5), 5), sp(at(0, 8, 12), 5), sp(at(0, 13, 40), 5)],
+      [P + "rilevamento_movimento"]: [[1, 16, 58], [1, 17, 4], [1, 21, 12], [0, 6, 25], [0, 7, 6], [0, 7, 54], [0, 8, 11], [0, 11, 13], [0, 11, 34], [0, 12, 2], [0, 12, 29], [0, 13, 39]].map(([g, h, mi]) => sp(at(g, h, mi), 60)),
+      [P + "allarme_rilevamento_intelligente"]: [sp(at(1, 17, 4), 30), sp(at(0, 8, 11), 30), sp(at(0, 13, 39), 30)],
+      [P + "cancello_aperto"]: [sp(at(0, 13, 41, 5), 190), sp(at(1, 17, 6, 10), 70)],
+      [P + "serratura_aperta"]: [sp(at(0, 7, 55), 3), sp(at(0, 12, 30), 3), sp(at(1, 17, 6), 3)],
+      [P + "sblocco_rfid"]: [sp(at(0, 7, 55, 1), 2)], [P + "sblocco_volto"]: [sp(at(0, 12, 30, 1), 2)], [P + "sblocco_codice"]: [sp(at(1, 17, 6, 1), 2)],
+      "button.citofono_cancello_sblocca_cancello": [at(0, 13, 41)], "button.citofono_cancello_sblocca_porta": [],
+      "event.campanello_ding": [at(1, 19, 20), at(0, 10, 5)], "event.campanello_movimento": [at(1, 19, 18), at(0, 9, 58), at(0, 10, 4)],
+    };
+    for (const k in M) M[k] = M[k].filter(x => (Array.isArray(x) ? x[0] : x) < ora);
+    return M;
+  };
+  window.mockSuona = (quale = "ezviz") => {
+    if (quale === "ring") { const id = "event.campanello_ding", e = ENT[id]; e.s = new Date().toISOString(); e.lc = Date.now() / 1000; window.mockStati?.({ c: { [id]: { "+": { s: e.s, lc: e.lc } } } }); return; }
+    const id = "binary_sensor.citofono_cancello_campanello_suonato", e = ENT[id], manda = s => { e.s = s; e.lc = Date.now() / 1000; window.mockStati?.({ c: { [id]: { "+": { s, lc: e.lc } } } }); };
+    manda("on"); setTimeout(() => manda("off"), 5000);
+  };
+  /* gli event.* dicono l'ora dell'ultimo evento: la stessa della cronologia finta */
+  for (const id of ["event.campanello_ding", "event.campanello_movimento"]) if (ENT[id]) { const L = citStoria()[id] || []; if (L.length) ENT[id].s = new Date(L[L.length - 1]).toISOString(); }
   const EIS = localStorage.getItem("mockEisenberg") ? ["vialetto", "retro", "portico"] : [];
   for (const k of EIS) {
     ENT["camera.arlo_" + k] = st("idle", { friendly_name: "Arlo " + k[0].toUpperCase() + k.slice(1), entity_picture: IMG + "cam-arlo-vecchia.svg?token=" + k, access_token: "x" + k, motion_detection: true, supported_features: 2 }, 5 * 3600);
@@ -1306,6 +1381,8 @@ export function casaFinta(O = {}) {
     di: ALEXA[id] ? "dev_ax_" + id.split(".")[1] : /tv_soggiorno$/.test(id) && !/apple/.test(id) ? "dev_tv" : /apple_tv_/.test(id) ? "dev_atv" : /google_tv_/.test(id) ? "dev_gtv" : id === "media_player.lg_camera" ? "dev_lg" : id === "media_player.casa_tutta" ? "dev_cgrp" : id.includes("model_3") ? "dev_car" : id.startsWith("camera.campanello") ? "dev_bell" : id.startsWith("camera.giardino") ? "dev_reo" : id.startsWith("camera.cortile") ? "dev_cort" : id.includes("ambrogio") ? "dev_v" : id.includes("mario") ? "dev_g" : id.includes("anna") ? "dev_c" : id.includes("ariston") ? "dev_a" : null })) };
   if (CB) for (const e of REG.entities) { const r = CB.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.tk = r.tk; e.ai = null; } }
   for (const e of REG.entities) { const m = /^(camera|button)\.arlo_(vialetto|retro|portico)(_snapshot)?$/.exec(e.ei); if (m && EIS.length) { e.di = "dev_eis_" + m[2]; e.pl = m[2] === "portico" ? "arlo_nuova" : "eisenberg"; e.ai = "esterno"; } }
+  for (const e of REG.entities) { const c = CIT.find(x => x[0] === e.ei); if (c) { if (c[3]) e.tk = c[3]; e.pl = c[5] || "ezviz_hp7"; e.di = c[6] || (c[5] ? "dev_bell" : "dev_citofono"); e.ai = "esterno"; if (c[4]) e.ec = c[4]; }
+    if (CIT.length && /^camera\.campanello/.test(e.ei)) e.pl = "ring"; }
   for (const e of REG.entities) { const r = MLF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.ai = null; if (r.ec != null) e.ec = r.ec; } }
   for (const e of REG.entities) { const r = JFF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; if ("ai" in r) e.ai = r.ai; if (r.tk) e.tk = r.tk; if (r.ec != null) e.ec = r.ec; } }
   /* wallbox (0.8.11): Easee (HACS «easee») in garage, go-e (HACS «goecharger_api2») senza stanza; online e blocco del cavo sono «diagnostica» / «configurazione» */
@@ -1410,7 +1487,9 @@ export function casaFinta(O = {}) {
   /* registro completo (data di creazione delle entità): il tablet ospite e un dispositivo disattivato sono nuovi di oggi */
   /* registro che cambia (0.8.5): aree eliminate e stanze dei dispositivi spostati; dispositivi delle prove nuove */
   const AREE_TOLTE = new Set(), DEV_AREA = {};
-  const DEV_EXTRA = () => [...(CB ? [{ id: "dev_fuel_casa", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_casa"] },
+  const DEV_EXTRA = () => [...(CIT.length ? [{ id: "dev_citofono", name: "Citofono cancello", manufacturer: "EZVIZ", model: "HPD7", area_id: "esterno", config_entries: ["ezviz_demo"] },
+    { id: "dev_bell", name: "Campanello", manufacturer: "Ring", model: "Video Doorbell Pro 2", area_id: "esterno", config_entries: ["ring_demo"] },
+    { id: "dev_cit_ezviz", name: "Postazione prova", manufacturer: "EZVIZ", model: "HPD7", area_id: "esterno", config_entries: ["ezviz_demo2"] }] : []), ...(CB ? [{ id: "dev_fuel_casa", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_casa"] },
     { id: "dev_fuel_lavoro", name: "Fuel Prices Italy", manufacturer: "MIMIT Open Data", entry_type: "service", config_entries: ["fpi_lavoro"] }] : []), { id: "dev_presa_asciug", name: "Shelly Plug S lavanderia", manufacturer: "Shelly", model: "Shelly Plug S", area_id: "lavanderia" },
     { id: "dev_samsung_lav", name: "Lavatrice Samsung", manufacturer: "Samsung Electronics", model: "WW90T", area_id: "lavanderia" }, { id: "dev_split_cucina", name: "Split cucina", manufacturer: "Candy", model: "CY-12", area_id: "cucina" }, ...(localStorage.getItem("mockNoWallbox") ? [] : [{ id: "dev_easee", name: "Easee Garage", manufacturer: "Easee", model: "Easee Home", area_id: "esterno" }, { id: "dev_goe", name: "go-e Posto auto", manufacturer: "go-e", model: "go-eCharger Gemini 11 kW" }]),
     ...(localStorage.getItem("mockTaverna") ? [{ id: "dev_th_taverna", name: "T&H Taverna", manufacturer: "Demo", model: "Air monitor demo" }, { id: "dev_gw2000a", name: "GW2000A", manufacturer: "Ecowitt", model: "GW2000A" }] : []),
@@ -2457,6 +2536,11 @@ export function casaFinta(O = {}) {
           return out; }
         /* aria (0.7.43): da quanto i sensori dell'aria hanno il valore di adesso (prima un valore normale) */
         case "history/history_during_period": { const out = {}, t0 = new Date(m.start_time).getTime() / 1000;
+          /* citofoni (0.8.22): squilli, movimenti, aperture e cancello di oggi e di ieri */
+          if (CIT.length) { const H = citStoria(), da = t0 * 1000, fine = m.end_time ? Date.parse(m.end_time) : Date.now();
+            for (const id of m.entity_ids || []) { const L = H[id]; if (!L) continue;
+              if (/^(event|button)\./.test(id)) { const v = L.filter(x => x < da).pop(); out[id] = [{ s: v ? new Date(v).toISOString() : "unknown", lu: t0 }, ...L.filter(x => x >= da && x <= fine).map(x => ({ s: new Date(x).toISOString(), lu: x / 1000 }))]; continue; }
+              const R = [{ s: "off", lu: t0 }]; for (const [x, y] of L) { if (x >= da && x <= fine) R.push({ s: "on", lu: x / 1000 }); if (y >= da && y <= fine && y <= Date.now()) R.push({ s: "off", lu: y / 1000 }); } out[id] = R; } }
           /* clima (0.7.55): gli ultimi 30 minuti con la temperatura della stanza che scende (soggiorno) o sale (cucina) */
           if (m.no_attributes === false) { const ora = Date.now() / 1000, C = { "climate.soggiorno": [27, 25], "climate.cucina": [18.3, 19.5] };
             for (const id of m.entity_ids || []) { const e = ENT[id], c = C[id]; if (!e || !c) continue;
@@ -2514,6 +2598,14 @@ export function casaFinta(O = {}) {
             if (cam && EIS.length) { console.log("EISENBERG scatto", cam, m.domain);
               if (cam === "camera.arlo_retro") throw { code: "home_assistant_error", message: "Cannot snapshot while disarmed. Arm the camera first." };
               const e = ENT[cam]; if (e) setTimeout(() => { e.a = { ...e.a, entity_picture: IMG + "cam-arlo-nuova.svg?token=" + cam }; window.mockStati?.({ c: { [cam]: { "+": { a: e.a } } } }); }, +(localStorage.getItem("mockEisRitardo") || 3) * 1000);
+              return { response: null }; } }
+          /* citofono finto (0.8.22): «Sblocca cancello» apre il cancello per 8 s, «Sblocca porta» la serratura per 3 s */
+          { const tid = [].concat(m.target?.entity_id || [])[0] || "";
+            if (m.domain === "button" && m.service === "press" && /^button\.citofono_cancello_sblocca_/.test(tid) && ENT[tid]) {
+              const manda = (id, s) => { const e = ENT[id]; e.s = s; e.lc = Date.now() / 1000; window.mockStati?.({ c: { [id]: { "+": { s, lc: e.lc } } } }); };
+              manda(tid, new Date().toISOString());
+              const q = tid.endsWith("cancello") ? ["binary_sensor.citofono_cancello_cancello_aperto", 8000] : ["binary_sensor.citofono_cancello_serratura_aperta", 3000];
+              setTimeout(() => manda(q[0], "on"), 600); setTimeout(() => manda(q[0], "off"), 600 + q[1]);
               return { response: null }; } }
           if (m.domain === "mealie") { const r = await MLF.svc(m); if (r) return { response: m.return_response ? r : null }; }
           if (JFF.svc(m, ENT, window.mockStati)) { console.log("SVC", JSON.stringify(m)); return { response: null }; }

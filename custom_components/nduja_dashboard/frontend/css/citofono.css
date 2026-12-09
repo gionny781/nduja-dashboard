@@ -1,0 +1,160 @@
+/* ===== 🔔 Citofono (js/pages/citofono.js, 0.8.22) =====
+   Pagina del citofono (video, comandi, stato, «cosa è successo», impostazioni, diagnostica), video che si apre quando suonano
+   e scheda della Home. Testi con --tx/--tx2/--tx3/--line (valgono per i due temi); le poche regole del tema chiaro sono in fondo, a mano.
+   Animazioni: solo transform e opacity; ferme con «Riduci movimento» (body.rm, prefers-reduced-motion) e con la grafica leggera (body.lite). */
+.ct1{display:grid;gap:16px;min-width:0}
+.ct1 .card{min-width:0}
+.ct1gr{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.ct1c1,.ct1c2{display:grid;gap:16px;min-width:0}
+@media (min-width:1000px){.ct1gr{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+/* una colonna sola (telefono, tablet in verticale): prima video, apri, stato e cosa è successo, poi impostazioni e diagnostica */
+@media (max-width:999.98px){.ct1gr{display:flex;flex-direction:column;align-items:stretch}.ct1c1,.ct1c2{display:contents}.ct1imp{order:5}.ct1dg{order:6}.ct1qd{order:7}}
+.ct1tab{max-width:100%;overflow-x:auto;flex-wrap:nowrap;justify-self:start}
+.ct1tab button{white-space:nowrap}
+.ct1ed{gap:8px;flex-wrap:wrap}
+.ct1nt{margin:10px 2px 0;line-height:1.45}
+.ct1qd{display:flex;justify-content:flex-end}
+
+/* video */
+.ct1vw{display:grid;gap:10px;min-width:0}
+.ct1vp{max-height:64vh}
+.ct1big{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:16/9;max-height:64vh;border-radius:18px;overflow:hidden;background:#000;color:#fff;isolation:isolate}
+.ct1big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ct1big .ct1nf,.ct1nf{font-size:44px;opacity:.6}
+.ct1play{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;text-align:center;font-weight:700;font-size:14px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.ct1play b{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;font-size:24px;padding-left:4px;background:rgba(0,0,0,.45);border:1.5px solid rgba(255,255,255,.55);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .2s}
+.ct1big:hover .ct1play b{transform:scale(1.06)}
+.ct1big::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.45));pointer-events:none}
+.ct1sn{display:flex;align-items:center;gap:12px;padding:6px;border-radius:16px;background:rgba(255,255,255,.055);border:1px solid var(--line);text-align:left;min-width:0}
+.ct1sn img,.ct1sn .ct1nf{width:96px;height:54px;flex:none;border-radius:11px;object-fit:cover;background:#000;display:grid;place-items:center;font-size:22px}
+.ct1sn span{font-size:12.5px;font-weight:600;color:var(--tx2);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ct1fs{display:block;width:100%;border-radius:16px;background:#000;max-height:70vh;object-fit:contain}
+
+/* comandi di apertura */
+.ct1cm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ct1b{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:12px 16px;border-radius:20px;font-size:16px;font-weight:700;letter-spacing:-.01em;
+  background:var(--glass2);border:1px solid var(--line);color:var(--tx);transition:transform .15s,background .2s,border-color .2s;min-width:0}
+.ct1b .ic{font-size:24px;line-height:1;flex:none}
+.ct1b .tx{min-width:0;line-height:1.2;text-align:left;overflow-wrap:anywhere}
+.ct1b.pri{background:linear-gradient(160deg,rgba(48,209,88,.28),rgba(48,209,88,.12));border-color:rgba(48,209,88,.5)}
+.ct1b.pri:hover{background:linear-gradient(160deg,rgba(48,209,88,.36),rgba(48,209,88,.16))}
+.ct1b:active{transform:scale(.97)}
+.ct1b:disabled{opacity:.45;pointer-events:none}
+.ct1b.warn{background:rgba(255,159,10,.24);border-color:rgba(255,159,10,.65);color:var(--tx);font-size:14px}
+.ct1b.warn span{white-space:normal;text-align:left;line-height:1.25}
+.ct1cm:not(.big){grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:2px}
+.ct1cm:not(.big) .ct1b{min-height:44px;padding:8px 12px;font-size:14px;border-radius:16px}
+.ct1cm:not(.big) .ct1b .ic{font-size:18px}
+
+/* stato */
+.ct1r.warn1{background:rgba(255,159,10,.13);border-color:rgba(255,159,10,.4)}
+.ct1r.on1{background:rgba(255,159,10,.1);border-color:rgba(255,159,10,.3)}
+.ct1r.bad1{background:rgba(255,69,58,.12);border-color:rgba(255,69,58,.38)}
+.ct1r .ic{font-size:20px;width:26px;text-align:center;flex:none}
+
+/* cosa è successo */
+.ct1g{flex-wrap:nowrap}
+.ct1sum{margin:0 2px 10px;font-size:14px;color:var(--tx2)}
+.ct1sum b{color:var(--tx);font-weight:800}
+.ct1fl{margin-bottom:10px}
+.ct1evs{display:flex;flex-direction:column}
+.ct1ev{display:grid;grid-template-columns:48px 26px minmax(0,1fr);align-items:start;gap:8px;padding:9px 4px;border-top:1px solid var(--line)}
+.ct1ev:first-child{border-top:0}
+.ct1ev time{font-family:var(--mono);font-size:13px;color:var(--tx3);padding-top:1px;font-variant-numeric:tabular-nums}
+.ct1ev .ic{font-size:17px;line-height:1.2;text-align:center}
+.ct1ev .tx b{display:block;font-size:13.5px;font-weight:600}
+.ct1ev .tx span{display:block;font-size:12px;color:var(--tx3);margin-top:1px}
+.ct1ev.k-suono .tx b{color:var(--orange)}
+.ct1ev.k-apertura .tx b,.ct1ev.k-cancello .tx b{color:var(--green)}
+.ct1all{margin-top:10px}
+
+/* impostazioni */
+.ct1n .tx{flex:1}
+.ct1n input[type=range]{width:100%;margin-top:8px}
+.ct1sel{padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13.5px;max-width:48%;min-width:0}
+.ct1sel option{background:#1c1c1e}
+
+/* diagnostica (chiusa) */
+.ct1dg summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+.ct1dg summary::-webkit-details-marker{display:none}
+.ct1dg summary h2{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ct1dg summary::after{content:"›";font-size:20px;color:var(--tx3);transition:transform .2s;margin-left:auto}
+.ct1dg[open] summary::after{transform:rotate(90deg)}
+.ct1dg[open] summary{margin-bottom:12px}
+.ct1dg .bar{margin-top:6px;max-width:180px}
+
+/* ✏️ entità del citofono */
+.ct1ers{display:flex;flex-direction:column;gap:6px}
+.ct1er{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}
+.ct1er.off{opacity:.6}
+.ct1er .tx{flex:1;min-width:140px}
+.ct1er .tx b{display:block;font-size:13.5px}
+.ct1er .tx small{display:block;font-size:11px;color:var(--tx3);font-family:var(--mono);overflow-wrap:anywhere}
+.ct1er .ct1sel{max-width:none}
+.ct1lb{flex:1 1 100%;margin:0}
+
+/* scheda della Home */
+.ct1h{gap:10px}
+.ct1hr{display:flex;align-items:center;gap:12px;min-width:0}
+.ct1hi{flex:none;width:92px;height:52px;border-radius:12px;overflow:hidden;background:#000;display:grid;place-items:center;font-size:22px}
+.ct1hi img{width:100%;height:100%;object-fit:cover}
+.ct1hr .tx{flex:1;min-width:0;cursor:pointer}
+.ct1hr .tx b{display:block;font-size:14.5px}
+.ct1hr .tx span{display:block;font-size:12.5px;color:var(--tx2);margin-top:2px}
+
+/* ===== video che si apre quando suonano (sopra a tutto, anche al salvaschermo) ===== */
+.ct1pop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  background:rgba(3,5,10,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;transition:opacity .25s;overflow:auto}
+.ct1pop.on{opacity:1}
+body.ct1on .toast{z-index:10002}
+.ct1pp{width:min(960px,100%);display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:28px;color:#f5f7fb;
+  background:linear-gradient(180deg,rgba(40,44,58,.92),rgba(18,20,30,.94));border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 80px -20px rgba(0,0,0,.8);
+  transform:translateY(14px) scale(.98);transition:transform .3s cubic-bezier(.2,.9,.2,1)}
+.ct1pop.on .ct1pp{transform:none}
+.ct1ph{display:flex;align-items:center;gap:12px}
+.ct1ph .tx{flex:1;min-width:0}
+.ct1ph .tx b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.ct1ph .tx span{display:block;font-size:13px;color:rgba(235,240,250,.7);margin-top:2px}
+.ct1ph .x{color:#fff;background:rgba(255,255,255,.12)}
+.ct1bell{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:50%;font-size:24px;background:rgba(255,159,10,.22);border:1px solid rgba(255,159,10,.5);
+  transform-origin:50% 12%;animation:ct1suona 1.2s ease-in-out 3}
+@keyframes ct1suona{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(14deg)}20%{transform:rotate(-12deg)}30%{transform:rotate(9deg)}40%{transform:rotate(-6deg)}50%{transform:rotate(3deg)}}
+.ct1pv{max-height:62vh}
+.ct1pf{display:grid;place-items:center;aspect-ratio:16/9;width:100%;border-radius:18px;overflow:hidden;background:#000;font-size:44px}
+.ct1pf img{width:100%;height:100%;object-fit:cover}
+.ct1pp .ct1b{color:#f5f7fb;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+.ct1pp .ct1b.pri{background:linear-gradient(160deg,rgba(48,209,88,.4),rgba(48,209,88,.18));border-color:rgba(48,209,88,.65)}
+.ct1pp .ct1b.warn{background:rgba(255,159,10,.32);border-color:rgba(255,159,10,.7)}
+.ct1pt{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:rgba(235,240,250,.72)}
+.ct1pt b{color:#fff;font-variant-numeric:tabular-nums}
+.ct1pt .btn{color:rgba(235,240,250,.85)}
+@media (max-width:600px){
+  .ct1pop{padding:0;place-items:stretch}
+  .ct1pp{border-radius:0;min-height:100%;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom))}
+  .ct1cm.big{grid-template-columns:minmax(0,1fr)}
+  .ct1b{min-height:54px;font-size:15px}
+  .ct1sel{max-width:100%}
+}
+
+/* movimento ridotto e grafica leggera */
+body.rm .ct1bell,body.lite .ct1bell{animation:none}
+body.rm .ct1pop,body.rm .ct1pp,body.rm .ct1play b{transition:none}
+@media (prefers-reduced-motion:reduce){.ct1bell{animation:none}.ct1pop,.ct1pp,.ct1play b{transition:none}}
+body.lite .ct1pop{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(3,5,10,.92)}
+
+/* tema chiaro (a mano): il video dello squillo resta scuro, come i video */
+body.light .ct1sn,body.light .ct1er{background:rgba(255,255,255,.7);border-color:rgba(0,0,0,.07)}
+body.light .ct1b{background:rgba(255,255,255,.75);border-color:rgba(0,0,0,.08)}
+body.light .ct1b.pri{background:linear-gradient(160deg,rgba(48,209,88,.3),rgba(48,209,88,.14));border-color:rgba(36,160,68,.55);color:#0d4f1f}
+body.light .ct1b.warn{background:rgba(255,159,10,.25);border-color:rgba(214,120,0,.6);color:#5a3200}
+body.light .ct1ev.k-suono .tx b{color:#b35f00}
+body.light .ct1ev.k-apertura .tx b,body.light .ct1ev.k-cancello .tx b{color:#1b7f35}
+body.light .ct1sel{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
+body.light .ct1sel option{background:#fff}
+body.light .ct1r.warn1{background:rgba(255,159,10,.14);border-color:rgba(214,120,0,.35)}
+body.light .ct1r.bad1{background:rgba(255,69,58,.1);border-color:rgba(200,40,30,.3)}
+body.light .ct1pp .ct1b{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);color:#f5f7fb}
+body.light .ct1pp .ct1b.pri{background:linear-gradient(160deg,rgba(48,209,88,.4),rgba(48,209,88,.18));border-color:rgba(48,209,88,.65);color:#f5f7fb}
+body.light .ct1pp .ct1b.warn{background:rgba(255,159,10,.32);border-color:rgba(255,159,10,.7);color:#fff}
+body.light .ct1pp .vp1{color:#fff}

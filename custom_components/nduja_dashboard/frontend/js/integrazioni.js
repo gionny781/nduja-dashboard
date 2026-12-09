@@ -88,6 +88,12 @@ export const INTEG = [
     aCosaServe: () => [t("✨ Riassunto della casa con un'IA sul tuo computer, senza abbonamenti", "✨ Home summary with an AI on your own computer, no subscription")] },
   { id: "google_drive", nome: "Google Drive", icona: "🛟", tipo: "ufficiale", dominio: "google_drive", guida: DOC("google_drive"), dalla: "0.8.9",
     aCosaServe: () => [t("🛟 Backup: una copia dei backup di Home Assistant fuori casa, che si salva anche se si rompe il disco", "🛟 Backup: a copy of Home Assistant's backups off-site, safe even if the disk breaks")] },
+  { id: "ezviz_hp7", nome: "EZVIZ HP7", icona: "🔔", tipo: "hacs", personalizzato: true, dominio: "ezviz_hp7", owner: "Bobsilvio", repo: "ezviz_hp7", guida: GH("Bobsilvio", "ezviz_hp7"), dalla: "0.8.22",
+    aCosaServe: () => [t("🔔 Citofono: diretta e ultima istantanea, apri cancello e cancelletto, squilli e aperture di oggi (tessera, volto, codice…), impostazioni del videocitofono EZVIZ HP7 / HPD7", "🔔 Intercom: live view and last snapshot, open gate and wicket, today's rings and openings (card, face, code…), settings of the EZVIZ HP7 / HPD7 video intercom")] },
+  { id: "ring", nome: "Ring", icona: "🔔", tipo: "ufficiale", dominio: "ring", guida: DOC("ring"),
+    aCosaServe: () => [t("🔔 Citofono: il videocampanello Ring con diretta, squilli e movimenti di oggi, e il video che si apre quando suonano", "🔔 Intercom: the Ring video doorbell with live view, today's rings and motion, and the video that opens when someone rings")] },
+  { id: "doorbird", nome: "DoorBird", icona: "🔔", tipo: "ufficiale", dominio: "doorbird", guida: DOC("doorbird"),
+    aCosaServe: () => [t("🔔 Citofono: il videocitofono DoorBird con diretta, apertura (relè) e squilli", "🔔 Intercom: the DoorBird video intercom with live view, opening (relay) and rings")] },
   { id: "twinkly", nome: "Twinkly", icona: "🎄", tipo: "ufficiale", dominio: "twinkly", guida: DOC("twinkly"),
     aCosaServe: () => [t("🎄 Natale: l'albero disegnato che si accende come quello vero, con colori, effetti e playlist", "🎄 Christmas: the drawn tree that lights up like the real one, with colours, effects and playlists")] },
 ];

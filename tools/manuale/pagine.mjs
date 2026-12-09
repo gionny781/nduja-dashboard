@@ -1307,6 +1307,39 @@ export const PAGINE = [
     },
   },
   {
+    id: "citofono", scatto: { p: "citofono", ls: { nduja_citTab: "dev_citofono" } },
+    it: {
+      sotto: "Il citofono o videocampanello: diretta, apertura, cosa è successo oggi.",
+      serve: "A sinistra la **diretta** del citofono con l'**ultima istantanea** e l'ora, sotto i pulsanti grandi **🚧 Apri cancello** e **🚪 Apri cancelletto** (o le serrature e i cancelli che hai). A destra lo **stato** (cancello aperto o chiuso, ultimo movimento, ultimo squillo, citofono in linea, Non disturbare in evidenza) e **cosa è successo** oggi: squilli, movimenti, persone e aperture con il modo (tessera, volto, codice, app). Poi le **impostazioni rapide** del citofono e, per gli amministratori, la diagnostica.",
+      tocchi: [
+        "**Apri**: due tocchi, il primo chiede conferma; poi «🔓 Cancello aperto».",
+        "**Oggi / Ieri** e i filtri **Squilli, Aperture, Movimenti** sulla cronologia.",
+        "**📱 Su questo dispositivo**: il video che si apre quando suonano e il suono breve, scelti per ogni dispositivo.",
+        "**✏️ → ⚙️** (amministratori): telecamere, entità da spostare o nascondere, nomi dei pulsanti, cancelli di altri dispositivi; **🔒** chi può aprire e l'avviso del cancello.",
+      ],
+      sola: "Quando suonano il video si apre da solo a tutto schermo, anche sopra al salvaschermo, con i pulsanti per aprire; si richiude dopo 60 secondi (o quanti ne scegli) se nessuno lo tocca. Riconosce da solo EZVIZ HP7, Ring, Reolink, UniFi Protect, DoorBird, Nest e altri; con più citofoni ci sono le linguette.",
+      consigli: [
+        "Sul tablet a muro lascia acceso «Apri il video quando suonano», sul PC spegnilo.",
+        "Con «Solo i dispositivi scelti» i pulsanti per aprire si vedono solo dove li hai abilitati.",
+      ],
+    },
+    en: {
+      sotto: "Your intercom or video doorbell: live view, opening, what happened today.",
+      serve: "On the left the intercom's **live view** with the **last snapshot** and its time, below it the big **🚧 Open gate** and **🚪 Open wicket gate** buttons (or the locks and gates you have). On the right the **status** (gate open or closed, last motion, last ring, intercom online, Do not disturb highlighted) and **what happened** today: rings, motion, people and openings with how (card, face, code, app). Then the intercom's **quick settings** and, for admins, diagnostics.",
+      tocchi: [
+        "**Open**: two taps, the first asks for confirmation; then «🔓 Gate opened».",
+        "**Today / Yesterday** and the **Rings, Openings, Motion** filters on the history.",
+        "**📱 On this device**: the video that opens when someone rings and the short sound, chosen per device.",
+        "**✏️ → ⚙️** (admins): cameras, entities to move or hide, button names, gates from other devices; **🔒** who can open and the gate alert.",
+      ],
+      sola: "When someone rings the video opens by itself full screen, even over the screensaver, with the open buttons; it closes after 60 seconds (or as many as you choose) if nobody touches it. It recognises EZVIZ HP7, Ring, Reolink, UniFi Protect, DoorBird, Nest and others by itself; with more than one intercom there are tabs.",
+      consigli: [
+        "On the wall tablet keep «Open the video when someone rings» on, on the PC turn it off.",
+        "With «Chosen devices only» the open buttons show only where you enabled them.",
+      ],
+    },
+  },
+  {
     id: "telecamere", scatto: { p: "telecamere" },
     it: {
       sotto: "Le telecamere, dall'anteprima alla diretta.",

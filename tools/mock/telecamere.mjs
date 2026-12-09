@@ -1,6 +1,7 @@
 // Prova dei comandi del dispositivo e di «✨ Cosa vede?» nelle telecamere (0.8.2, issue #1).
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/telecamere.mjs [cartella-per-le-schermate]
 // Esce con 1 se qualcosa non torna.
+// Dalla 0.8.22 senza i citofoni finti (mockNoCitofono): i loro interruttori sono comandi delle loro telecamere e cambierebbero i conti.
 import { chromium } from "playwright-core";
 const DIR = process.argv[2] || "", PORT = process.env.PORT || 8765;
 const b = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
@@ -10,7 +11,7 @@ async function apri(ls = {}, w = 1280, h = 1000, light = false) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   p.on("pageerror", e => { console.log("PAGEERR", e.message); errori++; });
   await p.goto(`http://localhost:${PORT}/tools/mock/host.html`);
-  await p.evaluate(([ls, light]) => { localStorage.clear(); if (light) localStorage.setItem("nduja_theme", "light"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); }, [ls, light]);
+  await p.evaluate(([ls, light]) => { localStorage.clear(); localStorage.setItem("mockNoCitofono", "1"); if (light) localStorage.setItem("nduja_theme", "light"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); }, [ls, light]);
   await p.reload(); await p.waitForTimeout(2500);
   const f = p.frames()[1];
   await f.evaluate(() => location.hash = "telecamere"); await p.waitForTimeout(1200);

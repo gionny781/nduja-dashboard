@@ -133,6 +133,7 @@ export function avvisi() {
   pericoli().forEach(id => A.push({ k: "pe:" + id + S[id].last_changed, ic: { smoke: "🔥", gas: "💨", carbon_monoxide: "☠️", moisture: "💧" }[deviceClass(id)] || "⚠️", b: esc(nm(id)), s: t("rilevato", "detected") + " · " + ago(S[id].last_changed), id, cls: "alert" }));
   try { A.push(...(VISTE.codiceAvvisi?.() || [])); } catch {}
   if (inHome("aperture")) try { A.push(...(VISTE.accessiAvvisi?.(R.portaMin) || [])); } catch {}   // porta chiusa ma non a chiave (pages/sicurezza.js)   // codici sbagliati per aprire gli accessi (codice.js)
+  try { A.push(...(VISTE.citofonoAvvisi?.() || [])); } catch {}   // cancello del citofono aperto da più dei minuti scelti (pages/citofono.js)
   try { A.push(...(VISTE.meteoAvvisi?.() || [])); } catch {}   // allerte meteo da arancione in su (pages/meteo.js)
   try { A.push(...(VISTE.ariaAvvisi?.() || [])); } catch {}   // aria scarsa da più di 30 minuti, o dei minuti scelti (pages/aria.js)
   try { A.push(...(VISTE.acquaAvvisi?.() || [])); } catch {}   // possibile perdita d'acqua dal sensore di portata (pages/acqua.js)
