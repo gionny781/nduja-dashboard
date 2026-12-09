@@ -145,6 +145,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.20.11 ✅ | mar 8 dic | 🏠 Casa 3D: spessore di ogni muro, più di 50 mobili nuovi (bagno, specchi, cameretta, lampade, studio e gaming, librerie, casa) |
 | 0.8.20.12 ✅ | mar 8 dic | 🏠 Casa 3D: altezza di ogni muro (anche nel sottotetto) |
 | 0.8.21 ✅ | mer 9 dic | 🍳 Cucina con Mealie: menu di oggi e della settimana, ricettario, ricetta a caso, ingredienti nella spesa · 📷 Arlo con Eisenberg (#38) · ✨ riassunto ogni ora e richieste in più per l'IA (#24, #38) |
+| 0.8.21.1 | mer 9 dic | 🏠 Casa 3D: sottotetto su misura (falde una per una, gronda e «alto X a Y m»), misure scritte nel 3D, vista in sezione, esporta e importa la casa |
 | 0.8.22 | gio 10 dic | 🔔 Citofono completo: diretta e ultima istantanea, apri cancello e cancelletto, stato, cosa è successo oggi (squilli, movimenti, aperture e con cosa), impostazioni, video che si apre quando suonano — per tutti i citofoni |
 | 0.8.23 | ven 11 dic | 🅿 Garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |
 | 0.8.24 | sab 12 dic | 🐝 Rete Zigbee · 👣 la giornata delle persone · 🤖 robot: ultime pulizie e mocio · 🧭 cambia plancia |
