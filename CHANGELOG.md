@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.22.1
+- 🇮🇹 🔧 Casa 3D, tetto su misura: in una casa a gradino o a L la falda di un'ala non «sborda» più dietro l'angolo. Prima la falda bassa di un lato tagliava il tetto della parte accanto (per esempio un muro con la finestra arretrato rispetto alla falda vicina restava schiacciato); ora ogni falda finisce sul suo displuvio.
+- 🇬🇧 🔧 3D home, custom roof: in a stepped or L-shaped home one wing's slope no longer spills past the corner. A low slope used to cut the roof of the part next to it (for example a set-back wall with a window was squashed by the slope beside it); now each slope ends at its hip.
+
 ## 0.8.22
 - 🇮🇹 🔔 **Citofono**, nuova pagina per citofoni e videocampanelli: compare da sola e riconosce il dispositivo senza nomi di entità da scrivere (event «doorbell», sensore del campanello, EZVIZ HP7, DoorBird, oppure Ring, Reolink, UniFi Protect, Nest, Tapo, Hikvision, Dahua… con un modello da citofono). Le entità del dispositivo si dividono da sole in video, comandi, stato, impostazioni e diagnostica; con più citofoni ci sono le linguette.
 - 🇮🇹 📹 **Diretta** col lettore delle telecamere (audio, istantanea, tutto schermo, «✨ Cosa vede?») e riquadro dell'**ultima istantanea** con l'ora. Per le telecamere a batteria (Ring, Blink, Arlo, eufy) la diretta parte al tocco; nella pagina si ferma dopo 5 minuti senza tocchi (si cambia in ✏️), così un tablet lasciato lì non la tiene aperta tutto il giorno.

@@ -241,15 +241,21 @@ export function grigliaFalde(R, base, RG) {
     && !(l.ra && x.s < sp + 1e-6 && x.d < loc(p, l.ra).d - 1e-9) && !(l.rb && x.s > l.L - sp - 1e-6 && x.d < loc(p, l.rb).d - 1e-9);
   /* l'altezza: la più bassa tra le falde che coprono il punto. Dentro, la distanza dal lato è «a quadretti» oltre le sue estremità
      (compluvi dritti negli angoli rientranti, come griglia()); con le due falde prima solo i lati che il punto ha davanti, come griglia() */
-  const alt = p => { let h = Infinity, h1 = Infinity;
+  const alt0 = (p, salta) => { let h = Infinity, h1 = Infinity;
     for (const l of att) {
       const x = loc(p, l); let D_;
+      /* 0.8.22.1: oltre un'estremità convessa la falda non c'è (lì c'è il displuvio con la falda vicina): senza questo una falda
+         «sbordava» dietro l'angolo e un'ala più bassa di una casa a L o a gradino tagliava il tetto dell'altra. Con 15 cm di tolleranza:
+         un lato appena storto (pochi centimetri) non deve perdere la sua falda sul bordo */
+      if (salta && x.over > .15 && ((x.s < 0 && l.ca) || (x.s > l.L && l.cb)) && !gronda(p, l, x)) continue;
       if (x.d >= -1e-6) D_ = Math.max(x.d, x.over);
       else if (gronda(p, l, x)) D_ = x.d;
       else continue;
       const v = base + l.g + l.k * D_; h = Math.min(h, v); if (x.d < 0 || x.over < 1e-6) h1 = Math.min(h1, v);
     }
-    return Math.min(RG.modo === "due_falde" && h1 < Infinity ? h1 : h, cima); };
+    return RG.modo === "due_falde" && h1 < Infinity ? h1 : h; };
+  /* se dopo il taglio non resta nessuna falda (un nodo della gronda proprio sull'angolo) si torna alla regola di prima */
+  const alt = p => { let h = alt0(p, true); if (h === Infinity) h = alt0(p, false); return Math.min(h, cima); };
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) H[hid(i, j)] = alt([xs[i], ys[j]]);
   /* ogni cella si divide in due triangoli lungo la diagonale che segue meglio la falda (displuvi e compluvi nei due versi);
      il colmo: solo i nodi delle celle coperte */
