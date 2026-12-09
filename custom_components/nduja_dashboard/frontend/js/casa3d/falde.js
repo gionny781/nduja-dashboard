@@ -210,7 +210,10 @@ export function regoleDi(f, T = tettoDi(cfg())) {
 export function grigliaFalde(R, base, RG) {
   if (!R.length || !RG) return null;
   const sp = SPORTO, B = G.riquadro(R.flatMap(s => s.pts)), xs0 = R.flatMap(s => s.pts.map(p => p[0])), ys0 = R.flatMap(s => s.pts.map(p => p[1]));
-  const xs = linee([...xs0, ...xs0.map(v => v - sp), ...xs0.map(v => v + sp)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...ys0.map(v => v - sp), ...ys0.map(v => v + sp)], B.y0 - sp, B.y1 + sp);
+  /* 0.8.22.4: anche una riga a 4 cm da ogni angolo, così dove una falda finisce (il gradino di una casa a L) il tetto scende quasi a piombo
+     invece di fare una rampa larga una cella sopra il muro */
+  const angoli = RG.lati.flatMap(l => [l.a, l.b]), vic = (k, a, b) => angoli.map(q => q[k]).filter(v => v > a + .05 && v < b - .05).flatMap(v => [v - .04, v + .04]);   // solo i gradini del perimetro dentro il riquadro
+  const xs = linee([...xs0, ...vic(0, B.x0, B.x1), ...xs0.map(v => v - sp), ...xs0.map(v => v + sp)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...vic(1, B.y0, B.y1), ...ys0.map(v => v - sp), ...ys0.map(v => v + sp)], B.y0 - sp, B.y1 + sp);
   const nx = xs.length - 1, ny = ys.length - 1, id = (i, j) => j * nx + i, T = new Uint8Array(nx * ny);
   /* le falde attive, con quanto la loro gronda va oltre la fine del lato (solo verso un angolo convesso con un'altra falda) */
   const att = RG.lati.filter(l => !l.no).map(l => {
@@ -245,9 +248,9 @@ export function grigliaFalde(R, base, RG) {
     for (const l of att) {
       const x = loc(p, l); let D_;
       /* 0.8.22.1: oltre un'estremità convessa la falda non c'è (lì c'è il displuvio con la falda vicina): senza questo una falda
-         «sbordava» dietro l'angolo e un'ala più bassa di una casa a L o a gradino tagliava il tetto dell'altra. Con 15 cm di tolleranza:
+         «sbordava» dietro l'angolo e un'ala più bassa di una casa a L o a gradino tagliava il tetto dell'altra. Con 3 cm di tolleranza:
          un lato appena storto (pochi centimetri) non deve perdere la sua falda sul bordo */
-      if (salta && x.over > .15 && ((x.s < 0 && l.ca) || (x.s > l.L && l.cb)) && !gronda(p, l, x)) continue;
+      if (salta && x.over > .03 && ((x.s < 0 && l.ca) || (x.s > l.L && l.cb)) && !gronda(p, l, x)) continue;
       if (x.d >= -1e-6) D_ = Math.max(x.d, x.over);
       else if (gronda(p, l, x)) D_ = x.d;
       else continue;

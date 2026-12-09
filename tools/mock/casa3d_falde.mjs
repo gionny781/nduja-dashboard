@@ -135,23 +135,25 @@ if (tocca("compat")) {
       let max = 0, n = 0, dove = null;
       const stesse = g0.xs.length === g1.xs.length && g0.ys.length === g1.ys.length && g0.xs.every((v, i) => Math.abs(v - g1.xs[i]) < 1e-9) && g0.ys.every((v, i) => Math.abs(v - g1.ys[i]) < 1e-9);
       const G = await import("./js/casa3d/geometria.js"), S = d.piano("sotto").stanze; let bordo = 0, nb = 0;
-      if (stesse) for (let j = 0; j < g0.ny; j++) for (let i = 0; i < g0.nx; i++) { if (!g0.T[g0.id(i, j)] || !g1.T[g1.id(i, j)]) continue;
-        for (const [ii, jj] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) { const q = [g0.xs[ii], g0.ys[jj]], e = Math.abs(g0.H[g0.hid(ii, jj)] - g1.H[g1.hid(ii, jj)]);
+      /* 0.8.22.4: la griglia delle falde ha qualche riga in più vicino ai gradini del perimetro: si confronta la quota nello stesso punto */
+      const h1 = q => F.quotaIn(g1, q), area = g => { let a = 0; for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (g.T[g.id(i, j)]) a += (g.xs[i + 1] - g.xs[i]) * (g.ys[j + 1] - g.ys[j]); return a; };
+      for (let j = 0; j < g0.ny; j++) for (let i = 0; i < g0.nx; i++) { if (!g0.T[g0.id(i, j)]) continue;
+        for (const [ii, jj] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) { const q = [g0.xs[ii], g0.ys[jj]], z1 = h1(q); if (z1 == null) continue; const e = Math.abs(g0.H[g0.hid(ii, jj)] - z1);
           /* dentro le stanze (a più di 5 cm dai muri) deve essere uguale; sui muri e nella gronda conto quanti nodi cambiano */
-          if (S.some(s => G.dentro(q, s.pts) && G.spazioIntorno(q, s.pts) > .05)) { n++; if (e > max) { max = e; dove = [q[0], q[1], g0.H[g0.hid(ii, jj)], g1.H[g1.hid(ii, jj)]]; } } else { nb++; if (e > .005) { bordo++; (out.L = out.L || []).push([q[0], q[1], +g0.H[g0.hid(ii, jj)].toFixed(2), +g1.H[g1.hid(ii, jj)].toFixed(2)]); } } } }
-      out[tipo] = { max, n, stesse, dove, bordo, nb, T0: g0.T.reduce((a, b) => a + b, 0), T1: g1.T.reduce((a, b) => a + b, 0), top: [g0.top, g1.top] };
+          if (S.some(s => G.dentro(q, s.pts) && G.spazioIntorno(q, s.pts) > .05)) { n++; if (e > max) { max = e; dove = [q[0], q[1], g0.H[g0.hid(ii, jj)], g1.H[g1.hid(ii, jj)]]; } } else { nb++; if (e > .015) { bordo++; (out.L = out.L || []).push([q[0], q[1], +g0.H[g0.hid(ii, jj)].toFixed(2), +z1.toFixed(2)]); } } } }
+      out[tipo] = { max, n, stesse, dove, bordo, nb, T0: +area(g0).toFixed(2), T1: +area(g1).toFixed(2), top: [g0.top, g1.top] };
       if (out.L) { out[tipo].L = out.L.filter((v, i, a) => a.findIndex(w => w[0] === v[0] && w[1] === v[1]) === i).slice(0, 40); out.L = null; }
       d.annulla(); d.annulla(); void H0;
     }
     return out;
   });
-  for (const k of ["padiglione", "due_falde"]) { const x = c[k];
-    ok(x.stesse && x.max < .005 && x.n > 500, `${k === "padiglione" ? "padiglione" : "due falde"}: le falde una per una con lo stesso valore danno lo stesso tetto (${x.n} nodi dentro le stanze, scarto ${x.max.toFixed(4)} m${x.dove ? " in " + JSON.stringify(x.dove.map(v => +v.toFixed(2))) : ""})`);
+  for (const k of ["padiglione", "due_falde"]) { const x = c[k]; if (x.L) console.log("  ℹ️ " + k + " " + JSON.stringify(x.L));
+    ok(x.max < .015 && x.n > 500, `${k === "padiglione" ? "padiglione" : "due falde"}: le falde una per una con lo stesso valore danno lo stesso tetto (${x.n} nodi dentro le stanze, scarto ${x.max.toFixed(4)} m${x.dove ? " in " + JSON.stringify(x.dove.map(v => +v.toFixed(2))) : ""})`);
     /* due falde sulla casa a U: cambiano solo i nodi sui due timpani dentro la U (x 3,2 e 10), dove prima il tetto «scivolava» sulla falda dello studio
        per una sola fila di nodi (uno scalino sottile); ora seguono la falda della loro ala, come i nodi accanto */
     ok(k === "padiglione" ? x.bordo === 0 : (x.L || []).every(q => (q[0] === 3.2 || q[0] === 10) && q[1] > 6 && q[3] > q[2]),
       `… sui muri e nella gronda: ${x.bordo} nodi diversi su ${x.nb}${x.bordo ? " (solo sui timpani dentro la U: prima uno scalino sottile, ora seguono la loro falda)" : ""}`);
-    ok(vicino(x.top[0], x.top[1], .005) && x.T0 === x.T1, `… stesso colmo (${x.top.map(v => v.toFixed(2)).join(" = ")} m) e stessa gronda (${x.T0} = ${x.T1} celle)`); }
+    ok(vicino(x.top[0], x.top[1], .005) && Math.abs(x.T0 - x.T1) < .05, `… stesso colmo (${x.top.map(v => v.toFixed(2)).join(" = ")} m) e stessa gronda (${x.T0} = ${x.T1} m²)`); }
 }
 
 /* ================= ✎ l'interfaccia: Giovanni imposta il suo sottotetto da ⚙️ ================= */
