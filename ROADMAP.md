@@ -171,6 +171,8 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#40 · Sanificazione annunciata da Alexa**: il promemoria «fai un lavaggio di sanificazione» di lavatrice e lavastoviglie anche su Alexa (oggi solo negli Avvisi della Home).
 - **#40 · Titolo in «Segnala un problema»**: un campo breve per il titolo, invece dei primi 70 caratteri del messaggio.
 - **#41 · Ore di lavoro e presenze** (idea, da fare presto: Giovanni 8 dic, «sembra un’ottima idea»): entrata e uscita dalla zona «Lavoro» col tracker (dopo X minuti dentro o fuori), turno per ogni persona (orario fisso o a turni), giorni lavorativi abituali, straordinari, giorni di assenza segnati da soli con la scelta ferie/malattia/altro, e il resoconto delle ore.
+- **#43 · Casa 3D: giardino più vero** (in programma, Giovanni 9 dic): siepi (lunghezza e altezza a scelta, lungo il bordo o dove si vuole), cespugli e piante da esterno, e i pavimenti all'aperto che mancano (ghiaia/sassi, vialetto in pietra o autobloccanti), per le zone di giardino e terrazzo.
+- **#43 · Casa 3D: flusso d'aria del condizionatore** (in programma, Giovanni 9 dic): dallo split collegato al clima esce un getto d'aria animato, azzurro quando raffresca, arancione quando scalda, bianco con la sola ventola; più veloce con la ventola più alta, che oscilla con lo swing, spento quando il clima è spento (si parte da `vista3d.js`, dove lo split già si colora con il modo).
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
