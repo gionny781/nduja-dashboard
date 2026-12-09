@@ -238,3 +238,9 @@ quanto il più alto); `sopra`/`sotto` cercano il livello successivo/precedente e
 vista3d.js: nell'esplosa lo stesso posto e niente solaio per i piani allo stesso livello. tetto.js: coprono solo i piani più in alto (prima il
 giardino, che veniva dopo nell'elenco, schiacciava il tetto del piano terra). Prova: `casa3d_gradini.mjs` (giardino disegnato al livello 0).
 
+**9 dicembre (esce con la 0.8.21) · Richieste di Fabrizio.** `m.sx` = mobile specchiato (catalogo.js `specchia()`: x → w − x, rz e θ col
+segno cambiato), solo per i mobili con `asimm`; pulsante «⇆ Specchia» nella scheda. Categoria `esterno` (gazebo e pergola con lega `luce` e
+strisce `par`, tavolo, ombrellone, lettino, barbecue, piscina). `robot_aspirapolvere` (lega `robot`, `robotPulisce()`: cleaning|returning) e
+`base_robot`; vista3d.js `muoviRobot()`: 20 passi al secondo, va dritto a 22 cm/s dentro la stanza in cui è posato (a 22 cm dai lati) e gira a
+caso quando sbatte; «returning» torna al punto posato, finito si rimette lì. Prova: `casa3d_fuori.mjs`.
+

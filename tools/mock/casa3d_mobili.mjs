@@ -59,7 +59,7 @@ if (PASSI === "foto") { await b.close(); process.exit(errori ? 1 : 0); }
 await f.locator('[data-act="edToggle"]').first().click(); await pausa(900);
 await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(600);
 ok(await f.locator(".c3mob").count() === 46, "nella pianta 2D i 46 mobili visti dall'alto");
-ok(await f.locator(".c3mobt").count() === 22 && await f.locator(".c3cats button").count() === 13, "pannello: 13 categorie, 22 mobili nel soggiorno");
+ok(await f.locator(".c3mobt").count() === 22 && await f.locator(".c3cats button").count() === 14, "pannello: 14 categorie, 22 mobili nel soggiorno");
 await foto("61-pianta-mobili");
 
 /* ---------- trascinare un mobile dal pannello: si appoggia al muro (e in angolo) ---------- */

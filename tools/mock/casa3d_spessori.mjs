@@ -77,7 +77,7 @@ const NUOVI = ["vasca_angolare", "mobile_bagno", "specchio_bagno", "portasciugam
   "portatile", "pc_fisso", "libreria_cubi", "libreria_scala", "libreria_alta", "cassettiera_stretta", "carrello", "poltrona_dondolo", "cyclette", "tapis_roulant", "pianoforte"];
 const cat = await V(async N => { const C = await import("./js/casa3d/catalogo.js"); return { manca: N.filter(k => !C.def(k)), tot: C.tipi().length, bimbi: C.tipi().filter(k => C.def(k).cat === "bimbi").length, cats: C.CATEGORIE().length }; }, NUOVI);
 ok(!cat.manca.length, `${NUOVI.length} mobili nuovi nel catalogo (in tutto ${cat.tot}) ${cat.manca.join(",")}`);
-ok(cat.bimbi >= 12 && cat.cats === 13, `🧸 Cameretta: ${cat.bimbi} mobili, ${cat.cats} categorie`);
+ok(cat.bimbi >= 12 && cat.cats === 14, `🧸 Cameretta: ${cat.bimbi} mobili, ${cat.cats} categorie`);
 await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(500);
 await f.locator('.c3cats button[data-v="bimbi"]').click(); await pausa(400);
 ok(await f.locator(".c3mobt").count() === cat.bimbi, "il pannello mostra la cameretta");

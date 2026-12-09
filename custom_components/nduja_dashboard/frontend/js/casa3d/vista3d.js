@@ -25,7 +25,7 @@ import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nasco
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo, robotPulisce } from "./arredaui.js";
 import { misure } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
@@ -644,7 +644,7 @@ function inoltraGesti(ov, cv) {
 const SPENTI = ["off", "standby", "unavailable", "unknown"];
 function statiMobili() {
   if (!V.arr) return;
-  const giri = [];
+  const giri = [], robot = [];
   for (const it of V.arr.items.values()) {
     const e = it.m.ent, Dm = it.D;
     if (Dm.lega === "media") {
@@ -664,13 +664,44 @@ function statiMobili() {
     } else if (Dm.lega === "clima") {   /* condizionatore: azzurro quando raffresca, arancione quando scalda, bianco con la sola ventola */
       const k = climaModo(e), c = k === "freddo" ? [.25, .7, 1] : k === "caldo" ? [1, .45, .12] : k === "aria" ? [.85, .9, 1] : [0, 0, 0];
       for (const m of it.acc.led || []) { m.emissive.setRGB(...c); m.emissiveIntensity = k ? 1.6 : 0; }
+    } else if (Dm.lega === "robot") {   /* robot aspirapolvere: la spia verde e, mentre pulisce, gira per la sua stanza (muoviRobot) */
+      const on = robotPulisce(e);
+      for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .2 : 0, on ? 1 : 0, on ? .4 : 0); m.emissiveIntensity = on ? 1.6 : 0; }
+      if (on) robot.push(it); else if (it.rob) { it.g.position.x = it.m.x; it.g.position.z = it.m.y; it.g.rotation.y = -rad(+it.m.a || 0); it.rob = null; chiedi(); }
     } else if (Dm.lega === "elettro2") {   /* lavatrice e asciugatrice nello stesso mobile: ognuna il suo cestello */
       if (it.ces && elettroAcceso(e)) giri.push({ ces: it.ces });
       if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });
     }
   }
-  V.giri = giri;
+  V.giri = giri; V.robot = robot;
   if (giri.length && !menoMoto()) giraCestelli();
+  if (robot.length && !menoMoto()) muoviRobot();
+}
+/* 🤖 il robot aspirapolvere (0.8.21, idea di Fabrizio): mentre pulisce va dritto per la sua stanza e quando trova un muro gira a caso;
+   mentre torna alla base va verso il punto dove l'hai messo. 20 passi al secondo, solo se la pagina si vede. */
+let robT = 0, robPrima = 0;
+function muoviRobot() {
+  if (robT) return;
+  robPrima = performance.now();
+  const passo = () => {
+    robT = 0;
+    if (!V.renderer || !V.robot?.length || document.hidden || !V.el?.isConnected || menoMoto()) return;
+    const ora = performance.now(), dt = Math.min(.2, (ora - robPrima) / 1000); robPrima = ora;
+    for (const it of V.robot) {
+      if (V.arreda) continue;
+      if (!it.rob) { const pz = (V.parti || []).find(x => x.arr?.items?.has(it.m.id)), st = pz ? stanzaIn(pz.P, [it.m.x, it.m.y]) : null;
+        it.rob = { p: [it.g.position.x, it.g.position.z], a: Math.random() * Math.PI * 2, pts: st?.pts || null }; }
+      const R = it.rob, torna = S[it.m.ent]?.state === "returning", libero = q => R.pts ? G.dentro(q, R.pts) && G.spazioIntorno(q, R.pts) > .22 : G.dist(q, [it.m.x, it.m.y]) < 2;
+      if (torna) { const v = [it.m.x - R.p[0], it.m.y - R.p[1]], l = Math.hypot(...v); if (l > .02) R.a = Math.atan2(v[0], v[1]); else continue; }
+      const k = .22 * dt, q = [R.p[0] + Math.sin(R.a) * k, R.p[1] + Math.cos(R.a) * k];
+      if (torna || libero(q)) R.p = q;
+      else for (let i = 0; i < 16; i++) { const a = R.a + Math.PI * (.5 + Math.random()), t2 = [R.p[0] + Math.sin(a) * .3, R.p[1] + Math.cos(a) * .3]; if (libero(t2) || i === 15) { R.a = a; break; } }
+      it.g.position.x = R.p[0]; it.g.position.z = R.p[1]; it.g.rotation.y = R.a;
+    }
+    chiedi();
+    robT = setTimeout(passo, 50);
+  };
+  robT = setTimeout(passo, 50);
 }
 /* il cestello gira piano mentre lavora: 12 disegni al secondo bastano, solo se la lavatrice si vede sullo schermo
    (altrimenti ricontrolla ogni tanto), e non contano per la misura degli fps */
@@ -867,7 +898,7 @@ function abbassa(fps) {
     [t("Tieni com'era", "Keep it as it was"), () => { sSet("c3q", prima); render(true); }]);
   render(true);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { chiedi(); if (V.giri?.length) giraCestelli(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { chiedi(); if (V.giri?.length) giraCestelli(); if (V.robot?.length) muoviRobot(); } });
 
 /** per le prove (tools/mock/casa3d_3d.mjs) */
 export const prova = {

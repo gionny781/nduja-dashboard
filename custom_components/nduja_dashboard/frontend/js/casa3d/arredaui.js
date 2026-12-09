@@ -51,6 +51,7 @@ export function acceso(m) {
   if (Dm.lega === "elettro") return elettroAcceso(e);
   if (Dm.lega === "caldo") return scalda(e);
   if (Dm.lega === "clima") return !!climaModo(e);
+  if (Dm.lega === "robot") return robotPulisce(e);
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
 }
 /** un termostato, una valvola o una presa sta scaldando? (per i termosifoni: climate con hvac_action «heating», o acceso) */
@@ -59,6 +60,8 @@ export function scalda(e) {
   if (e.startsWith("climate.")) { const a = attr(e, "hvac_action"); return a ? a === "heating" || a === "preheating" : S[e].state === "heat"; }
   return isOn(e);
 }
+/** il robot aspirapolvere sta pulendo (o tornando alla base)? */
+export const robotPulisce = e => !!e && !!S[e] && ok(e) && ["cleaning", "returning"].includes(S[e].state);
 /** cosa sta facendo un clima: "freddo" | "caldo" | "aria" | null (spento o fermo) — per il condizionatore */
 export function climaModo(e) {
   if (!e || !S[e] || !ok(e) || S[e].state === "off") return null;
@@ -75,6 +78,8 @@ export function proposta(m, P, due = false) {
   if (Dm.lega === "elettro2" && due && m.ent) U.add(m.ent);
   if (Dm.lega === "elettro" || Dm.lega === "elettro2") return re ? elettro().find(x => !U.has(x.id) && re.test(x.id + " " + x.nome))?.id || null : null;
   if (due) return null;
+  /* il robot: quello della stanza, altrimenti il primo robot della casa (di solito non hanno un'area) */
+  if (Dm.lega === "robot") { const ar = stanzaIn(P, [m.x, m.y])?.area, L = ar ? inArea(ar, "vacuum").filter(id => !U.has(id)) : []; return L[0] || Object.keys(S).find(id => id.startsWith("vacuum.") && !U.has(id)) || null; }
   const area = stanzaIn(P, [m.x, m.y])?.area; if (!area) return null;
   /* termosifoni: il termostato (o la valvola) della stanza, anche se è già collegato a un altro termosifone */
   if (Dm.lega === "caldo") return inArea(area, "climate").find(id => /valv|trv|termosif|radiat|testina/i.test(id + " " + nm(id))) || inArea(area, "climate")[0] || null;
@@ -121,6 +126,7 @@ function ispettore(m, P) {
     ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
     <div class="c3lbl">${t("Rotazione", "Rotation")}</div>
     <div class="c3rot"><button class="btn sm" data-act="c3mobGira" data-v="-15" aria-label="${t("Gira a sinistra di 15°", "Turn left 15°")}">⟲ 15°</button><b>${Math.round(normAng(+m.a || 0))}°</b><button class="btn sm" data-act="c3mobGira" data-v="15" aria-label="${t("Gira a destra di 15°", "Turn right 15°")}">⟳ 15°</button><button class="btn sm" data-act="c3mobGira" data-v="90" aria-label="${t("Gira di 90°", "Turn 90°")}">↻ 90°</button></div>
+    ${Dm.asimm ? `<button class="btn sm c3mobsx ${m.sx ? "act" : ""}" data-act="c3mobSpecchia" aria-pressed="${!!m.sx}">⇆ ${m.sx ? t("Specchiato (penisola, lato aperto… dall'altra parte)", "Mirrored (chaise, open side… on the other side)") : t("Specchia: dall'altra parte", "Mirror: the other way round")}</button>` : ""}
     ${legame(m, Dm, P)}
     <div class="row c3rw"><button class="btn sm" data-act="c3mobDup">⧉ ${t("Duplica", "Duplicate")}</button><button class="btn sm bad" data-act="c3mobDel">🗑 ${t("Elimina", "Delete")}</button></div>
     <p class="small muted">${t("Trascinalo per spostarlo; la maniglia ↻ davanti lo gira a scatti di 15°. Vicino a un muro ci si appoggia da solo.", "Drag it to move it; the ↻ handle in front turns it in 15° steps. Near a wall it leans against it by itself.")}</p>
@@ -131,10 +137,11 @@ function legame(m, Dm, P) {
   if (Dm.lega === "elettro2") return `<div class="c3lbl">🫧 ${t("Lavatrice collegata", "Linked washer")}</div>${chipElettro(m, Dm, P, false)}
     <div class="c3lbl">🌀 ${t("Asciugatrice collegata", "Linked dryer")}</div>${chipElettro(m, Dm, P, true)}
     <p class="small muted">${t("Mentre lavorano, nel 3D i cestelli girano piano (ognuno il suo).", "While they run, the drums turn slowly in 3D (each its own).")}</p>`;
-  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve"), clima: "❄️ " + t("Clima collegato", "Linked climate") }[Dm.lega];
+  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve"), clima: "❄️ " + t("Clima collegato", "Linked climate"), robot: "🤖 " + t("Robot collegato", "Linked robot") }[Dm.lega];
   const cosa = { media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
     luce: t("Quando è accesa, la lampada si illumina e nel 3D la luce parte da qui.", "When it's on, the lamp lights up and in 3D the light comes from here."),
     caldo: t("Quando scalda (il termostato o la valvola dicono «riscalda»), nel 3D e nella pianta diventa rosso caldo. Più termosifoni possono avere lo stesso termostato.", "When it's heating (the thermostat or valve says «heating»), it glows warm red in 3D and on the plan. Several radiators can share one thermostat."),
+    robot: t("Mentre pulisce, nel 3D gira da solo per la stanza in cui l'hai messo; quando finisce torna qui, alla sua base.", "While cleaning it roams the room you put it in, in 3D; when it's done it comes back here, to its dock."),
     clima: t("Quando raffresca la spia e l'aria sono azzurre, quando scalda arancioni; spento resta bianco.", "When cooling the light and the air are blue, when heating orange; off it stays white."),
     elettro: Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega];
   let corpo;
@@ -166,6 +173,7 @@ function mod(fn) {
 const LIM = { w: [10, 600], d: [10, 600], h: [1, 300], q: [0, 300], h2: [5, 300] };
 ACT.c3mobCat = el => { A.cat = el.dataset.v; sSet("c3cat", A.cat); ridisegna(); };
 ACT.c3mobDesel = () => { A.sel = null; ridisegna(); };
+ACT.c3mobSpecchia = () => mod(m => { if (m.sx) delete m.sx; else m.sx = 1; });
 ACT.c3mobGira = el => mod(m => { m.a = normAng((+m.a || 0) + +el.dataset.v); });
 /* cambiando le misure, un mobile appoggiato al muro (o in un angolo) ci resta appoggiato */
 function misura(m, P, d, fn) {
@@ -186,10 +194,10 @@ ACT.c3mobProp = el => mod(m => { m.ent = el.dataset.id; });
 ACT.c3mobElettro = el => mod(m => { const k = el.dataset.slot === "2" ? "ent2" : "ent"; if (el.dataset.id) m[k] = el.dataset.id; else delete m[k]; });
 ACT.c3mobLega = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
-  const media = Dm.lega === "media", caldo = Dm.lega === "caldo", clima = Dm.lega === "clima", sel = A.sel;
-  scegli({ titolo: media ? "📺 " + t("TV collegata", "Linked TV") : clima ? "❄️ " + t("Clima collegato", "Linked climate") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
-    sotto: media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : clima ? t("Azzurro quando raffresca, arancione quando scalda.", "Blue when cooling, orange when heating.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
-    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => media ? id.startsWith("media_player.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : id.startsWith("light."),
+  const media = Dm.lega === "media", caldo = Dm.lega === "caldo", clima = Dm.lega === "clima", robot = Dm.lega === "robot", sel = A.sel;
+  scegli({ titolo: media ? "📺 " + t("TV collegata", "Linked TV") : robot ? "🤖 " + t("Robot collegato", "Linked robot") : clima ? "❄️ " + t("Clima collegato", "Linked climate") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
+    sotto: media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : robot ? t("Mentre pulisce si muove per la stanza.", "While cleaning it moves around the room.") : clima ? t("Azzurro quando raffresca, arancione quando scalda.", "Blue when cooling, orange when heating.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
+    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => media ? id.startsWith("media_player.") : robot ? id.startsWith("vacuum.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : id.startsWith("light."),
     onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } });
 };
 ACT.c3mobDup = () => {
