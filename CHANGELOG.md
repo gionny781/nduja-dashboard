@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.22.2
+- 🇮🇹 🔧 Casa 3D, tetto su misura: il tetto di un piano che sporge subito sotto il sottotetto **continua le falde** del sottotetto, alla stessa quota e con la stessa pendenza (per esempio la striscia di tegole davanti a un muro arretrato è il prolungamento della falda accanto, non un tetto più basso a sé).
+- 🇬🇧 🔧 3D home, custom roof: the roof of a floor sticking out right under the attic **continues the attic's slopes**, at the same height and pitch (for example the strip of tiles in front of a set-back wall carries on the slope next to it instead of being a lower roof of its own).
+
 ## 0.8.22.1
 - 🇮🇹 🔧 Casa 3D, tetto su misura: in una casa a gradino o a L la falda di un'ala non «sborda» più dietro l'angolo. Prima la falda bassa di un lato tagliava il tetto della parte accanto (per esempio un muro con la finestra arretrato rispetto alla falda vicina restava schiacciato); ora ogni falda finisce sul suo displuvio.
 - 🇬🇧 🔧 3D home, custom roof: in a stepped or L-shaped home one wing's slope no longer spills past the corner. A low slope used to cut the roof of the part next to it (for example a set-back wall with a window was squashed by the slope beside it); now each slope ends at its hip.

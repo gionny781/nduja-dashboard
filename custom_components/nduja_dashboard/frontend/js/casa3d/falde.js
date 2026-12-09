@@ -268,6 +268,19 @@ export function grigliaFalde(R, base, RG) {
   }
   return { xs, ys, nx, ny, T, H, id, hid, bordi, top, piano: false, base, dg };
 }
+/** le quote di un pezzo di tetto sotto le falde su misura: il piano di ogni falda prolungato (sporto compreso), il più basso;
+    un nodo dove nessuna falda arriva o che finirebbe sotto il pezzo (una sporgenza molto larga) tiene la quota di prima */
+function estendiFalde(g, RG, fb, base) {
+  const att = RG.lati.filter(l => !l.no); if (!att.length) return;
+  let top = -Infinity;
+  for (let j = 0; j <= g.ny; j++) for (let i = 0; i <= g.nx; i++) {
+    const p = [g.xs[i], g.ys[j]]; let h = Infinity;
+    for (const l of att) { const d = -G.dot(G.sub(p, l.a), l.n); if (d < -SPORTO - 1e-6) continue; h = Math.min(h, fb + l.g + l.k * d); }
+    if (h < Infinity && h > base - .5 && h < base + 6) g.H[g.hid(i, j)] = h;
+  }
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (g.T[g.id(i, j)]) top = Math.max(top, g.H[g.hid(i, j)], g.H[g.hid(i + 1, j)], g.H[g.hid(i, j + 1)], g.H[g.hid(i + 1, j + 1)]);
+  if (top > -Infinity) g.top = top;
+}
 /** le parti del tetto di tutta la casa (la «Completa» e la sezione): parti = [{ P, y, alt, f }] dal basso → [{ g, base }] */
 export function pezziTetto(parti, c = cfg()) {
   const tetto = tettoDi(c), RG = regole(), out = [];
@@ -281,6 +294,9 @@ export function pezziTetto(parti, c = cfg()) {
        il tetto passa sopra i muri esterni e il solaio (sono parallele al soffitto: la stessa griglia, alzata) */
     if (RG && x.f === RG.f && !S.length) { const sp = RG.man ? spessoreTetto(RG, c) : 0, base = x.y + (RG.man ? 0 : x.alt), g = grigliaFalde(R, base + sp, RG); if (g) out.push({ g, base: base + sp, f: x.f, sp }); return; }
     const base = x.y + x.alt, g = griglia(R, S, base, tetto, su ? Math.max(.3, su.y + su.alt - (x.y + x.alt) - .15) : 6, TOL_SOPRA);
+    /* 0.8.22.2: il tetto di un piano che sporge subito sotto il piano con le falde su misura continua quelle falde (stessa quota e stessa
+       pendenza: una striscia di tegole davanti a un muro arretrato è il prolungamento della falda accanto), non è un tetto a sé */
+    if (g && RG && su && su.f === RG.f) estendiFalde(g, RG, su.y + (RG.man ? 0 : su.alt) + (RG.man ? spessoreTetto(RG, c) : 0), base);
     if (g) out.push({ g, base, f: x.f });
   });
   return out;
