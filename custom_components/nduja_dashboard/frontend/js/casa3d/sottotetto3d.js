@@ -9,11 +9,13 @@ import { lucernariDi, posto } from "./lucernari.js";
 
 /** il soffitto: i triangoli della griglia delle falde dentro le stanze, all'altezza del soffitto (sof.h) */
 export function costruisciSoffitto(P, sof) {
-  const g = sof.g, R = alChiuso(P), pos = [], h = (i, j) => Math.max(sof.min, Math.min(sof.cap, g.H[g.hid(i, j)]));
+  /* 0.8.21.1: sof.nodo con il soffitto piano della stanza (stanza.soff) della cella: tra due stanze lo scalino sta sul muro */
+  const g = sof.g, R = alChiuso(P), pos = []; let capC = Infinity; const h = (i, j) => sof.nodo ? sof.nodo(i, j, capC) : Math.max(sof.min, Math.min(sof.cap, g.H[g.hid(i, j)]));
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
     const c = [(g.xs[i] + g.xs[i + 1]) / 2, (g.ys[j] + g.ys[j + 1]) / 2]; if (!g.T[g.id(i, j)] || !R.some(s => G.dentro(c, s.pts))) continue;
+    capC = sof.capCella ? sof.capCella(i, j) : Infinity;
     const v = (ii, jj) => [g.xs[ii], h(ii, jj), g.ys[jj]], a = v(i, j), b = v(i + 1, j), cc = v(i + 1, j + 1), d = v(i, j + 1);
-    pos.push(...a, ...cc, ...b, ...a, ...d, ...cc);
+    if (g.dg?.[g.id(i, j)]) pos.push(...a, ...d, ...b, ...b, ...d, ...cc); else pos.push(...a, ...cc, ...b, ...a, ...d, ...cc);
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ color: 0xf1ece4, roughness: .9, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });

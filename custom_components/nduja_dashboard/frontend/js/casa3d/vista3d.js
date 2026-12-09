@@ -34,13 +34,16 @@ import { costruisciTetto } from "./tetto.js";
 import { soffitto } from "./falde.js";
 import { apertura as aperturaLuc } from "./lucernari.js";
 import { costruisciLucernari, costruisciSoffitto } from "./sottotetto3d.js";
+import { misureAccese, altezzeMuri, testoAltezza, lineeSoffitto, puntoScritta, suMisure, m2 } from "./misure.js";
+import { curva, regole, spessoreTetto } from "./falde.js";
+import "./sezione.js";
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ================= stato della vista ================= */
 export const V = { el: null, f: null, q: null, modo: null, dati: null, renderer: null, scene: null, camera: null, controls: null, M: null, mod: null,
   luci: [], pool: [], ancore: [], anim: [], fps: null, ver: -1, tema: null, cielo: null, intro: null };
-let raf = 0, catena = false, RO = null;
+let raf = 0, catena = false, RO = null, togliMis = null;
 
 /** monta la vista dentro el (contenitore data-keep della pagina) */
 export function monta(el, f) {
@@ -70,6 +73,8 @@ function avvia(el, q) {
     <div class="c33bar"><button class="c33b" data-act="c3vista" data-v="rimetti" title="${t("Rimetti la vista", "Reset the view")}" aria-label="${t("Rimetti la vista", "Reset the view")}">⤢</button>
       <button class="c33b c33ar" data-act="c3arreda" aria-pressed="false" title="${t("Arreda: metti, sposta e gira i mobili", "Furnish: place, move and turn furniture")}" aria-label="${t("Arreda", "Furnish")}">🛋️</button>
       <button class="c33b" data-act="c3foto" title="${t("Fotografa la vista (PNG)", "Take a picture of the view (PNG)")}" aria-label="${t("Fotografa la vista", "Take a picture of the view")}">📷</button>
+      <button class="c33b c33mis" data-act="c3misSw" aria-pressed="false" title="${t("Misure: altezze dei muri, colmo, linee a 1,50 m", "Measures: wall heights, ridge, lines at 1.50 m")}" aria-label="${t("Misure", "Measures")}" hidden>📏</button>
+      <button class="c33b" data-act="c3sezione" title="${t("Sezione: la casa tagliata e vista di lato", "Section: the home cut and seen from the side")}" aria-label="${t("Sezione", "Section")}">✂️</button>
       <div class="seg c33seg">${[["alto", "⬇", t("Dall'alto", "From above")], ["iso", "◇", t("Isometrica", "Isometric")], ["stanza", "▭", t("Per stanza", "By room")]].map(([k, i, n]) => `<button data-act="c3vista" data-v="${k}"><span aria-hidden="true">${i}</span> ${n}</button>`).join("")}</div>
       <span class="c33hint">${t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it")}</span></div>
     <div class="c33st" hidden></div>
@@ -109,6 +114,7 @@ function avvia(el, q) {
   UI.fluiditaPropria = true;   // la misura della plancia (fluido.js) aspetta: qui gli fps li conto e li regolo io
   toccoStanze(cv); trascinaRiquadri(tela); inoltraGesti(el.querySelector(".c33ov"), cv); gestiMobili(tela, cv);
   RO = new ResizeObserver(() => { misura(); V.dimensioni = null; if (V.mod) icone(); chiedi(); posizionaRiquadri(); }); RO.observe(tela);   // con un'altra larghezza cambiano anche le scritte
+  togliMis?.(); togliMis = suMisure(() => { if (!V.mod) return; lineeMisure(); icone(); chiedi(); });
   misura();
   return true;
 }
@@ -146,6 +152,8 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
+  /* con le falde su misura le tegole stanno sopra il soffitto dello spessore del tetto: nella «Completa» i lucernari salgono con loro */
+  if (luc && V.completa && sof.nuovo) { const RG = regole(); if (RG) luc.gruppo.position.y += spessoreTetto(RG, c); }
   const cielo = sof && modo === "intera" && !V.completa ? costruisciSoffitto(P, sof) : null; if (cielo) g.add(cielo.mesh);
   for (const it of luc?.items || []) if (it.l.ent) mod.sensori.push({ ap: { ent: it.l.ent }, c: it.c, porta: false });
   for (const x of mod.stanze.values()) { x.y = y; x.f = f; x.H = mod.H; }
@@ -167,7 +175,7 @@ function ricostruisci() {
   /* in «esplosa» una linea tratteggiata unisce la cima di ogni scala al buco del piano di sopra */
   const linee = esp ? collegamenti(parti) : null; if (linee) gruppo.add(linee);
   /* 🏠 la casa completa: il tetto sopra (tetto.js) */
-  const tetto = completa ? costruisciTetto(parti.map(x => ({ P: x.P, y: x.y, alt: x.sof ? x.sof.min : x.alt })), c, { ombre: alta }) : null; if (tetto) gruppo.add(tetto.gruppo);
+  const tetto = completa ? costruisciTetto(parti.map(x => ({ P: x.P, y: x.y, alt: x.sof ? x.sof.min : x.alt, f: x.f })), c, { ombre: alta }) : null; if (tetto) gruppo.add(tetto.gruppo);
   const stanze = new Map(); parti.forEach(x => x.mod.stanze.forEach((v, k) => stanze.set(k, v)));
   const Bs = parti.map(x => x.mod.B), B = { x0: Math.min(...Bs.map(b => b.x0)), y0: Math.min(...Bs.map(b => b.y0)), x1: Math.max(...Bs.map(b => b.x1)), y1: Math.max(...Bs.map(b => b.y1)) };
   V.mod = { gruppo, stanze, B, muri: parti.flatMap(x => x.mod.muri), mobili: parti.flatMap(x => x.mod.mobili), tapp: parti.flatMap(x => x.mod.tapp), luc: parti.flatMap(x => x.luc?.items || []), sensori: parti.flatMap(x => x.mod.sensori),
@@ -209,6 +217,7 @@ function ricostruisci() {
   V.ver = -1; statiCambiati();
   V.el.querySelector(".c33hint").textContent = completa ? t("La casa vista da fuori: scegli un piano o «Piani» per guardarci dentro", "The home seen from outside: pick a floor or «Floors» to look inside") : t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it");
   V.el.querySelector(".c33ar").hidden = tutti || !isAdmin();   // arredare cambia il disegno: solo gli amministratori
+  lineeMisure();
   if (V.arreda) { pannello3d(); selezione3d(); }
 }
 /** le linee tratteggiate tra la cima delle scale e il piano di sopra (solo con i piani staccati) */
@@ -223,7 +232,49 @@ function collegamenti(parti) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   const L = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color: 0x8fb3e0, dashSize: .12, gapSize: .09, transparent: true, opacity: .8 })); L.computeLineDistances(); return L;
 }
-function togliModello() { V.arr?.libera(); if (V.mod) { V.scene?.remove(V.mod.gruppo); V.mod.libera(); V.mod = null; } V.arr = null; V.giri = []; V.parti = []; }
+function togliModello() { togliMisure(); V.arr?.libera(); if (V.mod) { V.scene?.remove(V.mod.gruppo); V.mod.libera(); V.mod = null; } V.arr = null; V.giri = []; V.parti = []; }
+
+/* ================= 📏 misure (0.8.21.1): sul pavimento le linee a 1,50 m e «in piedi», il colmo; le scritte stanno in icone() ================= */
+/** si vedono nel sottotetto da solo e in «▦ Piani» */
+const misureQui = () => !!V.parti?.length && V.f !== "#" && (V.f === "*" || V.parti.some(x => x.sof));
+function togliMisure() { if (V.gMis) { V.scene?.remove(V.gMis); V.gMis.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); V.gMis = null; } }
+function lineeMisure() {
+  togliMisure();
+  const b = V.el?.querySelector(".c33mis"); if (b) { b.hidden = !misureQui(); b.setAttribute("aria-pressed", String(misureAccese())); b.classList.toggle("on", misureAccese()); }
+  if (!misureAccese() || !misureQui()) return;
+  const g = new THREE.Group(), linea = (pezzi, y, col, tratteggio) => { if (!pezzi.length) return; const pos = []; for (const [a, b2] of pezzi) pos.push(a[0], y, a[1], b2[0], y, b2[1]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    const L = new THREE.LineSegments(geo, tratteggio ? new THREE.LineDashedMaterial({ color: col, dashSize: .14, gapSize: .09, depthTest: false, transparent: true }) : new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true }));
+    if (tratteggio) L.computeLineDistances(); L.renderOrder = 8; g.add(L); };
+  for (const pz of V.parti) {
+    if (!pz.sof) continue;
+    for (const x of lineeSoffitto(pz.sof)) linea(x.L, pz.y + .02, x.c === "h150" ? 0xff9f0a : 0x40c8e0, true);
+    const cm = curva({ g: pz.sof.g, cap: Infinity }, pz.sof.g.top - .03); linea(cm, pz.y + pz.sof.g.top, 0xc0623f, false);
+  }
+  V.gMis = g; V.scene.add(g);
+}
+/** le scritte delle misure: { ANC, out } da aggiungere alle icone */
+function scritteMisure(ANC, out) {
+  if (!misureAccese() || !misureQui()) return;
+  const v3_ = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const pz of V.parti) {
+    if (pz.sof) {
+      for (const w of altezzeMuri(pz.P, pz.sof, pz.sof.max)) { if (Math.max(w.ha, w.hb) < .05) continue; const c = G.lerp(w.a, w.b, .5);
+        ANC.push({ v: v3_(c[0], pz.y + w.hm + .16, c[1]), y: pz.y, mis: [v3_(w.a[0], pz.y + w.ha, w.a[1]), v3_(w.b[0], pz.y + w.hb, w.b[1])], lim: 64 });
+        out.push(`<span class="c33m" data-k="${ANC.length - 1}">${testoAltezza(w.ha, w.hb)}</span>`); }
+      for (const x of lineeSoffitto(pz.sof)) { const p = puntoScritta(x.L); if (!p) continue;
+        ANC.push({ v: v3_(p.p[0], pz.y + .05, p.p[1]), y: pz.y, mis: [v3_(p.p[0] - p.u[0] * p.l / 2, pz.y, p.p[1] - p.u[1] * p.l / 2), v3_(p.p[0] + p.u[0] * p.l / 2, pz.y, p.p[1] + p.u[1] * p.l / 2)], lim: 50 });
+        out.push(`<span class="c33m ${x.c}" data-k="${ANC.length - 1}">${m2(x.h)}</span>`); }
+      const cm = curva({ g: pz.sof.g, cap: Infinity }, pz.sof.g.top - .03).flat(); if (cm.length) { const c = [cm.reduce((s, q) => s + q[0], 0) / cm.length, cm.reduce((s, q) => s + q[1], 0) / cm.length];
+        ANC.push({ v: v3_(c[0], pz.y + pz.sof.g.top + .2, c[1]), y: pz.y }); out.push(`<span class="c33m co" data-k="${ANC.length - 1}">${t("colmo", "ridge")} ${m2(pz.sof.g.top)}</span>`); }
+    } else {
+      /* un piano normale in «Piani»: la sua altezza sul muro esterno più lungo */
+      const L = altezzeMuri(pz.P, null, pz.alt).filter(w => w.est).sort((a, b) => b.L - a.L)[0]; if (!L) continue; const c = G.lerp(L.a, L.b, .5);
+      ANC.push({ v: v3_(c[0], pz.y + L.hm + .16, c[1]), y: pz.y, mis: [v3_(L.a[0], pz.y + L.ha, L.a[1]), v3_(L.b[0], pz.y + L.hb, L.b[1])], lim: 64 });
+      out.push(`<span class="c33m" data-k="${ANC.length - 1}">${testoAltezza(L.ha, L.hb)}</span>`);
+    }
+  }
+}
 function togliArredo() { if (!V.arr) return; V.arr.libera(); V.arr = null; V.giri = []; }
 function togliLuci() {
   if (!V.gLuci) return;
@@ -310,6 +361,7 @@ function icone() {
   const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
   /* la casa completa si guarda da fuori: niente icone sopra il tetto */
   if (V.completa) { V.ancore = []; patch(ov, ""); return; }
+  scritteMisure(ANC, out);   // per prime: le icone stanno sopra
   for (const l of V.luci) {
     if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
     ANC.push({ v: v3(l.p[0], l.hh + l.y + .24, l.p[1]), st: l.st, y: l.y });
@@ -384,14 +436,20 @@ function posiziona() {
       if (l === 1 || !presi.some(o => copre(q, o))) { presi.push(q); break; } }
     liv.set(r.a.st, l); dim.set(r.a.st, r.l);
   }
-  const minLuci = stretto() ? 3 : 2, H_ = H0;
+  const minLuci = stretto() ? 3 : 2, H_ = H0, presiM = [];
   for (const el of ov.children) {
     const a = V.ancore[+el.dataset.k]; if (!a) continue;
     if (H_?.has(+el.dataset.k)) { el.style.visibility = "hidden"; continue; }
     if (a.box) { const l = String(liv.get(a.st)); if (el.dataset.l !== l) el.dataset.l = l; }
     /* le luci di una stanza piccola sullo schermo (la casa intera sul telefono) si vedono avvicinandosi: niente mucchi di icone */
-    const [x, y, z] = aSchermo(a.v), fuori = z > 1 || x < -40 || y < -40 || x > V.W + 40 || y > V.H + 40 || (a.st != null && (a.box ? liv.get(a.st) === 0 : (dim.get(a.st) ?? 0) < minLuci));
-    el.style.visibility = fuori ? "hidden" : ""; if (!fuori) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+    /* una misura si spegne quando il suo muro (o la sua linea) sullo schermo è troppo corto: da lontano */
+    const lungo = a.mis ? (() => { const p = aSchermo(a.mis[0]), q = aSchermo(a.mis[1]); return Math.hypot(p[0] - q[0], p[1] - q[1]); })() : Infinity;
+    const [x, y, z] = aSchermo(a.v), fuori = z > 1 || x < -40 || y < -40 || x > V.W + 40 || y > V.H + 40 || lungo < (a.lim || 0) || (a.st != null && (a.box ? liv.get(a.st) === 0 : (dim.get(a.st) ?? 0) < minLuci));
+    /* le misure non si coprono tra loro: quella che toccherebbe una già messa resta spenta */
+    let coperta = false;
+    if (!fuori && el.classList.contains("c33m")) { const w = (a.dw ??= el.offsetWidth || 60) / 2 + 2, h = (a.dh ??= el.offsetHeight || 18) / 2 + 1, q = { x0: x - w, x1: x + w, y0: y - h, y1: y + h };
+      if (presiM.some(o => q.x0 < o.x1 && q.x1 > o.x0 && q.y0 < o.y1 && q.y1 > o.y0)) coperta = true; else presiM.push(q); }
+    el.style.visibility = fuori || coperta ? "hidden" : ""; if (!fuori && !coperta) el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
   }
   posizionaManiglia();
 }

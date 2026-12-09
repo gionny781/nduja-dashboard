@@ -434,3 +434,69 @@ body.lite .c3dv,body.lite .c33d{backdrop-filter:none;-webkit-backdrop-filter:non
 .c3vet{fill:#64d2ff;fill-opacity:.35;stroke:var(--c3muro);stroke-width:1.4}
 .c3conimg .c3vet{fill:#1d9bf0;fill-opacity:.35;stroke:#1d5fbf}
 .c3lato{stroke:#ff9f0a;stroke-width:6;stroke-linecap:round;opacity:.85;fill:none;pointer-events:none}
+
+/* ---------- 0.8.21.1: ✎ tetto su misura (sumisura.js) ---------- */
+.c3segT{flex-wrap:wrap;justify-content:flex-end}
+.c3su{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:6px 0 8px}
+@media (min-width:560px){.c3su{grid-template-columns:200px minmax(0,1fr);align-items:start}}
+.c3sum{width:100%;max-height:240px;border-radius:14px;background:rgba(118,118,128,.12);border:1px solid var(--line)}
+.c3sum .st{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.22);stroke-width:1}
+.c3sum .lt{cursor:pointer}
+.c3sum .ln{stroke:#ff9f0a;stroke-width:4;stroke-linecap:round}
+.c3sum .lt.no .ln{stroke:var(--tx3);stroke-dasharray:5 4;stroke-width:3}
+.c3sum .lt.on .ln{stroke:#0a84ff;stroke-width:7}
+.c3sum .fr{stroke:#ff9f0a;stroke-width:1.5;stroke-dasharray:3 3;opacity:.8}
+.c3sum .lt.on .fr{stroke:#0a84ff}
+.c3sum .hit{stroke:transparent;stroke-width:22;stroke-linecap:round}
+.c3sum text{font-size:12px;font-weight:800;fill:var(--tx);pointer-events:none}
+.c3sum .nd path{fill:var(--tx2)}.c3sum .nd text{font-size:9px;fill:var(--tx2)}
+.c3sul{display:flex;flex-direction:column;gap:6px;min-width:0}
+.c3sur{display:grid;grid-template-columns:22px auto 1fr;grid-template-rows:auto auto;gap:1px 8px;align-items:baseline;text-align:left;width:100%;padding:8px 10px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(118,118,128,.1);color:var(--tx);font:inherit;cursor:pointer}
+.c3sur i{grid-row:1 / span 2;font-style:normal;font-weight:800;color:#ff9f0a;text-align:center;align-self:center}
+.c3sur.no i{color:var(--tx3)}
+.c3sur b{font-weight:750}.c3sur span{color:var(--tx3);font-size:12px;justify-self:end;font-variant-numeric:tabular-nums}
+.c3sur em{grid-column:2 / span 2;font-style:normal;font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.c3sur.on{border-color:#0a84ff;background:rgba(10,132,255,.14)}.c3sur.on i{color:#0a84ff}
+.c3sue{padding:2px 4px 10px 30px;display:flex;flex-direction:column;gap:6px}
+.c3sue .c3num{margin:4px 0}
+.c3pt2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-weight:650}
+.c3pt2 .c3in2 input{width:72px;flex:0 0 72px}
+body.light .c3sum .st{fill:rgba(0,0,0,.05);stroke:rgba(0,0,0,.25)}
+body.light .c3sum .ln,body.light .c3sum .fr{stroke:#c56a00}body.light .c3sur i{color:#c56a00}
+body.light .c3sum .lt.on .ln,body.light .c3sum .lt.on .fr{stroke:#0a6fdc}
+body.light .c3sur{background:rgba(0,0,0,.03)}
+
+/* ---------- 0.8.21.1: 📏 misure e ✂️ sezione (misure.js, sezione.js) ---------- */
+.c3att{position:absolute;right:10px;top:10px;display:flex;gap:6px;z-index:3}
+.c3att button{width:40px;height:40px;border-radius:12px;font-size:18px;color:#fff;background:var(--c3vetro);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.c3att button.on{border-color:#0a84ff;box-shadow:0 0 0 2px rgba(10,132,255,.5) inset;background:rgba(10,132,255,.35)}
+.c3mqw{position:absolute;right:10px;top:58px;z-index:3;max-width:min(300px,calc(100% - 70px));pointer-events:none}
+.c3mqw:empty{display:none}
+.c3mq{pointer-events:auto;display:flex;flex-direction:column;gap:3px;padding:9px 12px;border-radius:13px;font-size:12px;color:#fff;background:var(--c3vetro);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-variant-numeric:tabular-nums}
+.c3mq>b{font-size:12.5px}.c3mq i{display:inline-block;width:16px;height:0;border-top:2px dashed #ff9f0a;margin:0 6px 3px 0;vertical-align:middle}.c3mq i.lpi{border-top-color:#40c8e0}
+.c3mq .btn{margin-top:4px;align-self:flex-start}
+.c3hpi{fill:none;stroke:#40c8e0;stroke-width:1.6;stroke-dasharray:4 4;pointer-events:none}
+.c3qs{font-size:10.5px;font-weight:700;fill:#fff;stroke:rgba(4,7,14,.75);stroke-width:3.5px}
+.c3qh150{fill:#ffb340}.c3qhpi{fill:#6fdcf0}.c3qang{font-size:10px;fill:#dfe6f2}
+.c3tg{stroke:#ff453a;stroke-width:2.5;stroke-dasharray:9 5;fill:none;pointer-events:none}
+body.light .c3att button,body.light .c3mq{color:#1c1c1e;border-color:rgba(0,0,0,.1)}
+body.light .c3hpi{stroke:#0a8aa0}body.light .c3qs{fill:#1c1c1e;stroke:rgba(255,255,255,.9)}body.light .c3qh150{fill:#b25f00}body.light .c3qhpi{fill:#087a8e}body.light .c3qang{fill:#2b303b}
+/* le misure nel 3D (vista3d.js) */
+.c33m{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:11px;font-weight:750;padding:2px 7px;border-radius:8px;color:#fff;background:rgba(10,132,255,.82);font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.c33m.co{background:rgba(192,98,63,.9)}.c33m.h150{background:rgba(255,159,10,.9);color:#1c1c1e}.c33m.hpi{background:rgba(64,200,224,.9);color:#1c1c1e}
+/* la sezione */
+.c3szt{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;margin:4px 0 10px}
+@media (min-width:560px){.c3szt{grid-template-columns:170px minmax(0,1fr)}}
+.c3szm{width:100%;max-height:180px;border-radius:12px;background:rgba(118,118,128,.12);border:1px solid var(--line);cursor:crosshair}
+.c3szm .st{fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.3);stroke-width:1}.c3szm .st.fu{fill:rgba(110,190,120,.15)}
+.c3szm .ln{stroke:#ff453a;stroke-width:2.5;stroke-dasharray:7 4}.c3szm .oc{fill:#0a84ff;stroke:#fff;stroke-width:1.5}
+.c3szc{display:flex;flex-direction:column;gap:8px;min-width:0}
+.c3szr{width:100%}
+.c3szw{overflow-x:auto;border-radius:14px;border:1px solid var(--line);margin:6px 0 10px}
+.c3szw svg{display:block;width:100%;height:auto;min-width:300px}
+body.light .c3szm .st{fill:rgba(0,0,0,.04);stroke:rgba(0,0,0,.3)}
+/* ⬆️ importa la casa (filecasa.js) */
+.c3imp{overflow-x:auto;margin:6px 0 10px}.c3imp table{width:100%;border-collapse:collapse;font-size:13px}
+.c3imp th{font-size:11px;font-weight:700;color:var(--tx3);text-align:left;padding:4px 6px}.c3imp td{padding:6px;border-top:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.c3imp tr.nuovo .tag{background:rgba(48,209,88,.2)}.c3imp tr.via .tag{background:rgba(255,69,58,.2)}.c3imp tr.cambia .tag{background:rgba(255,159,10,.22)}

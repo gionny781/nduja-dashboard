@@ -17,6 +17,10 @@ import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeS
 import { elenco as piani, nome as nomePiano, disegnati, altezza, quota, solaio, SOLAIO0 } from "../casa3d/piani.js";
 import { mansarda, altMin, soffitto, abitabile, MIN0 } from "../casa3d/falde.js";
 import { sopra as sopraDi } from "../casa3d/piani.js";
+import { sezioneTetto } from "../casa3d/sumisura.js";
+import { sceltaMisure } from "../casa3d/misure.js";
+import { sezioneFile } from "../casa3d/filecasa.js";
+import "../casa3d/sezione.js";
 
 /* lo stile si carica con la pagina: chi non accende il Laboratorio non lo scarica */
 function stile() {
@@ -121,6 +125,9 @@ function schedaCfg() {
     <small class="muted">${t("Si spostano trascinandoli dal titolo e si richiudono con ▾.", "Move them by dragging the title; collapse them with ▾.")}</small>` : "";
   return `<div class="sh-head"><div><h3>⚙️ ${t("Casa 3D", "3D home")}</h3><div class="small muted"><a class="lnk" data-act="mnApri" data-k="casa3d">📖 ${t("Manuale della Casa 3D", "3D home manual")}</a></div></div><button class="x" data-act="sheetClose">×</button></div>
     ${vista}
+    <div class="fl1">${t("Misure e sezione · questo dispositivo", "Measures and section · this device")}</div>
+    ${sceltaMisure()}
+    <button class="btn sm" data-act="c3sezione">✂️ ${t("Apri la sezione", "Open the section")}</button>
     ${isAdmin() ? `    <div class="fl1">${t("Muri, altezza e sole · tutta la casa", "Walls, height and sun · whole home")}</div>
     ${cmIn("muroEst", c.muroEst, t("Muri esterni", "Outer walls"), t("Lo spessore dei muri verso fuori.", "The thickness of the walls facing outside."), 5, 80)}
     ${cmIn("muroInt", c.muroInt, t("Muri interni", "Inner walls"), t("Tra una stanza e l'altra: le superfici calpestabili tengono conto di tutti e due.", "Between rooms: floor areas take both into account."), 3, 50)}
@@ -135,12 +142,11 @@ function schedaCfg() {
     <div class="fl1">${t("Questo piano", "This floor")} · ${esc(nomePiano(f))}</div>
     ${sottotetto(f, T)}
     <div class="fl1">${t("Tetto e intorno · tutta la casa", "Roof and surroundings · whole home")}</div>
-    <div class="c3cf"><span>${t("Tetto", "Roof")}</span><div class="seg">${[["padiglione", t("A padiglione", "Hip")], ["due_falde", t("A due falde", "Gable")], ["piano", t("Piano", "Flat")]].map(([k, n]) => `<button class="${T.tipo === k ? "act" : ""}" data-act="c3tetto" data-k="tipo" data-v="${k}">${n}</button>`).join("")}</div></div>
-    ${T.tipo === "piano" ? "" : `<div class="c3cf"><span>${t("Tegole", "Tiles")}</span><div class="seg">${[["coppi", t("Coppi", "Terracotta")], ["ardesia", t("Ardesia", "Slate")]].map(([k, n]) => `<button class="${T.col === k ? "act" : ""}" data-act="c3tetto" data-k="col" data-v="${k}">${n}</button>`).join("")}</div></div>
-    <label class="fld1"><span>${t("Pendenza del tetto", "Roof pitch")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3pend" value="${T.pend}" aria-label="${t("Pendenza", "Pitch")}"><b>%</b></span><small class="muted">${t(`Quanto sale ogni metro: 30% ≈ ${Math.round(Math.atan(.3) * 180 / Math.PI)}°, la pendenza più comune.`, `How much it rises per metre: 30% ≈ ${Math.round(Math.atan(.3) * 180 / Math.PI)}°, the most common pitch.`)}</small></label>`}
+    ${sezioneTetto()}
     <small class="muted">${t("Si vede con «🏠 Completa»: tutti i piani uniti e il tetto sopra. Sopra i terrazzi niente tetto.", "Shown with «🏠 Whole»: all floors together with the roof on top. No roof over terraces.")}</small>
     <div class="c3cf"><span>${t("Intorno", "Around")}</span><div class="seg">${[["no", t("Niente", "Nothing")], ["prato", "🌳 " + t("Prato", "Lawn")], ["cortile", "▦ " + t("Cortile", "Courtyard")]].map(([k, n]) => `<button class="${(c.terreno || "no") === k ? "act" : ""}" data-act="c3terreno" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("Il terreno intorno alla casa nella 3D (tutta la casa). Terrazzi e giardini si disegnano come stanze: in ✏️ tocca una stanza e scegli «Dove».", "The ground around the home in 3D (whole home). Terraces and gardens are drawn as rooms: in ✏️ tap a room and choose «Where».")}</small>` : `<p class="small muted">${t("Muri, tetto e piani li cambia un amministratore di Home Assistant.", "Walls, roof and floors are changed by a Home Assistant admin.")}</p>`}
+    ${sezioneFile()}
     ${UI.edit ? `<div class="fl1">${t("Mentre disegni · questo dispositivo", "While drawing · this device")}</div>
     <div class="c3cf"><span>${t("Angoli", "Angles")}</span><div class="seg">${[["90", "90°"], ["45", "45°"], ["0", t("Liberi", "Free")]].map(([k, n]) => `<button class="${A === k ? "act" : ""}" data-act="c3angoli" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I muri e le forme libere vanno dritti a questi angoli; «Liberi» per le pareti storte.", "Walls and free shapes snap to these angles; «Free» for slanted walls.")}</small>
@@ -157,11 +163,12 @@ function sottotetto(f, T) {
     <button class="sw ${man ? "on" : ""}" data-act="c3mans" role="switch" aria-checked="${man}" aria-label="${t("Sottotetto", "Attic")}"><i></i></button></div>
     ${suStanze ? `<p class="small ${man ? "muted" : ""}">${man ? "ℹ️ " + t(`Sopra c'è «${esc(nomePiano(su))}»: il soffitto è inclinato solo dove sopra non ci sono stanze.`, `«${esc(nomePiano(su))}» is above: the ceiling slopes only where there are no rooms above.`)
       : t(`Di solito è l'ultimo piano, quello sotto il tetto: sopra questo c'è ancora «${esc(nomePiano(su))}».`, `It's usually the top floor, the one under the roof: «${esc(nomePiano(su))}» is still above this one.`)}</p>` : ""}
-    ${man ? `<label class="fld1"><span>${t("Altezza dei muretti", "Knee wall height")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3mansMin" value="${Math.round(altMin(f) * 100)}" aria-label="${t("Altezza dei muretti", "Knee wall height")}"><b>cm</b></span>
-      <small class="muted">${t("Dove il tetto appoggia sui muri esterni: lì il soffitto è più basso.", "Where the roof rests on the outer walls: the ceiling is lowest there.")}</small></label>
+    ${man ? `${T.falde && sof?.nuovo ? `<p class="small muted">✎ ${t("Tetto su misura: l'altezza dove il tetto appoggia (la gronda) si sceglie lato per lato in «Tetto e intorno».", "Custom roof: the height where the roof rests (the eaves) is set side by side in «Roof and surroundings».")}</p>`
+      : `<label class="fld1"><span>${t("Altezza dei muretti", "Knee wall height")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3mansMin" value="${Math.round(altMin(f) * 100)}" aria-label="${t("Altezza dei muretti", "Knee wall height")}"><b>cm</b></span>
+      <small class="muted">${t("Dove il tetto appoggia sui muri esterni: lì il soffitto è più basso.", "Where the roof rests on the outer walls: the ceiling is lowest there.")}</small></label>`}
       ${T.tipo === "piano" ? `<p class="small c3warn">⚠️ ${t("Con il tetto piano il soffitto resta dritto: scegli «A padiglione» o «A due falde» in «Tetto e intorno».", "With a flat roof the ceiling stays level: choose «Hip» or «Gable» in «Roof and surroundings».")}</p>`
       : sof ? `<div class="c3num"><b>${fnum(sof.colmo, 2)} m</b><span>${t("al colmo", "at the ridge")}</span>${ab ? `<b>${mq(ab.alta)}</b><span>${t(`abitabili su ${mq(ab.tot)}`, `liveable of ${mq(ab.tot)}`)}</span>` : ""}</div>
-        <small class="muted">${t(`Con la pendenza del tetto (${T.pend}%). Abitabili = dove il soffitto è alto almeno 1,50 m (nella pianta la linea tratteggiata).`, `With the roof pitch (${T.pend}%). Liveable = where the ceiling is at least 1.50 m high (the dashed line on the plan).`)}${sof.cap < sof.colmo ? " " + t(`Il soffitto si ferma a ${fnum(sof.cap, 2)} m: è l'altezza scritta per questo piano.`, `The ceiling stops at ${fnum(sof.cap, 2)} m: the height set for this floor.`) : ""}</small>`
+        <small class="muted">${sof.nuovo ? t("Con le falde su misura. Abitabili", "With the custom slopes. Liveable") + t(" = dove il soffitto è alto almeno 1,50 m (nella pianta la linea tratteggiata).", " = where the ceiling is at least 1.50 m high (the dashed line on the plan).") : ""}${sof.nuovo ? "" : t(`Con la pendenza del tetto (${T.pend}%). Abitabili = dove il soffitto è alto almeno 1,50 m (nella pianta la linea tratteggiata).`, `With the roof pitch (${T.pend}%). Liveable = where the ceiling is at least 1.50 m high (the dashed line on the plan).`)}${sof.cap < sof.colmo ? " " + t(`Il soffitto si ferma a ${fnum(sof.cap, 2)} m: è l'altezza scritta per questo piano.`, `The ceiling stops at ${fnum(sof.cap, 2)} m: the height set for this floor.`) : ""}</small>`
       : suStanze && piano(f).stanze.length ? `<small class="muted">${t("Sopra queste stanze c'è già l'altro piano: il soffitto resta dritto. Il sottotetto va acceso sul piano sotto il tetto.", "The other floor is already above these rooms: the ceiling stays level. Turn the attic on for the floor under the roof.")}</small>`
       : `<small class="muted">${t("Disegna le stanze di questo piano: il soffitto si calcola da lì.", "Draw this floor's rooms: the ceiling is worked out from them.")}</small>`}` : ""}`;
 }
@@ -179,7 +186,10 @@ const nordOk = v => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const n =
 ACT.c3nordV = el => nordOk(+el.dataset.v);
 CHG.c3nord = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return render(true); nordOk(v); };
 ACT.c3cfg = () => openSheet(schedaCfg);
-ACT.c3tetto = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x[el.dataset.k] === el.dataset.v) return false; x[el.dataset.k] = el.dataset.v; d.cfg.tetto = x; });
+/* scegliere un tetto «di sempre» toglie le falde su misura (0.8.21.1; ↶ Annulla le rimette) */
+ACT.c3tetto = el => { const via = el.dataset.k === "tipo" && !!tettoDi(cfg()).falde;
+  if (muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x[el.dataset.k] === el.dataset.v && !(via && el.dataset.k === "tipo")) return false; x[el.dataset.k] = el.dataset.v; if (el.dataset.k === "tipo") delete x.falde; d.cfg.tetto = x; }) && via)
+    toast(t("Falde su misura tolte", "Custom slopes removed"), false, [t("Annulla", "Undo"), () => ACT.c3annulla()]); };
 CHG.c3pend = el => { const v = parseFloat(String(el.value).replace(",", "."));
   if (!Number.isFinite(v) || v < 5 || v > 100) { toast(t("Scrivi una pendenza tra 5 e 100%", "Type a pitch between 5 and 100%"), true); return render(true); }
   muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x.pend === Math.round(v)) return false; x.pend = Math.round(v); d.cfg.tetto = x; }); };

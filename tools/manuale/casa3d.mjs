@@ -38,6 +38,14 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || "/
 /* ---------- le schermate: la casa di esempio su tre piani ---------- */
 const CASA = { mockPiani: "1", mockSottotetto: "1", mockCasa3dDemo: "1", nduja_c3q: "alta" };
 const ED = '[data-act="edToggle"]';
+/* 0.8.21.1: un sottotetto «su misura» (rettangolo 8,9 × 10,7 m, falde da 0 a 2,20 m a 2,60 m dal muro, studio con il soffitto piano) */
+const R4 = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ST = (id, nome, pts, x = {}) => ({ id, nome, area: null, pav: "legno_chiaro", pts, ...x });
+const CASA_SU = JSON.stringify({ rev: 1, dati: { v: 1, cfg: { muroEst: .3, muroInt: .1, alt: 2.7, nord: 0, solaio: .3, terreno: "prato",
+  tetto: { tipo: "padiglione", pend: 30, col: "coppi", falde: [["n", [0, 0], [8.9, 0]], ["e", [8.9, 0], [8.9, 10.7]], ["s", [8.9, 10.7], [0, 10.7]], ["o", [0, 10.7], [0, 0]]].map(([lato, a, b]) => ({ lato, a, b, gronda: 0, punto: { d: 2.6, h: 2.2 } })) } },
+  piani: { terra: { stanze: [ST("t1", "Soggiorno", R4(0, 0, 8.9, 5.3), { pav: "legno_scuro" }), ST("t2", "Camera", R4(0, 5.3, 8.9, 10.7))], muri: [], aperture: [] },
+    sotto: { mansarda: { min: .3 }, muri: [], aperture: [{ id: "a1", tipo: "porta", x: 4.45, y: 2.6, w: .8, h: 2.1, dav: 0, verso: 1, cern: 1 }],
+      stanze: [ST("sn", "Falda nord", R4(0, 0, 8.9, 2.6)), ST("ss", "Falda sud", R4(0, 8.1, 8.9, 10.7)), ST("so", "Falda ovest", R4(0, 2.6, 2.6, 8.1)), ST("se", "Falda est", R4(6.3, 2.6, 8.9, 8.1)), ST("stu", "Studio", R4(2.6, 2.6, 6.3, 8.1), { soff: 2.2 })] } } } });
+const SU = { mockPiani: "1", mockSottotetto: "1", mockCasa3d: CASA_SU, nduja_c3q: "alta" };
 const SCATTI = {
   completa: { ls: { ...CASA, nduja_c3piano: "terra", nduja_c3tutti: "casa" }, attesa: 5500 },
   planimetria: { ls: { mockCasa3dDemo: "1", mockCasa3dSoloImg: "1", nduja_c3q: "2d", nduja_c3tool: "img" }, clic: ED },
@@ -49,6 +57,10 @@ const SCATTI = {
   vivo: { ls: { ...CASA, nduja_c3piano: "terra" }, attesa: 5500 },
   piani: { ls: { ...CASA, nduja_c3piano: "terra", nduja_c3tutti: "1" }, attesa: 5500 },
   cfg: { ls: { ...CASA, nduja_c3piano: "sotto", nduja_c3q: "2d" }, clic: '[data-act="c3cfg"]', scorri: ".c3mans", alto: 900 },
+  sumisura: { ls: { ...SU, nduja_c3piano: "sotto", nduja_c3q: "2d" }, clic: '[data-act="c3cfg"]|.c3sum .lt', scorri: ".c3sur.on", alto: 900 },
+  misure: { ls: { ...SU, nduja_c3piano: "sotto", nduja_c3muri: "intera", nduja_c3mis: "1" }, attesa: 5500 },
+  misure2d: { ls: { ...SU, nduja_c3piano: "sotto", nduja_c3q: "2d", nduja_c3mis: "1" } },
+  sezione: { ls: { ...SU, nduja_c3piano: "sotto" }, clic: '.c33bar [data-act="c3sezione"]', alto: 900, attesa: 2500 },
 };
 async function scatto(lang, s) {
   const p = await browser.newPage({ viewport: { width: 1180, height: s.alto || 820 }, locale: lang === "en" ? "en-GB" : "it-IT" });

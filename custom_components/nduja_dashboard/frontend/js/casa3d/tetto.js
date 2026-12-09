@@ -6,11 +6,11 @@
    (coppi = cotto, ardesia = grigio scuro). Contro il muro di un piano più alto il tetto sale verso il muro (una falda sola).
    Come si costruisce: una griglia con le linee sui bordi delle stanze (così una casa «dritta» non ha scalini) e passi di al più 25 cm;
    le celle coperte formano la superficie; l'altezza di ogni nodo viene dalla distanza dal bordo (padiglione) o dal bordo davanti e
-   dietro (due falde): è la forma vera di un tetto a falde. Più la gronda di 40 cm, il frontalino, i timpani e il sottotetto scuro. */
+   dietro (due falde): è la forma vera di un tetto a falde. Più la gronda di 40 cm, il frontalino, i timpani e il sottotetto scuro.
+   0.8.21.1: i pezzi (e le falde una per una sopra il piano più alto) li calcola falde.js (pezziTetto), qui si disegnano. */
 import * as THREE from "../vendor/three/three.module.min.js";
-import * as G from "./geometria.js";
 import { tettoDi } from "./dati.js";
-import { griglia, alChiuso, TOL_SOPRA } from "./falde.js";
+import { pezziTetto } from "./falde.js";
 
 /* ---------- le tegole, disegnate da noi ---------- */
 const TEX = new Map();
@@ -33,21 +33,20 @@ function texTegole(col) {
 }
 
 /**
- * Il tetto di un piano. R = stanze al chiuso del piano, S = stanze del piano di sopra (quello che copre), base = quota della cima dei muri,
- * tetto = tettoDi(cfg), maxSu = quanto può salire contro un piano più alto. Aggiunge a out { sopra, sotto, muro, bordo, muretto } i vertici.
+ * Il tetto di un piano: g = la griglia delle falde (falde.js), base = la quota da cui partono (la cima dei muri, o il pavimento del sottotetto
+ * con le falde su misura). Aggiunge a out { sopra, sotto, muro, bordo, muretto } i vertici.
  */
-function falde(R, S, base, tetto, maxSu, out, tolS = 0) {
-  const g = griglia(R, S, base, tetto, maxSu, tolS); if (!g) return;
+function falde(g, base, out) {
   const { xs, ys, nx, ny, T, H, id, hid, bordi, top, piano } = g;
   /* superficie (sopra: tegole; sotto: il sottotetto scuro, 6 cm più in basso) */
   const v = (i, j, dy = 0) => [xs[i], H[hid(i, j)] + dy, ys[j]];
   const tri = (L, a, b, c) => L.push(...a, ...b, ...c);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (!T[id(i, j)]) continue;
-    const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1);
-    tri(out.sopra, a, c, b); tri(out.sopra, a, d, c);
+    const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1), dg = g.dg?.[id(i, j)];   // dg: la cella si divide lungo l'altra diagonale (falde.js)
+    if (dg) { tri(out.sopra, a, d, b); tri(out.sopra, b, d, c); } else { tri(out.sopra, a, c, b); tri(out.sopra, a, d, c); }
     const a2 = v(i, j, -.06), b2 = v(i + 1, j, -.06), c2 = v(i + 1, j + 1, -.06), d2 = v(i, j + 1, -.06);
-    tri(out.sotto, a2, b2, c2); tri(out.sotto, a2, c2, d2);
+    if (dg) { tri(out.sotto, a2, b2, d2); tri(out.sotto, b2, c2, d2); } else { tri(out.sotto, a2, b2, c2); tri(out.sotto, a2, c2, d2); }
   }
   /* lungo i bordi: il frontalino della gronda, i timpani e il lato alto delle falde contro i muri (dalla cima dei muri al tetto), il muretto del tetto piano */
   const nodo = p => [xs.indexOf(p[0]), ys.indexOf(p[1])], hp = p => { const [i, j] = nodo(p); return H[hid(i, j)]; };
@@ -75,14 +74,8 @@ function geo(pos, uv) {
  */
 export function costruisciTetto(parti, cfg, { ombre = false } = {}) {
   const tetto = tettoDi(cfg), out = { sopra: [], sotto: [], muro: [], bordo: [], muretto: [], top: -Infinity };
-  parti.forEach((x, i) => {
-    const R = alChiuso(x.P);
-    /* coperte da un piano sopra: le stanze di tutti i piani più alti (un vano scala o un buco non disegnati al piano subito sopra non devono
-       avere un pezzo di tetto dentro la casa), con un po' di tolleranza perché i disegni non combaciano al centimetro */
-    /* solo i piani più in alto (un piano allo stesso livello, come il giardino, non copre niente) */
-    const alti = parti.filter(o => o.y > x.y + .01).sort((a, b) => a.y - b.y), su = alti[0], S = alti.flatMap(x => x.P.stanze.filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.area(s.pts) > .05));
-    falde(R, S, x.y + x.alt, tetto, su ? Math.max(.3, su.y + su.alt - (x.y + x.alt) - .15) : 6, out, TOL_SOPRA);
-  });
+  /* i pezzi di tetto di ogni piano (falde.js: sopra il piano più alto anche le falde una per una, 0.8.21.1) */
+  for (const { g, base } of pezziTetto(parti, cfg)) falde(g, base, out);
   const gruppo = new THREE.Group(), geos = [], mats = [];
   const metti = (pos, mat, uv, cast) => { if (!pos.length) return; const g = geo(pos, uv); geos.push(g); mats.push(mat); const m = new THREE.Mesh(g, mat); m.castShadow = cast && ombre; m.receiveShadow = ombre; m.userData.tetto = true; gruppo.add(m); };
   const piano = tetto.tipo === "piano";

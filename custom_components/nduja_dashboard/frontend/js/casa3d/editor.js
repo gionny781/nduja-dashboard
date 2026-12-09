@@ -21,7 +21,11 @@ import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "
 import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI } from "./scale.js";
 import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani, altezza as altPiano } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
-import { soffitto, curva, abitabile, mansarda } from "./falde.js";
+import { soffitto, curva, abitabile, mansarda, pianoTetto, regoleDi, nomiLati, latoDi, soffStanza } from "./falde.js";
+import { riassunto as riassuntoFalda } from "./sumisura.js";
+import { misureAccese, segni2d, riquadroMq, suMisure } from "./misure.js";
+import { apriSezione } from "./sezione.js";
+import { tettoDi } from "./dati.js";
 import { lucernariDi, lucernarioSotto, pianta as piantaLuc, W0 as LUC_W, L0 as LUC_L } from "./lucernari.js";
 
 /* ================= stato dell'editor ================= */
@@ -92,7 +96,7 @@ function zoom(f, x = E.W / 2, y = E.H / 2) {
 }
 
 /* ================= montaggio nella pagina ================= */
-let RO = null, togliCambio = null, raf = 0;
+let RO = null, togliCambio = null, togliMis = null, raf = 0;
 /** monta l'editor dentro el (il contenitore data-keep della pagina), una volta sola per contenitore */
 export function monta(el, f) {
   const nuovo = E.el !== el, cambiato = E.f !== f || E.modifica !== !!UI.edit;
@@ -105,11 +109,12 @@ export function monta(el, f) {
       <svg class="c3svg" xmlns="http://www.w3.org/2000/svg"><defs class="c3defs"></defs><g class="c3gimg"></g><g class="c3g"></g></svg>
       <div class="c3ov"></div>
       <div class="c3zoom"><button data-act="c3zoom" data-v="1.4" aria-label="${t("Ingrandisci", "Zoom in")}">＋</button><button data-act="c3zoom" data-v="0.714" aria-label="${t("Rimpicciolisci", "Zoom out")}">−</button><button data-act="c3fit" aria-label="${t("Tutta la casa", "Whole home")}" title="${t("Tutta la casa", "Whole home")}">⤢</button></div>
+      <div class="c3att"></div><div class="c3mqw"></div>
       <svg class="c3lente" aria-hidden="true"></svg></div><div class="c3ins"></div></div></div>`;
     E.svg = el.querySelector(".c3svg");
     gesti(el.querySelector(".c3tela"));
     RO?.disconnect(); RO = new ResizeObserver(() => { misura(); ridisegna(); }); RO.observe(el.querySelector(".c3tela"));
-    togliCambio?.(); togliCambio = suCambio(() => ridisegna());
+    togliCambio?.(); togliCambio = suCambio(() => ridisegna()); togliMis?.(); togliMis = suMisure(() => ridisegna());
   }
   el.firstElementChild.classList.toggle("c3m", E.modifica); el.firstElementChild.classList.toggle("c3v", !E.modifica);
   const allaVista = !nuovo && !E.modifica && cambiato;
@@ -158,6 +163,9 @@ function disegna() {
   /* sottotetto (0.8.20.3): la linea tratteggiata dove il soffitto è alto 1,50 m (fuori da lì non è abitabile) */
   const sof = soffitto(E.f), L15 = sof ? curva(sof) : [];
   if (L15.length) out.push(`<path class="c3h150" d="${L15.map(([a, b]) => `M${XY(a)}L${XY(b)}`).join("")}"/>`);
+  /* 📏 le misure (0.8.21.1): la linea «in piedi», le altezze agli angoli, i m² */
+  const mis = sof && misureAccese();
+  if (mis) out.push(...segni2d(E.f, P, sof, aSchermo, E.v.k));
   /* muri (tagliati dove ci sono porte e finestre), parapetti dei terrazzi e aperture */
   out.push(`<path class="c3muro" d="${pezziMuro(c).join("")}"/>`);
   const par = c.muri.filter(m => m.par); if (par.length) out.push(`<path class="c3par" d="${par.map(m => rettMuro(m.a, m.b, m.sp, m.ea, m.eb)).join("")}"/>`);
@@ -176,7 +184,11 @@ function disegna() {
   if (mod) out.push(...segniBozza(E.f, aSchermo));
   if (mod) out.push(...maniglie(c), ...bozza(), ...guide());
   out.push(...gestoImg(E, aSchermo, P.img));
+  if (E.bozza?.tipo === "taglio" && E.bozza.b) { const a = aSchermo(E.bozza.a), b = aSchermo(E.bozza.b); out.push(`<path class="c3tg" d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}"/><text class="c3q" x="${b[0].toFixed(1)}" y="${(b[1] - 10).toFixed(1)}" text-anchor="middle">✂️</text>`); }
   E.svg.querySelector(".c3g").innerHTML = out.join("");
+  /* i pulsanti 📏 e ✂️ sopra la pianta, e i m² delle misure */
+  patch(E.el.querySelector(".c3att"), `${sof ? `<button class="${mis ? "on" : ""}" data-act="c3misSw" aria-pressed="${!!mis}" title="${t("Misure", "Measures")}" aria-label="${t("Misure", "Measures")}">📏</button>` : ""}<button class="${E.taglio ? "on" : ""}" data-act="c3taglio" aria-pressed="${!!E.taglio}" title="${t("Sezione: traccia una linea sulla pianta", "Section: draw a line on the plan")}" aria-label="${t("Sezione", "Section")}">✂️</button>`);
+  patch(E.el.querySelector(".c3mqw"), E.taglio ? `<div class="c3mq"><b>✂️ ${t("Sezione", "Section")}</b><span>${t("Trascina una linea sulla pianta (dritta o di traverso): la casa si taglia lì.", "Drag a line on the plan (across or along): the home is cut there.")}</span><button class="btn sm" data-act="c3taglio">${t("Annulla", "Cancel")}</button></div>` : mis ? riquadroMq(E.f) : "");
   sopra(c);
   barra(); ispettore(); aiuto(); lente();
 }
@@ -306,6 +318,8 @@ ACT.c3tuttaImg = () => inquadra(true, true);
 ACT.c3dopoCarica = () => { E.tool = "scala"; sSet("c3tool", "scala"); E.sel = null; inquadra(true); };
 ACT.c3dopoScala = vuoto => { if (vuoto) { E.tool = "rett"; sSet("c3tool", "rett"); } ridisegna(); };
 ACT.c3fit = () => inquadra(true);
+/* ✂️ sezione (0.8.21.1): il prossimo trascinamento sulla pianta traccia la linea del taglio */
+ACT.c3taglio = () => { E.taglio = !E.taglio; E.bozza = null; ridisegna(); if (E.taglio) toast("✂️ " + t("Trascina una linea sulla pianta: lì si taglia la casa", "Drag a line on the plan: the home is cut there")); };
 
 /* ================= strumenti: barra, aiuto e ispettore ================= */
 const SALVA = () => ({ ok: "✓ " + t("Salvato", "Saved"), salvo: "… " + t("Salvo", "Saving"), errore: "⚠️ " + t("Non salvato", "Not saved") });
@@ -441,10 +455,33 @@ function insStanza(x) {
     ${G.fuoriDi(s) ? `<p class="small muted">${t("Il muro verso la casa resta un muro esterno; i lati liberi hanno il parapetto (alto 1 m) o niente (giardino).", "The wall towards the house stays an outer wall; the open sides get the railing (1 m high) or nothing (garden).")}</p>` : ""}
     <div class="c3lbl">${t("Pavimento", "Floor")}</div><div class="c3pavs">${PAV().map(([k, n]) => `<button class="${(s.pav || "legno_chiaro") === k ? "act" : ""}" data-act="c3pav" data-v="${k}" data-id="${s.id}"><i class="c3sw p-${k}"></i><span>${n}</span></button>`).join("")}</div>
     <div class="c3num"><b>${mq(x.netta)}</b><span>${t("calpestabili", "floor area")}</span><b>${mq(x.lorda)}</b><span>${t("al centro dei muri", "to wall centres")}</span><b>${mm(G.perimetro(s.pts))}</b><span>${t("perimetro", "perimeter")}</span></div>
+    ${mansarda(E.f) && soffitto(E.f) && !G.fuoriDi(s) ? soffPiano(s) : ""}
     <p class="small muted">${t("Trascina la stanza per spostarla, un lato per allargarla, i pallini per gli angoli; quelli piccoli a metà dei lati aggiungono un angolo.", "Drag the room to move it, a side to resize it, the dots for the corners; the small ones in the middle of the sides add a corner.")}</p>
     ${E.vert != null && s.pts.length > 3 ? `<button class="btn sm" data-act="c3togliVert" data-id="${s.id}">✕ ${t("Togli l'angolo scelto", "Remove the selected corner")}</button>` : ""}
     ${spessoreLato(x)}
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina la stanza", "Delete the room")}</button>`;
+}
+/** 🏠 nel sottotetto: il soffitto piano della stanza (0.8.21.1, stanza.soff), per esempio il controsoffitto dello studio */
+function soffPiano(s) {
+  const v = soffStanza(s);
+  return `<div class="c3lbl">🏠 ${t("Soffitto piano", "Flat ceiling")}</div>
+    <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3soffD" data-d="-0.05" aria-label="−5 cm">−</button><input inputmode="decimal" data-chg="c3soffV" value="${v != null ? Math.round(v * 100) : ""}" placeholder="${t("tetto", "roof")}" aria-label="${t("Altezza del soffitto piano (cm)", "Flat ceiling height (cm)")}"><small>cm</small><button data-act="c3soffD" data-d="0.05" aria-label="+5 cm">＋</button></div>
+    <p class="small muted">${v != null ? t(`Il soffitto di questa stanza è piano a ${fnum(v, 2)} m (dove il tetto è più basso segue il tetto). Vuoto = segue le falde.`, `This room's ceiling is flat at ${fnum(v, 2)} m (where the roof is lower it follows the roof). Empty = it follows the slopes.`)
+      : t("Vuoto: il soffitto segue le falde. Scrivi un'altezza se la stanza ha un controsoffitto piano (per esempio 220 cm).", "Empty: the ceiling follows the slopes. Type a height if the room has a flat false ceiling (e.g. 220 cm).")}</p>`;
+}
+ACT.c3soffD = el => modSel(o => { const sof = soffitto(E.f), ora = soffStanza(o) ?? Math.min(sof?.colmo ?? 2.4, 2.4); o.soff = Math.round(cl(ora + +el.dataset.d, .5, 8) * 100) / 100; });
+CHG.c3soffV = el => { const v = parseFloat(String(el.value).replace(",", "."));
+  if (!String(el.value).trim()) return modSel(o => { if (o.soff == null) return false; delete o.soff; });
+  if (!Number.isFinite(v) || v < 50 || v > 800) { toast(t("Scrivi un'altezza tra 50 e 800 cm (vuoto = segue il tetto)", "Type a height between 50 and 800 cm (empty = follows the roof)"), true); return ridisegna(); }
+  modSel(o => { o.soff = Math.round(v) / 100; }); };
+/** 🏠 la falda del lato toccato, se è un lato esterno del piano più alto (0.8.21.1): si apre in ⚙️ */
+function faldaLato(s, i) {
+  const T = tettoDi(cfg()); if (T.tipo === "piano" || pianoTetto() !== E.f) return "";
+  const RG = regoleDi(E.f, T), l = RG && latoDi(RG.lati, s.pts[i], s.pts[(i + 1) % s.pts.length]); if (!l) return "";
+  const nome = nomiLati(RG.lati)[RG.lati.indexOf(l)];
+  return `<div class="c3lbl">🏠 ${t("Falda di questo lato", "This side's roof slope")} · ${esc(nome)}</div>
+    <p class="small muted" style="margin:2px 0 6px">${T.falde ? riassuntoFalda(l) : t("Come tutto il tetto", "Like the whole roof") + " · " + riassuntoFalda(l)}</p>
+    <button class="btn sm" data-act="c3faldaApri" data-id="${esc(l.id)}">✎ ${T.falde ? t("Cambia la falda", "Change the slope") : t("Falda su misura", "Custom slope")}</button>`;
 }
 /** 🧱 lo spessore del muro sul lato toccato (0.8.20.11): 10, 30 o quello che scrivi; vale per tutto il muro, anche dalla stanza vicina */
 function spessoreLato(x) {
@@ -458,7 +495,7 @@ function spessoreLato(x) {
     <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3spLatoD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3spLatoV" value="${ora != null ? cm_(ora) : ""}"><small>cm</small><button data-act="c3spLatoD" data-d="0.01" aria-label="+">＋</button></div>
     ${mano != null ? `<button class="btn sm" data-act="c3spLato" data-v="">↺ ${t("Come gli altri muri", "Like the other walls")} (${t("interni", "inner")} ${cm(cfg().muroInt)}, ${t("esterni", "outer")} ${cm(cfg().muroEst)})</button>` : ""}
     <p class="small muted">${t("Vale per tutto il muro di questo lato, anche visto dalla stanza accanto. Gli spessori di partenza di tutti i muri si cambiano in ⚙️.", "It applies to the whole wall on this side, seen from the next room too. The default thickness of all walls is in ⚙️.")}</p>
-    ${altezzaLato(s, i, m)}`;
+    ${altezzaLato(s, i, m)}${faldaLato(s, i)}`;
 }
 /** ↕ l'altezza del muro scelto: di solito fino al soffitto (nel sottotetto segue il tetto); scritta, il muro si ferma lì */
 const altezzaPiano = () => { const sof = soffitto(E.f); return sof ? sof.max ?? sof.colmo ?? cfg().alt : altPiano(E.f); };
@@ -734,11 +771,12 @@ function hover(e) { const p = xy(e), w = aMondo(p.x, p.y);
 }
 /* il mouse esce dalla tela: via il mirino e l'anteprima della porta */
 function fuori() { if (!G1 && (E.bozza?.tipo === "punta" || ["porta", "finestra"].includes(E.bozza?.tipo))) { E.bozza = null; E.guide = []; ridisegna(); } }
-function annullaGesto(g = G1) { if (g?.snap) rimetti(g.snap); if (g?.modo === "libera" && E.bozza) E.bozza.cur = null; if (g && ["rett", "muro", "porta", "finestra"].includes(g.modo)) E.bozza = null; G1 = null; E.lente = null; E.guide = []; }
+function annullaGesto(g = G1) { if (g?.snap) rimetti(g.snap); if (g?.modo === "libera" && E.bozza) E.bozza.cur = null; if (g && ["rett", "muro", "porta", "finestra", "taglio"].includes(g.modo)) E.bozza = null; G1 = null; E.lente = null; E.guide = []; }
 function finisciBozza(salva) { if (salva && E.bozza?.tipo === "libera") return chiudiLibera(); E.bozza = null; E.guide = []; }
 
 /** il dito si appoggia: decide cosa farà il gesto secondo lo strumento */
 function inizio(g, p, s) {
+  if (E.taglio) { g.modo = "taglio"; E.bozza = { tipo: "taglio", a: aggancia(p).p, b: null }; E.lente = g.tipo === "touch" && E.modifica ? s : null; return; }
   if (!E.modifica) { g.modo = "pan"; return; }
   if (E.tool === "img" || E.tool === "scala") { const m = PL.inizio?.(E, g, p, aSchermo); if (m) { g.modo = m; g.snap = istantanea(); E.lente = g.tipo === "touch" && m !== "imgSposta" ? s : null; return; } g.modo = "pan"; return; }
   if (E.tool === "rett") { g.modo = "rett"; E.bozza = { tipo: "rett", a: aggancia(p).p, b: null }; E.lente = g.tipo === "touch" ? s : null; return; }
@@ -762,6 +800,7 @@ function inizio(g, p, s) {
   g.modo = "pan";
 }
 function muovi(g, p, s) {
+  if (g.modo === "taglio") { const a = E.bozza.a; E.bozza.b = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]]; return; }
   if (g.modo === "rett" || g.modo === "muro") { const b = E.bozza; b.b = g.modo === "muro" ? aggancia(p, { da: b.a }).p : aggancia(p).p; E.lente = g.tipo === "touch" ? s : null; return; }
   if (g.modo === "libera") { const b = E.bozza, r = aggancia(p, { da: b.pts.at(-1), primo: b.pts.length >= 3 ? b.pts[0] : null }); b.cur = r.p; b.chiude = !!r.chiude; E.lente = g.tipo === "touch" ? s : null; return; }
   if (g.modo === "porta" || g.modo === "finestra") { E.bozza.p = p; posaApertura(p); E.lente = g.tipo === "touch" ? s : null; return; }
@@ -776,6 +815,11 @@ function muovi(g, p, s) {
 }
 function fine(g, p, s) {
   E.guide = [];
+  if (g.modo === "taglio") { const b = E.bozza; E.bozza = null; E.taglio = false;
+    if (!b?.b || G.dist(b.a, b.b) < .3) return toast(t("Trascina una linea un po' più lunga: lì si taglia la casa.", "Drag a slightly longer line: that's where the home is cut."));
+    const oriz = Math.abs(b.b[0] - b.a[0]) >= Math.abs(b.b[1] - b.a[1]);
+    /* si guarda la casa dal lato da cui si è partiti a tracciare (a sinistra della linea) */
+    return apriSezione({ asse: oriz ? "x" : "y", v: oriz ? b.a[1] : b.a[0], verso: oriz ? (b.b[0] > b.a[0] ? 1 : -1) : (b.b[1] > b.a[1] ? 1 : -1), f: E.f }); }
   if (g.modo === "rett") {
     const b = E.bozza; E.bozza = null; if (!b?.a || !b.b) return;
     const w = Math.abs(b.b[0] - b.a[0]), h = Math.abs(b.b[1] - b.a[1]);
