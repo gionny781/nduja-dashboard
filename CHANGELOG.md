@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.24.2
+- 🇮🇹 🏠 Casa 3D: la **sporgenza del tetto** (gronde e pensiline) si sceglie. Nel tetto «✎ Su misura» ogni lato ha il campo **Sporgenza** in cm (prima era sempre 40 cm); «⧉ Uguale per tutti i lati» copia anche quella. Così le pensiline si vedono senza allargare le stanze.
+- 🇬🇧 🏠 Home 3D: the **roof overhang** (eaves and canopies) can be chosen. In the «✎ Custom» roof every side has an **Overhang** field in cm (it was always 40 cm); «⧉ Same for all sides» copies it too. Canopies show up without making the rooms bigger.
+
 ## 0.8.24.1
 - 🇮🇹 🔧 Casa 3D: i **muri corti** (per esempio un muretto di 1 m) si possono di nuovo **spostare** trascinandoli dal centro. Prima i pallini dei capi coprivano quasi tutto il muro e si riusciva solo ad allungarlo.
 - 🇮🇹 🧱 Nel pannello del muro ci sono le frecce **← → ↑ ↓** per spostarlo di 10 cm alla volta, con porte e finestre che ci stanno sopra.

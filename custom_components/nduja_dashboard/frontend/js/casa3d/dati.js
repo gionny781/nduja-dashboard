@@ -45,7 +45,7 @@ export const TETTO0 = { tipo: "padiglione", pend: 30, col: "coppi" };
 /* 0.8.21.1: falde una per una (cfg.tetto.falde, falde.js) e colmo tagliato (cfg.tetto.colmo, metri): passano così come sono */
 export const tettoDi = c => { const x = { ...TETTO0, ...(c?.tetto || {}) };
   return { tipo: ["padiglione", "due_falde", "piano"].includes(x.tipo) ? x.tipo : TETTO0.tipo, pend: Math.max(5, Math.min(100, Math.round(+x.pend) || TETTO0.pend)), col: x.col === "ardesia" ? "ardesia" : "coppi",
-    ...(Array.isArray(x.falde) ? { falde: x.falde.filter(f => f && typeof f === "object") } : {}), ...(+x.colmo >= .3 && +x.colmo <= 12 ? { colmo: +x.colmo } : {}) }; };
+    ...(Array.isArray(x.falde) ? { falde: x.falde.filter(f => f && typeof f === "object") } : {}), ...(+x.colmo >= .3 && +x.colmo <= 12 ? { colmo: +x.colmo } : {}), ...(x.sporto !== "" && x.sporto != null && +x.sporto >= 0 && +x.sporto <= 2.5 ? { sporto: +x.sporto } : {}) }; };
 /** il disegno di un piano (sempre con le tre liste) */
 export function piano(f) {
   const P = D.dati?.piani?.[f] || {};

@@ -39,7 +39,7 @@ export const alChiuso = P => P.stanze.filter(s => Array.isArray(s.pts) && s.pts.
  */
 export function griglia(R, S, base, tetto, maxSu = 6, tolS = 0) {
   if (!R.length) return null;
-  const piano = tetto.tipo === "piano", sp = piano ? .12 : SPORTO, k = tetto.pend / 100;
+  const piano = tetto.tipo === "piano", sp = piano ? .12 : sporto(tetto), k = tetto.pend / 100;
   const B = G.riquadro(R.flatMap(s => s.pts)), xs0 = [...R, ...S].flatMap(s => s.pts.map(p => p[0])), ys0 = [...R, ...S].flatMap(s => s.pts.map(p => p[1]));
   const gableX = B.x1 - B.x0 >= B.y1 - B.y0;   // due falde: il colmo lungo il lato lungo
   const xs = linee([...xs0, ...xs0.map(v => v - sp), ...xs0.map(v => v + sp)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...ys0.map(v => v - sp), ...ys0.map(v => v + sp)], B.y0 - sp, B.y1 + sp);
@@ -162,6 +162,8 @@ export function latoDi(lati, a, b) {
   return lati.find(l => Math.abs(G.cross(l.u, u)) < .02 && G.suSegmento(m, l.a, l.b).d < .03) || null;
 }
 const num = (v, a, b) => Number.isFinite(+v) && v !== null && v !== "" && +v >= a && +v <= b ? +v : null;
+/** la sporgenza del tetto oltre i muri (0.8.24.2: si sceglie, per tutto il tetto o lato per lato; prima sempre 40 cm) */
+export const sporto = (T, x) => num(x?.sporto, 0, 2.5) ?? num(T?.sporto, 0, 2.5) ?? SPORTO;
 /** la falda salvata per il lato l: prima lo stesso id, poi lo stesso verso, la retta più vicina (entro 60 cm) e un pezzo in comune */
 export function faldaDi(l, falde) {
   if (!Array.isArray(falde)) return null;
@@ -198,10 +200,10 @@ export function regoleDi(f, T = tettoDi(cfg())) {
     const no = x ? !!x.no : T.tipo === "due_falde" && timpano(l, B);
     const punto = x?.punto && num(x.punto.d, .05, 30) != null && num(x.punto.h, -2, 12) != null ? { d: +x.punto.d, h: +x.punto.h } : null;
     const k = punto ? Math.max(.01, Math.min(4, (punto.h - g) / punto.d)) : (num(x?.pend, 1, 400) ?? T.pend) / 100;
-    return { ...l, g, k, no, punto, pend: punto ? null : num(x?.pend, 1, 400), salvata: !!x };
+    return { ...l, g, k, no, punto, sp: sporto(T, x), spMano: num(x?.sporto, 0, 2.5), pend: punto ? null : num(x?.pend, 1, 400), salvata: !!x };
   });
   const colmo = T.colmo ?? null;
-  return { f, man, lati, colmo, g0, k0, modo: T.tipo, chiave: JSON.stringify([f, man, g0, colmo, T.tipo, lati.map(l => [l.id, l.g, l.k, l.no])]) };
+  return { f, man, lati, colmo, g0, k0, modo: T.tipo, chiave: JSON.stringify([f, man, g0, colmo, T.tipo, lati.map(l => [l.id, l.g, l.k, l.no, l.sp])]) };
 }
 /**
  * La griglia delle falde una per una (come griglia(), stessa forma del risultato) sopra le stanze R; base = la quota da cui si misurano
@@ -209,25 +211,27 @@ export function regoleDi(f, T = tettoDi(cfg())) {
  */
 export function grigliaFalde(R, base, RG) {
   if (!R.length || !RG) return null;
-  const sp = SPORTO, B = G.riquadro(R.flatMap(s => s.pts)), xs0 = R.flatMap(s => s.pts.map(p => p[0])), ys0 = R.flatMap(s => s.pts.map(p => p[1]));
+  const SP = [...new Set(RG.lati.filter(l => !l.no).map(l => l.sp ?? SPORTO))], sp = Math.max(SPORTO, ...SP), B = G.riquadro(R.flatMap(s => s.pts)), xs0 = R.flatMap(s => s.pts.map(p => p[0])), ys0 = R.flatMap(s => s.pts.map(p => p[1]));
   /* 0.8.23.1: anche una riga a 4 cm da ogni angolo, così dove una falda finisce (il gradino di una casa a L) il tetto scende quasi a piombo
      invece di fare una rampa larga una cella sopra il muro */
   const angoli = RG.lati.flatMap(l => [l.a, l.b]), vic = (k, a, b) => angoli.map(q => q[k]).filter(v => v > a + .05 && v < b - .05).flatMap(v => [v - .04, v + .04]);   // solo i gradini del perimetro dentro il riquadro
-  const xs = linee([...xs0, ...vic(0, B.x0, B.x1), ...xs0.map(v => v - sp), ...xs0.map(v => v + sp)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...vic(1, B.y0, B.y1), ...ys0.map(v => v - sp), ...ys0.map(v => v + sp)], B.y0 - sp, B.y1 + sp);
+  const fuori = (v0, k) => SP.flatMap(q => v0.map(v => v + k * q));
+  const xs = linee([...xs0, ...vic(0, B.x0, B.x1), ...fuori(xs0, -1), ...fuori(xs0, 1)], B.x0 - sp, B.x1 + sp), ys = linee([...ys0, ...vic(1, B.y0, B.y1), ...fuori(ys0, -1), ...fuori(ys0, 1)], B.y0 - sp, B.y1 + sp);
   const nx = xs.length - 1, ny = ys.length - 1, id = (i, j) => j * nx + i, T = new Uint8Array(nx * ny);
   /* le falde attive, con quanto la loro gronda va oltre la fine del lato (solo verso un angolo convesso con un'altra falda) */
   const att = RG.lati.filter(l => !l.no).map(l => {
     const vicino = q => RG.lati.find(o => o !== l && (G.dist(o.a, q) < .06 || G.dist(o.b, q) < .06));
     const va = vicino(l.a), vb = vicino(l.b);
     /* ra / rb: la falda vicina in un angolo rientrante (lì le due gronde si incontrano lungo il compluvio) */
-    return { ...l, ea: l.ca && va && !va.no ? sp : 0, eb: l.cb && vb && !vb.no ? sp : 0, ra: !l.ca && va && !va.no ? va : null, rb: !l.cb && vb && !vb.no ? vb : null };
+    const s = l.sp ?? SPORTO;
+    return { ...l, sp: s, ea: l.ca && va && !va.no ? Math.min(s, va.sp ?? SPORTO) : 0, eb: l.cb && vb && !vb.no ? Math.min(s, vb.sp ?? SPORTO) : 0, ra: !l.ca && va && !va.no ? va : null, rb: !l.cb && vb && !vb.no ? vb : null };
   });
   const loc = (p, l) => { const q = G.sub(p, l.a), s = G.dot(q, l.u); return { s, d: -G.dot(q, l.n), over: Math.max(0, -s, s - l.L) }; };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const c = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
     if (dentroUna(c, R)) { T[id(i, j)] = 1; continue; }
     /* la gronda: fuori dal muro, entro lo sporto, lungo un lato con la falda */
-    if (att.some(l => { const x = loc(c, l); return x.d < 0 && x.d > -sp - 1e-6 && x.s > -l.ea - 1e-6 && x.s < l.L + l.eb + 1e-6; })) T[id(i, j)] = 1;
+    if (att.some(l => { const x = loc(c, l); return x.d < 0 && x.d > -l.sp - 1e-6 && x.s > -l.ea - 1e-6 && x.s < l.L + l.eb + 1e-6; })) T[id(i, j)] = 1;
   }
   if (!T.some(v => v)) return null;
   const bordi = [], dentroT = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && T[id(i, j)];
@@ -240,8 +244,8 @@ export function grigliaFalde(R, base, RG) {
   }
   const H = new Float32Array((nx + 1) * (ny + 1)), hid = (i, j) => j * (nx + 1) + i, cima = base + (RG.colmo ?? 12);
   /* nella gronda di l: fuori dal muro entro lo sporto; in un angolo rientrante solo dalla sua parte del compluvio (più vicino al suo muro) */
-  const gronda = (p, l, x) => x.d < 0 && x.d > -sp - 1e-6 && x.s > -l.ea - 1e-6 && x.s < l.L + l.eb + 1e-6
-    && !(l.ra && x.s < sp + 1e-6 && x.d < loc(p, l.ra).d - 1e-9) && !(l.rb && x.s > l.L - sp - 1e-6 && x.d < loc(p, l.rb).d - 1e-9);
+  const gronda = (p, l, x) => x.d < 0 && x.d > -l.sp - 1e-6 && x.s > -l.ea - 1e-6 && x.s < l.L + l.eb + 1e-6
+    && !(l.ra && x.s < (l.ra.sp ?? SPORTO) + 1e-6 && x.d < loc(p, l.ra).d - 1e-9) && !(l.rb && x.s > l.L - (l.rb.sp ?? SPORTO) - 1e-6 && x.d < loc(p, l.rb).d - 1e-9);
   /* l'altezza: la più bassa tra le falde che coprono il punto. Dentro, la distanza dal lato è «a quadretti» oltre le sue estremità
      (compluvi dritti negli angoli rientranti, come griglia()); con le due falde prima solo i lati che il punto ha davanti, come griglia() */
   const alt0 = (p, salta) => { let h = Infinity, h1 = Infinity;
@@ -278,7 +282,7 @@ function estendiFalde(g, RG, fb, base) {
   let top = -Infinity;
   for (let j = 0; j <= g.ny; j++) for (let i = 0; i <= g.nx; i++) {
     const p = [g.xs[i], g.ys[j]]; let h = Infinity;
-    for (const l of att) { const d = -G.dot(G.sub(p, l.a), l.n); if (d < -SPORTO - 1e-6) continue; h = Math.min(h, fb + l.g + l.k * d); }
+    for (const l of att) { const d = -G.dot(G.sub(p, l.a), l.n); if (d < -(l.sp ?? SPORTO) - 1e-6) continue; h = Math.min(h, fb + l.g + l.k * d); }
     if (h < Infinity && h > base - .5 && h < base + 6) g.H[g.hid(i, j)] = h;
   }
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (g.T[g.id(i, j)]) top = Math.max(top, g.H[g.hid(i, j)], g.H[g.hid(i + 1, j)], g.H[g.hid(i, j + 1)], g.H[g.hid(i + 1, j + 1)]);

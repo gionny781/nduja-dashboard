@@ -17,7 +17,7 @@ const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
 const pc = k => fnum(k * 100, 1) + "%", gr = k => fnum(gradi(k), 1) + "°", cm = v => String(Math.round(v * 100));
 
 /** le falde di adesso, una per lato, nella forma salvata */
-const forma = l => ({ lato: l.id, a: l.a, b: l.b, gronda: r2(l.g), ...(l.punto ? { punto: { d: r2(l.punto.d), h: r2(l.punto.h) } } : { pend: r1(l.k * 100) }), ...(l.no ? { no: true } : {}) });
+const forma = l => ({ lato: l.id, a: l.a, b: l.b, gronda: r2(l.g), ...(l.spMano != null ? { sporto: l.spMano } : {}), ...(l.punto ? { punto: { d: r2(l.punto.d), h: r2(l.punto.h) } } : { pend: r1(l.k * 100) }), ...(l.no ? { no: true } : {}) });
 /** cambia le falde: si parte da tutte quelle di adesso (anche quelle di partenza, mai scritte), fn(lista, regole) le modifica */
 function salvaFalde(fn) {
   const f = pianoTetto(), RG = f ? regoleDi(f) : null; if (!RG?.lati.length) return false;
@@ -72,7 +72,9 @@ export function sezioneTetto() {
     if (!on) return head;
     const segM = `<div class="seg c3seg2">${[["pend", "% " + t("Pendenza", "Pitch")], ["punto", "📐 " + t("Alto a …", "High at …")], ["no", "▯ " + t("Niente falda", "No slope")]].map(([k, n]) => `<button class="${modo === k ? "act" : ""}" data-act="c3faldaModo" data-v="${k}">${n}</button>`).join("")}</div>`;
     const gronda = l.no ? "" : `<label class="fld1"><span>${t("Gronda", "Eaves")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3faldaG" value="${cm(l.g)}" aria-label="${t("Altezza alla gronda", "Eaves height")}"><b>cm</b></span>
-      <small class="muted">${t(`Dove il tetto appoggia sul muro esterno, ${rif}. Anche 0: il tetto parte dal pavimento.`, `Where the roof rests on the outer wall, ${rif}. Even 0: the roof starts at the floor.`)}</small></label>`;
+      <small class="muted">${t(`Dove il tetto appoggia sul muro esterno, ${rif}. Anche 0: il tetto parte dal pavimento.`, `Where the roof rests on the outer wall, ${rif}. Even 0: the roof starts at the floor.`)}</small></label>
+      <label class="fld1"><span>${t("Sporgenza", "Overhang")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3faldaS" value="${cm(l.sp)}" aria-label="${t("Sporgenza del tetto oltre il muro", "Roof overhang past the wall")}"><b>cm</b></span>
+      <small class="muted">${t("Quanto il tetto va oltre il muro esterno (gronda, pensilina). Di solito 40–120 cm.", "How far the roof goes past the outer wall (eaves, canopy). Usually 40–120 cm.")}</small></label>`;
     const val = modo === "pend" ? `<label class="fld1"><span>${t("Pendenza", "Pitch")}</span><span class="c3in2"><input inputmode="decimal" data-chg="c3faldaP" value="${fnum(l.k * 100, 1)}" aria-label="${t("Pendenza", "Pitch")}"><b>%</b></span><small class="muted">= ${gr(l.k)} · ${t("quanto sale ogni metro dal muro", "how much it rises per metre from the wall")}</small></label>`
       : modo === "punto" ? `<div class="c3pt2"><span>${t("Alto", "High")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3faldaH" value="${cm(l.punto.h)}" aria-label="${t("Altezza", "Height")}"><b>cm</b></span><span>${t("a", "at")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3faldaD" value="${cm(l.punto.d)}" aria-label="${t("Distanza dal muro", "Distance from the wall")}"><b>cm</b></span><span>${t("dal muro", "from the wall")}</span></div>
         <div class="c3num"><b>${pc(l.k)}</b><span>${t("pendenza calcolata", "worked-out pitch")} · ${gr(l.k)}</span></div><small class="muted">${t(`Misura sul posto: a che distanza dal muro esterno il soffitto arriva a un'altezza che conosci (per esempio 2,20 m sul muretto). Altezza ${rif}.`, `Measure on site: how far from the outer wall the ceiling reaches a height you know (e.g. 2.20 m on the knee wall). Height ${rif}.`)}</small>`
@@ -92,6 +94,8 @@ const modLato = fn => { const id = SU.sel; if (!id) return; salvaFalde(L => { co
 const leggi = el => parseFloat(String(el.value).replace(",", "."));
 CHG.c3faldaG = el => { const v = leggi(el); if (!Number.isFinite(v) || v < 0 || v > 600) { toast(t("Scrivi un'altezza tra 0 e 600 cm", "Type a height between 0 and 600 cm"), true); return render(true); }
   modLato(x => { x.gronda = Math.round(v) / 100; if (x.punto && x.punto.h <= x.gronda) { toast(t("Il punto alto deve stare più su della gronda: lo alzo io.", "The high point must be above the eaves: I'm raising it."), true); x.punto.h = r2(x.gronda + .5); } }); };
+CHG.c3faldaS = el => { const v = leggi(el); if (!Number.isFinite(v) || v < 0 || v > 250) { toast(t("Scrivi una sporgenza tra 0 e 250 cm", "Type an overhang between 0 and 250 cm"), true); return render(true); }
+  modLato(x => { x.sporto = Math.round(v) / 100; }); };
 CHG.c3faldaP = el => { const v = leggi(el); if (!Number.isFinite(v) || v < 2 || v > 300) { toast(t("Scrivi una pendenza tra 2 e 300%", "Type a pitch between 2 and 300%"), true); return render(true); }
   modLato(x => { delete x.punto; delete x.no; x.pend = r1(v); }); };
 CHG.c3faldaH = el => { const v = leggi(el); modLato(x => { const g = x.gronda ?? 0; if (!Number.isFinite(v) || v / 100 <= g + .01 || v > 1200) { toast(t("L'altezza deve essere più alta della gronda (e al massimo 1200 cm)", "The height must be above the eaves (and at most 1200 cm)"), true); return false; }
@@ -105,7 +109,7 @@ ACT.c3faldaModo = el => { const v = el.dataset.v; modLato((x, L) => {
   if (v === "pend") { if (!x.punto && x.pend != null) return false; delete x.punto; x.pend = r1(k * 100); return; }
   if (x.punto) return false; const d = 2.5; x.punto = { d, h: r2((x.gronda ?? 0) + k * d) }; delete x.pend; void L; }); };
 ACT.c3faldaTutti = () => { const id = SU.sel; if (!id) return;
-  if (salvaFalde(L => { const x = lato(L, id); if (!x) return false; for (const o of L) if (o !== x) { delete o.pend; delete o.punto; delete o.no; o.gronda = x.gronda; if (x.no) o.no = true; else if (x.punto) o.punto = { ...x.punto }; else o.pend = x.pend; } }))
+  if (salvaFalde(L => { const x = lato(L, id); if (!x) return false; for (const o of L) if (o !== x) { delete o.pend; delete o.punto; delete o.no; o.gronda = x.gronda; if (x.sporto != null) o.sporto = x.sporto; else delete o.sporto; if (x.no) o.no = true; else if (x.punto) o.punto = { ...x.punto }; else o.pend = x.pend; } }))
     toast("⧉ " + t("Stessa falda su tutti i lati", "Same slope on all sides"), false, [t("Annulla", "Undo"), () => ACT.c3annulla?.()]);
   render(true); };
 CHG.c3colmo = el => {
