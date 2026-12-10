@@ -1,5 +1,5 @@
 /* 'Nduja Dashboard — 🐞 «Segnala un problema» (0.7.63), per tutti da ⚙️ Impostazioni.
-   Una scheda con cosa è successo, il tipo (non funziona, si vede male, va lento, idea) e i dettagli raccolti da soli:
+   Una scheda con un titolo breve (0.8.27, #40: diventa il titolo dell'issue; vuoto = i primi 70 caratteri del messaggio), cosa è successo, il tipo (non funziona, si vede male, va lento, idea) e i dettagli raccolti da soli:
    versioni, browser e dispositivo, lingua, grafica e fluidità, quante entità e pagine, la pagina aperta, gli ultimi errori.
    Niente dati personali: niente nomi di entità, indirizzi IP, posizione o persone (errore.js li toglie dagli errori).
    L'utente vede esattamente il testo e può togliere ogni riga. «Apri su GitHub» apre la segnalazione già compilata;
@@ -10,7 +10,7 @@ import { ACT, HOOKS, LAYOUT, PAGES, AREAS, FLOORS, DEVICES, UI, S, t, esc, rende
 import { dimTesto, contrastoAlto } from "./leggibilita.js";
 import { esitoMisura, fpsMisurati, sogliaFps } from "./fluido.js";
 
-const SG = { tipo: "bug", cosa: "", via: {} };
+const SG = { tipo: "bug", tit: "", cosa: "", via: {} };
 const NS = () => window.ndujaSegnala;
 
 /* l'ultima pagina aperta prima delle Impostazioni (da dove si arriva a segnalare) */
@@ -48,7 +48,7 @@ function righe() {
 }
 function testo() {
   const ns = NS(), R = righe(), tieni = R.filter(r => !SG.via[r.k]);
-  return { titolo: ns.titolo(SG.tipo, SG.cosa), corpo: ns.corpo({ tipo: SG.tipo, cosa: SG.cosa, righe: tieni.filter(r => !r.err).map(r => r.testo), conErrori: true, errori: tieni.filter(r => r.err).map(r => r.testo) }), R };
+  return { titolo: ns.titolo(SG.tipo, SG.cosa, SG.tit), corpo: ns.corpo({ tipo: SG.tipo, cosa: SG.cosa, righe: tieni.filter(r => !r.err).map(r => r.testo), conErrori: true, errori: tieni.filter(r => r.err).map(r => r.testo) }), R };
 }
 
 function scheda() {
@@ -59,6 +59,7 @@ function scheda() {
   const riga = r => `<button class="sg1l ${SG.via[r.k] ? "via" : ""} ${r.err ? "err" : ""}" data-act="sgRiga" data-k="${esc(r.k)}" aria-pressed="${!SG.via[r.k]}"><span class="bx"></span><span>${esc(r.testo)}</span></button>`;
   return testa + `<div class="sg1">
     <div class="seg sg1t" role="group" aria-label="${t("Tipo di problema", "Kind of problem")}">${ns.tipi().map(([k, ic, n]) => `<button class="${SG.tipo === k ? "act" : ""}" data-act="sgTipo" data-v="${k}">${ic} ${esc(n)}</button>`).join("")}</div>
+    <label class="fld1"><span>${t("Titolo", "Title")} <small class="muted">· ${t("breve, facoltativo", "short, optional")}</small></span><input id="sg1tt" type="text" maxlength="${ns.titMax || 80}" value="${esc(SG.tit)}" placeholder="${esc(SG.tipo === "idea" ? t("Per esempio: ore di lavoro nella scheda della persona", "For example: working hours in the person's card") : t("Per esempio: il + del clima non cambia la temperatura", "For example: the climate + doesn't change the temperature"))}"></label>
     <label class="fld1"><span>${SG.tipo === "idea" ? t("Cosa vorresti?", "What would you like?") : t("Cosa è successo?", "What happened?")}</span><textarea id="sg1c" rows="4" placeholder="${esc(SG.tipo === "idea" ? t("Per esempio: nella pagina Luci vorrei…", "For example: on the Lights page I'd like…") : t("Per esempio: nella pagina Clima, toccando + la temperatura non cambia.", "For example: on the Climate page, tapping + doesn't change the temperature."))}">${esc(SG.cosa)}</textarea></label>
     <div class="sg1h">${t("Dettagli raccolti da soli · tocca una riga per toglierla", "Details collected automatically · tap a line to remove it")}</div>
     <div class="sg1r">${x.R.filter(r => !r.err).map(riga).join("")}</div>
@@ -73,7 +74,7 @@ function scheda() {
       "You need a (free) GitHub account. Nothing is sent by itself: you send it, on GitHub. If GitHub doesn't open (some apps block it), tap «Copy» and paste it from another device at github.com/gionny781/nduja-dashboard/issues.")}</p></div>`;
 }
 
-document.addEventListener("input", e => { if (e.target.id === "sg1c") { SG.cosa = e.target.value; render(); } });
+document.addEventListener("input", e => { if (e.target.id === "sg1c") { SG.cosa = e.target.value; render(); } else if (e.target.id === "sg1tt") { SG.tit = e.target.value; render(); } });
 /* testo lungo: lo copio nello stesso tocco che apre GitHub (il link si apre comunque) */
 document.addEventListener("click", e => {
   const a = e.target.closest?.("a[data-sglungo='1']");

@@ -75,7 +75,7 @@
   } catch (e) {}
 
   /* ---------- testo della segnalazione (anche per segnala.js) ---------- */
-  var REPO = "https://github.com/gionny781/nduja-dashboard/issues/new", MAXURL = 6000;
+  var REPO = "https://github.com/gionny781/nduja-dashboard/issues/new", MAXURL = 6000, TITMAX = 80;
   var DOMINI = "light|switch|sensor|binary_sensor|climate|cover|fan|media_player|lock|humidifier|vacuum|valve|siren|scene|script|automation|person|zone|device_tracker|camera|alarm_control_panel|remote|input_[a-z]+|number|select|button|weather|calendar|todo|update|water_heater|event|image|lawn_mower|notify|sun|text|time|date|datetime|counter|timer|group|tts|stt|conversation|assist_satellite|schedule|tag|plant";
   var RE_ENT = new RegExp("\\b(?:" + DOMINI + ")\\.[a-z0-9_]+\\b", "g");
   var TIPI = function () { return [["bug", "🐞", t("Non funziona", "Doesn't work")], ["vista", "🎨", t("Si vede male", "Looks wrong")], ["lento", "🐢", t("Va lento", "It's slow")], ["idea", "💡", t("Idea", "Idea")]]; };
@@ -142,9 +142,10 @@
     ];
   }
   function tipo(k) { var T = TIPI(); for (var i = 0; i < T.length; i++) if (T[i][0] === k) return T[i]; return T[0]; }
-  function titolo(k, cosa) {
-    var c = String(cosa || "").replace(/\s+/g, " ").trim();
-    return (k === "idea" ? "[" + t("Idea", "Idea") + "] " : "[" + t("Problema", "Problem") + "] ") + (c ? (c.length > 70 ? c.slice(0, 68) + "…" : c) : tipo(k)[2]);
+  /* tit (0.8.27, #40): il titolo scritto dall'utente; se è vuoto i primi 70 caratteri di «cosa è successo» */
+  function titolo(k, cosa, tit) {
+    var c = String(cosa || "").replace(/\s+/g, " ").trim(), s = String(tit || "").replace(/\s+/g, " ").trim().slice(0, TITMAX);
+    return (k === "idea" ? "[" + t("Idea", "Idea") + "] " : "[" + t("Problema", "Problem") + "] ") + (s || (c ? (c.length > 70 ? c.slice(0, 68) + "…" : c) : tipo(k)[2]));
   }
   /** corpo in Markdown, con le stesse sezioni dei moduli di GitHub (.github/ISSUE_TEMPLATE) */
   function corpo(o) {
@@ -174,7 +175,7 @@
     try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).then(function () { return true; }, function () { return false; }); } catch (e) {}
     return Promise.resolve(false);
   }
-  window.ndujaSegnala = { tipi: TIPI, base: base, errori: righeErrori, sanifica: sanifica, titolo: titolo, corpo: corpo, url: url, copia: copia, versione: versione };
+  window.ndujaSegnala = { titMax: TITMAX, tipi: TIPI, base: base, errori: righeErrori, sanifica: sanifica, titolo: titolo, corpo: corpo, url: url, copia: copia, versione: versione };
   window.ndujaErrori = function () { return ULTIMI.slice(); };
 
   /* ---------- schermata d'errore ---------- */

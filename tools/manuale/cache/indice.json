@@ -1,20 +1,20 @@
 {
- "commit": "fedb89c4ce77ee8dd0768a19a873c8f7a1c37365",
+ "commit": "cc78d8d47dc5f249474e500dfdea2c8ce5e86a34",
  "voci": {
   "it:p:home": {
-   "firma": "a3542c2d965d",
+   "firma": "528d1c641e56",
    "file": "it/p_home.jpg"
   },
   "it:p:riassunto": {
-   "firma": "9a95569be7ff",
+   "firma": "50d850d7a673",
    "file": "it/p_riassunto.jpg"
   },
   "it:p:stanze": {
-   "firma": "809c1442b98e",
+   "firma": "163ecd8fbb8b",
    "file": "it/p_stanze.jpg"
   },
   "it:p:colpo": {
-   "firma": "d6dc5858d7cd",
+   "firma": "80450e9fa2e0",
    "file": "it/p_colpo.jpg"
   },
   "it:p:mappa": {
@@ -22,199 +22,199 @@
    "file": "it/p_mappa.jpg"
   },
   "it:p:casa3d": {
-   "firma": "5ef485a5508c",
+   "firma": "8351ba607bba",
    "file": "it/p_casa3d.jpg"
   },
   "it:p:luci": {
-   "firma": "6c9ab1d5d5d4",
+   "firma": "87a4c7157084",
    "file": "it/p_luci.jpg"
   },
   "it:p:energia": {
-   "firma": "112998d47494",
+   "firma": "d8dbc29431bd",
    "file": "it/p_energia.jpg"
   },
   "it:p:contatore": {
-   "firma": "8c85223683d8",
+   "firma": "cd5aa989e340",
    "file": "it/p_contatore.jpg"
   },
   "it:p:distacco": {
-   "firma": "a6a7ee97e8aa",
+   "firma": "196ee96bfe90",
    "file": "it/p_distacco.jpg"
   },
   "it:p:acqua": {
-   "firma": "9d9af9fd3485",
+   "firma": "6dfa62820f06",
    "file": "it/p_acqua.jpg"
   },
   "it:p:meteo": {
-   "firma": "bbebe46018ef",
+   "firma": "294f4e2ad0f0",
    "file": "it/p_meteo.jpg"
   },
   "it:p:stazione": {
-   "firma": "55698a3aa942",
+   "firma": "df9a11f3ebf4",
    "file": "it/p_stazione.jpg"
   },
   "it:p:cielo": {
-   "firma": "861e98b569f6",
+   "firma": "ef13fbccb971",
    "file": "it/p_cielo.jpg"
   },
   "it:p:clima": {
-   "firma": "f5701ddcf92a",
+   "firma": "6b77b5fb57e4",
    "file": "it/p_clima.jpg"
   },
   "it:p:cronotermostato": {
-   "firma": "be6f2a50874c",
+   "firma": "f80617546b69",
    "file": "it/p_cronotermostato.jpg"
   },
   "it:p:caldaia": {
-   "firma": "8fd4045e8d52",
+   "firma": "f9868786ab4f",
    "file": "it/p_caldaia.jpg"
   },
   "it:p:aria": {
-   "firma": "d4766b041e4f",
+   "firma": "98569fa206d9",
    "file": "it/p_aria.jpg"
   },
   "it:p:tapparelle": {
-   "firma": "5e4d64c69d96",
+   "firma": "331c2b582bf2",
    "file": "it/p_tapparelle.jpg"
   },
   "it:p:dispositivi": {
-   "firma": "961ec876d267",
+   "firma": "6ca094491ddc",
    "file": "it/p_dispositivi.jpg"
   },
   "it:p:batterie": {
-   "firma": "47788356133b",
+   "firma": "9715501cadaa",
    "file": "it/p_batterie.jpg"
   },
   "it:p:elettrodomestici": {
-   "firma": "77b5f7489d9f",
+   "firma": "797d96c4595e",
    "file": "it/p_elettrodomestici.jpg"
   },
   "it:p:musica": {
-   "firma": "a73eb4a06938",
+   "firma": "f79bdca330cf",
    "file": "it/p_musica.jpg"
   },
   "it:p:auto": {
-   "firma": "54c6bf70563f",
+   "firma": "0a31a1035cf5",
    "file": "it/p_auto.jpg"
   },
   "it:p:wallbox": {
-   "firma": "e6d7ac0177b1",
+   "firma": "898dc334667f",
    "file": "it/p_wallbox.jpg"
   },
   "it:p:carburante": {
-   "firma": "d8be88efcf52",
+   "firma": "8031862f0ae3",
    "file": "it/p_carburante.jpg"
   },
   "it:p:alexa": {
-   "firma": "e8d3a0f21469",
+   "firma": "547edde632e4",
    "file": "it/p_alexa.jpg"
   },
   "it:p:media": {
-   "firma": "487dd11c9435",
+   "firma": "ae1ddd3024be",
    "file": "it/p_media.jpg"
   },
   "it:p:robot": {
-   "firma": "aa4abc57c58b",
+   "firma": "72cd0eeee39d",
    "file": "it/p_robot.jpg"
   },
   "it:p:irrigazione": {
-   "firma": "7f0fa9400646",
+   "firma": "0cd85de7dac6",
    "file": "it/p_irrigazione.jpg"
   },
   "it:p:piante": {
-   "firma": "226eb808a202",
+   "firma": "d94973d3fc22",
    "file": "it/p_piante.jpg"
   },
   "it:p:calendario": {
-   "firma": "bc2881ab7890",
+   "firma": "a91421406c75",
    "file": "it/p_calendario.jpg"
   },
   "it:p:raccolta": {
-   "firma": "47eba581efc9",
+   "firma": "9d29a72e3ca8",
    "file": "it/p_raccolta.jpg"
   },
   "it:p:liste": {
-   "firma": "580ea85c7a87",
+   "firma": "6c7a0330b9f5",
    "file": "it/p_liste.jpg"
   },
   "it:p:scadenze": {
-   "firma": "f8637e09a821",
+   "firma": "f1819dc03a37",
    "file": "it/p_scadenze.jpg"
   },
   "it:p:faccende": {
-   "firma": "0ed58cabf969",
+   "firma": "a98eab13e1ef",
    "file": "it/p_faccende.jpg"
   },
   "it:p:bacheca": {
-   "firma": "7fffc7dafac9",
+   "firma": "6b7e059dfba9",
    "file": "it/p_bacheca.jpg"
   },
   "it:p:chat": {
-   "firma": "96cf33512c9f",
+   "firma": "fe7ab3250744",
    "file": "it/p_chat.jpg"
   },
   "it:p:squadra": {
-   "firma": "b165c9dd6875",
+   "firma": "f3afb3048248",
    "file": "it/p_squadra.jpg"
   },
   "it:p:formula1": {
-   "firma": "6947da119387",
+   "firma": "001cdde71336",
    "file": "it/p_formula1.jpg"
   },
   "it:p:sicurezza": {
-   "firma": "7eece4da0bf8",
+   "firma": "0e25dc6159ce",
    "file": "it/p_sicurezza.jpg"
   },
   "it:p:natale": {
-   "firma": "ad25b2157c7f",
+   "firma": "aa46470112b8",
    "file": "it/p_natale.jpg"
   },
   "it:p:telecamere": {
-   "firma": "3836a9a3566a",
+   "firma": "35c08405d285",
    "file": "it/p_telecamere.jpg"
   },
   "it:p:automazioni": {
-   "firma": "1480cf675bc2",
+   "firma": "c630d97f6bea",
    "file": "it/p_automazioni.jpg"
   },
   "it:p:rete": {
-   "firma": "2190a0c5efef",
+   "firma": "d1fa7302eb89",
    "file": "it/p_rete.jpg"
   },
   "it:p:aggiornamenti": {
-   "firma": "3aa5413b1506",
+   "firma": "ef97f3058997",
    "file": "it/p_aggiornamenti.jpg"
   },
   "it:p:impostazioni": {
-   "firma": "604fb072318b",
+   "firma": "f551072bada3",
    "file": "it/p_impostazioni.jpg"
   },
   "it:p:avvio": {
-   "firma": "8cdbb11a0726",
+   "firma": "91ca4eebb767",
    "file": "it/p_avvio.jpg"
   },
   "it:p:copie": {
-   "firma": "d0e424726b74",
+   "firma": "2fe3dd5ec611",
    "file": "it/p_copie.jpg"
   },
   "it:p:backup": {
-   "firma": "12b7ae546adb",
+   "firma": "0b4801e349af",
    "file": "it/p_backup.jpg"
   },
   "it:p:segnala": {
-   "firma": "b908fae7f2c2",
+   "firma": "25d2314425a8",
    "file": "it/p_segnala.jpg"
   },
   "it:p:oggetti": {
-   "firma": "a7fd63e4d0cb",
+   "firma": "6a183377f6c9",
    "file": "it/p_oggetti.jpg"
   },
   "it:p:assistente": {
-   "firma": "5ea732ab3e54",
+   "firma": "928dac8ec0d1",
    "file": "it/p_assistente.jpg"
   },
   "it:anatomia": {
-   "firma": "0774cc3be7c5",
+   "firma": "3ac4d858234c",
    "file": "it/anatomia.jpg",
    "extra": {
     "box": [
@@ -260,55 +260,55 @@
    }
   },
   "it:telefono": {
-   "firma": "8a67ec91fd04",
+   "firma": "3d39f8aa7347",
    "file": "it/telefono.jpg"
   },
   "it:benvenuto": {
-   "firma": "f18e9f6a0c5b",
+   "firma": "31629a402a65",
    "file": "it/benvenuto.jpg"
   },
   "it:modifica": {
-   "firma": "6154429da1d3",
+   "firma": "1103e7198f56",
    "file": "it/modifica.jpg"
   },
   "it:misure": {
-   "firma": "711d8cf5467c",
+   "firma": "a17884aa8dbf",
    "file": "it/misure.jpg"
   },
   "it:aggiungi": {
-   "firma": "bae694f64f04",
+   "firma": "27c567589015",
    "file": "it/aggiungi.jpg"
   },
   "it:salvaschermo": {
-   "firma": "8bfbca713b84",
+   "firma": "040380a0df54",
    "file": "it/salvaschermo.jpg"
   },
   "it:errore": {
-   "firma": "e04e1b8150d1",
+   "firma": "09750857b717",
    "file": "it/errore.jpg"
   },
   "it:esempio": {
-   "firma": "80b0f65cec16",
+   "firma": "bfd78d23d85f",
    "file": "it/esempio.jpg"
   },
   "it:leggibilita": {
-   "firma": "f7b263096bcb",
+   "firma": "fa3aaa84d0f6",
    "file": "it/leggibilita.jpg"
   },
   "en:p:home": {
-   "firma": "a3542c2d965d",
+   "firma": "528d1c641e56",
    "file": "en/p_home.jpg"
   },
   "en:p:riassunto": {
-   "firma": "9a95569be7ff",
+   "firma": "50d850d7a673",
    "file": "en/p_riassunto.jpg"
   },
   "en:p:stanze": {
-   "firma": "809c1442b98e",
+   "firma": "163ecd8fbb8b",
    "file": "en/p_stanze.jpg"
   },
   "en:p:colpo": {
-   "firma": "d6dc5858d7cd",
+   "firma": "80450e9fa2e0",
    "file": "en/p_colpo.jpg"
   },
   "en:p:mappa": {
@@ -316,199 +316,199 @@
    "file": "en/p_mappa.jpg"
   },
   "en:p:casa3d": {
-   "firma": "5ef485a5508c",
+   "firma": "8351ba607bba",
    "file": "en/p_casa3d.jpg"
   },
   "en:p:luci": {
-   "firma": "6c9ab1d5d5d4",
+   "firma": "87a4c7157084",
    "file": "en/p_luci.jpg"
   },
   "en:p:energia": {
-   "firma": "112998d47494",
+   "firma": "d8dbc29431bd",
    "file": "en/p_energia.jpg"
   },
   "en:p:contatore": {
-   "firma": "8c85223683d8",
+   "firma": "cd5aa989e340",
    "file": "en/p_contatore.jpg"
   },
   "en:p:distacco": {
-   "firma": "a6a7ee97e8aa",
+   "firma": "196ee96bfe90",
    "file": "en/p_distacco.jpg"
   },
   "en:p:acqua": {
-   "firma": "9d9af9fd3485",
+   "firma": "6dfa62820f06",
    "file": "en/p_acqua.jpg"
   },
   "en:p:meteo": {
-   "firma": "bbebe46018ef",
+   "firma": "294f4e2ad0f0",
    "file": "en/p_meteo.jpg"
   },
   "en:p:stazione": {
-   "firma": "55698a3aa942",
+   "firma": "df9a11f3ebf4",
    "file": "en/p_stazione.jpg"
   },
   "en:p:cielo": {
-   "firma": "861e98b569f6",
+   "firma": "ef13fbccb971",
    "file": "en/p_cielo.jpg"
   },
   "en:p:clima": {
-   "firma": "f5701ddcf92a",
+   "firma": "6b77b5fb57e4",
    "file": "en/p_clima.jpg"
   },
   "en:p:cronotermostato": {
-   "firma": "be6f2a50874c",
+   "firma": "f80617546b69",
    "file": "en/p_cronotermostato.jpg"
   },
   "en:p:caldaia": {
-   "firma": "8fd4045e8d52",
+   "firma": "f9868786ab4f",
    "file": "en/p_caldaia.jpg"
   },
   "en:p:aria": {
-   "firma": "d4766b041e4f",
+   "firma": "98569fa206d9",
    "file": "en/p_aria.jpg"
   },
   "en:p:tapparelle": {
-   "firma": "5e4d64c69d96",
+   "firma": "331c2b582bf2",
    "file": "en/p_tapparelle.jpg"
   },
   "en:p:dispositivi": {
-   "firma": "961ec876d267",
+   "firma": "6ca094491ddc",
    "file": "en/p_dispositivi.jpg"
   },
   "en:p:batterie": {
-   "firma": "47788356133b",
+   "firma": "9715501cadaa",
    "file": "en/p_batterie.jpg"
   },
   "en:p:elettrodomestici": {
-   "firma": "77b5f7489d9f",
+   "firma": "797d96c4595e",
    "file": "en/p_elettrodomestici.jpg"
   },
   "en:p:musica": {
-   "firma": "a73eb4a06938",
+   "firma": "f79bdca330cf",
    "file": "en/p_musica.jpg"
   },
   "en:p:auto": {
-   "firma": "54c6bf70563f",
+   "firma": "0a31a1035cf5",
    "file": "en/p_auto.jpg"
   },
   "en:p:wallbox": {
-   "firma": "e6d7ac0177b1",
+   "firma": "898dc334667f",
    "file": "en/p_wallbox.jpg"
   },
   "en:p:carburante": {
-   "firma": "d8be88efcf52",
+   "firma": "8031862f0ae3",
    "file": "en/p_carburante.jpg"
   },
   "en:p:alexa": {
-   "firma": "e8d3a0f21469",
+   "firma": "547edde632e4",
    "file": "en/p_alexa.jpg"
   },
   "en:p:media": {
-   "firma": "487dd11c9435",
+   "firma": "ae1ddd3024be",
    "file": "en/p_media.jpg"
   },
   "en:p:robot": {
-   "firma": "aa4abc57c58b",
+   "firma": "72cd0eeee39d",
    "file": "en/p_robot.jpg"
   },
   "en:p:irrigazione": {
-   "firma": "7f0fa9400646",
+   "firma": "0cd85de7dac6",
    "file": "en/p_irrigazione.jpg"
   },
   "en:p:piante": {
-   "firma": "226eb808a202",
+   "firma": "d94973d3fc22",
    "file": "en/p_piante.jpg"
   },
   "en:p:calendario": {
-   "firma": "bc2881ab7890",
+   "firma": "a91421406c75",
    "file": "en/p_calendario.jpg"
   },
   "en:p:raccolta": {
-   "firma": "47eba581efc9",
+   "firma": "9d29a72e3ca8",
    "file": "en/p_raccolta.jpg"
   },
   "en:p:liste": {
-   "firma": "580ea85c7a87",
+   "firma": "6c7a0330b9f5",
    "file": "en/p_liste.jpg"
   },
   "en:p:scadenze": {
-   "firma": "f8637e09a821",
+   "firma": "f1819dc03a37",
    "file": "en/p_scadenze.jpg"
   },
   "en:p:faccende": {
-   "firma": "0ed58cabf969",
+   "firma": "a98eab13e1ef",
    "file": "en/p_faccende.jpg"
   },
   "en:p:bacheca": {
-   "firma": "7fffc7dafac9",
+   "firma": "6b7e059dfba9",
    "file": "en/p_bacheca.jpg"
   },
   "en:p:chat": {
-   "firma": "96cf33512c9f",
+   "firma": "fe7ab3250744",
    "file": "en/p_chat.jpg"
   },
   "en:p:squadra": {
-   "firma": "b165c9dd6875",
+   "firma": "f3afb3048248",
    "file": "en/p_squadra.jpg"
   },
   "en:p:formula1": {
-   "firma": "6947da119387",
+   "firma": "001cdde71336",
    "file": "en/p_formula1.jpg"
   },
   "en:p:sicurezza": {
-   "firma": "7eece4da0bf8",
+   "firma": "0e25dc6159ce",
    "file": "en/p_sicurezza.jpg"
   },
   "en:p:natale": {
-   "firma": "ad25b2157c7f",
+   "firma": "aa46470112b8",
    "file": "en/p_natale.jpg"
   },
   "en:p:telecamere": {
-   "firma": "3836a9a3566a",
+   "firma": "35c08405d285",
    "file": "en/p_telecamere.jpg"
   },
   "en:p:automazioni": {
-   "firma": "1480cf675bc2",
+   "firma": "c630d97f6bea",
    "file": "en/p_automazioni.jpg"
   },
   "en:p:rete": {
-   "firma": "2190a0c5efef",
+   "firma": "d1fa7302eb89",
    "file": "en/p_rete.jpg"
   },
   "en:p:aggiornamenti": {
-   "firma": "3aa5413b1506",
+   "firma": "ef97f3058997",
    "file": "en/p_aggiornamenti.jpg"
   },
   "en:p:impostazioni": {
-   "firma": "604fb072318b",
+   "firma": "f551072bada3",
    "file": "en/p_impostazioni.jpg"
   },
   "en:p:avvio": {
-   "firma": "8cdbb11a0726",
+   "firma": "91ca4eebb767",
    "file": "en/p_avvio.jpg"
   },
   "en:p:copie": {
-   "firma": "d0e424726b74",
+   "firma": "2fe3dd5ec611",
    "file": "en/p_copie.jpg"
   },
   "en:p:backup": {
-   "firma": "12b7ae546adb",
+   "firma": "0b4801e349af",
    "file": "en/p_backup.jpg"
   },
   "en:p:segnala": {
-   "firma": "b908fae7f2c2",
+   "firma": "25d2314425a8",
    "file": "en/p_segnala.jpg"
   },
   "en:p:oggetti": {
-   "firma": "a7fd63e4d0cb",
+   "firma": "6a183377f6c9",
    "file": "en/p_oggetti.jpg"
   },
   "en:p:assistente": {
-   "firma": "5ea732ab3e54",
+   "firma": "928dac8ec0d1",
    "file": "en/p_assistente.jpg"
   },
   "en:anatomia": {
-   "firma": "0774cc3be7c5",
+   "firma": "3ac4d858234c",
    "file": "en/anatomia.jpg",
    "extra": {
     "box": [
@@ -554,72 +554,80 @@
    }
   },
   "en:telefono": {
-   "firma": "8a67ec91fd04",
+   "firma": "3d39f8aa7347",
    "file": "en/telefono.jpg"
   },
   "en:benvenuto": {
-   "firma": "f18e9f6a0c5b",
+   "firma": "31629a402a65",
    "file": "en/benvenuto.jpg"
   },
   "en:modifica": {
-   "firma": "6154429da1d3",
+   "firma": "1103e7198f56",
    "file": "en/modifica.jpg"
   },
   "en:misure": {
-   "firma": "711d8cf5467c",
+   "firma": "a17884aa8dbf",
    "file": "en/misure.jpg"
   },
   "en:aggiungi": {
-   "firma": "bae694f64f04",
+   "firma": "27c567589015",
    "file": "en/aggiungi.jpg"
   },
   "en:salvaschermo": {
-   "firma": "8bfbca713b84",
+   "firma": "040380a0df54",
    "file": "en/salvaschermo.jpg"
   },
   "en:errore": {
-   "firma": "e04e1b8150d1",
+   "firma": "09750857b717",
    "file": "en/errore.jpg"
   },
   "en:esempio": {
-   "firma": "80b0f65cec16",
+   "firma": "bfd78d23d85f",
    "file": "en/esempio.jpg"
   },
   "en:leggibilita": {
-   "firma": "f7b263096bcb",
+   "firma": "fa3aaa84d0f6",
    "file": "en/leggibilita.jpg"
   },
   "it:p:film": {
-   "firma": "07eae1fdb486",
+   "firma": "223cb3b715a5",
    "file": "it/p_film.jpg"
   },
   "en:p:film": {
-   "firma": "07eae1fdb486",
+   "firma": "223cb3b715a5",
    "file": "en/p_film.jpg"
   },
   "it:p:cucina": {
-   "firma": "31e9380cf8a2",
+   "firma": "06b2c6d92d3d",
    "file": "it/p_cucina.jpg"
   },
   "en:p:cucina": {
-   "firma": "31e9380cf8a2",
+   "firma": "06b2c6d92d3d",
    "file": "en/p_cucina.jpg"
   },
   "it:p:citofono": {
-   "firma": "411ef84f44a0",
+   "firma": "026b49743bc1",
    "file": "it/p_citofono.jpg"
   },
   "en:p:citofono": {
-   "firma": "411ef84f44a0",
+   "firma": "026b49743bc1",
    "file": "en/p_citofono.jpg"
   },
   "it:p:bolletta": {
-   "firma": "3e20d2287657",
+   "firma": "4ccd796deb00",
    "file": "it/p_bolletta.jpg"
   },
   "en:p:bolletta": {
-   "firma": "3e20d2287657",
+   "firma": "4ccd796deb00",
    "file": "en/p_bolletta.jpg"
+  },
+  "it:p:lavoro": {
+   "firma": "9b0cbd990fce",
+   "file": "it/p_lavoro.jpg"
+  },
+  "en:p:lavoro": {
+   "firma": "9b0cbd990fce",
+   "file": "en/p_lavoro.jpg"
   }
  }
 }

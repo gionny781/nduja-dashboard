@@ -360,3 +360,7 @@ body.light .gr1q{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
 body.light .zb1s.g .zb1t i.on,body.light .zb1b i{background:var(--green)}
 body.light .zb1s.o .zb1t i.on,body.light .zb1b i.o{background:var(--orange)}
 body.light .zb1s.r .zb1t i.on,body.light .zb1b i.r{background:var(--red)}
+/* 👔 Lavoro (0.8.27): il pallino verde di «dentro» e la scheda della Home senza riquadro */
+body.light .lv1o.in .lv1p{background:var(--green)!important;box-shadow:0 0 0 4px rgba(48,209,88,.2)}
+body.light .lv1hc .lv1o{background:none!important;border:0!important}
+body.light .lv1t .chip1.on,body.light .lv1g .chip1.on{background:rgba(10,132,255,.16)!important;border-color:rgba(10,132,255,.6)!important}

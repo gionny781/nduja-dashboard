@@ -568,6 +568,15 @@ body.light .rd1pe{background:rgba(0,0,0,0.025)!important}
 body.light .nz1{background:rgba(0,0,0,0.030)!important}
 body.light .nz1a{background:rgba(0,0,0,0.025)!important}
 body.light .rd1ds{background:rgba(0,0,0,0.025)!important}
+body.light .lv1o{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0,0,0.049)!important}
+body.light .lv1p{background:rgba(0,0,0,0.120)!important}
+body.light .lv1b{background:rgba(0,0,0,0.040)!important}
+body.light .lv1z{background:rgba(0,0,0,0.025)!important;border:1px dashed rgba(0,0,0,0.112)!important}
+body.light .lv1r{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.042)!important}
+body.light .lv1e{background:rgba(0,0,0,0.020)!important}
+body.light .lv1e input[type=time],body.light .lv1a input,body.light .lv1tr input{background:rgba(0,0,0,0.040)!important}
+body.light .lv1on{background:rgba(0,0,0,0.028)!important}
+body.light .lv1cd{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.042)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -864,6 +873,11 @@ body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .bl1erw .lnk{color:#006b97}
 :where(body.light) .rd1sv .rd1px{color:#1a7631}
 :where(body.light) .nz1i small{color:#8f5700}
+:where(body.light) .lv1o .tx small{color:#8f5700}
+:where(body.light) .lv1x{color:#8f5700}
+:where(body.light) .lv1c>div.st b{color:#8f5700}
+:where(body.light) .lv1w{color:#8f5700}
+:where(body.light) .lv1r.ds .lv1rc em{color:#8f5700}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -1226,4 +1240,8 @@ body.light .gr1q{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
 body.light .zb1s.g .zb1t i.on,body.light .zb1b i{background:var(--green)}
 body.light .zb1s.o .zb1t i.on,body.light .zb1b i.o{background:var(--orange)}
 body.light .zb1s.r .zb1t i.on,body.light .zb1b i.r{background:var(--red)}
+/* 👔 Lavoro (0.8.27): il pallino verde di «dentro» e la scheda della Home senza riquadro */
+body.light .lv1o.in .lv1p{background:var(--green)!important;box-shadow:0 0 0 4px rgba(48,209,88,.2)}
+body.light .lv1hc .lv1o{background:none!important;border:0!important}
+body.light .lv1t .chip1.on,body.light .lv1g .chip1.on{background:rgba(10,132,255,.16)!important;border-color:rgba(10,132,255,.6)!important}
 

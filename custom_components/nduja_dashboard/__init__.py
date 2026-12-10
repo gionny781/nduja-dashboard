@@ -33,6 +33,7 @@ from .piante import async_remove_piante, async_setup_piante
 from .radio import async_remove_radio, async_setup_radio
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_setup_jellyfin
+from .lavoro import SEZ as SEZ_LAVORO, async_remove_lavoro, async_setup_lavoro
 from .mealie import async_setup_mealie
 from .telecamere import async_setup_telecamere
 
@@ -141,6 +142,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     async_setup_radio(hass, _casa_leggi, EVENT_CASA)   # ⏰ radio sveglia: suona anche a plancia chiusa (radio.py, 0.8.26)
     await async_setup_notizie(hass)   # 📰 notizie di Feedreader per il saluto della Home (notizie.py, 0.8.26)
+    async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
@@ -203,6 +205,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_remove_energia(hass)
     async_remove_radio(hass)
     await async_remove_notizie(hass)
+    async_remove_lavoro(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})
@@ -256,10 +259,15 @@ async def _casa_scrivi(hass: HomeAssistant, nome: str, dati: dict[str, Any]) -> 
 def ws_casa_get(hass: HomeAssistant, connection, msg) -> None:
     """Dati della casa per qualsiasi utente: una sezione sola oppure tutte."""
     casa = hass.data.get(DOMAIN, {}).get("casa", {})
+    # le ore di lavoro (0.8.27) sono private: si leggono solo con nduja_dashboard/lavoro_get (la persona o un amministratore)
+    privata = not connection.user.is_admin
     if "sezione" in msg:
+        if privata and msg["sezione"] == SEZ_LAVORO:
+            connection.send_result(msg["id"], {"sezione": SEZ_LAVORO, "rev": 0, "dati": {}})
+            return
         connection.send_result(msg["id"], {"sezione": msg["sezione"], **_sezione(casa, msg["sezione"])})
     else:
-        connection.send_result(msg["id"], {"sezioni": {k: _sezione(casa, k) for k in casa}})
+        connection.send_result(msg["id"], {"sezioni": {k: _sezione(casa, k) for k in casa if not (privata and k == SEZ_LAVORO)}})
 
 
 @websocket_api.websocket_command({
@@ -278,6 +286,9 @@ async def ws_casa_save(hass: HomeAssistant, connection, msg) -> None:
         connection.send_error(msg["id"], "not_ready", "'Nduja Dashboard non è configurata")
         return
     nome, prima = msg["sezione"], _sezione(casa, msg["sezione"])
+    if nome == SEZ_LAVORO:   # le ore di lavoro si cambiano solo con nduja_dashboard/lavoro_cambia (lavoro.py)
+        connection.send_error(msg["id"], "unauthorized", "usa lavoro_cambia")
+        return
     if "rev" in msg and msg["rev"] != prima["rev"]:
         connection.send_error(msg["id"], "conflict", f"rev {prima['rev']}")
         return

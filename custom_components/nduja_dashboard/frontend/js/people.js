@@ -283,6 +283,9 @@ function datiTelefono(pid) {
 }
 const suApple = () => /iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(navigator.userAgent);
 const linkMappe = (p, nome) => suApple() ? `https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(nome)}` : `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+/** sezioni in più nella scheda della persona, aggiunte da altri moduli (👔 Lavoro, lavoro.js, 0.8.27): funzioni pid → html */
+export const SEZ_PERSONA = [];
+const sezioniInPiu = pid => SEZ_PERSONA.map(f => { try { return f(pid) || ""; } catch (e) { console.error("nduja persona", e); return ""; } }).join("");
 let vista = null;
 function schedaPersona() {
   const pid = vista; if (!S[pid]) return `<div class="sh-head"><h3>👤</h3><button class="x" data-act="sheetClose">×</button></div>`;
@@ -298,6 +301,7 @@ function schedaPersona() {
     </div>
     <div class="row pg3k">${p ? `<a class="btn sm" href="${esc(linkMappe(p, i.nome))}" target="_blank" rel="noopener">🗺 ${t("Apri in Mappe", "Open in Maps")}</a>` : ""}
       <button class="btn sm" data-act="more" data-id="${pid}">ℹ️ ${t("Dettagli di Home Assistant", "Home Assistant details")}</button></div>
+    ${sezioniInPiu(pid)}
     ${c.noGiornata ? "" : `<div class="fl1">📅 ${t("La giornata", "The day")}</div>${vistaGiornata(pid)}`}`;
 }
 ACT.pplApri = el => { vista = el.dataset.id; openSheet(schedaPersona); setTimeout(() => render(), 60); };

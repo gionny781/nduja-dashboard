@@ -1653,12 +1653,46 @@ export const PAGINE = [
     },
   },
   {
+    id: "lavoro", dopo: "home", icona: "👔", scatto: { p: "home", ls: { mockLavoro: "1" }, clic: '.ps2[data-id="person.mario"]|.lv1k [data-act="lvReg"]', attesa: 1200 },
+    it: {
+      titolo: "Ore di lavoro",
+      sotto: "Entrate, uscite, ore e straordinari contati da soli con la posizione del telefono.",
+      serve: "Tocca una **persona** (scheda Persone della Home): nella sezione **👔 Lavoro** vedi se è **dentro** e da che ora, le ore di **oggi** con la barra delle ore previste, la **settimana** e il **mese** con gli **straordinari**, le ferie e la malattia, e i giorni lavorativi **da segnare** (senza presenze né assenza). Entrate e uscite le registra **Home Assistant**, anche a plancia chiusa: quando arriva nella zona di lavoro e ci resta qualche minuto. In Home la scheda **«Lavoro»** con le ore di oggi e della settimana: la vede solo la persona stessa.",
+      tocchi: [
+        "**👔 Attiva** (o **✏️**): la zona di lavoro (anche più d'una), i minuti per contare entrata e uscita, l'**orario fisso** (inizio, fine, pausa) o **a turni** con il calendarietto, i giorni lavorativi, le ore previste, da quanti minuti conta lo straordinario e i tipi di assenza.",
+        "**📋 Registro**: il mese giorno per giorno. Tocca un giorno per **aggiungere, spostare o togliere** un'entrata o un'uscita (per quando il GPS sbaglia, con una nota) o segnarlo come **ferie, malattia, permesso, altro**.",
+        "**🏖 Assenza**: dal… al…, anche in anticipo. **⬇️ CSV**: il mese in un file per Excel o LibreOffice.",
+      ],
+      sola: "Le ore di una persona le vedono **solo lei e gli amministratori**. Serve l'**app di Home Assistant** sul telefono con la posizione (o un altro tracker) e una **zona «Lavoro»**; senza, la sezione dice come averle.",
+      consigli: [
+        "Se a pranzo resti al lavoro, la pausa del turno si toglie lo stesso dopo 6 ore (si spegne in ✏️).",
+        "Una zona con un raggio di 100–200 m basta: più grande conta anche il bar di fronte.",
+      ],
+    },
+    en: {
+      titolo: "Working hours",
+      sotto: "Entries, exits, hours and overtime counted automatically from the phone's location.",
+      serve: "Tap a **person** (People card on Home): the **👔 Work** section shows whether they're **in** and since when, **today's** hours with a bar of the expected ones, the **week** and the **month** with **overtime**, holidays and sick leave, and the working days **to mark** (no attendance and no absence). Entries and exits are recorded by **Home Assistant**, even with the dashboard closed: when they reach the work zone and stay a few minutes. On Home the **«Work»** card with today's and this week's hours: only the person themselves sees it.",
+      tocchi: [
+        "**👔 Turn on** (or **✏️**): the work zone (more than one too), the minutes to count entry and exit, **fixed hours** (start, end, break) or **shifts** with the small calendar, working days, expected hours, from how many minutes overtime counts and the absence types.",
+        "**📋 Log**: the month day by day. Tap a day to **add, move or remove** an entry or exit (for when GPS gets it wrong, with a note) or mark it as **holiday, sick leave, leave, other**.",
+        "**🏖 Absence**: from… to…, in advance too. **⬇️ CSV**: the month in a file for Excel or LibreOffice.",
+      ],
+      sola: "A person's hours are seen **only by them and the administrators**. You need the **Home Assistant app** on the phone with location (or another tracker) and a **«Work» zone**; without them the section says how to get them.",
+      consigli: [
+        "If you stay at work for lunch, the shift break is deducted anyway after 6 hours (you can turn it off in ✏️).",
+        "A zone with a 100–200 m radius is enough: a bigger one also counts the café across the street.",
+      ],
+    },
+  },
+  {
     id: "segnala", dopo: "impostazioni", icona: "🐞", scatto: { p: "impostazioni", clic: '[data-act="sgApri"]' },
     it: {
       titolo: "Segnala un problema",
       sotto: "Qualcosa non va o hai un'idea? Un tocco e la segnalazione è pronta.",
-      serve: "**⚙️ Impostazioni → 🐞 Segnala un problema** (anche nella schermata «La plancia non riesce a partire») prepara una segnalazione per GitHub: scegli il tipo (non funziona, si vede male, va lento, idea), scrivi cosa è successo e la plancia aggiunge da sola **i dettagli che servono**: versioni di 'Nduja e di Home Assistant, browser e dispositivo, lingua, grafica e fluidità, quante entità e pagine, la pagina aperta e gli ultimi errori con file e riga.",
+      serve: "**⚙️ Impostazioni → 🐞 Segnala un problema** (anche nella schermata «La plancia non riesce a partire») prepara una segnalazione per GitHub: scegli il tipo (non funziona, si vede male, va lento, idea), scrivi un **titolo** breve (facoltativo) e cosa è successo, e la plancia aggiunge da sola **i dettagli che servono**: versioni di 'Nduja e di Home Assistant, browser e dispositivo, lingua, grafica e fluidità, quante entità e pagine, la pagina aperta e gli ultimi errori con file e riga.",
       tocchi: [
+        "**Titolo**: diventa il titolo della segnalazione su GitHub, dopo [Problema] o [Idea]; se lo lasci vuoto si usano le prime parole del messaggio.",
         "**Tocco su una riga dei dettagli**: la togli (diventa barrata); il riquadro sotto mostra **esattamente** cosa verrà inviato.",
         "**↗ Apri su GitHub**: apre la segnalazione già compilata; se il testo è troppo lungo lo copia negli appunti e ti dice di incollarlo.",
         "**📋 Copia**: mette tutto negli appunti, per incollarlo dove vuoi.",
@@ -1671,8 +1705,9 @@ export const PAGINE = [
     en: {
       titolo: "Report a problem",
       sotto: "Something's wrong or have an idea? One tap and the report is ready.",
-      serve: "**⚙️ Settings → 🐞 Report a problem** (also on the «The dashboard can't start» screen) prepares a GitHub report: pick the kind (doesn't work, looks wrong, slow, idea), write what happened and the dashboard adds **the details needed** by itself: 'Nduja and Home Assistant versions, browser and device, language, graphics and smoothness, how many entities and pages, the open page and the latest errors with file and line.",
+      serve: "**⚙️ Settings → 🐞 Report a problem** (also on the «The dashboard can't start» screen) prepares a GitHub report: pick the kind (doesn't work, looks wrong, slow, idea), write a short **title** (optional) and what happened, and the dashboard adds **the details needed** by itself: 'Nduja and Home Assistant versions, browser and device, language, graphics and smoothness, how many entities and pages, the open page and the latest errors with file and line.",
       tocchi: [
+        "**Title**: it becomes the title of the GitHub report, after [Problem] or [Idea]; if you leave it empty the first words of the message are used.",
         "**Tap a details line**: it's removed (struck through); the box below shows **exactly** what will be sent.",
         "**↗ Open on GitHub**: opens the report already filled in; if the text is too long it copies it to the clipboard and tells you to paste it.",
         "**📋 Copy**: puts everything on the clipboard, to paste wherever you like.",

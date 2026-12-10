@@ -1220,6 +1220,55 @@ export function casaFinta(O = {}) {
     return new Response(JSON.stringify(L.map(e => ({ start: dt(e.start), end: dt(e.end), summary: e.summary, description: e.description || null, location: e.location || null, uid: e.uid, recurrence_id: e.recurrence_id, rrule: e.rrule || null }))), { status: 200, headers: { "Content-Type": "application/json" } });
   }
   let LAYOUT = JSON.parse(localStorage.getItem("mockLayout") || (CASA_CNT ? '{"configured":true,"mode":"auto"}' : '{"configured":true,"mode":"auto","energy":{"pv":["sensor.inverter_pv1_power","sensor.inverter_pv2_power","sensor.inverter_pv3_power"]}}'));
+  /* 👔 lavoro (0.8.27, #41): con mockLavoro in LS Mario (orario fisso, l'utente di prova) e Anna (a turni) hanno il lavoro acceso e due settimane
+     di entrate e uscite finte: un giorno senza presenza (da segnare), uno con lo straordinario, una correzione a mano e le ferie più avanti.
+     mockLavoro = "spento": persone senza scelte (si vede «Attiva»). Comandi: lavoro_get (solo le persone che l'utente può vedere), lavoro_cambia, lavoro_imposta. */
+  const lavK = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const lavG = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  if (localStorage.getItem("mockLavoro") && localStorage.getItem("mockLavoro") !== "spento" && !LAYOUT.lavoro) {
+    const cal = {}; for (let i = -16; i <= 20; i++) { const d = lavG(i), wd = (d.getDay() + 6) % 7; cal[lavK(d)] = wd >= 5 ? "r" : ["m", "p", "n"][Math.floor((i + 16) / 7) % 2]; }
+    LAYOUT.lavoro = { "person.mario": { on: true, zone: ["zone.lavoro"], minIn: 5, minOut: 5, turno: "fisso", fisso: { da: "08:30", a: "17:30", pausa: 60 }, giorni: [0, 1, 2, 3, 4], ore: null, stMin: 15, dal: lavK(lavG(-15)) },
+      "person.anna": { on: true, zone: ["zone.lavoro"], minIn: 5, minOut: 10, turno: "turni", turni: [{ id: "m", nome: "Mattina", da: "06:00", a: "14:00", pausa: 30 }, { id: "p", nome: "Pomeriggio", da: "14:00", a: "22:00", pausa: 30 }, { id: "n", nome: "Notte", da: "22:00", a: "06:00", pausa: 30 }],
+        cal, giorni: [0, 1, 2, 3, 4], ore: null, stMin: 15, dal: lavK(lavG(-15)) } };
+  }
+  function lavoroDemo() {
+    const P = { "person.mario": { ev: [], ass: {} }, "person.anna": { ev: [], ass: {} } }, q = (d, h, m) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime() / 1000);
+    let n = 0; const ev = (pid, e, x, extra) => P[pid].ev.push({ id: "f" + (n++), q: x, e, ...(extra || {}) });
+    for (let i = -14; i <= -1; i++) {
+      const d = lavG(i), wd = (d.getDay() + 6) % 7; if (wd >= 5) continue;
+      if (i === -3 || (i === -2 && wd === 0)) continue;   // giorno senza presenza: da segnare
+      const lungo = i === -1 || (i === -2 && wd !== 0);   // ieri (o l'altroieri): straordinario
+      ev("person.mario", "in", q(d, 8, 20 + (i * 7 % 9 + 9) % 9));
+      if (i === -6) { ev("person.mario", "out", q(d, 12, 31)); ev("person.mario", "in", q(d, 14, 2), { m: 1, n: "GPS spento in mensa" }); }
+      ev("person.mario", "out", lungo ? q(d, 19, 10) : q(d, 17, 33 + (i * 5 % 7 + 7) % 7));
+      const tu = LAYOUT.lavoro?.["person.anna"]?.cal?.[lavK(d)] || "m";
+      if (tu === "m") { ev("person.anna", "in", q(d, 5, 52)); ev("person.anna", "out", q(d, 14, 8)); }
+      else if (tu === "p") { ev("person.anna", "in", q(d, 13, 55)); ev("person.anna", "out", q(d, 22, 4)); }
+    }
+    ev("person.mario", "in", Math.round((Date.now() - 3.2 * 3600e3) / 1000));
+    P["person.anna"].ass[lavK(lavG(-3))] = { k: "malattia" };
+    for (const i of [12, 13, 14]) P["person.mario"].ass[lavK(lavG(i))] = { k: "ferie", n: "Montagna" };
+    return { p: P };
+  }
+  function mockLavoro(m) {
+    const io = localStorage.getItem("mockNoAdmin") ? { id: "u2", admin: false } : { id: localStorage.getItem("mockNoPerson") ? "u9" : "u1", admin: true };
+    const puo = pid => io.admin || ENT[pid]?.a?.user_id === io.id;
+    const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");
+    if (!C.lavoro) C.lavoro = { rev: 1, dati: localStorage.getItem("mockLavoro") && localStorage.getItem("mockLavoro") !== "spento" ? lavoroDemo() : { p: {} } };
+    const salva = () => { C.lavoro.rev++; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "lavoro", rev: C.lavoro.rev }), 30); };
+    if (m.type.endsWith("lavoro_get")) { localStorage.setItem("mockCasa", JSON.stringify(C)); return { rev: C.lavoro.rev, persone: Object.fromEntries(Object.entries(C.lavoro.dati.p || {}).filter(([pid]) => puo(pid))), attese: {} }; }
+    if (!puo(m.persona)) throw { code: "unauthorized", message: "solo la persona o un amministratore" };
+    if (m.type.endsWith("lavoro_imposta")) { LAYOUT.lavoro = { ...(LAYOUT.lavoro || {}) }; if (m.scelte) LAYOUT.lavoro[m.persona] = m.scelte; else delete LAYOUT.lavoro[m.persona];
+      localStorage.setItem("mockLayout", JSON.stringify(LAYOUT)); console.log("LAVORO imposta", JSON.stringify(m)); return { lavoro: LAYOUT.lavoro }; }
+    const p = C.lavoro.dati.p[m.persona] = C.lavoro.dati.p[m.persona] || { ev: [], ass: {} }; p.ass = p.ass || {};
+    if (m.op === "aggiungi") p.ev.push({ id: "m" + Date.now().toString(36), q: m.q, e: m.e, m: 1, ...(m.n ? { n: m.n } : {}) });
+    else if (m.op === "sposta") p.ev = p.ev.map(x => x.id === m.ev ? { ...x, m: 1, ...(m.q != null ? { q: m.q } : {}) } : x);
+    else if (m.op === "togli") p.ev = p.ev.filter(x => x.id !== m.ev);
+    else if (m.op === "assenza") { const a = new Date(m.dal + "T12:00"), b = new Date((m.al || m.dal) + "T12:00");
+      for (let d = a; d <= b; d.setDate(d.getDate() + 1)) { const k = lavK(d); if (m.k) p.ass[k] = { k: m.k, ...(m.n ? { n: m.n } : {}) }; else delete p.ass[k]; } }
+    p.ev.sort((x, y) => x.q - y.q); console.log("LAVORO", JSON.stringify(m)); salva();
+    return { rev: C.lavoro.rev, persona: p };
+  }
   /* aria (0.7.43): [valore di prima, da quanti minuti c'è quello di adesso] */
   const ARIA_STORIA = { "sensor.aria_corridoio_co2": [880, 45], "sensor.aria_cucina_pm25": [7, 20], "sensor.aria_cucina_pm10": [14, 20], "sensor.aria_cucina_no2": [12, 25],
     "sensor.aria_lavanderia_umidita": [58, 190], "sensor.aria_soggiorno_co2": [700, 35], "sensor.radon_lavanderia": [170, 600] };
@@ -2581,6 +2630,9 @@ export function casaFinta(O = {}) {
           if (localStorage.getItem("mockNoEnergiaPy")) throw { code: "unknown_command", message: "Unknown command." };
           if (m.type !== "nduja_dashboard/energia_mesi" && localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
           return energiaPy(m); }
+        case "nduja_dashboard/lavoro_get": case "nduja_dashboard/lavoro_cambia": case "nduja_dashboard/lavoro_imposta":
+          if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
+          return mockLavoro(m);
         case "nduja_dashboard/pausa": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };   // Python della 0.7.10.x (non riavviato)
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.pause || { rev: 0, dati: {} }, d = { ...x.dati };
