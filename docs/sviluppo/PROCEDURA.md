@@ -87,3 +87,9 @@ Mandalo con SendUserMessage se disponibile: breve, in italiano, con
 
 ## Tono delle risposte agli utenti (Giovanni, 1° dic)
 Le risposte alle issue di GitHub e ai commenti su Facebook escono a nome di Giovanni: scrivile come una persona vera, alla mano e naturale, **non troppo formali**. Frasi brevi, si dà del tu, va bene un'emoji ogni tanto. Niente elenchi lunghi quando bastano due righe, niente frasi da comunicato («Con l'aggiornamento X arriva…» ripetuto ovunque).
+
+## Per chi non ce l'ha: dire come averla (regola fissa)
+Ogni funzione che dipende da un'integrazione o da un pezzo che non tutti hanno deve dire **come ottenerla**, con il sistema che c'è già
+(`js/integrazioni.js`: voce in `INTEG` con dove si prende, tipo «ufficiale» o «hacs», `dalla`, a cosa serve; `funzione(k, {…})` per
+«✨ Cosa puoi aggiungere» e `rigaFunzione(k)` nel punto giusto della pagina; `manca(…)` nelle pagine). Passi chiari e link «my» di Home
+Assistant; 'Nduja non installa mai niente da sola. Senza l'integrazione la pagina o la sezione resta nascosta o mostra solo la riga «come averla».
