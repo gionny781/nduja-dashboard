@@ -34,7 +34,13 @@ export function pezziPuliti(L, w, corsa) {
   if (P.some(x => x.t === "r")) return P;
   const m = Math.round(corsa / 2 * 20) / 20; return [{ t: "r", l: m }, { t: "p", l: w, g: "u_destra" }, { t: "r", l: m }];
 }
-export const MAT_SCALA = () => [["pietra", t("Pietra", "Stone")], ["legno", t("Legno", "Wood")], ["metallo", t("Metallo", "Metal")]];
+export const MAT_SCALA = () => [["pietra", t("Pietra", "Stone")], ["legno", t("Legno", "Wood")], ["metallo", t("Metallo", "Metal")],
+  /* 0.8.24.4: gli stessi pavimenti delle stanze, sulla pedata (scale, gradini e pianerottolo) */
+  ["cotto", t("Cotto", "Terracotta")], ["piastrella", t("Piastrelle", "Tiles")], ["marmo", t("Marmo", "Marble")], ["lastre", t("Lastre di pietra", "Stone slabs")], ["parquet", t("Parquet", "Parquet")], ["parquet_scuro", t("Parquet scuro", "Dark parquet")]];
+/** la pedata con la texture di un pavimento (modello.js → texPavimento) */
+export const TEX_SCALA = { cotto: "cotto", piastrella: "piastrella", marmo: "marmo", lastre: "pietra", parquet: "legno_chiaro", parquet_scuro: "legno_scuro" };
+/** il materiale di una scala: quello scelto o quello di partenza del tipo */
+export const matScala = (sc, tipo) => MAT_SCALA().some(([k]) => k === sc?.mat) && !(tipo === "botola" && !["legno", "metallo"].includes(sc.mat)) ? sc.mat : tipo === "chiocciola" ? "metallo" : tipo === "botola" ? "legno" : "pietra";
 const ALZ = .175, PED = .27, CUT = 1.2, RI = .07;
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d, a, b) => { const x = +v; return Number.isFinite(x) && x >= a && x <= b ? x : d; };

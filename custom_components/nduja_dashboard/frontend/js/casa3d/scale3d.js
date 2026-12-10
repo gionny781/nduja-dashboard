@@ -6,7 +6,8 @@
    - Al piano di sopra: la ringhiera intorno al buco nel pavimento (tranne dal lato dove si arriva e lungo i muri). */
 import * as THREE from "../vendor/three/three.module.min.js";
 import * as G from "./geometria.js";
-import { forma } from "./scale.js";
+import { forma, matScala, TEX_SCALA } from "./scale.js";
+import { texPavimento } from "./modello.js";
 
 const COL = { pietra: 0xd9d3c7, legno: 0xa9774c, metallo: 0x3b4049 };
 /** i materiali delle scale (condivisi; libera() li butta) */
@@ -14,7 +15,8 @@ export function materialiScale() {
   const C = new Map(), std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .7, metalness: 0, ...o });
   const get = (k, fn) => C.get(k) || C.set(k, fn()).get(k);
   return {
-    pedata: m => get("p" + m, () => std(COL[m] || COL.pietra, m === "metallo" ? { roughness: .45, metalness: .55 } : m === "legno" ? { roughness: .6 } : {})),
+    pedata: m => get("p" + m, () => TEX_SCALA[m] ? std(0xffffff, { map: texPavimento(TEX_SCALA[m]), roughness: m === "marmo" ? .35 : m === "piastrella" ? .5 : .8 })
+      : std(COL[m] || COL.pietra, m === "metallo" ? { roughness: .45, metalness: .55 } : m === "legno" ? { roughness: .6 } : {})),
     fianco: () => get("f", () => std(0xe9e5de, { roughness: .9 })),
     taglio: () => get("t", () => std(0x353a45, { roughness: .8 })),
     ferro: () => get("x", () => std(0x2c3038, { roughness: .45, metalness: .55 })),
@@ -57,7 +59,7 @@ function unite(L) {
 export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0, fantasmi = true } = {}) {
   const gruppo = new THREE.Group(), geos = [];
   for (const sc of L) {
-    const F = forma(sc, h), T = taglio ?? Infinity, mat = ["legno", "metallo"].includes(sc.mat) ? sc.mat : F.x.tipo === "chiocciola" ? "metallo" : "pietra";
+    const F = forma(sc, h), T = taglio ?? Infinity, mat = matScala(sc, F.x.tipo);
     const pieni = { s: liste(), t: liste() }, cap = { s: liste(), t: liste() }, ghost = { s: liste(), t: liste() }, ferro = [], ferroG = [];
     const g = new THREE.Group(); g.userData.scala = sc.id;
     if (F.x.tipo === "botola") {   /* la scala retrattile: due montanti, i pioli e il coperchio aperto, in legno */
@@ -116,6 +118,9 @@ export function costruisciScale(L, h, MS, { taglio = null, ombre = false, da = 0
       if (!L2.s.pos.length && !L2.t.pos.length) return;
       const gg = new THREE.BufferGeometry(), ns = L2.s.pos.length / 3, nt = L2.t.pos.length / 3;
       gg.setAttribute("position", new THREE.Float32BufferAttribute([...L2.s.pos, ...L2.t.pos], 3)); gg.setAttribute("normal", new THREE.Float32BufferAttribute([...L2.s.nor, ...L2.t.nor], 3));
+      /* le coordinate della texture: la pianta (x, z), come i pavimenti (0.8.24.4: cotto, piastrelle… sulle pedate) */
+      const P2 = [...L2.s.pos, ...L2.t.pos], uv = new Float32Array(P2.length / 3 * 2); for (let i = 0; i < P2.length / 3; i++) { uv[i * 2] = P2[i * 3]; uv[i * 2 + 1] = -P2[i * 3 + 2]; }
+      gg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       gg.addGroup(0, ns, 0); gg.addGroup(ns, nt, 1); gg.computeBoundingSphere(); geos.push(gg);
       const m = new THREE.Mesh(gg, mats); m.castShadow = cast; m.receiveShadow = ombre && !ghostM; if (ghostM) m.renderOrder = 3; g.add(m);
     };

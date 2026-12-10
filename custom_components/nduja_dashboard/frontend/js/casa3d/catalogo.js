@@ -21,7 +21,8 @@ export const RUOLI = {
   pal: ["#c7ccd3", .4, .3], vas: ["#b46c4a", .8, 0], ter: ["#4a3628", 1, 0], ver: ["#4f8f54", .85, 0], ver2: ["#3b7444", .85, 0],
   rad: ["#f1f1ee", .38, .05], pel: ["#a8784f", 1, 0], leg: ["#c89a63", .7, 0], spe: ["#c4d3dc", .12, .15], pel2: ["#e2c8a4", 1, 0], acq: ["#5fb7e6", .05, 0, .35], lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
 };
-RUOLI.gua = ["#4a4d52", .8, .2];   // guaina e lamiera della copertura (0.8.24.3)
+RUOLI.gua = ["#4a4d52", .8, .2];
+RUOLI.teg = ["#a9532f", .75, 0]; RUOLI.ard = ["#3f4247", .7, .05]; RUOLI.pol = ["#dde8ee", .15, 0, .45]; RUOLI.mur = ["#ece8e1", .9, 0];   // tegole, ardesia, policarbonato, muratura (0.8.24.4)   // guaina e lamiera della copertura (0.8.24.3)
 const mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, "0")).join(""); };
 /** il colore di un ruolo per un mobile col materiale mat: [colore, ruvidità, metallo, trasparenza] */
 export function colore(r, mat) {
@@ -525,6 +526,43 @@ export const CATALOGO = () => ({
       }
       if (x?.gr === "fianchi" || x?.gr === "tre") for (const x0 of [0, w - s]) L.push(...grigliato("c", true, x0 + .04, x0 + s - .04, .12, zp, .08, h - .05));
       if (x?.gr === "tre") for (let i = 0; i < n; i++) L.push(...grigliato("c", false, zp + .04, zp + s - .04, px[i] + s, px[i + 1], .08, h - .05));
+      return L; } },
+  /* 0.8.24.4: la pensilina sopra la porta d'ingresso: mensole in legno o ferro, soletta in muratura o prefabbricata; tegole, coppi, ardesia, lamiera,
+     vetro o policarbonato; a una o due falde. q = l'altezza da terra della parte più bassa */
+  pensilina: { cat: "esterno", n: t("Pensilina d'ingresso", "Entrance canopy"), w: 160, d: 100, h: 50, q: 220, mat: "legno", mats: ["legno", "noce", "bianco", "nero", "metallo"], muro: 1, sospeso: 1, intero: 1,
+    opz: () => [["str", t("Struttura", "Structure"), [["legno", t("Mensole in legno", "Wooden brackets")], ["ferro", t("Mensole in ferro", "Iron brackets")], ["muratura", t("Muratura", "Masonry")], ["prefab", t("Prefabbricata", "Prefabricated")]]],
+      ["cop", t("Copertura", "Covering"), [["tegole", t("Tegole", "Tiles")], ["coppi", t("Coppi", "Clay tiles")], ["ardesia", t("Pietra / ardesia", "Stone / slate")], ["lamiera", t("Lamiera", "Metal sheet")], ["vetro", t("Vetro", "Glass")], ["policarbonato", t("Policarbonato", "Polycarbonate")]]],
+      ["forma", t("Forma", "Shape"), [["una", t("Una falda", "Single slope")], ["due", t("Due falde", "Two slopes")]]],
+      ["gro", t("Grondaia", "Gutter"), [["no", t("No", "No")], ["si", t("Sì", "Yes")]]]],
+    parti: (w, d, h, x) => {
+      const L = [], st = x?.str || "legno", cop = x?.cop || "tegole", due = x?.forma === "due", mur = st === "muratura";
+      const rc = { tegole: "teg", coppi: "teg", ardesia: "ard", lamiera: "acc", vetro: "vet", policarbonato: "pol" }[cop] || "teg", tetto = ["tegole", "coppi", "ardesia"].includes(cop);
+      const yb = h, base = mur ? .16 : 0, r = Math.max(.08, Math.min(h - base - .02, (due ? w / 2 : d) * .45));   // r = quanto sale la falda
+      const sr = st === "ferro" ? "ner" : st === "prefab" ? "acc" : "c";
+      if (mur) L.push(B("mur", -.04, w + .04, 0, base, 0, d + .04), B("mur", -.05, w + .05, base - .03, base, d, d + .06));   // la soletta (un pezzo di balcone)
+      /* le mensole: un montante contro il muro, il braccio e il saetto */
+      if (!mur) for (const x0 of [.06, w - .14]) { const s2 = st === "ferro" ? .03 : .08, ya = yb - r - .02, ang = Math.atan2(ya - .05, d * .75);
+        L.push(B(sr, x0, x0 + s2, -.05, ya, 0, s2), B(sr, x0, x0 + s2, ya - .1, ya, 0, d - .02), B(sr, x0, x0 + s2, -.05, -.05 + s2, 0, Math.hypot(d * .75, ya - .05), { rx: -ang, ox: [-.05, 0] }));
+        if (st === "ferro") L.push(An("ner", x0 + s2 / 2, ya - .25, .2, .1, .008)); }
+      const piano = (x0, x1, z0, z1, o) => {   /* la falda (alla quota yb, poi girata): il supporto, la copertura (file di tegole con le nervature, o una lastra) */
+        const sp = mur || st === "prefab" ? .03 : .025, Y = yb;
+        L.push(B(mur ? "mur" : sr, x0, x1, Y - sp, Y, z0, z1, o));
+        if (tetto) { const n = Math.max(2, Math.round((z1 - z0) / .3)), p = (z1 - z0) / n;
+          /* ogni fila: la lastra, il bordo che sporge in basso (la riga tra una fila e l'altra) e le onde delle tegole, sfalsate di mezza tegola */
+          const pt = cop === "coppi" ? .16 : cop === "ardesia" ? .3 : .22;
+          for (let i = 0; i < n; i++) { const a = z0 + i * p, sf = i % 2 ? pt / 2 : 0;
+            L.push(B(rc, x0 - .02, x1 + .02, Y, Y + .03, a, a + p + .04, o), B(rc, x0 - .02, x1 + .02, Y + .02, Y + .065, a + p - .03, a + p + .04, o));
+            for (let xx = x0 + sf; xx < x1 - .05; xx += pt) L.push(B(rc, xx, Math.min(x1, xx + (cop === "coppi" ? .1 : cop === "ardesia" ? pt - .012 : .06)), Y + .03, Y + (cop === "coppi" ? .08 : cop === "ardesia" ? .04 : .055), a, a + p - .02, o)); } }
+        else L.push(B(rc, x0 - .02, x1 + .02, Y, Y + (cop === "lamiera" ? .012 : .02), z0, z1 + .03, o));
+      };
+      if (!due) { const ang = Math.atan2(r, d), l = Math.hypot(r, d); piano(-.03, w + .03, 0, l + .05, { rx: ang, ox: [yb, 0] }); void l; }
+      else { /* due falde: il colmo dal muro in fuori, in mezzo; ogni falda girata intorno a z */
+        const ang = Math.atan2(r, w / 2), l = Math.hypot(r, w / 2) + .06;
+        for (const sg of [1, -1]) { const o = { rz: sg * ang, o: [w / 2, yb] }; if (sg > 0) piano(w / 2 - l, w / 2, 0, d + .05, o); else piano(w / 2, w / 2 + l, 0, d + .05, o); }
+        if (tetto) L.push(B(rc, w / 2 - .07, w / 2 + .07, yb - .01, yb + .07, 0, d + .08));   // il colmo
+      }
+      if (x?.gro === "si") { if (!due) { const yf = yb - r; L.push(B("acc", -.05, w + .05, yf - .1, yf - .02, d + .03, d + .12)); }
+        else for (const xg of [w / 2 - Math.hypot(r, w / 2) - .1, w / 2 + Math.hypot(r, w / 2) + .01]) L.push(B("acc", xg, xg + .09, yb - r - .12, yb - r - .04, 0, d + .05)); }
       return L; } },
   tenda_bracci: { cat: "esterno", n: t("Tenda da sole a bracci", "Folding-arm awning"), w: 400, d: 250, h: 30, q: 250, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "legno"], muro: 1, sospeso: 1, intero: 1, lega: "tenda",
     /* il telo è il gruppo «tel»: si allunga e si accorcia col motore (anima: lungo z), girato in giù di 0,3 rad intorno al perno sotto il cassonetto */

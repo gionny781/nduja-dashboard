@@ -18,7 +18,7 @@ import { luciPiano, posIcone, TIPI, nascosta, candidati, dispPiano, tipoDisp, ic
 import { def } from "./catalogo.js";
 import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
-import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI } from "./scale.js";
+import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI, matScala } from "./scale.js";
 import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani, altezza as altPiano } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
 import { soffitto, curva, abitabile, mansarda, pianoTetto, regoleDi, nomiLati, latoDi, soffStanza } from "./falde.js";
@@ -1336,7 +1336,7 @@ function insScala(sc) {
     ${["elle", "u", "chiocciola"].includes(x.tipo) ? `<div class="seg c3seg2">${[[1, x.tipo === "elle" ? t("Gira a destra", "Turns right") : x.tipo === "u" ? t("Torna a destra", "Comes back on the right") : t("Sale in senso orario", "Goes up clockwise")], [-1, x.tipo === "elle" ? t("Gira a sinistra", "Turns left") : x.tipo === "u" ? t("Torna a sinistra", "Comes back on the left") : t("Antiorario", "Anticlockwise")]].map(([k, n]) => `<button class="${x.verso === k ? "act" : ""}" data-act="c3scVerso" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
     ${x.tipo === "composta" ? pezziScala(x) : ""}
     <div class="c3lbl">${x.tipo === "botola" ? t("Scaletta", "Ladder") : t("Gradini", "Treads")}</div>
-    <div class="seg c3seg2">${(x.tipo === "botola" ? MAT_SCALA().filter(([k]) => k !== "pietra") : MAT_SCALA()).map(([k, n]) => `<button class="${(["legno", "metallo"].includes(sc.mat) ? sc.mat : x.tipo === "chiocciola" ? "metallo" : x.tipo === "botola" ? "legno" : "pietra") === k ? "act" : ""}" data-act="c3scMat" data-v="${k}">${n}</button>`).join("")}</div>
+    <div class="seg c3seg2">${(x.tipo === "botola" ? MAT_SCALA().filter(([k]) => ["legno", "metallo"].includes(k)) : MAT_SCALA()).map(([k, n]) => `<button class="${matScala(sc, x.tipo) === k ? "act" : ""}" data-act="c3scMat" data-v="${k}">${n}</button>`).join("")}</div>
     ${x.tipo === "botola" ? `<div class="c3num"><b>${x.n - 1}</b><span>${t("pioli", "rungs")}</span><b>${fnum(x.run, 2)} m</b><span>${t("di spazio davanti", "of room in front")}</span></div>
       <p class="small muted">${t("La scaletta retrattile scende dal lato dietro della botola: davanti serve spazio libero per aprirla e salire.", "The folding ladder comes down from the back edge of the hatch: you need free room in front to open it and climb.")}</p>`
     : `<div class="c3num"><b>${x.n}</b><span>${t("gradini", "steps")}</span><b>${fnum(F.alzata * 100, 1)} cm</b><span>${t("alzata", "rise")}</span><b>${fnum(F.pedata * 100, 0)} cm</b><span>${t("pedata", "tread")}</span></div>`}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.24.4
+- 🇮🇹 🪜 Casa 3D: **scale, gradini e pianerottoli** anche in **cotto, piastrelle, marmo, lastre di pietra e parquet** (chiaro o scuro), oltre a pietra, legno e metallo.
+- 🇮🇹 🏠 **Pensilina d'ingresso** (Mobili → Esterno): struttura con **mensole in legno o in ferro**, in **muratura** (la soletta che sporge) o **prefabbricata**; copertura in **tegole, coppi, pietra/ardesia, lamiera, vetro o policarbonato**; a **una o due falde**, con la grondaia se vuoi. Si appoggia da sola al muro sopra la porta.
+- 🇬🇧 🪜 Home 3D: **stairs, steps and landings** also in **terracotta, tiles, marble, stone slabs and parquet** (light or dark), besides stone, wood and metal.
+- 🇬🇧 🏠 **Entrance canopy** (Furniture → Outdoor): **wooden or iron brackets**, **masonry** (a jutting slab) or **prefabricated**; covered with **tiles, clay tiles, stone/slate, metal sheet, glass or polycarbonate**; **single or double slope**, with an optional gutter. It leans against the wall above the door by itself.
+
 ## 0.8.24.3
 - 🇮🇹 🌿 Casa 3D, **balconi e terrazzi**: due parapetti nuovi, **Muretti e ringhiera** (muretti ai lati e ringhiera in mezzo) e **Muretto basso e ringhiera** (la ringhiera sopra uno zoccolo). Si sceglie anche **lato per lato** (tocca il lato), l'**altezza** e il **colore della ringhiera** (nera, grigia, bianca, legno).
 - 🇮🇹 🪵 **Pergola in legno addossata**: pilastri, travi e travetti in legno (chiaro, noce, bianco o nero), **coperta** (con guaina, grondaia e pluviale) o **solo travi**, pendenza 5–15% e **grigliati** a rombi a scelta (sui fianchi o anche davanti). Si appoggia da sola al muro.
