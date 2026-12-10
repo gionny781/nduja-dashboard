@@ -1,4 +1,4 @@
-/* Musica e TV: «Dove ascolti» (questo dispositivo, le casse, i gruppi), il lettore della plancia con il mini lettore in basso,
+/* Musica e TV: in cima 📻 Radio (0.8.26, radio.js: preferite, dove suona, radio sveglia); «Dove ascolti» (questo dispositivo, le casse, i gruppi), il lettore della plancia con il mini lettore in basso,
    «Sfoglia» con le copertine e, per Alexa, «Chiedi ad Alexa». Con Music Assistant: ricerca, riproduzione (anche «radio») e coda.
    «Sposta su…» passa la musica da una cassa all'altra; i «Preferiti» (playlist e radio) valgono per tutta la casa.
    Sotto, casse e lettori per stanza (le TV stanno nella pagina Media, se c'è: vedi tvInMedia in core.js).
@@ -10,6 +10,7 @@ import { TRASCINA } from "../trascina.js";
 import { registra, tocca, quadrante, em, coloreDi, allArticolo, elencoParole } from "../oggetti.js";
 import { disegnoCassa } from "../disegni.js";
 import { funzione, rigaFunzione } from "../integrazioni.js";
+import { cardRadio } from "../radio.js";
 
 const F = { PAUSE: 1, SEEK: 2, VOL: 4, MUTE: 8, PREV: 16, NEXT: 32, ON: 128, OFF: 256, PLAY_MEDIA: 512, SOURCE: 2048, STOP: 4096, PLAY: 16384, SHUFFLE: 32768,
   SOUND: 65536, BROWSE: 131072, REPEAT: 262144, ENQUEUE: 2097152 };
@@ -831,6 +832,7 @@ function pagina() {
   const play = L.filter(suona).filter(id => id !== chi);
   const destra = (haMA() ? cardMA() : "") + (puoSfogliare(chi) ? cardSfoglia(chi) : "");
   return `<div class="g g3">
+    ${cardRadio()}
     ${scelta()}
     ${cardPreferiti()}
     <div class="span3 mu1g ${destra ? "" : "solo"}">${chi === "qui" ? card("📱 " + t("Questo dispositivo", "This device"), lettoreQui(), { cls: "mu1p" }) : cardCassa(chi)}${destra ? `<div class="mu1dx">${destra}</div>` : ""}</div>

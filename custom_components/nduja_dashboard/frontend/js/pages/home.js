@@ -11,6 +11,7 @@ import { momentiCard, momentiBottoni } from "../momenti.js";
 import { conMisura, larghezzaDi, misuraDi, misuraSet, pulsantiMisura, sceltePagina } from "../misure.js";
 import { musicaCard } from "./musica.js";
 import { novitaHome } from "../novita.js";
+import { rigaNotizie, cfgNotizie, azioniNotizie } from "../notizie.js";
 import { aggiungiHome } from "../aggiungi.js";
 import { vistaClima, momentoClima } from "../climadisegni.js";
 import { luciStanza } from "../luce.js";
@@ -31,7 +32,7 @@ const homeSet = (k, v, def, msg) => cambia(l => { l.home = { ...(l.home || {}) }
 /* ---------- 👋 saluto su misura (0.8.12) ----------
    LAYOUT.home.saluto = { misura: "p" | "m" | "g", via: [pezzi spenti], momenti: true } (vale per la casa; senza scelte: Medio, tutto acceso, niente Momenti);
    su questo dispositivo sGet("salMis") sceglie una misura diversa («Usa la scelta della casa» la toglie). La larghezza è quella delle schede (misure.js). */
-const PEZZI = () => [["orologio", "🕒", t("Orologio", "Clock")], ["data", "📅", t("Data", "Date")], ["saluto", "👋", t("Saluto", "Greeting")], ["nome", "🙂", t("Il tuo nome", "Your name")],
+const PEZZI = () => [["orologio", "🕒", t("Orologio", "Clock")], ["data", "📅", t("Data", "Date")], ["saluto", "👋", t("Saluto", "Greeting")], ["nome", "🙂", t("Il tuo nome", "Your name")], ["notizie", "📰", t("Notizie", "News")],
   ["persone", "👥", t("Chi è in casa", "Who's home")], ["luci", "💡", t("Luci accese", "Lights on")], ["aperture", "🪟", t("Porte e finestre aperte", "Open doors and windows")],
   ["clima", "🌡️", t("Clima acceso", "Climate on")], ["spegni", "⏻", t("«Spegni tutte le luci»", "«Turn off all lights»")], ["momenti", "✨", t("Momenti", "Moments")]];
 const MIS = () => ({ p: t("Piccolo", "Small"), m: t("Medio", "Medium"), g: t("Grande", "Large") });
@@ -46,6 +47,7 @@ const vedo = k => k === "momenti" ? salCfg().momenti === true : !(salCfg().via |
 /** cambia le scelte del saluto; senza scelte la chiave sparisce */
 const salSet = (fn, msg) => cambia(l => { l.home = { ...(l.home || {}) }; const c = l.home.saluto = JSON.parse(JSON.stringify(l.home.saluto || {})); fn(c);
   if (!(c.via || []).length) delete c.via; if (!Object.keys(c).length) delete l.home.saluto; if (!Object.keys(l.home).length) delete l.home; }, msg);
+azioniNotizie(salSet);   // 📰 fonti e velocità delle notizie (notizie.js, 0.8.26)
 
 /** il saluto della Home. prova = anteprima nella finestra ⚙️ (senza ✏️ e senza trascinare) */
 function riepilogo(prova = false) {
@@ -72,11 +74,13 @@ function riepilogo(prova = false) {
     + (vedo("momenti") ? momentiBottoni() : "") + scn + (ed ? addBtn(["scene"]) : "");
   const riga = bottoni ? `<div class="row sl1b" ${ed ? `data-tr="scene"` : ""}>${bottoni}</div>` : "";
   const clk = vedo("orologio") ? `<div class="clk1">${ora}</div>` : "", dt = vedo("data") ? `<div class="small muted dt1">${data}</div>` : "";
+  /* 📰 notizie a scorrimento sotto la data (0.8.26): solo se c'è almeno una fonte con titoli recenti */
+  const nz = vedo("notizie") ? rigaNotizie(prova) : "";
   const corpo = piccolo
-    ? `<div class="sl1p"><span class="sl1l">${[ciao ? `<b>${ciao}</b>` : "", vedo("orologio") ? `<span class="sl1o">${ora}</span>` : "", vedo("data") ? esc(data) : "", ...frasi].filter(Boolean).map(x => `<span class="sl1x">${x}</span>`).join(" · ")}</span>${riga}</div>`
+    ? `<div class="sl1p"><span class="sl1l">${[ciao ? `<b>${ciao}</b>` : "", vedo("orologio") ? `<span class="sl1o">${ora}</span>` : "", vedo("data") ? esc(data) : "", ...frasi].filter(Boolean).map(x => `<span class="sl1x">${x}</span>`).join(" · ")}</span>${riga}</div>${nz}`
     : mis === "m"
-      ? `<div class="sl1h"><div class="sl1t">${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${dt}</div>${clk}</div>${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`
-      : `${clk}${dt}${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`;
+      ? `<div class="sl1h"><div class="sl1t">${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${dt}${nz}</div>${clk}</div>${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`
+      : `${clk}${dt}${nz}${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`;
   /* di partenza il Piccolo prende tutta la riga (una riga sola accanto a un'altra scheda lascerebbe un buco), gli altri due colonne */
   return `<section class="card ${piccolo ? "span3" : "span2"} hero1 sl-${mis}">${corpo}</section>`;
 }
@@ -141,6 +145,7 @@ const cfgSaluto = () => {
     <p class="small muted sl1n">${t("Tocca per accendere o spegnere. «Momenti» mette i pulsanti della scheda Momenti dentro il saluto (la scheda la nascondi con 🙈).", "Tap to turn on or off. «Moments» puts the Moments card buttons inside the greeting (hide the card with 🙈).")}</p>
     <label class="fld1"><span>${t("Scene sotto il saluto", "Scenes under the greeting")}</span><select data-chg="hmScene">${[0, 2, 3, 4, 6, 8, 10, 12].map(n => `<option value="${n}" ${nScene() === n ? "selected" : ""}>${n === 0 ? t("Nessuna", "None") : n}</option>`).join("")}</select></label>
     <p class="small muted sl1n">${t("Le prime nell'ordine che scegli: in ✏️ Modifica trascina i pulsanti delle scene", "The first ones in the order you choose: in ✏️ Edit drag the scene buttons")}${scene().length ? ` (${t("ne hai", "you have")} ${scene().length})` : ""}. ${t("Per togliere una scena usa ✕ sul suo pulsante in ✏️ Modifica, per rimetterla ＋.", "To remove a scene use ✕ on its button in ✏️ Edit, ＋ to bring it back.")}</p>
+    ${cfgNotizie()}
     <div class="fl1">📱 ${t("Solo su questo dispositivo", "Only on this device")}</div>${seg("salQui", qui, [["", "🏠 " + t("Usa la scelta della casa", "Use the home's choice")], ["p", MIS().p], ["m", MIS().m], ["g", MIS().g]])}
     <p class="small muted sl1n">${t("Per esempio Grande sul tablet a muro e Piccolo sul telefono. Si cambia anche da ⚙️ Impostazioni → Questo dispositivo, senza essere amministratori.", "For example Large on the wall tablet and Small on the phone. You can also change it in ⚙️ Settings → This device, without being an administrator.")}</p>`;
 };

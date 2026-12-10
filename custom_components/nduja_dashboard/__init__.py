@@ -28,7 +28,9 @@ from .energia import async_remove_energia, async_setup_energia
 from .distacco import async_remove_distacco, async_setup_distacco
 from .garage import async_remove_garage, async_setup_garage
 from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
+from .notizie import async_remove_notizie, async_setup_notizie
 from .piante import async_remove_piante, async_setup_piante
+from .radio import async_remove_radio, async_setup_radio
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_setup_jellyfin
 from .mealie import async_setup_mealie
@@ -93,7 +95,7 @@ EVENT_LAYOUT = f"{DOMAIN}_layout_updated"
 STORE_CASA = f"{DOMAIN}.casa"
 EVENT_CASA = f"{DOMAIN}_casa_updated"
 CASA_MAX_BYTES = 256 * 1024     # per sezione
-CASA_MAX_SEZIONI = 16
+CASA_MAX_SEZIONI = 24   # 16 fino alla 0.8.25: con la radio sveglia (sezione «radio») c'era il rischio di arrivare al limite
 SEZIONE = vol.All(str, vol.Match(r"^[a-z][a-z0-9_]{0,31}$"))
 
 
@@ -137,6 +139,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
     await async_setup_energia(hass)   # ⚡ Energia: mesi passati, resoconto del mese, bolletta letta dall'IA (energia.py, 0.8.25)
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
+    async_setup_radio(hass, _casa_leggi, EVENT_CASA)   # ⏰ radio sveglia: suona anche a plancia chiusa (radio.py, 0.8.26)
+    await async_setup_notizie(hass)   # 📰 notizie di Feedreader per il saluto della Home (notizie.py, 0.8.26)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
@@ -197,6 +201,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_remove_copie(hass)
     await async_remove_casa3d(hass)
     await async_remove_energia(hass)
+    async_remove_radio(hass)
+    await async_remove_notizie(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})

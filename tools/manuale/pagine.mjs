@@ -25,7 +25,7 @@ export const PAGINE = [
     id: "home", scatto: { p: "home" },
     it: {
       sotto: "La casa in una pagina: chi c'è, cosa è acceso, cosa c'è da sapere.",
-      serve: "È la pagina di partenza. In alto il **saluto** con il riepilogo della casa in una riga (chi è in casa, luci accese, finestre aperte, clima acceso) e le scene più usate. Accanto, se in Home Assistant c'è un'IA, il **✨ riassunto della casa** (vedi la pagina dopo). Sotto le **schede**: meteo, **stanze divise per piano**, persone, Momenti, agenda, raccolta differenziata e gli **Avvisi** (finestra aperta col clima acceso, pioggia in arrivo, lavatrice finita, pile scariche…). Le altre pagine aggiungono qui le loro schede compatte.",
+      serve: "È la pagina di partenza. In alto il **saluto** con il riepilogo della casa in una riga (chi è in casa, luci accese, finestre aperte, clima acceso), le scene e i **📰 titoli delle notizie** che scorrono (un tocco li apre). Accanto, se in Home Assistant c'è un'IA, il **✨ riassunto della casa** (vedi la pagina dopo). Sotto le **schede**: meteo, **stanze divise per piano**, persone, Momenti, agenda, raccolta differenziata e gli **Avvisi** (finestra aperta col clima acceso, pioggia in arrivo, lavatrice finita, pile scariche…). Le altre pagine aggiungono qui le loro schede compatte.",
       tocchi: [
         "**Tocco su una stanza**: si apre la sua finestra con luci, clima, tapparelle, prese, porte e sensori, tutto comandabile.",
         "**Tocco su un Momento** («Esco», «Notte», «Film»…): fa più cose insieme.",
@@ -40,7 +40,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "Your home on one page: who's in, what's on, what you should know.",
-      serve: "This is the start page. At the top, the **greeting** sums up the home in one line (who's in, lights on, windows open, climate running) with your most used scenes. Next to it, if there's an AI in Home Assistant, the **✨ home summary** (see the next page). Below are the **cards**: weather, **rooms grouped by floor**, people, Moments, agenda, waste collection and **Alerts** (window open with the heating on, rain coming, washing machine done, flat batteries…). Other pages add their compact cards here.",
+      serve: "This is the start page. At the top, the **greeting** sums up the home in one line (who's in, lights on, windows open, climate running), scenes and the scrolling **📰 news headlines** (tap to open). Next to it, if there's an AI in Home Assistant, the **✨ home summary** (see the next page). Below are the **cards**: weather, **rooms grouped by floor**, people, Moments, agenda, waste collection and **Alerts** (window open with the heating on, rain coming, washing machine done, flat batteries…). Other pages add their compact cards here.",
       tocchi: [
         "**Tap a room**: its window opens with lights, climate, covers, plugs, doors and sensors, all controllable.",
         "**Tap a Moment** («Leaving», «Night», «Movie»…): it does several things at once.",
@@ -722,26 +722,28 @@ export const PAGINE = [
     id: "musica", scatto: { p: "musica" },
     it: {
       sotto: "La musica di casa: dove ascoltare, cosa ascoltare.",
-      serve: "In cima scegli **dove ascolti**: questo dispositivo (telefono, tablet o PC), una cassa di Home Assistant (Alexa, Google/Nest, Sonos…) o un gruppo. Sfoglia musica e radio con le copertine; il **mini lettore** resta in basso mentre cambi pagina. Con **Music Assistant** cerchi brani, artisti, playlist e radio.",
+      serve: "In cima le tue **📻 Radio**: tocchi il logo e la stazione parte sulle casse scelte (anche più insieme), con il volume e ⏹; la **⏰ radio sveglia** suona anche a plancia chiusa. Poi scegli **dove ascolti**: questo dispositivo (telefono, tablet o PC), una cassa di Home Assistant (Alexa, Google/Nest, Sonos…) o un gruppo. Sfoglia musica e radio con le copertine; il **mini lettore** resta in basso mentre cambi pagina. Con **Music Assistant** cerchi brani, artisti, playlist e radio.",
       tocchi: [
         "**Tocco sulla copertina** di una cassa: la scheda grande con il cerchio del volume da trascinare; **tocco lungo** = muto.",
         "**⇄ Sposta su…**: passa la musica da una cassa all'altra.",
         "**☆**: playlist e radio tra i **Preferiti** di tutta la casa.",
+        "**📻 ✏️** (amministratori): cerca le radio su Radio Browser o aggiungile con l'indirizzo; **✏️ Cambia** sceglie su quali casse suonano.",
       ],
-      sola: "Ogni cassa mostra solo i comandi che supporta. Le TV vanno nella pagina Media.",
+      sola: "Sugli Echo la radio parte con TuneIn, sulle altre casse con il flusso della stazione. Se hai già un package per le web radio, 'Nduja usa le sue stazioni e la sua sveglia. Ogni cassa mostra solo i comandi che supporta. Le TV vanno nella pagina Media.",
       consigli: [
         "Nella scheda grande «＋ Unisci» e «Stacca» fanno suonare più casse insieme.",
       ],
     },
     en: {
       sotto: "Music at home: where to listen, what to listen to.",
-      serve: "At the top pick **where you listen**: this device (phone, tablet or PC), a Home Assistant speaker (Alexa, Google/Nest, Sonos…) or a group. Browse music and radio with covers; the **mini player** stays at the bottom while you change page. With **Music Assistant** you search tracks, artists, playlists and radio.",
+      serve: "At the top your **📻 Radio** stations: tap a logo and the station plays on the chosen speakers (several together too), with volume and ⏹; the **⏰ radio alarm** plays even with the dashboard closed. Then pick **where you listen**: this device (phone, tablet or PC), a Home Assistant speaker (Alexa, Google/Nest, Sonos…) or a group. Browse music and radio with covers; the **mini player** stays at the bottom while you change page. With **Music Assistant** you search tracks, artists, playlists and radio.",
       tocchi: [
         "**Tap a speaker's cover**: the big card with the volume dial to drag; **long press** = mute.",
         "**⇄ Move to…**: moves the music from one speaker to another.",
         "**☆**: playlists and radio in the house's **Favourites**.",
+        "**📻 ✏️** (admins): search stations on Radio Browser or add them by address; **✏️ Change** picks which speakers they play on.",
       ],
-      sola: "Each speaker only shows the controls it supports. TVs go to the Media page.",
+      sola: "On Echo devices the station starts via TuneIn, on the other speakers with the station's stream. If you already have a web radio package, 'Nduja uses its stations and its alarm. Each speaker only shows the controls it supports. TVs go to the Media page.",
       consigli: [
         "In the big card «＋ Join» and «Unjoin» make several speakers play together.",
       ],

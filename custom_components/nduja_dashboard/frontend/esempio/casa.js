@@ -641,6 +641,33 @@ export function casaFinta(O = {}) {
     if (localStorage.getItem("mockF1Solo") === "cal") for (const id of Object.keys(ENT)) if (/^(sensor|binary_sensor)\.f1_/.test(id)) delete ENT[id];
   }
   if (localStorage.getItem("mockNoMA")) for (const id of Object.keys(ENT)) if (id.startsWith("media_player.ma_")) delete ENT[id];
+  /* 📰 notizie (0.8.26), titoli inventati: un sensore come quelli di Feedparser (attributo «entries»); mockNoNotizie = nessuna fonte */
+  if (!localStorage.getItem("mockNoNotizie")) {
+    const TIT = ["Al Borgo Demo apre la nuova biblioteca dei ragazzi", "Sagra della castagna: sabato navette gratis dalla piazza", "Il fiume Placido torna balneabile dopo dieci anni",
+      "Ciclabile del lungolago, finiti i lavori del secondo tratto", "La squadra del Borgo vince in trasferta e sale al terzo posto", "Mercato contadino anche la domenica fino a Natale",
+      "Allerta gialla per vento sulle colline nel pomeriggio", "Nuovo orario dei treni regionali dal 14 dicembre", "Concerto di Natale in cattedrale, ingresso libero",
+      "Scuole: iscrizioni online aperte fino a fine gennaio", "Il forno di via Roma festeggia cent'anni con il pane di una volta", "Stelle cadenti: stanotte il picco delle Geminidi"];
+    ENT["sensor.notizie_del_borgo"] = st(String(TIT.length), { friendly_name: "Notizie del Borgo", icon: "mdi:rss", attribution: "Data retrieved using RSS feedparser",
+      entries: TIT.map((title, i) => ({ title, summary: i % 3 === 0 ? "<p>Una notizia <b>inventata</b> per provare la plancia: " + title.toLowerCase() + ".</p><img src=x>" : i % 3 === 1 ? "Riassunto di prova, senza HTML. " + title + "." : "",
+        link: "https://esempio.invalid/notizie/" + (i + 1), published: new Date(Date.now() - (i * 47 + 9) * 60e3).toUTCString() })).concat([{ title: "Notizia vecchia di due giorni (non deve comparire)", link: "https://esempio.invalid/vecchia", published: new Date(Date.now() - 50 * 3600e3).toUTCString() }]) });
+  }
+  /* 📻 package delle web radio finto (0.8.26, mockRadioPkg): stazioni, casse e sveglia come nei package che alcuni hanno già; dati inventati */
+  if (localStorage.getItem("mockRadioPkg")) {
+    const OPZ = ["-- RADIO --", "ONDA UNO", "RADIO COLLINA", "FARO FM", "-- PLAYLIST --", "MIX DEMO"];
+    Object.assign(ENT, {
+      "input_select.stazioni_radio_alexa": st("RADIO COLLINA", { friendly_name: "Seleziona Stazione Radio", options: OPZ }),
+      "input_boolean.web_radio_alexa": st("on", { friendly_name: "Web Radio Alexa" }),
+      "input_number.volume_radio_alexa": st("0.35", { friendly_name: "Volume", min: 0, max: 1, step: .05 }),
+      "input_boolean.sveglia_alexa": st("on", { friendly_name: "Sveglia Alexa" }),
+      "input_datetime.ora_sveglia_alexa_on": st("06:45:00", { friendly_name: "Sveglia Alexa ON", has_date: false, has_time: true }),
+      "input_datetime.ora_sveglia_alexa_off": st("07:30:00", { friendly_name: "Sveglia Alexa OFF", has_date: false, has_time: true }),
+      "input_select.list_alexa_speaker_multiroom": st("Echo cucina", { friendly_name: "Alexa Speaker Multiroom", options: ["Echo cucina", "Echo Show 8 di Mario", "Echo Pop di Mario"] }),
+      "group.multiroom_alexa": st("on", { friendly_name: "Multiroom Alexa", entity_id: ["media_player.echo_cucina", "media_player.echo_show_8_cucina"] }),
+      "script.add_alexa": st("off", { friendly_name: "Aggiungi Alexa" }), "script.remove_alexa": st("off", { friendly_name: "Rimuovi Alexa" }),
+      "sensor.radio_alexa": st("RADIO COLLINA", { friendly_name: "Radio Alexa", entity_picture: " " + IMG + "cover-b.svg" }),
+    });
+    ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"].forEach((g, i) => { ENT["input_boolean.alexa_sveglia_" + g] = st(i < 5 ? "on" : "off", { friendly_name: "Alexa Sveglia " + g }); });
+  }
   /* meteo (0.7.41), dati inventati: stazione meteo di casa (Ecowitt finta, in Esterno), allerta Meteoalarm arancione per vento e radar RainViewer (radar-demo.svg).
      mockNoStazione = niente stazione; mockAllerta = "gialla" | "rossa" | "no"; mockNoRadar = niente telecamera radar */
   if (!localStorage.getItem("mockNoStazione")) Object.assign(ENT, {
@@ -1727,6 +1754,10 @@ export function casaFinta(O = {}) {
   }
   const BRANI = {}; const brano = id => BRANI[id] ||= wav(id.includes("radio") ? [0, 4, 7, 12, 7, 4] : id.includes("02") ? [5, 9, 12, 9] : [0, 3, 7, 10, 7, 3], id.includes("radio") ? 600 : 24);
   const dir = (id, title, ch, x = {}) => ({ title, media_class: "directory", media_content_type: "", media_content_id: id, can_play: false, can_expand: true, thumbnail: null, children_media_class: "directory", ...x, children: ch });
+  const logoFinto = (c1, c2, tx) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="${c1}"/><circle cx="46" cy="18" r="12" fill="${c2}" opacity=".7"/><text x="32" y="44" font-family="sans-serif" font-size="20" font-weight="700" text-anchor="middle" fill="#fff">${tx}</text></svg>`);
+  const RADIO_FINTE = () => [["9f1c0a2e-0001-4d5e-9a00-00000000a001", "Onda Uno", logoFinto("#d9480f", "#ffd43b", "O1")], ["9f1c0a2e-0002-4d5e-9a00-00000000a002", "Radio Collina", logoFinto("#2b8a3e", "#c0eb75", "RC")],
+    ["9f1c0a2e-0003-4d5e-9a00-00000000a003", "Faro FM", null], ["9f1c0a2e-0004-4d5e-9a00-00000000a004", "Jazz del Porto", logoFinto("#1864ab", "#74c0fc", "JP")], ["9f1c0a2e-0005-4d5e-9a00-00000000a005", "Notturno Classica", null]]
+    .map(([u, n, img]) => brn("media-source://radio_browser/" + u, n, { media_class: "music", media_content_type: "audio/mpeg", thumbnail: img }));
   const brn = (id, title, x = {}) => ({ title, media_class: "music", media_content_type: "audio/wav", media_content_id: id, can_play: true, can_expand: false, thumbnail: null, ...x });
   const MS = {
     "": dir("media-source://", "Media Sources", [
@@ -1744,9 +1775,15 @@ export function casaFinta(O = {}) {
     "media-source://media_source/local/Salvaschermo": dir("media-source://media_source/local/Salvaschermo", "Salvaschermo", ["mare", "monti", "campi", "faro"].map(n => ({ title: n + ".svg", media_class: "image", media_content_type: "image/svg+xml",
       media_content_id: "media-source://media_source/local/Salvaschermo/foto-" + n + ".svg", can_play: true, can_expand: false, thumbnail: null })), { children_media_class: "image" }),
     "media-source://radio_browser": dir("media-source://radio_browser", "Radio Browser", [
+      dir("media-source://radio_browser/popular", "Popolari", [], { media_class: "directory" }), dir("media-source://radio_browser/country/IT", "Italia", [], { media_class: "directory" }),
       brn("media-source://radio_browser/radio1", "Radio Demo Uno", { media_class: "channel", media_content_type: "audio/mpeg", thumbnail: IMG + "cover-b.svg" }),
       brn("media-source://radio_browser/radio2", "Radio Demo Due", { media_class: "channel", media_content_type: "audio/mpeg" }) ], { media_class: "app" }),
+    /* 📻 radio (0.8.26): cinque stazioni inventate, con loghi disegnati qui (due senza logo, per le iniziali) */
+    "media-source://radio_browser/popular": dir("media-source://radio_browser/popular", "Popolari", RADIO_FINTE(), { media_class: "directory" }),
+    "media-source://radio_browser/country/IT": dir("media-source://radio_browser/country/IT", "Italia", RADIO_FINTE().slice(1, 4), { media_class: "directory" }),
   };
+  /* mockNoRadioBrowser: Radio Browser non c'è (0.8.26) */
+  if (localStorage.getItem("mockNoRadioBrowser")) MS[""].children = MS[""].children.filter(c => !c.media_content_id.startsWith("media-source://radio_browser"));
   /* Jellyfin finto (0.8.5.3, solo nelle prove con mockJF = indirizzo di tools/mock/jellyfin_finto.py): i brani arrivano da «…/Audio/<id>/universal», come in Home Assistant */
   const JF = (() => { try { return localStorage.getItem("mockJF") || ""; } catch { return ""; } })();
   if (JF) {
@@ -2444,6 +2481,13 @@ export function casaFinta(O = {}) {
       switch (m.type) {
         case "auth/current_user": return localStorage.getItem("mockNoAdmin") ? { id: "u2", name: "Anna Demo", is_admin: false } : { id: localStorage.getItem("mockNoPerson") ? "u9" : "u1", name: "Mario Demo", is_admin: true };
         /* dati della casa (Faccende…): mockCasa = { sezione: { rev, dati } }; mockNoCasa = Home Assistant non ancora riavviato */
+        /* 📰 notizie di Feedreader tenute dall'integrazione (0.8.26, come notizie.py): una fonte inventata; mockNoNotizie = nessuna */
+        case "nduja_dashboard/notizie": {
+          if (localStorage.getItem("mockNoNotizieCmd")) throw { code: "unknown_command", message: "Unknown command." };
+          if (localStorage.getItem("mockNoNotizie")) return { fonti: [] };
+          const V = ["Il consiglio comunale approva il bilancio del Borgo", "Mostra di presepi artigianali nel chiostro", "Lavori sulla provinciale: senso unico alternato fino a venerdì"];
+          return { fonti: [{ id: "https://esempio.invalid/gazzetta.xml", nome: "Gazzetta della Valle", voci: V.map((titolo, i) => ({ titolo, link: "https://esempio.invalid/gazzetta/" + (i + 1),
+            quando: new Date(Date.now() - (i * 70 + 25) * 60e3).toISOString(), riassunto: i === 1 ? "Oltre cento presepi fatti a mano, aperti tutti i giorni fino all'Epifania." : "" })) }] }; }
         case "nduja_dashboard/casa_get": case "nduja_dashboard/casa_save": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");
@@ -2558,7 +2602,7 @@ export function casaFinta(O = {}) {
         /* voci delle integrazioni (0.8.13: Fuel Prices Italy, la seconda rinominata «Lavoro» dall'utente) */
         /* senza dominio (0.8.14, integrazioni.js): una voce per ogni integrazione delle entità finte, più Google Drive se il backup lo usa */
         case "config_entries/get": if (m.domain === "mealie") { if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" }; return MLF.entries ? MLF.entries() : []; }
-          if (!m.domain) return [...new Set([...REG.entities.map(e => e.pl).filter(Boolean), ...(() => { try { return BKM.ws({ type: "backup/agents/info" }).agents || []; } catch { return []; } })().filter(a => a.agent_id.startsWith("google_drive.")).map(() => "google_drive")])].map((d, i) => ({ entry_id: "finta_" + i, domain: d, title: d, state: "loaded", source: "user" }));
+          if (!m.domain) return [...new Set([...REG.entities.map(e => e.pl).filter(Boolean), ...(localStorage.getItem("mockNoRadioBrowser") ? [] : ["radio_browser"]), ...(localStorage.getItem("mockNoNotizie") ? [] : ["feedreader"]), ...(() => { try { return BKM.ws({ type: "backup/agents/info" }).agents || []; } catch { return []; } })().filter(a => a.agent_id.startsWith("google_drive.")).map(() => "google_drive")])].map((d, i) => ({ entry_id: "finta_" + i, domain: d, title: d, state: "loaded", source: "user" }));
           return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
@@ -2843,6 +2887,22 @@ export function casaFinta(O = {}) {
             else if (m.service === "select_option") { e.s = d.option;
               if (id === "select.albero_di_natale_modalita") { const L = ENT["light.albero_di_natale_2"]; L.s = d.option === "off" ? "off" : "on"; L.a = { ...L.a, brightness: d.option === "off" ? null : L.a.brightness || 204 }; setTimeout(() => window.mockStati?.({ c: { "light.albero_di_natale_2": { "+": { s: L.s, a: L.a } } } }), 120); } } else if (m.service === "set_hvac_mode") e.s = d.hvac_mode; else if (m.service === "turn_off") e.s = "off"; else if (m.service === "turn_on") e.s = m.domain === "climate" ? (a.hvac_modes || []).find(x => x !== "off") || "heat" : "on";
             e.a = a; setTimeout(() => window.mockStati?.({ c: { [id]: { "+": { s: e.s, a } } } }), 120); }
+          /* 📻 package delle web radio finto (0.8.26): select, interruttori, volume, orari e gli script che aggiungono e tolgono casse dal gruppo */
+          if (["input_select", "input_boolean", "input_number", "input_datetime", "script"].includes(m.domain)) {
+            const C = {}, d = m.service_data || {}, metti = id => { const e = ENT[id]; if (e) { e.lc = Date.now() / 1000; C[id] = { "+": { s: e.s, a: e.a, lc: e.lc } }; } };
+            for (const id of [].concat(m.target?.entity_id || d.entity_id || [])) { const e = ENT[id]; if (!e) continue;
+              if (m.service === "select_option") e.s = d.option; else if (m.service === "set_value") e.s = String(d.value); else if (m.service === "set_datetime") e.s = d.time;
+              else if (["turn_on", "turn_off", "toggle"].includes(m.service) && m.domain === "input_boolean") e.s = m.service === "toggle" ? (e.s === "on" ? "off" : "on") : m.service === "turn_on" ? "on" : "off";
+              else if (m.domain === "script" && /^script\.(add|remove)_alexa$/.test(id) && ENT["group.multiroom_alexa"]) {
+                const nome = ENT["input_select.list_alexa_speaker_multiroom"].s, cassa = Object.keys(ENT).find(x => x.startsWith("media_player.") && String(ENT[x].a.friendly_name || "").toLowerCase() === nome.toLowerCase());
+                const g = ENT["group.multiroom_alexa"]; let L = (g.a.entity_id || []).filter(x => x !== cassa); if (id.endsWith("add_alexa") && cassa) L = [...L, cassa]; g.a = { ...g.a, entity_id: L }; metti("group.multiroom_alexa"); }
+              metti(id);
+              if (id === "input_select.stazioni_radio_alexa" && ENT["sensor.radio_alexa"]) { const r = ENT["sensor.radio_alexa"]; r.s = e.s;
+                r.a = { ...r.a, entity_picture: { "RADIO COLLINA": " " + IMG + "cover-b.svg", "ONDA UNO": " " + IMG + "cover-a.svg" }[e.s] || "" }; metti("sensor.radio_alexa"); } }
+            /* l'automazione del package: con la radio accesa le casse del gruppo suonano la stazione */
+            if (ENT["input_boolean.web_radio_alexa"]) for (const x of ENT["group.multiroom_alexa"]?.a.entity_id || []) { const e = ENT[x]; if (!e) continue;
+              const on = ENT["input_boolean.web_radio_alexa"].s === "on"; e.s = on ? "playing" : "idle"; e.a = { ...e.a, media_title: on ? ENT["input_select.stazioni_radio_alexa"].s : null, media_artist: on ? "TuneIn" : null }; metti(x); }
+            console.log("SVC", JSON.stringify(m)); setTimeout(() => window.mockStati?.({ c: C }), 100); return { response: null }; }
           /* Music Assistant finta: ricerca in un piccolo catalogo inventato, coda, riproduzione e passaggio della coda */
           if (m.domain === "music_assistant") { const r = mockMA(m); console.log("SVC", JSON.stringify(m)); return { response: r }; }
           if (m.domain === "media_player" && ["media_pause", "media_stop"].includes(m.service)) for (const id of [].concat(m.target?.entity_id || [])) { const e = ENT[id]; if (!e) continue;
@@ -2886,7 +2946,8 @@ export function casaFinta(O = {}) {
           /* casse: play_media e play/pausa cambiano lo stato finto */
           if (m.domain === "media_player" && ["play_media", "media_play_pause"].includes(m.service) && !m.service_data?.enqueue) for (const id of [].concat(m.target?.entity_id || [])) { const e = ENT[id]; if (!e) continue;
             e.s = m.service === "play_media" ? "playing" : e.s === "playing" ? "paused" : "playing";
-            if (m.service === "play_media") e.a = { ...e.a, media_title: String(m.service_data.media_content_id).split("/").pop(), media_artist: m.service_data.media_content_type };
+            if (m.service === "play_media") { const cid = String(m.service_data.media_content_id), rb = Object.values(MS).flatMap(d => d.children || []).find(c => c.media_content_id === cid);
+              e.a = { ...e.a, media_title: rb ? rb.title : cid.split("/").pop(), media_artist: rb ? "Radio Browser" : m.service_data.media_content_type, media_content_id: cid }; }
             setTimeout(() => window.mockStati?.({ c: { [id]: { "+": { s: e.s, a: e.a } } } }), 120); }
           /* TV e telecomandi (0.7.30): accensione, sorgente, volume e attività cambiano lo stato finto */
           if (["media_player", "remote"].includes(m.domain)) for (const id of [].concat(m.target?.entity_id || [])) { const e = ENT[id]; if (!e) continue; const d = m.service_data || {}, a = { ...e.a };
