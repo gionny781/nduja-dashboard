@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.26.2
+- 🇮🇹 🖼 **Radio con il package per le web radio: tutti i loghi.** Prima si vedeva solo il logo delle stazioni già suonate su quel dispositivo, perché il sensore del package dà il logo solo della stazione scelta. Ora Home Assistant legge i loghi di tutte le stazioni dal file del package (solo lettura) e la plancia li mostra subito. In ✏️ (amministratori) ogni stazione ha il campo per scegliere un logo diverso. Dopo l'aggiornamento **riavvia Home Assistant**.
+- 🇬🇧 🖼 **Radio with a web radio package: every logo.** Before, only the logos of stations already played on that device showed, because the package's sensor only gives the chosen station's logo. Now Home Assistant reads every station's logo from the package file (read only) and the dashboard shows them straight away. In ✏️ (admins) each station has a field to pick a different logo. After updating **restart Home Assistant**.
+
 ## 0.8.26.1
 - 🇮🇹 🔧 **Riassunto della casa**: in automatico non si aggiornava più («l'IA non ha risposto») con le previsioni orarie che non danno la probabilità di pioggia (per esempio ilMeteo): l'automazione si fermava prima di chiamare l'IA. Ora quel dato è facoltativo. Si sistema da solo alla prima apertura della plancia dopo l'aggiornamento.
 - 🇬🇧 🔧 **Home summary**: it stopped updating on its own («the AI didn't answer») with hourly forecasts that have no rain probability (e.g. ilMeteo): the automation stopped before asking the AI. That value is now optional. It fixes itself the first time the dashboard is opened after updating.

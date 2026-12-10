@@ -144,6 +144,40 @@ async def main():
     R.async_remove_radio(hass)
     ok(not hass.data[DOMAIN].get(R.CHIAVE) and not hass.data[DOMAIN].get(R.CHIAVE_FINE), "integrazione tolta: niente timer")
 
+    # ---------- loghi dal file del package (0.8.26.2) ----------
+    (Path(cfg) / "packages").mkdir(exist_ok=True)
+    (Path(cfg) / "packages" / "radio_finta.yaml").write_text("""template:
+  - sensor:
+      - name: "Radio finta"
+        attributes:
+          entity_picture: >
+            {% if is_state("input_select.stazioni_radio_alexa", "ONDA UNO") %} /local/loghi/onda.jpg
+            {% elif is_state('input_select.stazioni_radio_alexa', "FARO FM") %}  /local/loghi/faro.png
+            {% elif is_state("input_select.stazioni_radio_alexa", "-- RADIO --") %} /local/loghi/titolo.png
+            {% endif %}
+  - sensor:
+      - name: "Radio finta gh"
+        attributes:
+          entity_picture: >
+            {% if is_state("input_select.stazioni_radio_gh", "JAZZ DEL PORTO") %} https://esempio.invalid/jazz.png
+            {% endif %}
+""")
+    (Path(cfg) / "altro.yaml").write_text("sensor: []\n")
+    L = R.loghi_dai_file(cfg)
+    ok(L.get("alexa", {}).get("ONDA UNO") == "/local/loghi/onda.jpg" and L["alexa"].get("FARO FM") == "/local/loghi/faro.png", "loghi letti dal file del package (%s)" % L.get("alexa"))
+    ok(L.get("gh", {}).get("JAZZ DEL PORTO") == "https://esempio.invalid/jazz.png", "anche quelli del package Google, con l'indirizzo intero")
+    risposte_l = []
+
+    class ConnL:
+        def send_result(self, mid, r):
+            risposte_l.append(r)
+    R.ws_radio_loghi(hass, ConnL(), {"id": 2, "type": "nduja_dashboard/radio_loghi"})   # async_response: parte come attività
+    for _ in range(40):
+        if risposte_l:
+            break
+        await asyncio.sleep(0.05)
+    ok(bool(risposte_l) and risposte_l[0]["loghi"]["alexa"]["FARO FM"] == "/local/loghi/faro.png", "nduja_dashboard/radio_loghi risponde")
+
     # ---------- notizie di Feedreader ----------
     await N.async_setup_notizie(hass)
     from homeassistant.config_entries import ConfigEntry

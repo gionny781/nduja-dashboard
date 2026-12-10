@@ -151,7 +151,9 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.24 ✅ | gio 10 dic | 🐝 Rete Zigbee · 👣 la giornata delle persone · 🤖 robot: ultime pulizie e mocio · 🧭 cambia plancia |
 | 0.8.25 ✅ | gio 10 dic | 🏠 Casa 3D rialzata da terra · 🧾 bolletta vera (rete, quota potenza, accise, IVA) · 📄 leggi la bolletta con l'IA · 📬 resoconto del mese · 🗂 archivio dei mesi e confronto con la bolletta vera |
 | 0.8.26 ✅ | gio 10 dic | 📻 le tue radio (preferite, multiroom, radio sveglia, package per le web radio) · 📰 notizie a scorrimento nel saluto |
-| 0.8.26.1 | sab 12 dic | 🪜 ringhiere di scale e gradini a scelta · 🌙 gradini a mezzaluna e a quarto di cerchio (dalla scheda della 0.8.26) |
+| 0.8.26.1 ✅ | gio 10 dic | 🔧 riassunto automatico con le previsioni orarie senza probabilità di pioggia |
+| 0.8.26.2 ✅ | gio 10 dic | 🖼 loghi di tutte le stazioni dei package per le web radio (non solo di quella che suona) |
+| 0.8.26.3 | sab 12 dic | 🪜 ringhiere di scale e gradini a scelta · 🌙 gradini a mezzaluna e a quarto di cerchio (dalla scheda della 0.8.26) |
 | 0.8.27 | dom 13 dic | 👔 Ore di lavoro e presenze (#41) · 🐞 titolo in «Segnala un problema» (#40) |
 | 0.8.28 | lun 14 dic | 🏠 Casa 3D: 🌳 giardino più vero, 🌬️ flusso d'aria del condizionatore (#43), ☀️ sole e luna nel cielo (#44) |
 | 0.8.29 | mar 15 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) |

@@ -101,6 +101,7 @@ const foto = (p, n) => DIR ? p.screenshot({ path: `${DIR}/${n}.png`, fullPage: t
   ok(N.join("|") === "ONDA UNO|RADIO COLLINA|FARO FM|MIX DEMO", "le stazioni del package senza le righe «-- … --»: " + N.join(", "));
   ok(await f.$('.rd1t.on[data-i="1"]') !== null, "quella accesa (RADIO COLLINA) è evidenziata");
   ok(await f.$('.rd1t[data-i="1"] img') !== null, "con il logo del sensore del package");
+  ok((await f.$$eval(".rd1t img", L => L.length)) === 3, "i loghi di tutte le stazioni dal file del package, non solo di quella che suona");
   await p.evaluate(() => { window.mockSvc = []; });
   await clic(p, f, '[data-act="rdPkg"][data-i="2"]', 800);
   const S2 = await svcLog(p);
@@ -119,6 +120,9 @@ const foto = (p, n) => DIR ? p.screenshot({ path: `${DIR}/${n}.png`, fullPage: t
   ok((await p.evaluate(() => JSON.parse(localStorage.getItem("mockCasa") || "{}").radio)) == null, "nessuna seconda sveglia di 'Nduja");
   await foto(p, "radio-package");
   await clic(p, f, '[data-act="rdEd"]', 800);
+  await f.$eval('#sheet input[data-chg="rdLogoPkg"][data-v="FARO FM"]', el => { el.value = "/local/loghi/faro.png"; el.dispatchEvent(new Event("change", { bubbles: true })); }); await p.waitForTimeout(700);
+  ok(await f.evaluate(async () => (await import("./js/core.js")).LAYOUT.radio?.loghiPkg?.["alexa|FARO FM"]) === "/local/loghi/faro.png", "✏️: un logo scelto a mano per una stazione del package");
+  await foto(p, "radio-package-loghi");
   await clic(p, f, '#sheet [data-act="rdPkgUsa"]', 900);
   ok(await f.evaluate(async () => (await import("./js/core.js")).LAYOUT.radio?.noPacchetto === true), "✏️: l'interruttore passa alle preferite di 'Nduja");
   await clic(p, f, '#sheet [data-act="sheetClose"]', 500);
