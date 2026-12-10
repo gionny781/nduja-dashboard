@@ -309,11 +309,11 @@ function datiModello() {
       const quando = x => `{{ ${J(t("domani ", "tomorrow "))} if (as_timestamp(${x}, 0) | timestamp_custom('%Y-%m-%d')) != now().strftime('%Y-%m-%d') else '' }}${t("verso le ", "around ")}{{ as_timestamp(${x}, 0) | timestamp_custom('%H:%M') }}`;
       R.push(`{% set fo = namespace(l=[], i=-1, j=-1) %}{% for f in (previsioni_ora[${ws_}].forecast if previsioni_ora is defined and previsioni_ora[${ws_}] is defined else []) %}`
         + `{% if f.datetime is defined and as_timestamp(f.datetime, 0) > as_timestamp(now()) - 3600 and fo.l | count < 24 %}{% set fo.l = fo.l + [f] %}{% endif %}{% endfor %}`
-        + `{% for f in fo.l %}{% if fo.i < 0 and ((f.precipitation_probability | float(0)) >= ${sp} or (f.condition or '') is search('${RE}')) %}{% set fo.i = loop.index0 %}{% endif %}`
-        + `{% if fo.j < 0 and (f.precipitation_probability | float(0)) < ${sp - 10} and not ((f.condition or '') is search('${ORA}')) %}{% set fo.j = loop.index0 %}{% endif %}{% endfor %}`
+        + `{% for f in fo.l %}{% if fo.i < 0 and ((f.get('precipitation_probability') | float(0)) >= ${sp} or (f.get('condition') or '') is search('${RE}')) %}{% set fo.i = loop.index0 %}{% endif %}`
+        + `{% if fo.j < 0 and (f.get('precipitation_probability') | float(0)) < ${sp - 10} and not ((f.get('condition') or '') is search('${ORA}')) %}{% set fo.j = loop.index0 %}{% endif %}{% endfor %}`
         + `{% if fo.l %}- {% if fo.i < 0 %}${t("Pioggia nelle prossime 24 ore: nessuna", "Rain in the next 24 hours: none")}`
         + `{% elif fo.i == 0 and states(${ws_}) is search('${ORA}') %}${t("Pioggia: sta piovendo adesso, ", "Rain: it's raining now, ")}{% if fo.j > 0 %}${t("dovrebbe smettere ", "it should stop ")}${quando("fo.l[fo.j].datetime")}{% else %}${t("continua per tutto il giorno", "it keeps going all day")}{% endif %}`
-        + `{% else %}{% set f = fo.l[fo.i] %}{{ ${J(t("Neve in arrivo: probabile ", "Snow on the way: likely "))} if (f.condition or '') is search('snow') else ${J(t("Pioggia in arrivo: probabile ", "Rain on the way: likely "))} }}${quando("f.datetime")}`
+        + `{% else %}{% set f = fo.l[fo.i] %}{{ ${J(t("Neve in arrivo: probabile ", "Snow on the way: likely "))} if (f.get('condition') or '') is search('snow') else ${J(t("Pioggia in arrivo: probabile ", "Rain on the way: likely "))} }}${quando("f.datetime")}`
         + `{% if f.precipitation_probability is defined and f.precipitation_probability is not none %} ({{ f.precipitation_probability | float(0) | round(0) | int }}%){% endif %}{% endif %}\n{% endif %}`);
     }
     if (P.meteo.allerte.length) {

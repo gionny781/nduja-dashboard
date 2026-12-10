@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.26.1
+- 🇮🇹 🔧 **Riassunto della casa**: in automatico non si aggiornava più («l'IA non ha risposto») con le previsioni orarie che non danno la probabilità di pioggia (per esempio ilMeteo): l'automazione si fermava prima di chiamare l'IA. Ora quel dato è facoltativo. Si sistema da solo alla prima apertura della plancia dopo l'aggiornamento.
+- 🇬🇧 🔧 **Home summary**: it stopped updating on its own («the AI didn't answer») with hourly forecasts that have no rain probability (e.g. ilMeteo): the automation stopped before asking the AI. That value is now optional. It fixes itself the first time the dashboard is opened after updating.
+
 ## 0.8.26
 - 🇮🇹 📻 **Le tue radio** in cima alla pagina **Musica**: le preferite con il logo, un tocco e la stazione parte sulle casse scelte, **anche più casse insieme** (Echo, Google, Sonos… nella stessa scelta). Sugli **Echo** parte con TuneIn e il nome della stazione, sulle altre casse con il flusso di **Radio Browser** o l'indirizzo che scrivi tu. Quella che suona è evidenziata, con **volume per tutte le casse** e ⏹. Le casse si scelgono per tipo («✏️ Cambia») e si ricordano su ogni dispositivo; un amministratore sceglie quelle di partenza per la casa.
 - 🇮🇹 ✏️ **Preferite** (amministratori): cerca su Radio Browser (popolari, per paese, per lingua, con il filtro per nome), aggiungi con l'indirizzo del flusso, metti in ordine, cambia il logo e il **nome TuneIn** per Alexa.
