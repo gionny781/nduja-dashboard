@@ -13,11 +13,16 @@ Radio Browser («media-source://radio_browser/<uuid>») oppure con l'indirizzo d
 from __future__ import annotations
 
 import logging
+import os
 import re
+import time as _orologio
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_point_in_utc_time
@@ -204,6 +209,53 @@ def _spegni(hass: HomeAssistant, sv: dict[str, Any]):
     return scatta
 
 
+# ---------------- loghi dei package per le web radio (0.8.26.1) ----------------
+# Il sensore del package dà il logo solo della stazione che suona. Tutti i loghi stanno però scritti nel file del package, nella forma
+#   {% if is_state("input_select.stazioni_radio_alexa", "NOME") %} /local/…/logo.jpg
+# Li leggo da lì (solo lettura, solo i file .yaml della configurazione che parlano di «stazioni_radio_»).
+LOGO = re.compile(r"is_state\(\s*[\"']input_select\.stazioni_radio_(\w+)[\"']\s*,\s*[\"']([^\"']+)[\"']\s*\)\s*%\}\s*((?:/local/|https?://)[^\s{%]+)")
+SALTA = {".storage", "custom_components", "deps", "tts", "backups", "node_modules", ".git", "www", "themes", "blueprints", "image", "media"}
+MAX_FILE = 1_000_000
+CACHE_LOGHI = 600   # secondi
+
+
+def loghi_dai_file(cartella: str, profondita: int = 4) -> dict[str, dict[str, str]]:
+    """{"alexa": {"NOME": "/local/…"}, "gh": {…}} dai file .yaml della configurazione (gira nell'executor)."""
+    out: dict[str, dict[str, str]] = {}
+    base = os.path.abspath(cartella)
+    for radice, cartelle, file in os.walk(base):
+        livello = radice[len(base):].count(os.sep)
+        cartelle[:] = [c for c in cartelle if c not in SALTA and not c.startswith(".") and livello < profondita]
+        for f in file:
+            if not f.endswith((".yaml", ".yml")):
+                continue
+            percorso = os.path.join(radice, f)
+            try:
+                if os.path.getsize(percorso) > MAX_FILE:
+                    continue
+                with open(percorso, encoding="utf-8", errors="ignore") as h:
+                    testo = h.read()
+            except OSError:
+                continue
+            if "stazioni_radio_" not in testo:
+                continue
+            for k, nome, url in LOGO.findall(testo):
+                out.setdefault(k, {}).setdefault(nome.strip(), url.strip())
+    return out
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/radio_loghi"})
+@websocket_api.async_response
+async def ws_radio_loghi(hass: HomeAssistant, connection, msg) -> None:
+    """I loghi di tutte le stazioni dei package (qualsiasi utente: sono solo indirizzi di immagini)."""
+    data = hass.data.setdefault(DOMAIN, {})
+    c = data.get("radio_loghi")
+    if not c or _orologio.monotonic() - c[0] > CACHE_LOGHI:
+        loghi = await hass.async_add_executor_job(loghi_dai_file, hass.config.config_dir)
+        c = data["radio_loghi"] = (_orologio.monotonic(), loghi)
+    connection.send_result(msg["id"], {"loghi": c[1]})
+
+
 @callback
 def async_setup_radio(hass: HomeAssistant, leggi: Leggi, evento_casa: str) -> None:
     """Mette i timer delle sveglie salvate e li rifà quando cambia la sezione «radio» (una volta sola)."""
@@ -219,6 +271,7 @@ def async_setup_radio(hass: HomeAssistant, leggi: Leggi, evento_casa: str) -> No
         programma(hass, sveglie if isinstance(sveglie, list) else [], riavvio=ev is None)
 
     data["radio_ascolto"] = hass.bus.async_listen(evento_casa, rifai)
+    websocket_api.async_register_command(hass, ws_radio_loghi)
     rifai()
 
 
@@ -226,6 +279,7 @@ def async_setup_radio(hass: HomeAssistant, leggi: Leggi, evento_casa: str) -> No
 def async_remove_radio(hass: HomeAssistant) -> None:
     data = hass.data.get(DOMAIN, {})
     _annulla_tutti(hass)
+    data.pop("radio_loghi", None)
     annulla = data.pop("radio_ascolto", None)
     if annulla:
         annulla()

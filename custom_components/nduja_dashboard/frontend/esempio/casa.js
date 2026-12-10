@@ -2488,6 +2488,8 @@ export function casaFinta(O = {}) {
           const V = ["Il consiglio comunale approva il bilancio del Borgo", "Mostra di presepi artigianali nel chiostro", "Lavori sulla provinciale: senso unico alternato fino a venerdì"];
           return { fonti: [{ id: "https://esempio.invalid/gazzetta.xml", nome: "Gazzetta della Valle", voci: V.map((titolo, i) => ({ titolo, link: "https://esempio.invalid/gazzetta/" + (i + 1),
             quando: new Date(Date.now() - (i * 70 + 25) * 60e3).toISOString(), riassunto: i === 1 ? "Oltre cento presepi fatti a mano, aperti tutti i giorni fino all'Epifania." : "" })) }] }; }
+        /* 📻 loghi letti dal file del package finto (0.8.26.1, come radio.py → radio_loghi) */
+        case "nduja_dashboard/radio_loghi": return { loghi: localStorage.getItem("mockRadioPkg") ? { alexa: { "ONDA UNO": IMG + "cover-a.svg", "RADIO COLLINA": IMG + "cover-b.svg", "MIX DEMO": IMG + "cover-a.svg" } } : {} };
         case "nduja_dashboard/casa_get": case "nduja_dashboard/casa_save": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");

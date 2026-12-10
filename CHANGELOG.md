@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.26.1
+- 🇮🇹 🖼 **Radio con il package per le web radio: tutti i loghi.** Prima si vedeva solo il logo delle stazioni già suonate su quel dispositivo, perché il sensore del package dà il logo solo della stazione scelta. Ora Home Assistant legge i loghi di tutte le stazioni dal file del package (solo lettura) e la plancia li mostra subito. In ✏️ (amministratori) ogni stazione ha il campo per scegliere un logo diverso. Dopo l'aggiornamento **riavvia Home Assistant**.
+- 🇬🇧 🖼 **Radio with a web radio package: every logo.** Before, only the logos of stations already played on that device showed, because the package's sensor only gives the chosen station's logo. Now Home Assistant reads every station's logo from the package file (read only) and the dashboard shows them straight away. In ✏️ (admins) each station has a field to pick a different logo. After updating **restart Home Assistant**.
+
 ## 0.8.26
 - 🇮🇹 📻 **Le tue radio** in cima alla pagina **Musica**: le preferite con il logo, un tocco e la stazione parte sulle casse scelte, **anche più casse insieme** (Echo, Google, Sonos… nella stessa scelta). Sugli **Echo** parte con TuneIn e il nome della stazione, sulle altre casse con il flusso di **Radio Browser** o l'indirizzo che scrivi tu. Quella che suona è evidenziata, con **volume per tutte le casse** e ⏹. Le casse si scelgono per tipo («✏️ Cambia») e si ricordano su ogni dispositivo; un amministratore sceglie quelle di partenza per la casa.
 - 🇮🇹 ✏️ **Preferite** (amministratori): cerca su Radio Browser (popolari, per paese, per lingua, con il filtro per nome), aggiungi con l'indirizzo del flusso, metti in ordine, cambia il logo e il **nome TuneIn** per Alexa.

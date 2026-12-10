@@ -42,7 +42,7 @@ const preferite = () => (Array.isArray(RC().preferite) ? RC().preferite : []).fi
 const chiave = p => p.uuid ? "u:" + p.uuid : p.url ? "l:" + p.url : "n:" + p.nome;
 /** salva LAYOUT.radio (solo amministratori); se resta vuota sparisce */
 const salvaR = (fn, msg) => cambia(l => { l.radio = JSON.parse(JSON.stringify(l.radio || {})); fn(l.radio);
-  if (!l.radio.preferite?.length) delete l.radio.preferite; if (!l.radio.casse?.length) delete l.radio.casse; if (!l.radio.noPacchetto) delete l.radio.noPacchetto;
+  if (!l.radio.preferite?.length) delete l.radio.preferite; if (l.radio.loghiPkg && !Object.keys(l.radio.loghiPkg).length) delete l.radio.loghiPkg; if (!l.radio.casse?.length) delete l.radio.casse; if (!l.radio.noPacchetto) delete l.radio.noPacchetto;
   if (!Object.keys(l.radio).length) delete l.radio; }, msg);
 const leggiJ = k => { try { const v = JSON.parse(sGet(k) || "null"); return v; } catch { return null; } };
 /** le casse di partenza della casa (quelle che esistono ancora) */
@@ -73,7 +73,10 @@ function ricordaLogo(p) {
   const u = s.length ? String(attr(s[0], "entity_picture")).trim() : "";
   if (u && /^(\/|https?:)/.test(u) && loghi()[p.k + "|" + cur] !== u) { loghi()[p.k + "|" + cur] = u; sSet("rdLoghi", JSON.stringify(loghi())); }
 }
-const logoPkg = (p, nome) => loghi()[p.k + "|" + nome] || "";
+/* tutti i loghi scritti nel file del package, letti da Home Assistant (radio.py → radio_loghi, 0.8.26.1) */
+const loghiFile = () => cached("rd:loghi", 10 * 60000, () => ws({ type: "nduja_dashboard/radio_loghi" }).then(r => r?.loghi || {}).catch(() => ({}))) || {};
+/** il logo di una stazione del package: quello scelto in ✏️, quello del file del package, quello visto suonare su questo dispositivo */
+const logoPkg = (p, nome) => RC().loghiPkg?.[p.k + "|" + nome] || loghiFile()[p.k]?.[nome] || loghi()[p.k + "|" + nome] || "";
 /** la cassa di un nome del package (le opzioni della lista sono i nomi delle casse) */
 const cassaDalNome = n => allEnts("media_player", id => nmHA(id).toLowerCase() === String(n).trim().toLowerCase())[0] || null;
 
@@ -281,7 +284,11 @@ function foglioRadio() {
       </details></div>`;
   return `<div class="sh-head"><div><h3>📻 ${t("Le tue radio", "Your stations")}</h3><div class="small muted">${t("Valgono per tutta la casa. Si salva subito.", "They apply to the whole home. Saved immediately.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     ${pkg}
-    ${T.length && !RC().noPacchetto ? `<p class="small muted rd1n">${t("Con il package acceso stazioni, casse e sveglia sono le sue: le cambi da lì. Spegnilo per scegliere qui le tue preferite.", "With the package on, stations, speakers and alarm are its own: change them there. Turn it off to choose your favourites here.")}</p>` : `
+    ${T.length && !RC().noPacchetto ? `<p class="small muted rd1n">${t("Con il package acceso stazioni, casse e sveglia sono le sue: le cambi da lì. Spegnilo per scegliere qui le tue preferite.", "With the package on, stations, speakers and alarm are its own: change them there. Turn it off to choose your favourites here.")}</p>
+    <div class="fl1">🖼 ${t("Loghi delle stazioni", "Station logos")}</div>
+    <p class="small muted rd1n">${t("Li prendo da soli dal file del package. Se uno manca o non ti piace, scrivi l'indirizzo dell'immagine (anche /local/…); vuoto = quello del package.", "I take them from the package file by myself. If one is missing or you don't like it, write the image address (/local/… too); empty = the package's one.")}</p>
+    <div class="stack">${T.map(p => stazioniPkg(p).map(n => `<div class="rd1pe">${logo(n, logoPkg(p, n))}<div class="tx"><b>${esc(n)}</b><small>${T.length > 1 ? esc(p.nome) : ""}</small></div><span></span>
+      <label class="fld1 rd1pd"><input type="text" value="${esc(RC().loghiPkg?.[p.k + "|" + n] || "")}" data-chg="rdLogoPkg" data-k="${p.k}" data-v="${esc(n)}" placeholder="${esc(loghiFile()[p.k]?.[n] || "/local/loghi/radio.png")}" aria-label="${t("Logo di ", "Logo of ")}${esc(n)}"></label></div>`).join("")).join("")}</div>` : `
     <div class="fl1">⭐ ${t("Preferite", "Favourites")} <small class="muted">${P.length}</small></div>
     <div class="stack">${P.map(pref).join("") || `<div class="small muted">${t("Ancora nessuna: cercale qui sotto.", "None yet: search for them below.")}</div>`}</div>
     <div class="fl1">🔎 ${t("Cerca su Radio Browser", "Search Radio Browser")}</div>${cercaRB()}
@@ -355,6 +362,8 @@ Object.assign(ACT, {
 CHG.rdVol = el => { const v = +el.value / 100; casseOra().filter(suona).forEach(id => svc("media_player", "volume_set", { volume_level: v }, { entity_id: id }).catch(() => {})); };
 CHG.rdPkgVol = el => { const p = pkgDi(el); if (p) svc("input_number", "set_value", { value: Math.round(+el.value) / 100 }, { entity_id: p.vol }).catch(() => {}); };
 CHG.rdPkgOra = el => { if (/^\d{2}:\d{2}$/.test(el.value)) svc("input_datetime", "set_datetime", { time: el.value + ":00" }, { entity_id: el.dataset.id }).then(() => toast("⏰ " + el.value)).catch(() => {}); };
+CHG.rdLogoPkg = el => { const k = el.dataset.k + "|" + el.dataset.v, v = el.value.trim();
+  salvaR(r => { r.loghiPkg = { ...(r.loghiPkg || {}) }; if (v) r.loghiPkg[k] = v; else delete r.loghiPkg[k]; }, "🖼 " + t("Logo salvato", "Logo saved")); };
 CHG.rdLogo = el => { const i = +el.dataset.i, v = el.value.trim(); salvaR(r => { const p = (r.preferite || [])[i]; if (!p) return; if (v) p.logo = v; else delete p.logo; }, "🖼 " + t("Logo salvato", "Logo saved")); };
 CHG.rdTunein = el => { const i = +el.dataset.i, v = el.value.trim(); salvaR(r => { const p = (r.preferite || [])[i]; if (!p) return; if (v && v !== p.nome) p.tunein = v; else delete p.tunein; }, "🗣️ " + t("Nome TuneIn salvato", "TuneIn name saved")); };
 CHG.rdEdOra = el => { SV.ora = el.value; };
