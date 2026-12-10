@@ -24,6 +24,7 @@ from .codice import async_cancella_codice, async_remove_codice, async_setup_codi
 from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TITLE,
                     DOMAIN, PANEL_URL, STATIC_URL, VERSION)
 from .copie import ESCLUSE, async_remove_copie, async_setup_copie, segna_chi
+from .energia import async_remove_energia, async_setup_energia
 from .distacco import async_remove_distacco, async_setup_distacco
 from .garage import async_remove_garage, async_setup_garage
 from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
@@ -134,6 +135,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
     async_setup_mealie(hass)   # 🍳 Cucina: voci di Mealie e foto delle ricette firmate (mealie.py, 0.8.21)
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
+    await async_setup_energia(hass)   # ⚡ Energia: mesi passati, resoconto del mese, bolletta letta dall'IA (energia.py, 0.8.25)
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
@@ -194,6 +196,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_cancella_codice(hass)
     await async_remove_copie(hass)
     await async_remove_casa3d(hass)
+    await async_remove_energia(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})

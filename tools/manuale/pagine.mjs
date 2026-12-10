@@ -286,7 +286,7 @@ export const PAGINE = [
       tocchi: [
         "**Misuratori «di oggi» e «del mese»** (Shelly Pro…): usati così come sono; la scheda **🧺 Elettrodomestici** mostra kWh e quota di ogni presa. Scelta a mano in **🔌 Sensori**.",
         "**Tocco su una barra** dei grafici: il suo valore.",
-        "**⚙️ Contatore e bolletta** (amministratori): contatore, potenza impegnata, fasce (Italia o le tue), prezzo fisso, da un sensore o per fascia, quota fissa, giorno di inizio della bolletta.",
+        "**⚙️ Contatore e bolletta** (amministratori): contatore, potenza impegnata, fasce (Italia o le tue), prezzo fisso, da un sensore o per fascia, quota fissa, giorno di inizio della bolletta e le altre voci della bolletta (vedi il capitolo dopo).",
       ],
       sola: "Si accende da sola quando non trova i pannelli; trova il contatore nella configurazione Energia o da solo (mai quello di una presa). **Senza contatore della casa** usa la somma degli elettrodomestici misurati, segnata come parziale. Le fasce italiane seguono il calendario ARERA, con domeniche e festività.",
       consigli: [
@@ -302,13 +302,45 @@ export const PAGINE = [
       tocchi: [
         "**«Today» and «this month» meters** (Shelly Pro…): used as they are; the **🧺 Appliances** card shows each plug's kWh and share. Manual pick in **🔌 Sensors**.",
         "**Tap a bar** in the charts: its value.",
-        "**⚙️ Meter and bill** (admins): meter, contracted power, bands (Italy or your own), fixed price, from a sensor or per band, fixed fee, billing start day.",
+        "**⚙️ Meter and bill** (admins): meter, contracted power, bands (Italy or your own), fixed price, from a sensor or per band, fixed fee, billing start day and the other bill items (see the next chapter).",
       ],
       sola: "It turns on by itself when no panels are found; it finds the meter in the Energy configuration or by itself (never a plug's). **Without a house meter** it uses the sum of the metered appliances, marked as partial. Italian bands follow the ARERA calendar, with Sundays and holidays.",
       consigli: [
         "Set the contracted power from your bill (3 kW, 4.5 kW, 6 kW…): the needle warns you before the meter trips.",
         "Flat-rate tariff? Turn the bands off in ⚙️.",
         "Glance and the «Energy use» screensaver also show the needle and today's kWh.",
+      ],
+    },
+  },
+  {
+    id: "bolletta", dopo: "energia", icona: "🧾", scatto: { p: "energia", ls: { mockCasa: "contatore" }, ora: "2026-12-10T11:00", clic: ".bl1mr", attesa: 1200,
+      lay: JSON.stringify({ configured: true, mode: "auto", energy: { prezzo: 0.12, rete: 0.048, quota: 10.8, quotaPot: 1.95, impegnata: 4.5, accise: 0.0227, esente: true, iva: 10, bollette: { "2026-11": { kwh: 430, euro: 112.4 } } } }) },
+    it: {
+      titolo: "Bolletta, mesi passati e resoconto",
+      sotto: "La stima come la bolletta vera, l'archivio dei mesi e il messaggio a fine mese.",
+      serve: "In **⚙️ Contatore e bolletta → 🧾 Come è fatta la tua bolletta** metti le voci della tua bolletta: **rete e oneri** (€/kWh), **quota potenza** (€/kW al mese), **accise** con l'esenzione della casa di residenza, **IVA** e **altre voci** (canone TV). La **stima della bolletta** le usa tutte: toccando **«Finora»** si apre lo **scontrino voce per voce**, finora e a fine periodo, e i riquadri usano il **prezzo medio vero** (totale ÷ kWh). **🗂 Mesi passati** mostra gli ultimi 12 periodi chiusi, calcolati da Home Assistant, con kWh, costo e prezzo medio.",
+      tocchi: [
+        "**📄 Leggi la bolletta** (amministratori, con un'IA che accetta allegati): carichi il PDF o una foto, l'IA ne estrae **solo prezzi e quote**, li vedi accanto a quelli di adesso, li correggi e premi **Salva**. Nome, codice fiscale, indirizzo e POD non si chiedono e non si salvano.",
+        "**Tocco su un mese**: fasce, scontrino e **🧾 Bolletta vera** (kWh e totale pagato): la plancia mostra lo **scarto** con la stima. **⬇️ CSV** scarica l'archivio.",
+        "**📬 Resoconto del mese**: scegli dove mandarlo (telefoni, mail con SMTP, notifica in Home Assistant); arriva alle 8:00 del giorno della bolletta con kWh, costo, confronti, fasce e fotovoltaico. **📤 Manda adesso l'ultimo** per provarlo.",
+      ],
+      sola: "I mesi passati e il resoconto li calcola Home Assistant dalle sue statistiche, con lo stesso contatore della pagina: il resoconto arriva anche a plancia chiusa. Se hai **Energy Report**, la plancia mostra il suo costo del mese e la sua previsione, e il resoconto di 'Nduja parte spento per non averne due.",
+      consigli: [
+        "Se la bolletta conta sempre più kWh della stima, il contatore scelto non vede tutta la casa.",
+      ],
+    },
+    en: {
+      titolo: "Bill, past months and report",
+      sotto: "An estimate like the real bill, the monthly archive and the end-of-month message.",
+      serve: "In **⚙️ Meter and bill → 🧾 How your bill is made** enter your bill's items: **grid and charges** (per kWh), **power fee** (per kW a month), **excise** with the main-residence exemption, **VAT** and **other items** (TV licence). The **bill estimate** uses them all: tapping **«So far»** opens the **itemised receipt**, so far and at period end, and the tiles use the **real average price** (total ÷ kWh). **🗂 Past months** shows the last 12 closed periods, calculated by Home Assistant, with kWh, cost and average price.",
+      tocchi: [
+        "**📄 Read the bill** (admins, with an AI that accepts attachments): upload the PDF or a photo, the AI extracts **only prices and fees**, you see them next to the current ones, fix them and press **Save**. Name, tax code, address and POD are neither asked for nor saved.",
+        "**Tap a month**: bands, receipt and **🧾 Real bill** (kWh and total paid): the dashboard shows the **difference** from the estimate. **⬇️ CSV** downloads the archive.",
+        "**📬 Monthly report**: choose where to send it (phones, email with SMTP, Home Assistant notification); it arrives at 8:00 on the bill day with kWh, cost, comparisons, bands and solar. **📤 Send the last one now** to try it.",
+      ],
+      sola: "Past months and the report are calculated by Home Assistant from its statistics, with the page's own meter: the report arrives even with the dashboard closed. If you have **Energy Report**, the dashboard shows its monthly cost and forecast, and 'Nduja's report starts off so you don't get two.",
+      consigli: [
+        "If the bill always counts more kWh than the estimate, the chosen meter doesn't see the whole house.",
       ],
     },
   },

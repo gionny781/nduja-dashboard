@@ -188,7 +188,13 @@ function tagliaBuco(b, pts) {
   }
   return P.length >= 3 ? P : null;
 }
-export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV, soffitto = null } = {}) {
+/* casa rialzata da terra (0.8.25): il materiale dello zoccolo (l'intonaco è quello dei muri) */
+const ZOCCOLI = { pietra: [0xb7a58a, .98], mattoni: [0xa65a3f, .95] };
+function matZoccolo(M, k) { if (!ZOCCOLI[k]) return M.muro; const n = "zoccolo_" + k; return M[n] || (M[n] = new THREE.MeshStandardMaterial({ color: ZOCCOLI[k][0], roughness: ZOCCOLI[k][1], metalness: 0 })); }
+export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: altPiano = null, buchi = [], terreno = null, solaio = SP_PAV, soffitto = null, rialzo = 0, zoccolo = null } = {}) {
+  /* rialzo (0.8.25, solo il piano terra): sotto le stanze al chiuso e i terrazzi il pieno fino a terra (lo zoccolo), i muri esterni scendono
+     fino a terra, le stanze «giardino» e il terreno stanno giù, a −rialzo */
+  const Mz = rialzo > 0 ? matZoccolo(M, zoccolo) : null, flush = !zoccolo || !ZOCCOLI[zoccolo];
   /* con il solaio vero (tutti i piani: piani sopra il primo) i muri scendono fino a sotto il solaio: la facciata è continua, senza la fascia scura */
   const giuMuri = solaio > SP_PAV ? solaio : 0;
   const gruppo = new THREE.Group(), alt = altPiano || +cfg.alt || 2.7, H = altezzaMuri(modo, alt);
@@ -211,11 +217,12 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       if (!f && b.some(p => G.dentro(p, s.pts))) { const c = tagliaBuco(b, s.pts); if (c && G.area(c) > .3 && c.every(p => G.dentro(p, s.pts) || G.spazioIntorno(p, s.pts) < .02)) f = c; }
       if (f) { sh.holes.push(new THREE.Path(f.map(p => new THREE.Vector2(p[0], -p[1])))); if (f !== b) b.taglio = f; fori.push(b); }
     }
-    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: solaio, bevelEnabled: false, curveSegments: 1 }));
-    g.rotateX(-Math.PI / 2); g.translate(0, -solaio, 0);
-    const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), giuMuri && !G.fuoriDi(s) ? M.muro : M.bordo]); m.receiveShadow = ombre; m.userData = { stanza: s.id };
+    const giardino = s.fuori === "giardino", sotto = rialzo > 0 && !giardino ? Math.max(solaio, rialzo + .05) : solaio, giu = rialzo > 0 && giardino ? rialzo : 0;
+    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: sotto, bevelEnabled: false, curveSegments: 1 }));
+    g.rotateX(-Math.PI / 2); g.translate(0, -sotto - giu, 0);
+    const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), Mz && !giardino ? Mz : giuMuri && !G.fuoriDi(s) ? M.muro : M.bordo]); m.receiveShadow = ombre; m.castShadow = ombre && !!Mz && !giardino; m.userData = { stanza: s.id };
     gruppo.add(m);
-    const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2);
+    const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2); if (giu) geo.translate(0, -giu, 0);
     stanze.set(s.id, { s, centro: G.puntoEtichetta(s.pts), B: G.riquadro(s.pts), geo, mesh: m });
   }
 
@@ -271,6 +278,9 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       t = Math.max(t, h.t1);
     }
     const pezzi = [];
+    /* lo zoccolo sotto i muri esterni della casa rialzata, da terra al pavimento (0.8.25): a filo con l'intonaco, un po' in fuori se è pietra o mattoni */
+    if (Mz && m.est) { const zc = new Pezzi(), a = G.sub(m.a, G.mul(u, m.ea || 0)), b = G.add(m.b, G.mul(u, m.eb || 0));
+      zc.scatola(a, b, m.sp + (flush ? 0 : .04), -rialzo - .05, -giuMuri || 0, { cima: !flush });   /* 5 cm sotto terra: niente fessura sul prato */ const mz = new THREE.Mesh(tieni(zc.geometria()), [Mz, Mz]); mz.castShadow = ombre; mz.receiveShadow = ombre; pezzi.push(mz); }
     if (!pz.vuoto()) { const mesh = new THREE.Mesh(tieni(pz.geometria()), [M.muro, M.taglio]); mesh.castShadow = ombre && modo !== "pavimenti"; mesh.receiveShadow = ombre; pezzi.push(mesh); }
     if (!bs.vuoto()) pezzi.push(new THREE.Mesh(tieni(bs.geometria()), [M.battiscopa, M.battiscopa]));
     if (!vfe.vuoto()) { const mf = new THREE.Mesh(tieni(vfe.geometria()), [M.ferro, M.taglio]); mf.castShadow = ombre; pezzi.push(mf); }
@@ -379,7 +389,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     const mg = 3.5, x0 = B.x0 - mg, x1 = B.x1 + mg, y0 = B.y0 - mg, y1 = B.y1 + mg, rr = 1.2, sh = new THREE.Shape();
     sh.moveTo(x0 + rr, -y0); sh.lineTo(x1 - rr, -y0); sh.quadraticCurveTo(x1, -y0, x1, -y0 - rr); sh.lineTo(x1, -y1 + rr); sh.quadraticCurveTo(x1, -y1, x1 - rr, -y1);
     sh.lineTo(x0 + rr, -y1); sh.quadraticCurveTo(x0, -y1, x0, -y1 + rr); sh.lineTo(x0, -y0 - rr); sh.quadraticCurveTo(x0, -y0, x0 + rr, -y0);
-    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false, curveSegments: 6 })); g.rotateX(-Math.PI / 2); g.translate(0, -SP_PAV - .155, 0);
+    const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: false, curveSegments: 6 })); g.rotateX(-Math.PI / 2); g.translate(0, rialzo > 0 ? -rialzo - .155 : -SP_PAV - .155, 0);   // con il rialzo il prato sta appena sotto lo zoccolo (0.8.25)
     const tm = new THREE.Mesh(g, [matPav(M, terreno === "cortile" ? "pietra" : "prato", aniso), M.terra || (M.terra = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 }))]);
     tm.receiveShadow = ombre; tm.userData.terreno = true; gruppo.add(tm);
   }

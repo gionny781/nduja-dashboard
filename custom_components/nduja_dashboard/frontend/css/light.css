@@ -555,6 +555,14 @@ body.light .pg3c>div{background:rgba(0,0,0,0.028)!important;border:1px solid rgb
 body.light .pg3b{background:rgba(0,0,0,0.035)!important}
 body.light .pg3r.ora{background:rgba(0,0,0,0.028)!important}
 body.light .vh1 button{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
+body.light .bl1f{background:rgba(0,0,0,0.025)!important}
+body.light .bl1f:hover,body.light .bl1f:focus-visible{background:rgba(0,0,0,0.045)!important}
+body.light .bl1t tr.tot td{border-top:2px solid rgba(0,0,0,0.126)!important}
+body.light .bl1e input[type=number]{background:rgba(0,0,0,0.040)!important}
+body.light .bl1mr:hover,body.light .bl1mr:focus-visible{background:rgba(0,0,0,0.030)!important}
+body.light .bl1mr .b{background:rgba(0,0,0,0.035)!important}
+body.light .bl1cf div{background:rgba(0,0,0,0.025)!important}
+body.light .bl1rs{background:rgba(0,0,0,0.025)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -845,6 +853,10 @@ body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .pg3c>div.ko b{color:#ce0b00}
 :where(body.light) .pg3h a{color:#0063c7}
 :where(body.light) .vh1 button.ko span{color:#8f5700}
+:where(body.light) .bl1v{color:#006b97}
+:where(body.light) .bl1sc{color:#1a7631}
+:where(body.light) .bl1sc.ko{color:#8f5700}
+:where(body.light) .bl1erw .lnk{color:#006b97}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}

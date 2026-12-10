@@ -10,6 +10,8 @@ import { statistiche, barre } from "../grafici.js";
 import { scena, intestazione, etichette } from "../scenaenergia.js";
 import { auto, ricarica } from "./auto.js";
 import { distaccoCard, FONTE, regole, potenzaOra, staccati } from "../distacco.js";
+import { festivo as festivoP, ORE_IT, oreDi, fasciaDi, prezzoVariabile } from "../bollettacalc.js";
+import { BOL, cardBolletta, cardMesi, prezzoMedioVero, prezzoKwhInPiu, sezioneVoci, sincronizzaFonti } from "../bolletta.js";
 
 /* ---------- da dove leggo ---------- */
 const prefs = () => cached("energy:prefs", 10 * 60000, () => ws({ type: "energy/get_prefs" }).catch(() => ({}))) || {};
@@ -373,18 +375,22 @@ function prezzi() {
 /** valuta di Home Assistant (Impostazioni → Sistema → Generale); prima era sempre l'euro */
 const valuta = () => { const c = cached("haConfig", 3600e3, () => ws({ type: "get_config" }).catch(() => ({}))); return /^[A-Z]{3}$/.test(c?.currency || "") ? c.currency : "EUR"; };
 const euro = v => { if (v == null || isNaN(v)) return "—"; try { return v.toLocaleString(LOC, { style: "currency", currency: valuta() }); } catch { return v.toLocaleString(LOC, { style: "currency", currency: "EUR" }); } };
+/** €/kWh con 3-4 decimali */
+const euro3 = (v, max = 4) => { if (v == null || isNaN(v)) return "—"; try { return v.toLocaleString(LOC, { style: "currency", currency: valuta(), minimumFractionDigits: 3, maximumFractionDigits: max }); } catch { return fnum(v, max) + " €"; } };
 const simbolo = () => { try { return (0).toLocaleString(LOC, { style: "currency", currency: valuta(), currencyDisplay: "narrowSymbol" }).replace(/[\d\s.,\u00a0]/g, "") || valuta(); } catch { return "€"; } };
 /* periodo dello storico: ricordato su questo dispositivo */
 const VS = { get p() { const v = sGet("enStor"); return ["settimana", "mese", "anno"].includes(v) ? v : "settimana"; }, set p(v) { sSet("enStor", v); } };
-function cardStorico() {
+function cardStorico(D = null) {
   const I = idsEnergia(), tutti = [...I.pv, ...I.imp, ...I.exp]; if (!tutti.length) return "";
   const [giorni, periodo] = { settimana: [7, "day"], mese: [30, "day"], anno: [365, "month"] }[VS.p];
   const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - giorni + 1); if (periodo === "month") start.setDate(1);
   const r = statistiche(tutti, start, periodo, ["change"]);
   const somma = ids => { const m = {}; for (const id of ids) for (const p of (r?.[id] || [])) m[p.start] = (m[p.start] || 0) + (p.change || 0); return Object.entries(m).map(([x, v]) => ({ x: +x, v: Math.max(0, v) })); };
   const pv = somma(I.pv), imp = somma(I.imp), exp = somma(I.exp), tot = L => L.reduce((a, q) => a + q.v, 0);
-  const pr = prezzi(), spesa = pr.compra != null ? tot(imp) * pr.compra : null, guad = pr.vende != null ? tot(exp) * pr.vende : null;
-  const risp = pr.compra != null && I.pv.length ? Math.max(0, tot(pv) - tot(exp)) * pr.compra : null;
+  /* 0.8.25: la spesa al prezzo medio vero della bolletta (tutte le voci), il risparmio al prezzo di un kWh in più (senza le quote fisse) */
+  const pr = prezzi(), pmv = D && !D.carico ? prezzoMedioVero(D) : null, pc = pmv ?? pr.compra, pvar = prezzoVariabile(EC(), pr.compra);
+  const spesa = pc != null ? tot(imp) * pc : null, guad = pr.vende != null ? tot(exp) * pr.vende : null;
+  const risp = pvar != null && I.pv.length ? Math.max(0, tot(pv) - tot(exp)) * pvar : null;
   return card("📊 " + t("Storico e costi", "History and costs"), `
     <div class="seg" style="margin-bottom:10px">${[["settimana", t("Settimana", "Week")], ["mese", t("Mese", "Month")], ["anno", t("Anno", "Year")]].map(([k, n]) => `<button class="${VS.p === k ? "act" : ""}" data-act="enStor" data-v="${k}">${n}</button>`).join("")}</div>
     ${r === undefined ? `<div class="small muted">${t("Carico…", "Loading…")}</div>` : barre([...(I.pv.length ? [{ nome: t("Prodotto", "Produced"), colore: "#ffd60a", valori: pv }] : []), { nome: t("Prelevato", "Imported"), colore: "#ff6961", valori: imp }, { nome: t("Immesso", "Exported"), colore: "#30d158", valori: exp }], { u: "kWh", periodo })}
@@ -394,7 +400,7 @@ function cardStorico() {
       ${risp != null ? `<div><small>${t("Risparmio dal sole", "Saved by solar")}</small><b style="color:#ffd60a">${euro(risp)}</b></div>` : ""}
       <div><small>${t("Netto", "Net")}</small><b>${euro(spesa != null ? spesa - (guad || 0) : null)}</b></div>
     </div>
-    ${pr.compra == null ? `<div class="small muted" style="margin-top:8px">${t("Per i costi imposta il prezzo in ⚙️ Sensori o nella configurazione Energia di Home Assistant.", "For costs set the price in ⚙️ Sensors or in Home Assistant's Energy configuration.")}</div>` : `<div class="small muted" style="margin-top:8px">${t("Prezzi", "Prices")}: ${euro(pr.compra)}/kWh ${t("prelievo", "import")}${pr.vende != null ? ` · ${euro(pr.vende)}/kWh ${t("immissione", "export")}` : ""}</div>`}`, { cls: "span3" });
+    ${pr.compra == null ? `<div class="small muted" style="margin-top:8px">${t("Per i costi imposta il prezzo in ⚙️ Sensori o nella configurazione Energia di Home Assistant.", "For costs set the price in ⚙️ Sensors or in Home Assistant's Energy configuration.")}</div>` : `<div class="small muted" style="margin-top:8px">${t("Prezzi", "Prices")}: ${euro3(pc)}/kWh ${pmv != null ? t("prelievo, medio con tutte le voci", "import, average with every item") : t("prelievo", "import")}${pr.vende != null ? ` · ${euro(pr.vende)}/kWh ${t("immissione", "export")}` : ""}</div>`}`, { cls: "span3" });
 }
 ACT.enStor = el => { VS.p = el.dataset.v; render(); };
 
@@ -622,7 +628,7 @@ function elettroValori(g) {
 function cardElettro(D) {
   const G = elettroGruppi(); if (!G.length) return "";
   const pronto = D && !D.carico, tO = pronto ? D.P.find(p => p.k === "oggi")?.v : null, tM = pronto ? D.P.find(p => p.k === "mese")?.v : null;
-  const pm = pronto ? prezzoMedio(D) : prezzoUnico();
+  const pm = pronto ? prezzoMedioVero(D) : prezzoUnico();
   const R = G.map(g => ({ g, ...elettroValori(g) })).filter(r => r.o != null || r.m != null).sort((a, b) => (b.m ?? -1) - (a.m ?? -1) || (b.o ?? -1) - (a.o ?? -1));
   if (!R.length) return "";
   const q = (v, tot) => v != null && tot > 0 ? Math.min(100, v / tot * 100) : null;
@@ -706,33 +712,15 @@ FONTE.colori = () => soglieColori();
 FONTE.potenza = () => { const P = idsPotenza(); return P.rete.length ? { ids: P.rete, segno: P.gridInv ? -1 : 1 } : { ids: P.casa, segno: 1 }; };
 
 /* ---------- fasce orarie ---------- */
-/** Pasqua (calendario gregoriano) */
-function pasqua(y) {
-  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
-    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
-}
-const PASQ = {};
-/** festività nazionali italiane (calendario ARERA): Capodanno, Epifania, Pasquetta, 25 aprile, 1° maggio, 2 giugno, Ferragosto, Ognissanti, Immacolata, Natale, Santo Stefano */
-export function festivo(d) {
-  const k = (d.getMonth() + 1) * 100 + d.getDate();
-  if ([101, 106, 425, 501, 602, 815, 1101, 1208, 1225, 1226].includes(k)) return true;
-  const y = d.getFullYear(), p = PASQ[y] || (PASQ[y] = pasqua(y)), lun = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 1);
-  return d.getMonth() === lun.getMonth() && d.getDate() === lun.getDate();
-}
-/* le ore di ARERA: F1 lun-ven 8-19; F2 lun-ven 7-8 e 19-23, sabato 7-23; F3 il resto, domenica e festivi tutto il giorno */
-const ORE_IT = { f: "333333321111111111122223", s: "333333322222222222222223", d: "333333333333333333333333" };
+/* Pasqua, festività e ore ARERA stanno in bollettacalc.js (0.8.25): gli stessi conti di energia.py */
+export const festivo = festivoP;
 const fcfg = () => EC().fasce || {};
 /** fasce accese? (di partenza sì in Italia, no altrove) */
 export const fasceOn = () => fcfg().on != null ? !!fcfg().on : IT || /^it/i.test(navigator.language || "");
-const oreFasce = () => { const o = fcfg().schema === "mio" ? fcfg().ore || {} : ORE_IT, ok3 = v => /^[123]{24}$/.test(v || "");
-  return { f: ok3(o.f) ? o.f : ORE_IT.f, s: ok3(o.s) ? o.s : ORE_IT.s, d: ok3(o.d) ? o.d : ORE_IT.d }; };
+const oreFasce = () => oreDi(fcfg());
 const festiviOn = () => fcfg().schema === "mio" ? fcfg().festivi !== false : true;
 /** fascia (1, 2, 3) di un'ora */
-export function fascia(d) {
-  const O = oreFasce(), g = d.getDay(), riga = g === 0 || (festiviOn() && festivo(d)) ? O.d : g === 6 ? O.s : O.f;
-  return +riga[d.getHours()];
-}
+export const fascia = d => fasciaDi(d, fcfg());
 const NOMI_F = () => ({ 1: [t("F1 · punta", "F1 · peak"), "#ff9f0a"], 2: [t("F2 · intermedia", "F2 · mid"), "#64d2ff"], 3: [t("F3 · fuori punta", "F3 · off-peak"), "#30d158"] });
 
 /* ---------- prezzi del contatore ---------- */
@@ -924,11 +912,12 @@ function carica(titolo, cls = "") { return card(titolo, `<div class="small muted
 function cardRiquadri(D) {
   if (!D) return "";
   if (D.carico) return carica("📅 " + t("I tuoi consumi", "Your consumption"), "span3");
-  const pm = prezzoMedio(D);
+  const pm = prezzoMedioVero(D), vero = pm != null && Math.abs(pm - (prezzoMedio(D) ?? pm)) > 1e-6;
   return card("📅 " + t("I tuoi consumi", "Your consumption"), `<div class="en9">${D.P.map(p => `<div class="en9r"><small>${esc(p.n)}</small><b>${kwhTx(p.v)}</b>
       <span class="en9e">${[p.sotto ? esc(p.sotto) : "", pm != null && p.v != null ? euro(p.v * pm) : ""].filter(Boolean).join(" · ")}</span>
       <span class="en9c">${p.prima != null && p.v != null && p.prima >= .05 ? `${pctTx(p.v, p.prima)} ${t("rispetto a ", "vs ")}${esc(p.rif)}` : ""}</span></div>`).join("")}</div>
     <div class="small muted" style="margin-top:8px">${pm == null ? t("Per i costi imposta il prezzo dell'energia in ⚙️.", "For costs set the energy price in ⚙️.")
+      : vero ? t("Costi al prezzo medio vero della tua bolletta (tutte le voci ÷ kWh)", "Costs at your bill's real average price (all items ÷ kWh)") + `: ${euro3(pm)}/kWh`
       : prezzoModo() === "fasce" ? t("Costi al prezzo medio delle tue fasce in questo periodo", "Costs at your bands' average price this period") + `: ${euro(pm)}/kWh`
       : prezzoModo() === "sensore" ? t("Costi al prezzo di adesso", "Costs at the current price") + `: ${euro(pm)}/kWh` : t("Prezzo", "Price") + `: ${euro(pm)}/kWh`}${fontiP(D)}</div>
     ${notaPrese(D)}`, { cls: "span3", right: cfgBtn() });
@@ -973,25 +962,9 @@ function cardFasce(D) {
     <div class="stack" style="margin-top:10px">${righe}</div>
     <div class="small muted" style="margin-top:8px">${t("Dal ", "Since ")}${D.pb.toLocaleDateString(LOC, { day: "numeric", month: "long" })} · ${fcfg().schema === "mio" ? t("fasce scelte da te", "your own bands") : t("calendario ARERA: F1 lun-ven 8-19, F2 lun-ven 7-8 e 19-23 e sabato 7-23, F3 notte, domenica e festivi", "ARERA calendar: F1 Mon-Fri 8-19, F2 Mon-Fri 7-8 and 19-23 and Sat 7-23, F3 night, Sunday and holidays")}.</div>`, { right: cfgBtn() });
 }
-function cardBolletta(D) {
-  if (!D || D.carico) return "";
-  const modo = prezzoModo(), P = prezzoF(), pu = prezzoUnico(), q = quota();
-  const costo = modo === "fasce" ? D.F[1] * P[1] + D.F[2] * P[2] + D.F[3] * P[3] : pu != null ? D.pbKwh * pu : null;
-  const tot = (D.pf - D.pb) / 864e5, passati = Math.max(.25, (D.ora - D.pb) / 864e5), k = tot / passati;
-  const kPrev = D.pbKwh * k, cPrev = costo != null ? costo * k + q : null;
-  const fine = new Date(D.pf.getTime() - 864e5);
-  /* senza prezzo: i kWh in grande */
-  return card("🧾 " + t("Stima della bolletta", "Bill estimate") + (D.prese ? " · " + t("parziale", "partial") : ""), `<div class="og68">
-      <div><small>${t("Finora", "So far")}</small><b>${costo != null ? euro(costo) : kwhTx(D.pbKwh)}</b>${costo != null ? `<span class="en9s">${kwhTx(D.pbKwh)}</span>` : ""}</div>
-      <div><small>${t("A fine periodo", "By period end")}</small><b class="en9p">≈ ${cPrev != null ? euro(cPrev) : kwhTx(kPrev)}</b>${cPrev != null ? `<span class="en9s">≈ ${kwhTx(kPrev)}</span>` : ""}</div></div>
-    <div class="small muted" style="margin-top:8px">${t("Periodo dal ", "Period from ")}${D.pb.toLocaleDateString(LOC, { day: "numeric", month: "short" })} ${t("al ", "to ")}${fine.toLocaleDateString(LOC, { day: "numeric", month: "short" })}
-      · ${t("previsione dalla media dei giorni passati", "forecast from the average of past days")}${q ? ` · ${t("con ", "with ")}${euro(q)} ${t("di quota fissa", "fixed fee")}` : ""}.
-      ${costo == null ? t(" Per i costi imposta il prezzo in ⚙️.", " For costs set the price in ⚙️.") : modo === "fasce" ? t(" Prezzi per fascia.", " Prices per band.") : modo === "sensore" ? t(" Al prezzo di adesso del sensore.", " At the sensor's current price.") : ""}
-      ${D.prese ? `<br>🧺 <b>${t("Parziale", "Partial")}</b>: ${t("solo gli elettrodomestici misurati, non tutta la casa.", "only the metered appliances, not the whole house.")}` : ""}</div>`, { right: cfgBtn() });
-}
 function cardBase(D) {
   if (!D || D.carico || D.base == null) return "";
-  const w = D.base, kAnno = w / 1000 * 8760, pm = prezzoMedio(D);
+  const w = D.base, kAnno = w / 1000 * 8760, pm = prezzoKwhInPiu(D);   // un kWh in meno risparmia energia, rete, accise e IVA, non le quote fisse (0.8.25)
   const chi = D.prese ? t("gli elettrodomestici misurati consumano", "the metered appliances use") : t("la casa consuma", "the house uses");
   return card("🌙 " + t("Consumo di base", "Base load"), `<div class="en9b"><b>${watts(w)}</b><span>${t(`Di notte ${chi} sempre almeno ${watts(w)}`, `At night ${chi} at least ${watts(w)}`)}${pm != null ? t(`: sono circa ${euro0(kAnno * pm)} l'anno`, `: about ${euro0(kAnno * pm)} a year`) : t(`: sono circa ${fnum(kAnno, 0)} kWh l'anno`, `: about ${fnum(kAnno, 0)} kWh a year`)}.</span>
     <small>${t("Frigorifero, router, apparecchi in stand-by: spegnere quello che non serve abbassa questo numero.", "Fridge, router, devices on standby: switching off what you don't need lowers this number.")} ${t(`Dalle notti degli ultimi ${D.notti} giorni.`, `From the nights of the last ${D.notti} days.`)}</small></div>`);
@@ -1035,9 +1008,10 @@ function schedaContatore() {
       ${pmS === "fisso" ? `<label class="fld1" style="margin-top:8px"><span>${simbolo()}/kWh</span>${num("prezzo", E.prezzo, prezzi().compra ?? "")}</label><small class="muted">${t("Vuoto = quello della configurazione Energia.", "Empty = the one in the Energy configuration.")}</small>` : ""}
       <div class="row" style="gap:10px;margin-top:8px"><label class="fld1" style="flex:1;margin:0;min-width:0"><span>${t("Quota fissa al mese", "Fixed fee per month")} (${simbolo()})</span>${num("quota", E.quota, "0", "0.01")}</label>
         <label class="fld1" style="flex:1;margin:0;min-width:0"><span>${t("Giorno di inizio", "Start day")}</span>${num("giornoBolletta", E.giornoBolletta, "1", "1", 'max="28"')}</label></div>
-      <small class="muted">${t("La quota fissa (potenza, oneri) entra nella previsione a fine periodo. Il giorno di inizio è quello della bolletta (1 = dal primo del mese).", "The fixed fee goes into the end-of-period forecast. The start day is your bill's (1 = from the first of the month).")}</small></div>`;
+      <small class="muted">${t("La quota fissa (commercializzazione, trasporto e oneri al mese) entra nella previsione a fine periodo. Il giorno di inizio è quello della bolletta (1 = dal primo del mese).", "The fixed fee (sales, transport and charges per month) goes into the end-of-period forecast. The start day is your bill's (1 = from the first of the month).")}</small></div>
+    ${sezioneVoci()}`;
 }
-const salvaC = (fn, msg) => cambia(l => { l.energy = JSON.parse(JSON.stringify(l.energy || {})); fn(l.energy); }, msg).then(() => { if (!UI.sheet) openSheet(schedaContatore); });
+const salvaC = (fn, msg, dopo = schedaContatore) => cambia(l => { l.energy = JSON.parse(JSON.stringify(l.energy || {})); fn(l.energy); }, msg).then(() => { if (!UI.sheet) openSheet(dopo); });
 CHG.enCntNum = el => { const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", "."));
   const via = el.value === "" || isNaN(v) || v < 0;
   /* colori della potenza (0.8.8): numeri interi nei limiti, il rosso sempre sopra l'arancione */
@@ -1066,17 +1040,35 @@ Object.assign(ACT, {
     onPick: id => id && id !== "none" && salvaC(e => { e.prezzoSensore = id; e.prezzoModo = "sensore"; }, "📈 " + nm(id)) }),
 });
 
+/* ---------- 🧾 bolletta, mesi passati e resoconto (bolletta.js, 0.8.25) ---------- */
+const ID_STAT = /^[a-z0-9_]+[.:][a-z0-9_]+$/;
+/** i sensori da cui Home Assistant calcola i mesi passati e il resoconto: gli stessi di datiContatore() (energia.py li usa così) */
+export function fontiEnergia() {
+  if (!soloContatore() && !contatori().length) return { cnt: [], rst: [] };
+  const SP = sommaPrese(), PR = periodici(), ids = SP ? SP.tot : contatori();
+  const fonte = SP ? SP.giorno : ids.length ? [] : PR.giorno.length ? PR.giorno : PR.mese.length ? PR.mese : PR.anno;
+  const per = !fonte.length ? null : SP || fonte === PR.giorno ? "giorno" : fonte === PR.mese ? "mese" : "anno";
+  const I = idsEnergia(), pr = prezzi(), f = L => [...new Set(L)].filter(id => ID_STAT.test(id)).slice(0, 24);
+  const n = v => v != null && isFinite(+v) ? +v : null;
+  return { cnt: f(ids), rst: f(fonte), per, pv: haFotovoltaico() ? f(I.pv) : [], exp: haFotovoltaico() ? f(I.exp) : [], parziale: !!SP, fasce: fasceOn(), prezzoHA: n(pr.compra), vende: n(pr.vende) };
+}
+BOL.x = { EC, euro, euro3, kwhTx, simbolo, prezzoModo, prezzoF, prezzoUnico, prezzoMedio, fasceOn, giornoBolletta, cfgBtn, fonti: fontiEnergia,
+  salvaC: (fn, msg, dopo) => salvaC(fn, msg, dopo || UI.sheet || schedaContatore) };
+
 function pagina() {
+  sincronizzaFonti();
   if (soloContatore()) { const D = datiContatore();
     return `<div class="g g3">
     ${isAdmin() ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${D?.prese ? t("Senza contatore della casa: consumi, fasce e stima dalla somma degli elettrodomestici misurati. Se hai un contatore, sceglilo in ⚙️.", "No house meter: consumption, bands and estimate from the sum of the metered appliances. If you have a meter, pick it in ⚙️.")
       : t("Solo contatore: consumi, fasce e bolletta dal contatore di casa. Scegli tu contatore, potenza impegnata e prezzi.", "Meter only: consumption, bands and bill from your home meter. Choose the meter, contracted power and prices.")}</span><span class="row" style="gap:6px"><button class="btn" data-act="enCnt">⚙️ ${t("Contatore e bolletta", "Meter and bill")}</button><button class="btn" data-act="enSensors">🔌 ${t("Sensori", "Sensors")}</button></span></section>` : ""}
-    ${adesso()}${cardRiquadri(D)}${cardGrafici(D)}${cardElettro(D)}${cardBolletta(D)}${cardFasce(D)}${cardBase(D)}${distaccoCard()}${consumi(new Set(elettroGruppi().flatMap(g => [...g.giorno, ...g.mese, ...g.tot])))}
+    ${adesso()}${cardRiquadri(D)}${cardGrafici(D)}${cardElettro(D)}${cardBolletta(D)}${cardFasce(D)}${cardBase(D)}${cardMesi(D)}${distaccoCard()}${consumi(new Set(elettroGruppi().flatMap(g => [...g.giorno, ...g.mese, ...g.tot])))}
     ${!D && isAdmin() ? `<section class="card span3">${manca(t("Non ho trovato il contatore di energia (kWh). Sceglilo tu, oppure aggiungilo nella configurazione Energia di Home Assistant.", "No energy meter (kWh) found. Pick it yourself, or add it in Home Assistant's Energy configuration."), `<button class="btn sm pri" data-act="enCnt">⚙️ ${t("Scegli il contatore", "Pick the meter")}</button>` + linkBtn(t("Configurazione Energia", "Energy configuration"), myHA("config_energy")))}</section>` : ""}
   </div>`; }
+  /* con il fotovoltaico la bolletta è sui kWh prelevati dalla rete: stima, mesi passati e resoconto se c'è il contatore del prelievo (0.8.25) */
+  const D = contatori().length ? datiContatore() : null;
   return `<div class="g g3">
-    ${isAdmin() ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${t("Scegli tu i sensori: stringhe del fotovoltaico, rete, casa, batterie, contatori di oggi.", "Choose your sensors: solar strings, grid, home, batteries, today's meters.")}</span><button class="btn" data-act="enSensors">⚙️ ${t("Sensori", "Sensors")}</button></section>` : ""}
-    ${adesso()}${cardStringhe()}${cardOggi()}${cardStorico()}${distaccoCard()}${consumi()}
+    ${isAdmin() ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><span class="muted">${t("Scegli tu i sensori: stringhe del fotovoltaico, rete, casa, batterie, contatori di oggi.", "Choose your sensors: solar strings, grid, home, batteries, today's meters.")}</span><span class="row" style="gap:6px"><button class="btn" data-act="enCnt">🧾 ${t("Bolletta", "Bill")}</button><button class="btn" data-act="enSensors">⚙️ ${t("Sensori", "Sensors")}</button></span></section>` : ""}
+    ${adesso()}${cardStringhe()}${cardOggi()}${cardBolletta(D)}${cardStorico(D)}${cardMesi(D)}${distaccoCard()}${consumi()}
   </div>`;
 }
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */

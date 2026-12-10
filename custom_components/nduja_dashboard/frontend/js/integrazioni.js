@@ -2,7 +2,7 @@
    Le pagine e le funzioni lo usano invece di ripetere link e testi: «✨ Cosa puoi aggiungere» (aggiungi.js), le righe «manca» dentro
    le pagine (Meteo senza AstroWeather, Robot senza mappa, Backup senza un posto fuori casa…), l'avviso nella Home e le «Novità» di una
    versione (pages/aggiornamenti.js). 'Nduja non installa mai niente da sola: solo link «my» di Home Assistant e passi chiari.
-   Voce: { id, nome, icona, tipo: "ufficiale" | "hacs", personalizzato (HACS, ma non nell'elenco principale: si aggiunge come repository
+   Voce: { id, nome, icona, tipo: "ufficiale" | "hacs" | "app" (un'app di Home Assistant, cioè un add-on: link = dove si aggiunge, passi = i passi), personalizzato (HACS, ma non nell'elenco principale: si aggiunge come repository
      personalizzato), yaml (si configura scrivendo in configuration.yaml), dominio (e altriDomini), owner/repo (HACS), guida (link),
      aCosaServe: [testo…], c_e: () => presente anche senza la voce dell'integrazione (per esempio dagli attributi), dalla: versione di
      'Nduja che ha portato la funzione (per le Novità) }.
@@ -10,7 +10,7 @@
    solo amministratori). Finché le voci non sono arrivate, «non so» vale come presente: niente righe che compaiono e spariscono.
    Funzioni dentro le pagine: la pagina la registra con funzione(k, {…}) (diventa una voce di AGGIUNGI, con «Non mi interessa»
    che vale per tutta la casa, LAYOUT.aggiungi.via) e nel punto giusto disegna rigaFunzione(k). */
-import { S, REG, AGGIUNGI, VERS, idsDi, t, esc, isAdmin, ws, render, linkIntegrazione, linkHacs, linkBtn, manca, LAYOUT } from "./core.js";
+import { S, REG, DEVICES, AGGIUNGI, VERS, VISTE, idsDi, t, esc, isAdmin, ws, render, linkIntegrazione, linkHacs, linkBtn, manca, myHA, LAYOUT } from "./core.js";
 
 const GH = (o, r) => `https://github.com/${o}/${r}`;
 const DOC = d => `https://www.home-assistant.io/integrations/${d}/`;
@@ -94,6 +94,27 @@ export const INTEG = [
     aCosaServe: () => [t("🔔 Citofono: il videocampanello Ring con diretta, squilli e movimenti di oggi, e il video che si apre quando suonano", "🔔 Intercom: the Ring video doorbell with live view, today's rings and motion, and the video that opens when someone rings")] },
   { id: "doorbird", nome: "DoorBird", icona: "🔔", tipo: "ufficiale", dominio: "doorbird", guida: DOC("doorbird"),
     aCosaServe: () => [t("🔔 Citofono: il videocitofono DoorBird con diretta, apertura (relè) e squilli", "🔔 Intercom: the DoorBird video intercom with live view, opening (relay) and rings")] },
+  /* 🐝 Rete Zigbee (0.8.24) e 📬 resoconto del mese per mail, ⚡ Energy Report (0.8.25): «come averla» (0.8.25) */
+  { id: "zha", nome: "ZHA (Zigbee Home Automation)", cerca: "Zigbee Home Automation", icona: "🐝", tipo: "ufficiale", dominio: "zha", guida: DOC("zha"),
+    aCosaServe: () => [t("🐝 Rete · Zigbee: i dispositivi Zigbee con il segnale, chi non risponde e le batterie", "🐝 Network · Zigbee: your Zigbee devices with their signal, who isn't responding and the batteries")],
+    passo: () => t("Serve una chiavetta Zigbee (il coordinatore: Home Assistant Connect ZBT, Sonoff, ConBee…) collegata al computer di Home Assistant: di solito ZHA la trova da solo.", "You need a Zigbee stick (the coordinator: Home Assistant Connect ZBT, Sonoff, ConBee…) plugged into the Home Assistant computer: ZHA usually finds it by itself.") },
+  { id: "zigbee2mqtt", nome: "Zigbee2MQTT", icona: "🐝", tipo: "app", dominio: "zigbee2mqtt", guida: "https://www.zigbee2mqtt.io/guide/installation/03_ha_addon.html",
+    link: () => myHA("supervisor_add_addon_repository", { repository_url: "https://github.com/zigbee2mqtt/hassio-zigbee2mqtt" }),
+    c_e: () => Object.values(DEVICES).some(d => /zigbee2mqtt/i.test(d.maker || "")),
+    aCosaServe: () => [t("🐝 Rete · Zigbee: i dispositivi Zigbee con il segnale, chi non risponde e le batterie (in alternativa a ZHA)", "🐝 Network · Zigbee: your Zigbee devices with their signal, who isn't responding and the batteries (an alternative to ZHA)")],
+    passi: () => [t("Collega una chiavetta Zigbee (il coordinatore: Sonoff, SLZB, ConBee…) al computer di Home Assistant.", "Plug a Zigbee stick (the coordinator: Sonoff, SLZB, ConBee…) into the Home Assistant computer."),
+      t("Tocca il pulsante qui sotto: aggiunge l'archivio delle app di Zigbee2MQTT (Impostazioni → App, prima «Componenti aggiuntivi»).", "Tap the button below: it adds Zigbee2MQTT's app repository (Settings → Apps, formerly «Add-ons»)."),
+      t("Installa l'app «Mosquitto broker» e poi l'app «Zigbee2MQTT»; avviale tutte e due.", "Install the «Mosquitto broker» app and then the «Zigbee2MQTT» app; start them both."),
+      t("Impostazioni → Dispositivi e servizi: aggiungi l'integrazione MQTT, che Home Assistant di solito propone da solo.", "Settings → Devices & services: add the MQTT integration, which Home Assistant usually suggests by itself."),
+      t("Apri Zigbee2MQTT, scegli la chiavetta e accoppia i dispositivi: compaiono da soli nella pagina Rete.", "Open Zigbee2MQTT, pick the stick and pair your devices: they show up by themselves on the Network page.")] },
+  { id: "smtp", nome: t("SMTP (mail)", "SMTP (email)"), icona: "✉️", tipo: "ufficiale", yaml: true, dominio: "smtp", guida: DOC("smtp"),
+    c_e: () => !!VISTE.smtpC_e?.(),
+    aCosaServe: () => [t("📬 Energia · il resoconto del mese per mail, con una tabellina", "📬 Energy · the monthly report by email, with a small table")],
+    passi: () => [t("Si configura scrivendo nel file configuration.yaml (con l'app File editor o Studio Code Server): «notify:» con «platform: smtp», il server della posta, la porta, il mittente, la password per le app e il destinatario. La guida ha un esempio da copiare (Gmail compreso).", "It's set up by writing in the configuration.yaml file (with the File editor or Studio Code Server app): «notify:» with «platform: smtp», the mail server, port, sender, app password and recipient. The guide has an example to copy (Gmail included)."),
+      t("Riavvia Home Assistant (Impostazioni → Sistema → ⏻ Riavvia).", "Restart Home Assistant (Settings → System → ⏻ Restart)."),
+      t("Torna qui: la mail compare tra i destinatari con ✉️.", "Come back here: the email shows up among the recipients with ✉️.")] },
+  { id: "energy_report", nome: "Energy Report", icona: "📊", tipo: "hacs", personalizzato: true, dominio: "energy_report", owner: "issu-lab", repo: "energy-report", guida: GH("issu-lab", "energy-report"),
+    aCosaServe: () => [t("⚡ Energia: facoltativa. Se ce l'hai, 'Nduja mostra il suo costo del mese e la previsione accanto alla propria stima", "⚡ Energy: optional. If you have it, 'Nduja shows its monthly cost and forecast next to its own estimate")] },
   { id: "twinkly", nome: "Twinkly", icona: "🎄", tipo: "ufficiale", dominio: "twinkly", guida: DOC("twinkly"),
     aCosaServe: () => [t("🎄 Natale: l'albero disegnato che si accende come quello vero, con colori, effetti e playlist", "🎄 Christmas: the drawn tree that lights up like the real one, with colours, effects and playlists")] },
 ];
@@ -138,16 +159,20 @@ export const mancaInteg = ids => unaPresente(Array.isArray(ids) ? ids : [ids]) =
 
 /* ================= testi e pulsanti ================= */
 /** il tipo scritto chiaro */
-export const tipoTesto = I => I.tipo === "ufficiale" ? t("ufficiale di Home Assistant", "official Home Assistant integration")
+export const tipoTesto = I => I.tipo === "app" ? t("app di Home Assistant (add-on), con la chiavetta", "Home Assistant app (add-on), with the stick")
+  : I.tipo === "ufficiale" && I.yaml ? t("ufficiale di Home Assistant, in configuration.yaml", "official Home Assistant integration, in configuration.yaml")
+  : I.tipo === "ufficiale" ? t("ufficiale di Home Assistant", "official Home Assistant integration")
   : I.personalizzato ? t("da HACS, come repository personalizzato", "from HACS, as a custom repository") : t("da HACS, il Marketplace", "from HACS, the Marketplace");
 /** etichetta piccola: 🏠 Ufficiale / 📦 HACS */
-export const tipoChip = I => `<span class="in1t ${I.tipo === "ufficiale" ? "uf" : "hc"}">${I.tipo === "ufficiale" ? "🏠 " + t("Ufficiale", "Official") : "📦 HACS"}</span>`;
+export const tipoChip = I => `<span class="in1t ${I.tipo === "ufficiale" ? "uf" : "hc"}">${I.tipo === "ufficiale" ? "🏠 " + t("Ufficiale", "Official") : I.tipo === "app" ? "🧩 " + t("App", "App") : "📦 HACS"}</span>`;
 /** il link per averla: la pagina dell'integrazione in HACS / Marketplace, o «Aggiungi integrazione» per le ufficiali */
-export const linkDi = I => I.tipo === "ufficiale" ? linkIntegrazione(I.dominio) : linkHacs(I.owner, I.repo);
+export const linkDi = I => I.link ? I.link() : I.tipo === "ufficiale" && I.yaml ? I.guida : I.tipo === "ufficiale" ? linkIntegrazione(I.dominio) : linkHacs(I.owner, I.repo);
 /** il pulsante per averla. conNome: con il nome (quando ce n'è più d'uno) */
 export function pulsante(id, cls = "", conNome = false) {
   const I = integ(id); if (!I) return "";
-  const tx = I.tipo === "ufficiale" ? (conNome ? t("Aggiungi ", "Add ") + esc(I.nome) : t("Aggiungi l'integrazione", "Add the integration"))
+  const tx = I.tipo === "app" ? (conNome ? t("Aggiungi l'app ", "Add the app ") + esc(I.nome) : t("Aggiungi l'app", "Add the app"))
+    : I.tipo === "ufficiale" && I.yaml ? (conNome ? t("Guida di ", "Guide for ") + esc(I.nome) : t("Apri la guida", "Open the guide"))
+    : I.tipo === "ufficiale" ? (conNome ? t("Aggiungi ", "Add ") + esc(I.nome) : t("Aggiungi l'integrazione", "Add the integration"))
     : (conNome ? t("Installa ", "Install ") + esc(I.nome) + t(" da HACS", " from HACS") : t("Installa da HACS", "Install from HACS"));
   return linkBtn(tx, linkDi(I), cls);
 }
@@ -159,6 +184,7 @@ export const notaHacs = () => t("📦 HACS è il negozio delle integrazioni non 
 /** i passi per averla, in parole semplici */
 export function passiDi(I) {
   const N = "«" + I.nome + "»", C = "«" + (I.cerca || I.nome) + "»", aggiungi = t(`Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione → ${C}: segui i passi.`, `Settings → Devices & services → ＋ Add integration → ${C}: follow the steps.`);
+  if (I.passi) return I.passi();
   const P = I.tipo === "ufficiale"
     ? [t(`Tocca il pulsante qui sotto: si apre il tuo Home Assistant già su ${N}. Segui i passi.`, `Tap the button below: your Home Assistant opens straight on ${N}. Follow the steps.`),
       t(`Oppure a mano: ${aggiungi}`, `Or by hand: ${aggiungi}`)]
@@ -177,7 +203,7 @@ export function bloccoInteg(id, pri = true) {
   return `<div class="in1b"><div class="in1h"><span class="in1i" aria-hidden="true">${I.icona}</span><div class="tx"><b>${esc(I.nome)}</b><small>${tipoTesto(I)}</small></div>${c ? `<span class="in1ok">✅ ${t("c'è già", "already there")}</span>` : tipoChip(I)}</div>
     <ul class="in1u">${I.aCosaServe().map(x => `<li>${esc(x)}</li>`).join("")}</ul>
     ${c ? "" : `<ol class="ag1st">${passiDi(I).map(p => `<li>${esc(p)}</li>`).join("")}</ol>`}
-    <div class="ag1vb">${c ? "" : pulsante(id, pri ? "pri" : "")}${I.guida ? linkBtn(t("Guida", "Guide"), I.guida) : ""}</div></div>`;
+    <div class="ag1vb">${c ? "" : pulsante(id, pri ? "pri" : "")}${I.guida && !(I.tipo === "ufficiale" && I.yaml && !c) ? linkBtn(t("Guida", "Guide"), I.guida) : ""}</div></div>`;
 }
 
 /* ================= funzioni dentro le pagine ================= */

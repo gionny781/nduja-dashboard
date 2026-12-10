@@ -18,6 +18,16 @@ import { cambia, scegli } from "./edit.js";
 import { casa } from "./casa.js";
 import { iaVista, nomeIA, fotoSalvata, quandoFoto } from "./camextra.js";
 import { accessi, formaAccesso, nomeAccesso, statoAccesso } from "./pages/sicurezza.js";
+import { funzione, rigaFunzione, IA_IMMAGINI } from "./integrazioni.js";
+
+/* come averlo (0.8.25): servono una telecamera che inquadra la porta del garage e un'IA di Home Assistant che accetta immagini */
+const haGarage = () => { try { return accessi().some(a => formaAccesso(a) === "garage"); } catch { return false; } };
+funzione("garageIA", { pagina: "sicurezza", paginaNome: () => t("Sicurezza · 🅿 garage", "Security · 🅿 garage"), icona: "🅿", ord: 50.2, integ: IA_IMMAGINI,
+  titolo: () => t("Garage controllato con la telecamera", "Garage checked with the camera"),
+  cosa: () => t("La tua IA guarda la telecamera del garage e controlla che il sensore della porta dica il vero; se non sono d'accordo ti avvisa.", "Your AI looks at the garage camera and checks the door sensor tells the truth; if they disagree it warns you."),
+  testo: () => t("🅿 Controllo del garage con la telecamera: serve una telecamera che inquadra la porta e un'IA che accetta immagini.", "🅿 Garage check with the camera: it needs a camera framing the door and an AI that accepts images."),
+  passi: () => [t("Poi in Sicurezza → ✏️ della porta del garage → «📷 Controllo con la telecamera»: scegli la telecamera che inquadra la porta. Serve un'IA con il suo «AI Task» (Home Assistant 2025.8 o dopo) che accetta immagini: la stessa di «✨ Cosa vede?».", "Then in Security → the garage door's ✏️ → «📷 Camera check»: pick the camera framing the door. It needs an AI with its «AI Task» (Home Assistant 2025.8 or later) that accepts images: the same one as «✨ What does it see?».")],
+  manca: () => haGarage() && !iaVista() });
 
 const SEZ = "garage", SVC = "controlla_garage";
 const DOMANDA = () => t("La porta del garage è aperta o chiusa? Rispondi solo aperta o chiusa.", "Is the garage door open or closed? Answer only open or closed.");
@@ -134,12 +144,13 @@ function foglioCfg() {
   const p = CFG.p, a = portaDi(p); if (!a) return `<div class="sh-head"><h3>🅿</h3><button class="x" data-act="sheetClose">×</button></div>`;
   const c = cfg(p), on = c.on === true, cam = camDi(p), ia = iaVista(), sv = servizi(), tel = telefoni(), auto = camAuto(p);
   const sw = (acceso, act, testo, sotto) => `<div class="li gr1sw"><div class="tx"><b>${testo}</b>${sotto ? `<span>${sotto}</span>` : ""}</div><button class="sw ${acceso ? "on" : ""}" data-act="${act}" aria-pressed="${acceso}" aria-label="${esc(testo)}"><i></i></button></div>`;
-  const avviso = !ia ? `<div class="gr1err">⚠️ ${t("Serve un'IA in Home Assistant che accetta immagini (ai_task: Google Gemini, OpenAI, Anthropic, Ollama con un modello che vede…). È la stessa di «✨ Cosa vede?» delle telecamere.", "You need an AI in Home Assistant that accepts images (ai_task: Google Gemini, OpenAI, Anthropic, Ollama with a vision model…). It's the same one as the cameras' «✨ What does it see?».")}</div>`
+  const nienteCam = !idsDi("camera").length ? `<div class="gr1err">📷 ${t("Serve una telecamera che inquadra la porta del garage: aggiungi in Home Assistant l'integrazione della tua telecamera, poi torna qui.", "You need a camera framing the garage door: add your camera's integration in Home Assistant, then come back here.")}</div>` : "";
+  const avviso = !ia ? (rigaFunzione("garageIA") || `<div class="gr1err">⚠️ ${t("Serve un'IA in Home Assistant che accetta immagini (ai_task: Google Gemini, OpenAI, Anthropic, Ollama con un modello che vede…). È la stessa di «✨ Cosa vede?» delle telecamere.", "You need an AI in Home Assistant that accepts images (ai_task: Google Gemini, OpenAI, Anthropic, Ollama with a vision model…). It's the same one as the cameras' «✨ What does it see?».")}</div>`)
     : sv && !haServizio(sv) ? `<div class="gr1err">⚠️ ${t("Riavvia Home Assistant: l'aggiornamento ha aggiunto il servizio che controlla il garage. Dopo il riavvio la plancia crea l'automazione da sola.", "Restart Home Assistant: the update added the service that checks the garage. After the restart the dashboard creates the automation by itself.")}</div>` : "";
   return `<div class="sh-head"><div><h3>📷 ${t("Controllo con la telecamera", "Camera check")}</h3><div class="small muted">${esc(nomeAccesso(a))} · ${t("vale per tutta la casa", "applies to the whole home")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     ${CFG.indietro ? `<button class="btn sm" data-act="grIndietro" style="margin-bottom:10px">‹ ${t("Torna alla porta", "Back to the door")}</button>` : ""}
     <p class="small muted" style="margin:0 0 10px">${t("La tua IA guarda l'immagine della telecamera e dice se la porta è aperta o chiusa; la plancia lo confronta con il sensore e ti avvisa se non sono d'accordo (sensore guasto, porta rimasta a metà…).", "Your AI looks at the camera image and says whether the door is open or closed; the dashboard compares it with the sensor and warns you if they disagree (broken sensor, door stuck halfway…).")}</p>
-    ${avviso}
+    ${nienteCam}${avviso}
     ${sw(on, "grOn", t("Controlla con la telecamera", "Check with the camera"), on ? t("Acceso: la plancia ha creato l'automazione «'Nduja · garage» in Home Assistant.", "On: the dashboard created the «'Nduja · garage» automation in Home Assistant.") : t("Spento: nessun controllo e nessuna automazione.", "Off: no checks and no automation."))}
     <div class="fl1">📷 ${t("Telecamera", "Camera")}</div>
     <button class="li" data-act="grCam" style="width:100%;text-align:left"><span class="ic">📷</span><div class="tx"><b>${cam ? esc(nm(cam)) : t("Scegli la telecamera", "Pick the camera")}</b><span>${cam ? esc(cam) + (c.cam ? "" : " · ✨ " + t("proposta", "suggested")) : auto ? t("Proposta: ", "Suggested: ") + esc(nm(auto)) : t("Quella che inquadra la porta del garage", "The one that frames the garage door")}</span></div><span class="st">›</span></button>

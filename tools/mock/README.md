@@ -653,3 +653,16 @@ node tools/mock/annunci.mjs /tmp/schermate       # plancia: invio misto, volume 
 /tmp/hav/bin/python tools/mock/garage_ha.py      # Home Assistant vero: servizio e automazione del garage
 /tmp/hav/bin/python tools/mock/annunci_ha.py     # Home Assistant vero: automazioni del volume e dei messaggi
 ```
+
+**Energia 0.8.25: bolletta vera, mesi passati, resoconto, bolletta letta dall'IA** — il finto Home Assistant risponde anche a `nduja_dashboard/energia_mesi`,
+`resoconto_destinatari`, `resoconto_manda` e `bolletta_ia` come `energia.py`: i kWh dei mesi passati vengono dalle ore finte di `kwhOra` (14 mesi, i più vecchi
+a metà), i conti da `js/bollettacalc.js` (gli stessi di `energia.py`, controllati da `bolletta_calc.mjs`). Scelte di prova in `LS`: `mockSmtp` (c'è una mail SMTP
+`notify.mail_casa`), `mockER` (Energy Report installato, con il costo del mese e la previsione), `mockBolPdf` = `no` (l'IA non legge i PDF), `mockBolLetta` =
+`fasce` | `vuota` | `rotta` (risposta dell'IA per fascia, vuota o con errore), `mockNoEnergiaPy` (Home Assistant non riavviato). `window.mockResoconto` e
+`window.mockBolletta` registrano cosa è stato mandato. `mockNoZigbee` toglie anche la valvola ZHA dell'irrigazione (niente Zigbee in casa).
+```bash
+node tools/mock/bolletta.mjs                       # scontrino, voci, leggi la bolletta, mesi passati e CSV, resoconto, Energy Report, come averla (screenshot in /tmp/sh)
+TZ=Europe/Rome node tools/mock/bolletta_calc.mjs   # i conti della plancia e di energia.py danno le stesse cifre (300 casi a caso) e le stesse fasce per un anno
+/tmp/hav/bin/python tools/mock/energia_ha.py       # energia.py con il Home Assistant vero: recorder, contatore azzerato, fasce, resoconto con notify finto, IA finta
+node tools/mock/casa3d_rialzo.mjs /tmp/c3r          # 🏠 Casa 3D rialzata da terra: rialzo 0 come prima, 50 cm con zoccolo, giardino giù, gradini da terra
+```

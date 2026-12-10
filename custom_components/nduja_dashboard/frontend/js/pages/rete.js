@@ -10,7 +10,7 @@ import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, LOC, esc, 
 import { cambia, scegli } from "../edit.js";
 import { statistiche, linea } from "../grafici.js";
 import { qrSvg, wifiQR } from "../qr.js";
-import { pulsante } from "../integrazioni.js";
+import { pulsante, funzione, rigaFunzione } from "../integrazioni.js";
 import { zigbeeSchede, haZigbee, zigbeeRigaHome, zigbeeMuti, zbScelte } from "../zigbee.js";
 
 /* ---------- integrazioni ---------- */
@@ -419,12 +419,20 @@ function pagina() {
     ${haInternet ? cardInternet(I) + (cardSpeedtest(I) || `<section class="card rt1st">${empty(t("Nessuno speedtest: aggiungi l'integrazione Speedtest.net in Home Assistant per misurare la linea.", "No speedtest: add the Speedtest.net integration in Home Assistant to measure your line."))}
       ${isAdmin() ? manca(t("Se hai già un sensore della velocità, sceglilo tu.", "If you already have a speed sensor, pick it yourself."), pulsante("speedtestdotnet", "pri", true) + `<button class="btn sm" data-act="rtInet">🔎 ${t("Scegli il sensore", "Pick the sensor")}</button>`) : ""}</section>`) : ""}
     ${vuoto}
-    ${zb}
+    ${zb || (() => { const r = rigaFunzione("reteZigbee"); return r ? `<section class="card span3 in1sz">${r}</section>` : ""; })()}
     ${altro}
     ${sezione(`🖥️ ${t("Dispositivi e server", "Devices and servers")}`, D.map(cardDispositivo).join(""))}
     ${modifica}
   </div>`;
 }
+
+/* 🐝 come avere la rete Zigbee (0.8.25): ZHA (ufficiale) oppure Zigbee2MQTT (un'app di Home Assistant con MQTT); serve una chiavetta Zigbee */
+funzione("reteZigbee", { pagina: "rete", paginaNome: () => t("Rete e server", "Network and servers"), icona: "🐝", ord: 85.1, integ: ["zha", "zigbee2mqtt"],
+  titolo: () => t("Rete Zigbee", "Zigbee network"),
+  cosa: () => t("I dispositivi Zigbee della casa con il segnale, chi non risponde, le batterie e l'avviso nella Home.", "The home's Zigbee devices with their signal, who isn't responding, the batteries and the alert on Home."),
+  testo: () => t("🐝 Rete Zigbee: segnale, chi non risponde e batterie dei dispositivi Zigbee. Serve una chiavetta Zigbee (il coordinatore) collegata a Home Assistant.", "🐝 Zigbee network: signal, who isn't responding and batteries of your Zigbee devices. You need a Zigbee stick (the coordinator) plugged into Home Assistant."),
+  passi: () => [t("Quando c'è, la scheda Zigbee compare da sola in questa pagina; in ✏️ Modifica → 🐝 Zigbee scegli dopo quante ore un dispositivo «non risponde», il segnale debole e l'avviso nella Home.", "Once it's there, the Zigbee card shows up by itself on this page; in ✏️ Edit → 🐝 Zigbee choose after how many hours a device «isn't responding», the weak signal and the alert on Home.")],
+  manca: () => !haZigbee() });
 
 /* ---------- ✏️ schede di modifica ---------- */
 const salvaR = (fn, msg) => cambia(l => { const R = l.rete = JSON.parse(JSON.stringify(l.rete || {})); fn(R); for (const k of ["nomi", "tipi", "sens", "inet", "ospiti", "avvisa", "soglie"]) if (R[k] && !Object.keys(R[k]).length) delete R[k]; }, msg);

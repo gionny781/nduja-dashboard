@@ -9,6 +9,10 @@ import { FLOORS, t } from "../core.js";
 import { D, piano, pianoVuoto, cfg } from "./dati.js";
 
 export const SOLAIO0 = .3;
+/** casa rialzata da terra (0.8.25): di quanto il piano terra sta sopra il terreno, in metri (0 = a terra) */
+export const rialzo = () => { const r = +cfg().rialzo; return r > 0 && r <= 2 ? Math.round(r * 100) / 100 : 0; };
+/** un piano fatto solo di stanze «fuori: giardino» (il giardino come piano a sé): sta sul terreno */
+export const soloGiardino = f => { const S = piano(f).stanze || []; return S.length > 0 && S.every(s => s.fuori === "giardino"); };
 /** i piani in ordine, dal basso */
 export function elenco() {
   const F = Object.keys(FLOORS).sort((a, b) => (FLOORS[a].level ?? 0) - (FLOORS[b].level ?? 0));
@@ -39,7 +43,9 @@ export function quote() {
   const qg = []; qg[b] = 0;
   for (let i = b + 1; i < G.length; i++) qg[i] = qg[i - 1] + alto(G[i - 1]);
   for (let i = b - 1; i >= 0; i--) qg[i] = qg[i + 1] - alto(G[i]);
-  G.forEach((g, i) => g.forEach(f => q.set(f, qg[i])));
+  /* casa rialzata (0.8.25): allo stesso livello del piano terra, un piano fatto solo di giardino sta giù, sul terreno */
+  const r = rialzo();
+  G.forEach((g, i) => g.forEach(f => q.set(f, qg[i] - (i === b && r && g.length > 1 && soloGiardino(f) ? r : 0))));
   for (const f of elenco()) if (!q.has(f)) q.set(f, 0);
   return q;
 }

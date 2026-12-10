@@ -27,7 +27,7 @@ import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo, robotPulisce } from "./arredaui.js";
 import { misure, def } from "./catalogo.js";
-import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi } from "./piani.js";
+import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
 import { costruisciTetto } from "./tetto.js";
@@ -135,11 +135,19 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   /* sottotetto (0.8.20.3): i muri salgono fino al soffitto inclinato (nella «Completa» poco sotto le tegole, che stanno sulla stessa superficie) */
   const sof = soffitto(f), P = piano(f), alt = sof ? sof.max : altezza(f), giu = sotto(f), Ls = giu ? scaleDi(piano(giu)).filter(saleSu) : [], hs = giu ? salita(giu) : 0;
   const ter = base && ["prato", "cortile"].includes(c.terreno) ? c.terreno : null;
+  /* casa rialzata (0.8.25): solo il piano a quota 0 */
+  const r = base && (quote().get(f) ?? 0) === 0 ? rialzo() : 0;
   const mod = costruisci(P, c, modo, V.M, { ombre: alta, aniso: Math.min(8, V.renderer.capabilities.getMaxAnisotropy()), alt, buchi: Ls.map(sc => forma(sc, hs).pts), terreno: ter, ...(spesso ? { solaio: Math.max(.12, solaio()) } : {}),
+    ...(r ? { rialzo: r, zoccolo: c.zoccolo } : {}),
     ...(sof ? { soffitto: V.completa ? sof.hc : sof.h } : {}) });
   const taglio = modo === "tagliata" ? mod.H : null;
   /* nella «Completa» una scala dell'ultimo piano (che sale verso il tetto) si ferma al soffitto: niente pezzi che bucano il tetto */
-  const sca = costruisciScale(scaleDi(P), salita(f), V.MS, V.completa && !sopraDi(f) ? { taglio: alt - .05, ombre: alta, fantasmi: false } : { taglio, ombre: alta });
+  /* casa rialzata (0.8.25): i «gradini» fuori dalle stanze al chiuso partono da terra e arrivano al pavimento; senza un numero scelto a mano,
+     quanti gradini lo dice il rialzo (alzata di circa 17 cm). Quelli con il numero scelto restano come sono */
+  const SC = scaleDi(P), daTerra = r ? SC.filter(sc => sc.tipo === "gradini" && !(Math.round(+sc.n) >= 1 && Math.round(+sc.n) <= 20) && !P.stanze.some(s => !s.fuori && Array.isArray(s.pts) && s.pts.length >= 3 && G.dentro([+sc.x, +sc.y], s.pts))) : [];
+  const sca = costruisciScale(daTerra.length ? SC.filter(sc => !daTerra.includes(sc)) : SC, salita(f), V.MS, V.completa && !sopraDi(f) ? { taglio: alt - .05, ombre: alta, fantasmi: false } : { taglio, ombre: alta });
+  const scaT = daTerra.length ? costruisciScale(daTerra.map(sc => { const k = Math.max(1, Math.round(r / .17)); return { ...sc, n: k, alz: r / k }; }), r, V.MS, { ombre: alta }) : null;
+  if (scaT) scaT.gruppo.position.y = -r;
   const rin = ringhiere(Ls, hs, mod.fori, G.muri(P, c).muri, V.MS, { alt, modo });
   /* un piano da solo: nel buco si vedono gli ultimi gradini della scala che sale da sotto (solo quelli che cadono in un buco aperto) */
   let vano = null;
@@ -150,7 +158,7 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   /* nella «Completa» la casa si guarda da fuori: i mobili non si vedono (e non bucano il tetto se sono più alti del soffitto inclinato) */
   /* nella casa vista da fuori: solo quello che sta fuori (0.8.24.3: pergole, tende da sole, gazebo, ombrelloni…) */
   const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => def(m.k)?.cat === "esterno") } : P, V.MM, { taglio, ombre: alta });
-  const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo);
+  const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo); if (scaT) g.add(scaT.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
   /* con le falde su misura le tegole stanno sopra il soffitto dello spessore del tetto: nella «Completa» i lucernari salgono con loro */
@@ -159,7 +167,7 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   for (const it of luc?.items || []) if (it.l.ent) mod.sensori.push({ ap: { ent: it.l.ent }, c: it.c, porta: false });
   for (const x of mod.stanze.values()) { x.y = y; x.f = f; x.H = mod.H; }
   for (const x of mod.sensori) { x.y = y; x.H = mod.H; }
-  return { f, P, y, mod, arr, g, alt, sof, luc, libera: () => { mod.libera(); sca.libera(); rin.libera(); vano?.libera(); luc?.libera(); cielo?.libera(); } };
+  return { f, P, y, mod, arr, g, alt, sof, luc, libera: () => { mod.libera(); sca.libera(); scaT?.libera(); rin.libera(); vano?.libera(); luc?.libera(); cielo?.libera(); } };
 }
 function ricostruisci() {
   if (!V.renderer) return;

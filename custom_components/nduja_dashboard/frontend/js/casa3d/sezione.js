@@ -9,7 +9,7 @@
 import { ACT, CHG, t, esc, fnum, openSheet, render, toast, LOC } from "../core.js";
 import * as G from "./geometria.js";
 import { piano, cfg } from "./dati.js";
-import { disegnati, quota, altezza, solaio, nome as nomePiano } from "./piani.js";
+import { disegnati, quota, altezza, solaio, nome as nomePiano, rialzo } from "./piani.js";
 import { soffitto, pezziTetto, quotaIn, alChiuso, ABITABILE } from "./falde.js";
 import { mobiliDi, ingombro, cima } from "./arreda.js";
 import { misure as misureMobile } from "./catalogo.js";
@@ -40,6 +40,7 @@ function taglia(a, b, asse, v) {
 export function calcola({ asse, v } = SZ) {
   const c = cfg(), F = disegnati().sort((a, b) => quota(a) - quota(b)), sol = solaio(), out = { piani: [], tetto: [], s0: Infinity, s1: -Infinity, y0: Infinity, y1: -Infinity };
   const allarga = (s, y) => { out.s0 = Math.min(out.s0, s); out.s1 = Math.max(out.s1, s); out.y0 = Math.min(out.y0, y); out.y1 = Math.max(out.y1, y); };
+  out.rialzo = rialzo(); if (out.rialzo && F.some(f => quota(f) === 0)) allarga(0, -out.rialzo - .2);   // casa rialzata (0.8.25): il terreno più in basso
   for (const f of F) {
     const P = piano(f), y0 = quota(f), sof = soffitto(f), H = sof ? sof.max : altezza(f), pz = { f, nome: nomePiano(f), y0, H, sof, stanze: [], muri: [], mobili: [], soffitto: [] };
     for (const s of P.stanze.filter(x => Array.isArray(x.pts) && x.pts.length >= 3)) for (const [a, b] of tratti(s.pts, asse, v)) {
@@ -94,16 +95,19 @@ export function svgSezione(X = calcola(), { tema = "scuro", W = 900, verso = SZ.
   const fs = W < 500 ? 10.5 : 12, txt = (x, y, s, st = "") => `<text x="${f1(x)}" y="${f1(y)}" font-size="${fs}" ${st}>${esc(s)}</text>`;
   const o = [`<rect width="${Wpx}" height="${Hpx}" fill="${C.bg}"/>`];
   /* il terreno */
-  const base = Math.min(...X.piani.map(z => z.y0)), suolo = X.piani.find(z => Math.abs(z.y0) < 1e-6) ? 0 : base;
+  /* casa rialzata (0.8.25): il terreno sta giù di rialzo, sotto il piano terra e i suoi terrazzi lo zoccolo pieno fino a terra */
+  const r = X.rialzo || 0, terra = X.piani.find(z => Math.abs(z.y0) < 1e-6);
+  const base = Math.min(...X.piani.map(z => z.y0)), suolo = terra ? -r : base;
   o.push(`<rect x="0" y="${f1(sy(suolo - .02))}" width="${Wpx}" height="${f1(Hpx - sy(suolo - .02))}" fill="${C.terra}" opacity=".35"/><path d="M0 ${f1(sy(suolo))}H${Wpx}" stroke="${C.terra}" stroke-width="2"/>`);
   const quote = [];
   for (const z of X.piani) {
     const sol = solaio();
+    if (r && Math.abs(z.y0) < 1e-6) for (const q of z.stanze) if (q.fuori !== "giardino") o.push(rect(q.a, q.b, -r, -sol, `fill="${C.muro}" opacity=".55" stroke="${C.muroB}" stroke-width=".6"`));
     for (const r of z.stanze) {
       /* lo spazio della stanza: fino al soffitto (nel sottotetto sotto le falde) */
       const L = !r.fuori && z.sof ? z.soffitto.find(l => Math.abs(l[0][0] - r.a) < 1e-6) : null;
       o.push(L ? `<path d="M${f1(sx(r.a))} ${f1(sy(z.y0))}L${L.map(([q, h]) => f1(sx(q)) + " " + f1(sy(z.y0 + h))).join("L")}L${f1(sx(r.b))} ${f1(sy(z.y0))}Z" fill="${C.stanza}"/>`
-        : rect(r.a, r.b, z.y0, z.y0 + (r.fuori ? 1 : z.H), `fill="${r.fuori ? C.fuori : C.stanza}"`));
+        : rect(r.a, r.b, z.y0 - (X.rialzo && Math.abs(z.y0) < 1e-6 && r.fuori === "giardino" ? X.rialzo : 0), z.y0 + (r.fuori ? 1 : z.H) - (X.rialzo && Math.abs(z.y0) < 1e-6 && r.fuori === "giardino" ? X.rialzo : 0), `fill="${r.fuori ? C.fuori : C.stanza}"`));
       if (!(r.fuori === "giardino")) o.push(rect(r.a, r.b, z.y0 - sol, z.y0, `fill="${C.solaio}"`));
     }
     /* il soffitto (le linee); nel sottotetto il soffitto segue le falde */

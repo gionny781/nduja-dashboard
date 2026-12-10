@@ -23,6 +23,7 @@
    cfg.tetto = { tipo, pend, col, falde: [{ lato, a, b, gronda, pend, punto: { d, h }, no }], colmo } (0.8.21.1: le falde una per una, falde.js).
    cfg.nord = dove punta il nord nella pianta, in gradi (0 = in alto): serve per il sole del 3D.
    cfg.solaio = spessore tra un piano e l'altro (0.8.20, piani.js); cfg.terreno = "no" | "prato" | "cortile": il terreno intorno alla casa nel 3D.
+   cfg.rialzo = di quanto la casa sta sopra il terreno, in metri (0.8.25, 0–2; piani.js), cfg.zoccolo = "intonaco" | "pietra" | "mattoni": lo zoccolo sotto la casa.
    Ogni cambiamento è un passo: «Annulla» e «Ripeti» tornano indietro e avanti, e il disegno si salva da solo poco dopo.
    Se un altro dispositivo salva nel frattempo, Home Assistant rifiuta («conflict»): rileggo e avviso. */
 import { ws, conn, t, toast, render, tokenHA } from "../core.js";

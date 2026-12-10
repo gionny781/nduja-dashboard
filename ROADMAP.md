@@ -149,7 +149,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.22 ✅ | mer 9 dic | 🔔 Citofono completo: diretta e ultima istantanea, apri cancello e cancelletto, stato, cosa è successo oggi (squilli, movimenti, aperture e con cosa), impostazioni, video che si apre quando suonano — per tutti i citofoni |
 | 0.8.23 ✅ | ven 11 dic | 🅿 Garage controllato con la telecamera · 📢 annunci completi (anche Google, volume giorno/notte, messaggi a orario) |
 | 0.8.24 ✅ | gio 10 dic | 🐝 Rete Zigbee · 👣 la giornata delle persone · 🤖 robot: ultime pulizie e mocio · 🧭 cambia plancia |
-| 0.8.25 | ven 11 dic | 🏠 Casa 3D rialzata da terra · 🧾 bolletta vera (rete, quota potenza, accise, IVA) · 📄 leggi la bolletta con l'IA · 📬 resoconto del mese · 🗂 archivio dei mesi e confronto con la bolletta vera |
+| 0.8.25 ✅ | gio 10 dic | 🏠 Casa 3D rialzata da terra · 🧾 bolletta vera (rete, quota potenza, accise, IVA) · 📄 leggi la bolletta con l'IA · 📬 resoconto del mese · 🗂 archivio dei mesi e confronto con la bolletta vera |
 | 0.8.26 | sab 12 dic | 🪜 ringhiere di scale e gradini a scelta · 🌙 gradini a mezzaluna · 📻 le tue radio (preferite, multiroom, radio sveglia, package DomHouse) · 📰 notizie a scorrimento nel saluto |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.

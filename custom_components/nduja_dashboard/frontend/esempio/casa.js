@@ -13,6 +13,7 @@
    di Home Assistant che conosce (null per le altre). Le immagini sono disegni nostri in questa cartella. */
 import { jellyfinFinto } from "./jellyfin.js";
 import { mealieFinto } from "./mealie.js";
+import { costoBolletta, periodiChiusi, fasciaDi } from "../js/bollettacalc.js";
 const IMG = new URL("./", import.meta.url).href;
 
 export function casaFinta(O = {}) {
@@ -767,6 +768,65 @@ export function casaFinta(O = {}) {
     const prof = [.2, .18, .17, .17, .17, .19, .28, .55, .62, .42, .38, .4, .62, .58, .4, .36, .38, .48, .72, .95, .88, .7, .5, .32][h];
     return +(prof * (1 + .35 * Math.cos((m + .5) / 12 * 2 * Math.PI)) * (g === 0 || g === 6 ? 1.18 : 1) * (.85 + .3 * rumore(Math.floor(ms / 3600e3)))).toFixed(4); };
   const ora0 = ms => { const d = new Date(ms); d.setMinutes(0, 0, 0); return d.getTime(); };
+  /* ⚡ energia.py finto (0.8.25) */
+  const dIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const MESI_IT = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+  function periodiFinti(f, n) {
+    const E = LAYOUT.energy || {}, B = Math.min(28, Math.max(1, Math.round(+E.giornoBolletta) || 1)), fa = E.fasce || {}, fon = fa.on != null ? !!fa.on : !!f.fasce;
+    const pf = { 1: E.prezzoF?.f1 ?? null, 2: E.prezzoF?.f2 ?? null, 3: E.prezzoF?.f3 ?? null }, conF = fon && [1, 2, 3].every(i => pf[i] != null && pf[i] !== "");
+    const sens = E.prezzoSensore && ENT[E.prezzoSensore] ? +ENT[E.prezzoSensore].s : null;
+    const modo = E.prezzoModo === "fasce" && conF ? "fasce" : E.prezzoModo === "sensore" && sens != null ? "sensore" : E.prezzoModo === "fisso" ? "fisso" : conF ? "fasce" : "fisso";
+    const quota = id => id === CNT_ID || /shelly_pro_3em|^sensor\.imp$/.test(id) ? 1 : .35;
+    const k = [...(f.cnt || []), ...(f.rst || [])].reduce((a, id) => Math.max(a, quota(id)), 0);
+    return periodiChiusi(new Date(), B, n).map(([a, b]) => {
+      let kwh = 0, ore = 0, pv = 0; const F = { 1: 0, 2: 0, 3: 0 };
+      for (let x = a.getTime(); x < b.getTime(); x += 3600e3) { const v = kwhOra(x); if (v == null) continue; ore++; kwh += v * k; F[fasciaDi(new Date(x), fa)] += v * k; const h = new Date(x).getHours(); pv += h >= 7 && h <= 19 ? 1.8 * (1 - Math.abs(h - 13) / 6) : 0; }
+      const prezzo = modo === "sensore" ? sens : modo === "fisso" ? (E.prezzo != null && E.prezzo !== "" ? +E.prezzo : f.prezzoHA ?? null) : null;
+      const c = costoBolletta(E, kwh, prezzo, 1, modo === "fasce" ? F : null, modo === "fasce" ? { 1: +pf[1], 2: +pf[2], 3: +pf[3] } : null);
+      const tf = F[1] + F[2] + F[3], pm = modo === "fasce" ? (tf ? [1, 2, 3].reduce((s, i) => s + F[i] * pf[i], 0) / tf : null) : prezzo;
+      const fine = new Date(b - 864e5), oreTot = Math.round((b - a) / 3600e3);
+      const sole = (f.pv || []).length && ore ? (() => { const ex = pv * .4, au = pv - ex, V = { rete: +E.rete || 0, acc: +E.accise || 0, iva: +E.iva || 0 };
+        return { pv: +pv.toFixed(3), exp: +ex.toFixed(3), auto: +au.toFixed(3), risparmio: pm != null ? +(au * (pm + V.rete + V.acc) * (1 + V.iva / 100)).toFixed(2) : null, ricavo: f.vende != null ? +(ex * f.vende).toFixed(2) : null }; })() : null;
+      return { inizio: dIso(a), fine: dIso(b), chiave: dIso(a).slice(0, 7), nome: a.getDate() === 1 ? `${MESI_IT[a.getMonth()]} ${a.getFullYear()}` : `${a.getDate()} ${MESI_IT[a.getMonth()]} – ${fine.getDate()} ${MESI_IT[fine.getMonth()]} ${fine.getFullYear()}`,
+        mese_intero: a.getDate() === 1, kwh: +kwh.toFixed(3), ore, copertura: oreTot ? +(ore / oreTot).toFixed(3) : 0, F: fon ? { 1: +F[1].toFixed(3), 2: +F[2].toFixed(3), 3: +F[3].toFixed(3) } : null,
+        prezzo: pm, modo, costo: c, parziale: !!f.parziale, ...(sole ? { sole } : {}) };
+    });
+  }
+  async function energiaPy(m) {
+    const NOTI = ["mobile_app_telefono_demo", "mobile_app_iphone_di_mario", "mobile_app_iphone_di_anna", ...(localStorage.getItem("mockSmtp") ? ["mail_casa"] : [])];
+    if (m.type === "nduja_dashboard/energia_mesi") { await new Promise(r => setTimeout(r, 250)); return { periodi: periodiFinti(m.fonti || {}, Math.min(13, m.n || 12)) }; }
+    if (m.type === "nduja_dashboard/resoconto_destinatari")
+      return { destinatari: [...NOTI.map(n => ({ id: "svc:" + n, nome: n, smtp: n === "mail_casa", tipo: "servizio" })), { id: "svc:persistent_notification", nome: "persistent_notification", smtp: false, tipo: "ha" }],
+        energy_report: !!localStorage.getItem("mockER"), smtp: !!localStorage.getItem("mockSmtp"), inviati: localStorage.getItem("mockRsInviati") ? JSON.parse(localStorage.getItem("mockRsInviati")) : [] };
+    if (m.type === "nduja_dashboard/resoconto_manda") {
+      const f = m.fonti || (LAYOUT.energy || {}).fonti || {}; if (!(f.cnt || []).length && !(f.rst || []).length) throw { code: "failed", message: "nessun contatore: apri la pagina Energia della plancia" };
+      const L = periodiFinti(f, 13), p = L[0], q = L[1], y = L[12], e = v => v == null ? "—" : v.toFixed(2).replace(".", ",") + " €", k = v => Math.round(v) + " kWh", pc = (a, b) => { const r = Math.round((a - b) / b * 100); return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r) + "%"; };
+      const testo = [`Consumo ${k(p.kwh)} · ${e(p.costo?.totale)}${p.costo?.medio ? ` (${p.costo.medio.toFixed(3).replace(".", ",")} €/kWh)` : ""}`, q?.copertura >= .9 ? `${pc(p.kwh, q.kwh)} rispetto a ${q.nome} (${k(q.kwh)})` : "",
+        y?.copertura >= .9 ? `${pc(p.kwh, y.kwh)} rispetto a ${y.nome} (${k(y.kwh)})` : "", p.F ? "Fasce: " + [1, 2, 3].map(i => `F${i} ${Math.round(p.F[i])} kWh (${Math.round(p.F[i] / p.kwh * 100)}%)`).join(" · ") : ""].filter(Boolean).join("\n");
+      const titolo = (p.mese_intero ? "⚡ Energia di " : "⚡ Energia: ") + p.nome, inviati = (m.a || []).filter(x => x === "svc:persistent_notification" || NOTI.includes(x.slice(4)));
+      console.log("RESOCONTO", JSON.stringify({ a: m.a, titolo, testo }));
+      window.mockResoconto = (window.mockResoconto || []).concat([{ a: m.a, titolo, testo }]);
+      return { titolo, testo, periodo: p.inizio, inviati, errori: (m.a || []).filter(x => !inviati.includes(x)).map(a => ({ a, errore: "non c'è più" })) };
+    }
+    /* 📄 bolletta: un'IA finta che «legge» una bolletta inventata */
+    if (!/^ai_task\./.test(m.entity_id || "") || !ENT[m.entity_id]) throw { code: "not_found", message: m.entity_id };
+    const pdf = /^JVBER/.test(m.file || ""), img = /^\/9j\//.test(m.file || "");
+    if (!pdf && !img) throw { code: "invalid_format", message: "serve un PDF o una foto JPG, PNG o WebP (al massimo 10 MB)" };
+    console.log("BOLLETTA IA", m.entity_id, pdf ? "pdf" : "jpg", Math.round((m.file || "").length * .75 / 1024) + " kB");
+    window.mockBolletta = (window.mockBolletta || []).concat([{ ia: m.entity_id, tipo: pdf ? "pdf" : "jpg", kb: Math.round((m.file || "").length * .75 / 1024) }]);
+    await new Promise(r => setTimeout(r, 700));
+    if (pdf && localStorage.getItem("mockBolPdf") === "no") throw { code: "ia", message: "Error generating content: unsupported file type application/pdf" };
+    const v = localStorage.getItem("mockBolLetta") || "";
+    if (v === "rotta") throw { code: "ia", message: "Error generating content: 429 RESOURCE_EXHAUSTED" };
+    if (v === "vuota") return { valori: {}, tipo: pdf ? "pdf" : "immagine" };
+    const base = { rete_oneri: 0.0471, quota_fissa_mese: 10.8, quota_potenza_kw_mese: 1.95, potenza_impegnata_kw: 4.5, accise: 0.0227, iva_pct: 10, giorno_inizio: 1, mesi_periodo: 1,
+      kwh_fatturati: 318, totale_euro: 92.37, inizio_periodo: (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return dIso(d); })(), consumi_stimati: false };
+    return { valori: v === "fasce" ? { ...base, prezzo_f1: 0.1342, prezzo_f2: 0.1278, prezzo_f3: 0.1105, perdite_pct: 10.2, dispacciamento: 0.0098 } : { ...base, prezzo_energia: 0.1189, perdite_pct: 10.2, dispacciamento: 0.0098 }, tipo: pdf ? "pdf" : "immagine" };
+  }
+  if (localStorage.getItem("mockER")) {
+    ENT["sensor.energy_report_costo_del_mese"] = st("31.42", { device_class: "monetary", unit_of_measurement: "EUR", state_class: "total", friendly_name: "Energy Report Costo del mese" });
+    ENT["sensor.energy_report_previsione_costo"] = st("97.10", { device_class: "monetary", unit_of_measurement: "EUR", state_class: "measurement", friendly_name: "Energy Report Previsione costo" });
+  }
   if (CASA_CNT) {
     for (const id of ["sensor.inverter_pv1_power", "sensor.inverter_pv2_power", "sensor.inverter_pv3_power", "sensor.grid_power", "sensor.battery_power", "sensor.battery_soc"]) delete ENT[id];
     ENT[CNT_ID] = st("18234.56", { device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing", friendly_name: "Shelly EM Energia" }, 40);
@@ -1470,6 +1530,8 @@ export function casaFinta(O = {}) {
     if (m) e.di = "dev_b_" + m[1]; if (e.ei === "binary_sensor.finestra_soggiorno" || e.ei === "sensor.finestra_soggiorno_battery") e.di = "dev_b_finestra";
     if (/_battery(_low)?$/.test(e.ei) && !/iphone|model_3/.test(e.ei)) e.ec = 1;
   }
+  /* ⚡ Energy Report finto (0.8.25, mockER): due sensori del suo dispositivo, con le translation_key vere */
+  for (const e of REG.entities) { if (e.ei === "sensor.energy_report_costo_del_mese") { e.pl = "energy_report"; e.tk = "current_month_cost"; e.di = "dev_er"; } if (e.ei === "sensor.energy_report_previsione_costo") { e.pl = "energy_report"; e.tk = "forecast_cost"; e.di = "dev_er"; } }
   /* automazioni (0.7.64): stanze ed etichette, come in Home Assistant */
   for (const e of REG.entities) {
     const L = { "automation.notte_tapparelle": ["sera"], "automation.raccolta": ["promemoria"], "automation.porta_ingresso_aperta": ["sicurezza", "promemoria"], "automation.allarme_scattato": ["sicurezza"], "automation.tv_scenario": ["sera"] }[e.ei]; if (L) e.lb = L;
@@ -1587,7 +1649,7 @@ export function casaFinta(O = {}) {
   for (const e of REG.entities) {
     if (/rain_bird|prato_|orto_|siepe|terreno/.test(e.ei)) e.ai = "esterno";
     if (e.ei.includes("rain_bird")) { e.pl = "rainbird"; e.di = "dev_rb"; } else if (e.ei.includes("prato_dietro")) { e.pl = "hydrawise"; e.di = "dev_hw"; }
-    else if (e.ei === "valve.orto_gocciolatore") e.pl = "zha"; else if (e.ei === "switch.zona_siepe") e.pl = "mqtt";
+    else if (e.ei === "valve.orto_gocciolatore") e.pl = localStorage.getItem("mockNoZigbee") ? "tuya" : "zha";   // mockNoZigbee: niente di Zigbee in casa (0.8.25) else if (e.ei === "switch.zona_siepe") e.pl = "mqtt";
     if (/^(sensor|binary_sensor|calendar)\.f1_/.test(e.ei)) e.pl = "f1_sensor";
     if (e.ei === "sensor.real_borgo") e.pl = "teamtracker"; else if (e.ei.startsWith("sensor.calciolive_")) e.pl = "calcio_live";
   }
@@ -2465,6 +2527,14 @@ export function casaFinta(O = {}) {
           await new Promise(r => setTimeout(r, v === "lenta" ? 2500 : 600));
           if (v === "chiave") throw { code: "home_assistant_error", message: "Error generating content: 400 API key expired. Please renew the API key." };
           return { data: iaBozza(v, /Leggi la planimetria/.test(m.istruzioni || "")) }; }
+        /* ⚡ Energia (0.8.25): mesi passati, resoconto, bolletta letta dall'IA. Finti come energia.py: i kWh dalle ore finte di kwhOra
+           (il contatore e i sensori della casa; gli altri contatori ne prendono una parte), i conti con bollettacalc.js (gli stessi di energia.py).
+           mockNoEnergiaPy = Home Assistant non riavviato dopo l'aggiornamento; mockSmtp = c'è una mail SMTP; mockBolPdf = "no": l'IA non legge i PDF;
+           mockBolLetta = "fasce" | "vuota" | "rotta" cambia la risposta dell'IA */
+        case "nduja_dashboard/energia_mesi": case "nduja_dashboard/resoconto_destinatari": case "nduja_dashboard/resoconto_manda": case "nduja_dashboard/bolletta_ia": {
+          if (localStorage.getItem("mockNoEnergiaPy")) throw { code: "unknown_command", message: "Unknown command." };
+          if (m.type !== "nduja_dashboard/energia_mesi" && localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
+          return energiaPy(m); }
         case "nduja_dashboard/pausa": {
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };   // Python della 0.7.10.x (non riavviato)
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.pause || { rev: 0, dati: {} }, d = { ...x.dati };

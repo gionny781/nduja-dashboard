@@ -14,7 +14,7 @@ import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso }
 import { PL, bottoneFile } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
 import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeStanza, casaCfg } from "../pianta.js";
-import { elenco as piani, nome as nomePiano, disegnati, altezza, quota, solaio, SOLAIO0 } from "../casa3d/piani.js";
+import { elenco as piani, nome as nomePiano, disegnati, altezza, quota, solaio, SOLAIO0, rialzo } from "../casa3d/piani.js";
 import { mansarda, altMin, soffitto, abitabile, MIN0 } from "../casa3d/falde.js";
 import { sopra as sopraDi } from "../casa3d/piani.js";
 import { sezioneTetto } from "../casa3d/sumisura.js";
@@ -145,7 +145,10 @@ function schedaCfg() {
     ${sezioneTetto()}
     <small class="muted">${t("Si vede con «🏠 Completa»: tutti i piani uniti e il tetto sopra. Sopra i terrazzi niente tetto.", "Shown with «🏠 Whole»: all floors together with the roof on top. No roof over terraces.")}</small>
     <div class="c3cf"><span>${t("Intorno", "Around")}</span><div class="seg">${[["no", t("Niente", "Nothing")], ["prato", "🌳 " + t("Prato", "Lawn")], ["cortile", "▦ " + t("Cortile", "Courtyard")]].map(([k, n]) => `<button class="${(c.terreno || "no") === k ? "act" : ""}" data-act="c3terreno" data-v="${k}">${n}</button>`).join("")}</div></div>
-    <small class="muted">${t("Il terreno intorno alla casa nella 3D (tutta la casa). Terrazzi e giardini si disegnano come stanze: in ✏️ tocca una stanza e scegli «Dove».", "The ground around the home in 3D (whole home). Terraces and gardens are drawn as rooms: in ✏️ tap a room and choose «Where».")}</small>` : `<p class="small muted">${t("Muri, tetto e piani li cambia un amministratore di Home Assistant.", "Walls, roof and floors are changed by a Home Assistant admin.")}</p>`}
+    <small class="muted">${t("Il terreno intorno alla casa nella 3D (tutta la casa). Terrazzi e giardini si disegnano come stanze: in ✏️ tocca una stanza e scegli «Dove».", "The ground around the home in 3D (whole home). Terraces and gardens are drawn as rooms: in ✏️ tap a room and choose «Where».")}</small>
+    <label class="fld1"><span>${t("Rialzo da terra", "Raised above the ground")}</span><span class="c3in2"><input inputmode="numeric" data-chg="c3rialzo" value="${Math.round(rialzo() * 100)}" aria-label="${t("Rialzo da terra in cm", "Height above the ground in cm")}"><b>cm</b></span>
+      <small class="muted">${t("Se il piano terra sta più in alto del giardino (0–200 cm): il terreno e i piani di solo giardino scendono, sotto la casa e i terrazzi c'è lo zoccolo e i gradini fuori dalle stanze partono da terra.", "If the ground floor sits higher than the garden (0–200 cm): the ground and garden-only floors go down, there's a plinth under the house and terraces, and steps outside the rooms start from the ground.")}</small></label>
+    ${rialzo() ? `<div class="c3cf"><span>${t("Zoccolo", "Plinth")}</span><div class="seg">${[["intonaco", t("Intonaco", "Plaster")], ["pietra", t("Pietra", "Stone")], ["mattoni", t("Mattoni", "Brick")]].map(([k, n]) => `<button class="${(["pietra", "mattoni"].includes(c.zoccolo) ? c.zoccolo : "intonaco") === k ? "act" : ""}" data-act="c3zoccolo" data-v="${k}">${n}</button>`).join("")}</div></div>` : ""}` : `<p class="small muted">${t("Muri, tetto e piani li cambia un amministratore di Home Assistant.", "Walls, roof and floors are changed by a Home Assistant admin.")}</p>`}
     ${sezioneFile()}
     ${UI.edit ? `<div class="fl1">${t("Mentre disegni · questo dispositivo", "While drawing · this device")}</div>
     <div class="c3cf"><span>${t("Angoli", "Angles")}</span><div class="seg">${[["90", "90°"], ["45", "45°"], ["0", t("Liberi", "Free")]].map(([k, n]) => `<button class="${A === k ? "act" : ""}" data-act="c3angoli" data-v="${k}">${n}</button>`).join("")}</div></div>
@@ -193,6 +196,11 @@ ACT.c3tetto = el => { const via = el.dataset.k === "tipo" && !!tettoDi(cfg()).fa
 CHG.c3pend = el => { const v = parseFloat(String(el.value).replace(",", "."));
   if (!Number.isFinite(v) || v < 5 || v > 100) { toast(t("Scrivi una pendenza tra 5 e 100%", "Type a pitch between 5 and 100%"), true); return render(true); }
   muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x.pend === Math.round(v)) return false; x.pend = Math.round(v); d.cfg.tetto = x; }); };
+/* casa rialzata da terra (0.8.25): cfg.rialzo in metri, cfg.zoccolo */
+CHG.c3rialzo = el => { const v = parseFloat(String(el.value).replace(",", ".") || "0");
+  if (!Number.isFinite(v) || v < 0 || v > 200) { toast(t("Scrivi un numero tra 0 e 200 cm", "Type a number between 0 and 200 cm"), true); return render(true); }
+  const m = Math.round(v) / 100; muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; if ((+d.cfg.rialzo || 0) === m) return false; if (m) d.cfg.rialzo = m; else delete d.cfg.rialzo; }); };
+ACT.c3zoccolo = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; if ((d.cfg.zoccolo || "intonaco") === el.dataset.v) return false; d.cfg.zoccolo = el.dataset.v; });
 ACT.c3terreno = el => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; if (d.cfg.terreno === el.dataset.v) return false; d.cfg.terreno = el.dataset.v; });
 CHG.c3altPiano = el => {
   const v = parseFloat(String(el.value).replace(",", ".")), f = pianoScelto();
