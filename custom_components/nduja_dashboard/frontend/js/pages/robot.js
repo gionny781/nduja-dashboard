@@ -5,7 +5,7 @@
    0.8.5 (#8, #11): la mappa si cerca tra camera.* e image.* (Roborock, Valetudo, Dreame recenti ed Ecovacs la danno come immagine),
    preferendo quella della mappa in uso; in ✏️ si sceglie tra tutte. La base (stazione di svuotamento e lavaggio) è spesso un dispositivo
    a sé: la riconosco (via_device, nome con base/dock/station/stazione, stesso produttore) e metto i suoi comandi e sensori nel gruppo «🏠 Base». */
-import { S, REG, DEVICES, ACT, CHG, LAYOUT, VISTE, AREAS, render, openSheet, closeSheet, UI, t, IT, esc, nm, nmHA, ok, val, attr, unit, ents, card, empty, page, svc, ws, cached, toast, isAdmin, shortName, deviceClass, DEFAULT_OFF, myHA, areaOf, fnum, idsDispositivo, idsDi, nomeNorm, linkHacs, linkBtn, LOC } from "../core.js";
+import { S, REG, DEVICES, ACT, CHG, LAYOUT, VISTE, AREAS, render, openSheet, closeSheet, UI, t, IT, esc, nm, nmHA, ok, val, attr, unit, ents, card, empty, page, svc, ws, cached, toast, isAdmin, shortName, deviceClass, DEFAULT_OFF, myHA, areaOf, fnum, idsDispositivo, idsDi, nomeNorm, linkHacs, linkBtn, LOC, durata } from "../core.js";
 import { item, addBtn, scegli, cambia } from "../edit.js";
 import { registra, tocca, schedeGrandi, em, articolo, frase } from "../oggetti.js";
 import { disegnoRobot } from "../disegni.js";
@@ -177,8 +177,85 @@ function manutenzione(id, tutti = false) {
   });
 }
 
+
+/* ---------- 🕘 ultime pulizie (0.8.24) ----------
+   Dreame (e chi fa uguale): attributo «cleaning_history_picture» della mappa, { "1: 12/07 00:39 - Room Cleaning (Completed)": indirizzo dell'immagine };
+   anche come elenco di oggetti { name|title, url|picture }. Gli altri (Roborock…): i sensori dell'ultima pulizia (inizio, fine, area, durata), senza immagine. */
+const MESI_FUT = 864e5;
+function dataStorico(tx) {
+  let m = /(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(tx), d = null;
+  if (m) d = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
+  else if ((m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s+(\d{1,2}):(\d{2})/.exec(tx))) {
+    const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear();
+    d = new Date(y, m[1] - 1, +m[2], +m[4], +m[5]);
+    if (!m[3] && d.getTime() > Date.now() + MESI_FUT) d.setFullYear(d.getFullYear() - 1);   // a gennaio, «12/30» è dell'anno scorso
+  }
+  return d && !isNaN(d) ? d.getTime() : null;
+}
+function voceStorico(tx, url) {
+  const q = dataStorico(tx), testo = String(tx).replace(/^\s*\d+\s*:\s*/, "").replace(/^[\d/:\- T]+(?:\s*-\s*)?/, "").trim();
+  const st = /\(([^)]+)\)\s*$/.exec(testo)?.[1] || "", tipo = testo.replace(/\([^)]*\)\s*$/, "").trim();
+  return { q, url, tipo: /room|stanz|segment/i.test(tipo) ? t("Per stanze", "By room") : /zone|zona/i.test(tipo) ? t("Zona", "Zone") : /spot|punto/i.test(tipo) ? t("Punto", "Spot")
+      : /custom|personal/i.test(tipo) ? t("Personalizzata", "Custom") : /clean|pulizia/i.test(tipo) ? t("Tutta la casa", "Whole home") : tipo || t("Pulizia", "Cleaning"),
+    fine: /complet|finish|done|success|finit/i.test(st) ? "ok" : /interrupt|stop|cancel|abort|fail|interrott/i.test(st) ? "ko" : st ? "?" : "", st, tx: String(tx) };
+}
+function storico(id) {
+  const cand = [...new Set([mappa(id), ...delDispositivo(id, x => /^(camera|image)\./.test(x))].filter(Boolean))];
+  for (const c of cand) {
+    const h = attr(c, "cleaning_history_picture") ?? attr(c, "cleaning_history"); if (!h || typeof h !== "object") continue;
+    const L = Array.isArray(h) ? h.map(x => typeof x === "string" ? null : voceStorico(x.name || x.title || x.date || "", x.url || x.picture || x.entity_picture || "")).filter(Boolean)
+      : Object.entries(h).map(([k, u]) => voceStorico(k, typeof u === "string" ? u : u?.url || u?.picture || ""));
+    const ok_ = L.filter(x => x.q != null || x.url);
+    if (ok_.length) return ok_.sort((a, b) => (b.q ?? 0) - (a.q ?? 0)).slice(0, 6);
+  }
+  /* sensori dell'ultima pulizia */
+  const uno = re => delDispositivo(id, x => x.startsWith("sensor.") && re.test(x) && ok(x))[0];
+  const ini = uno(/last_clean_(begin|start)|ultima_pulizia_inizio/), fin = uno(/last_clean_end|ultima_pulizia_fine/), ar = uno(/last_clean_area/), du = uno(/last_clean_(duration|time)/);
+  const q = ini ? Date.parse(S[ini].state) : fin ? Date.parse(S[fin].state) : NaN;
+  if (isNaN(q)) return [];
+  const sec = du ? val(du) * ({ min: 60, h: 3600 }[unit(du)] || 1) : ini && fin ? (Date.parse(S[fin].state) - Date.parse(S[ini].state)) / 1000 : null;
+  return [{ q, url: "", tipo: t("Ultima pulizia", "Last cleaning"), fine: "", st: "", tx: "", area: ar ? val(ar) : null, sec: sec > 0 ? sec : null }];
+}
+const giornoOra = q => { const x = new Date(q).toLocaleString(LOC, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); return x.charAt(0).toUpperCase() + x.slice(1); };
+function vistaStorico(id) {
+  const L = storico(id); if (!L.length) return "";
+  return `<div class="fl1">🕘 ${t("Ultime pulizie", "Recent cleanings")}</div><div class="vh1">${L.map((x, i) => `<button class="${x.fine === "ko" ? "ko" : ""}" ${x.url ? `data-act="vacStorico" data-id="${id}" data-i="${i}"` : "disabled"}>
+      <b>${x.q != null ? esc(giornoOra(x.q)) : esc(x.tx)}</b><span>${esc(x.tipo)}${x.fine === "ok" ? " · ✓" : x.fine === "ko" ? " · " + t("interrotta", "interrupted") : x.st ? " · " + esc(x.st) : ""}</span>
+      ${x.area != null || x.sec != null ? `<small>${[x.area != null ? fnum(x.area, 0) + " m²" : "", x.sec != null ? esc(durata(x.sec)) : ""].filter(Boolean).join(" · ")}</small>` : x.url ? `<small>🗺️ ${t("percorso", "path")}</small>` : ""}</button>`).join("")}</div>`;
+}
+
+/* ---------- 💧 mocio (0.8.24): umidità e lavaggio dei moci, solo quando il robot lava ---------- */
+const PAROLE_MOCIO = () => ({ slightly_dry: t("Leggermente asciutto", "Slightly dry"), moist: t("Umido", "Moist"), wet: t("Bagnato", "Wet"), dry: t("Asciutto", "Dry"),
+  by_area: t("Per area", "By area"), by_time: t("Per tempo", "By time"), by_room: t("Per stanza", "By room"), off: t("Spento", "Off"), low: t("Bassa", "Low"), medium: t("Media", "Medium"),
+  moderate: t("Media", "Medium"), high: t("Alta", "High"), intense: t("Intensa", "Intense"), ultrahigh: t("Altissima", "Very high"), mild: t("Leggera", "Mild"), standard: "Standard" });
+const parolaM = o => PAROLE_MOCIO()[o] || String(o).replace(/_/g, " ");
+function mocioDi(id) {
+  const D = (dom, re) => delDispositivo(id, x => x.startsWith(dom + ".") && !/room_?\d/.test(x) && re.test(x + " " + (REG[x]?.tk || "")) && ok(x))[0] || null;
+  const umN = D("number", /wetness|mop_humidity|mop_water|water_level|umidit/i), umS = D("select", /mop_pad_humidity|mop_humidity|water_volume|mop_intensity|scrub_intensity|wetness/i);
+  const fr = D("select", /self_clean_frequency|mop_wash_frequency|wash_frequency|mop_clean_frequency|washing_frequency/i);
+  const frA = D("number", /self_clean_area|wash_area/i), frT = D("number", /self_clean_time|wash_time|wash_interval/i);
+  const modo = D("select", /cleaning_mode|clean_mode/i);
+  if (!umN && !umS && !fr) return null;
+  /* lava? Dalla modalità di pulizia, se c'è: «solo aspira» = no. Senza, non lo so: mostro tutto */
+  const lava = modo ? !/^(sweeping|sweep|vacuum|vacuum_only|aspira)$/i.test(S[modo].state) : null;
+  return { umN, umS, fr, frA, frT, lava, ids: new Set([umN, umS, fr, frA, frT].filter(Boolean)) };
+}
+function vistaMocio(id) {
+  const M = mocioDi(id); if (!M) return "";
+  if (M.lava === false) return `<div class="fl1">💧 ${t("Mocio", "Mop")}</div><div class="small muted vmo1x">${t("Umidità e lavaggio dei moci contano solo quando lava: adesso solo aspira.", "Mop wetness and washing only matter when it mops: right now it only vacuums.")}</div>`;
+  const chips = (x, act) => `<div class="vr1 vmo1c">${(attr(x, "options") || []).map(o => `<button class="${S[x].state === o ? "on" : ""}" data-act="${act}" data-id="${x}" data-v="${esc(o)}">${esc(parolaM(o))}</button>`).join("")}</div>`;
+  const N = M.umN ? S[M.umN].attributes : null, fs = M.fr ? S[M.fr].state : "";
+  const passo = x => { const a = S[x].attributes, st = +a.step || 1; return `<div class="li vmo1n"><div class="tx"><b>${esc(fnum(+S[x].state, st % 1 ? 1 : 0))} ${esc(unit(x))}</b><span>${x === M.frA ? t("ogni quanti m² lava i moci", "washes the mops every … m²") : t("ogni quanti minuti lava i moci", "washes the mops every … minutes")}</span></div>
+    <span class="row" style="gap:6px"><button class="step" data-act="vacNum" data-id="${x}" data-d="${-st}" aria-label="−">−</button><button class="step" data-act="vacNum" data-id="${x}" data-d="${st}" aria-label="+">+</button></span></div>`; };
+  return `<div class="fl1">💧 ${t("Mocio", "Mop")}</div><div class="vmo1">
+    ${M.umN || M.umS ? `<div class="vmo1k">${t("Umidità del mocio", "Mop wetness")}${M.umN ? ` <b data-wetv="${M.umN}">${esc(fnum(+S[M.umN].state, 0))}</b><small>/ ${esc(fnum(+N.max, 0))}</small>` : ""}</div>` : ""}
+    ${M.umN ? `<input class="vmo1r" type="range" min="${esc(N.min ?? 1)}" max="${esc(N.max ?? 32)}" step="${esc(N.step ?? 1)}" value="${esc(S[M.umN].state)}" data-chg="vacWet" data-id="${M.umN}" aria-label="${t("Umidità del mocio", "Mop wetness")}">` : ""}
+    ${M.umS ? chips(M.umS, "vacOpt") : ""}
+    ${M.fr ? `<div class="vmo1k">${t("Lavaggio dei moci", "Mop washing")}</div>${chips(M.fr, "vacOpt")}${fs === "by_area" && M.frA ? passo(M.frA) : fs === "by_time" && M.frT ? passo(M.frT) : ""}` : ""}
+    <small class="muted">${t("Contano solo quando lava.", "They only matter when it mops.")}</small></div>`;
+}
 function robot(id) {
-  const s = S[id], st = s.state, b = batteria(id), m = mappa(id), R = stanze(id), Q = rapide(id), M = manutenzione(id);
+  const s = S[id], st = s.state, b = batteria(id), m = mappa(id), R = stanze(id), MO = mocioDi(id), Q = rapide(id).filter(x => !MO?.ids.has(x)), M = manutenzione(id);
   const err = attr(id, "error"), errOk = !err || /no.?error|none|^0$/i.test(String(err));
   const scelte = sel[id] || [];
   const btn = (act, ic, n, on = true) => on ? `<button class="btn ${act === "start" ? "pri" : ""}" data-act="vac" data-v="${act}" data-id="${id}">${ic} ${n}</button>` : "";
@@ -206,11 +283,13 @@ function robot(id) {
           ${scelte.length ? `<button class="btn pri" data-act="vacRooms" data-id="${id}" style="margin-top:10px">▶ ${t(`Pulisci ${scelte.length} stanz${scelte.length === 1 ? "a" : "e"}`, `Clean ${scelte.length} room${scelte.length === 1 ? "" : "s"}`)}${passate(id) > 1 && passateOk() ? " · " + t(`${passate(id)} passate`, `${passate(id)} passes`) : ""}</button>` : ""}` : ""}
         ${Q.length ? `<div class="fl1">${t("Impostazioni rapide", "Quick settings")}</div>${Q.map(q => `<label class="fld1"><span>${esc(shortName(q).replace(new RegExp("^" + nm(id) + "\\s*", "i"), ""))}</span>
           <select data-chg="vacSel" data-id="${q}">${(attr(q, "options") || []).map(o => `<option value="${esc(o)}" ${S[q].state === o ? "selected" : ""}>${esc(String(o).replace(/_/g, " "))}</option>`).join("")}</select></label>`).join("")}` : ""}
+        ${vistaMocio(id)}
       </div>
       <div>
         ${m ? `<img class="vm1" src="${esc(srcMappa(m))}" alt="${t("Mappa", "Map")}" data-act="more" data-id="${m}">` : conf(id).map === "none" ? "" : (() => { const [tx, ig] = senzaMappa(id);
           return `<div class="vm1 none">🗺️<small>${esc(tx)}</small>${isAdmin() ? `<span class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-act="vacMap" data-id="${id}">✏️ ${t("Scegli la mappa", "Choose the map")}</button></span>` : ""}</div>
             ${ig ? rigaFunzione("robotMappa", { integ: [ig], testo: t("🗺️ La mappa di ", "🗺️ The map of ") + nm(id) + "." }) : ""}`; })()}
+        ${vistaStorico(id)}
         ${gruppoBase(id)}
         ${M.length ? `<div class="fl1">${t("Manutenzione", "Maintenance")}</div><div class="stack">${M.map(x => `<div class="vmn1"><span>${esc(nomeRic(id, x.id))}</span><span class="bar1"><i style="width:${Math.max(3, x.v)}%;background:${x.v < sottoRic(id) ? "var(--red)" : x.v < sottoRic(id) + 20 ? "var(--orange)" : "var(--green)"}"></i></span><b>${Math.round(x.v)}%</b>${x.reset && isAdmin() ? `<button class="btn sm" data-act="vacReset" data-id="${x.reset}" title="${t("Azzera dopo la sostituzione", "Reset after replacing")}">↺</button>` : ""}</div>`).join("")}</div>` : ""}
       </div>
@@ -277,10 +356,18 @@ Object.assign(ACT, {
     scegli({ titolo: "＋ " + t("Base", "Dock"), sotto: t("Pulsanti, interruttori, menu e sensori: compaiono nel gruppo «🏠 Base».", "Buttons, switches, menus and sensors: they show in the «🏠 Dock» group."), auto: false, attuale: null,
       filtro: x => BASE_DOM.test(x) && !qui.has(x), onPick: x => x && x !== "none" && salvaV(id, c => { c.baseAdd = [...new Set([...(c.baseAdd || []), x])]; c.baseNo = (c.baseNo || []).filter(y => y !== x); if (!c.baseNo.length) c.baseNo = undefined; }, "＋ " + nm(x)) }); },
   vacBaseBtn: el => svc("button", "press", {}, { entity_id: el.dataset.id }).then(() => toast("▶ " + nm(el.dataset.id))).catch(() => {}),
+  vacOpt: el => { const x = el.dataset.id, v = el.dataset.v; if (S[x]?.state === v) return;
+    svc("select", "select_option", { option: v }, { entity_id: x }).then(() => toast("💧 " + parolaM(v))).catch(() => {}); },
+  vacStorico: el => { const id = el.dataset.id, x = storico(id)[+el.dataset.i]; if (!x?.url) return;
+    openSheet(() => `<div class="sh-head"><div><h3>🕘 ${x.q != null ? esc(giornoOra(x.q)) : esc(x.tx)}</h3><div class="small muted">${esc(nm(id))} · ${esc(x.tipo)}${x.fine === "ok" ? " · ✓ " + t("completata", "completed") : x.fine === "ko" ? " · " + t("interrotta", "interrupted") : ""}</div></div><button class="x" data-act="sheetClose">×</button></div>
+      <img class="vh1img" src="${esc(x.url)}" alt="${t("Percorso della pulizia", "Cleaning path")}">`); },
   vacNum: el => { const x = el.dataset.id, a = S[x].attributes, v = Math.round((+S[x].state + +el.dataset.d) * 1000) / 1000;
     svc("number", "set_value", { value: Math.max(+(a.min ?? -Infinity), Math.min(+(a.max ?? Infinity), v)) }, { entity_id: x }).catch(() => {}); },
 });
 {
+  CHG.vacWet = el => { const x = el.dataset.id, v = +el.value; svc("number", "set_value", { value: v }, { entity_id: x }).then(() => toast("💧 " + t(`Umidità del mocio: ${v}`, `Mop wetness: ${v}`))).catch(() => {}); };
+  /* mentre si trascina il cursore dell'umidità, il numero accanto segue il dito (si invia solo quando lo lasci) */
+  document.addEventListener("input", e => { const el = e.target; if (el.dataset?.chg !== "vacWet") return; const b = document.querySelector(`[data-wetv="${CSS.escape(el.dataset.id)}"]`); if (b) b.textContent = el.value; });
   CHG.vacSel = el => svc("select", "select_option", { option: el.value }, { entity_id: el.dataset.id });
   CHG.vacQuick = el => { const id = el.dataset.id, x = el.dataset.v, cur = rapide(id);
     cambia(l => { l.vacuums = l.vacuums || {}; l.vacuums[id] = { ...(l.vacuums[id] || {}), quick: el.checked ? [...new Set([...cur, x])] : cur.filter(q => q !== x) }; }); };

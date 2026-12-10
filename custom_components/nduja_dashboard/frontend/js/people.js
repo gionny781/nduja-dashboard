@@ -1,7 +1,7 @@
 /* Persone: foto, dove sono e da quando, distanza da casa, batteria del telefono (e se è in carica).
    Il telefono si trova da solo tra i dispositivi della persona; con ✏️ si sceglie a mano. */
 import { S, REG, ACT, CHG, LAYOUT, UI, t, esc, fnum, nm, nmHA, ok, val, attr, unit, ents, ago, km, card, saveLayout, toast, openSheet, closeSheet,
-  deviceClass, allEnts, ordina, idsDispositivo, excluded } from "./core.js";
+  deviceClass, allEnts, ordina, idsDispositivo, excluded, LOC, ws, cached, idsDi, isAdmin, myHA, durata, render, ESEMPIO } from "./core.js";
 import { item, addBtn, cambia, mostra } from "./edit.js";
 import { TRASCINA, salvaOrdine } from "./trascina.js";
 
@@ -133,7 +133,7 @@ const vecchia = i => daQuando(i.batAgg);
 function scheda(i) {
   const v = vecchia(i);
   const bat = i.bat == null ? "" : `<span class="pb2 ${i.bat < 20 && !i.carica ? "low" : ""}"><i style="width:${Math.max(4, Math.min(100, i.bat))}%"></i></span><em>${Math.round(i.bat)}%${i.carica ? " ⚡" : ""}</em>${v ? `<small class="bv2" title="${t("Valore della batteria fermo da: ", "Battery value unchanged since: ")}${esc(v)}">· ${esc(v)}</small>` : ""}`;
-  return `<button class="ps2 ${i.casa ? "home" : ""}" data-act="more" data-id="${i.pid}">
+  return `<button class="ps2 ${i.casa ? "home" : ""}" data-act="pplApri" data-id="${i.pid}">
     <span class="av2" style="${i.foto ? `background-image:url('${esc(i.foto)}')` : ""}">${i.foto ? "" : esc(i.nome[0] || "?")}<b></b></span>
     <strong>${esc(i.nome)}</strong>
     <span class="zn2">${i.casa ? "🏠" : "📍"} ${esc(i.zona)}</span>
@@ -181,12 +181,15 @@ function config() {
     ${!trackerGps(pid).length && !conGps(pid) ? `<div class="small muted" style="margin-top:6px">${t("Nessun tracker di questa persona ha il GPS (quelli del router o del Wi-Fi dicono solo «a casa» o «fuori»): per la distanza collega a questa persona il telefono con l'app di Home Assistant, in Home Assistant → Impostazioni → Persone.", "None of this person's trackers has GPS (router or Wi-Fi ones only say «home» or «away»): for the distance, link the phone with the Home Assistant app to this person, in Home Assistant → Settings → People.")}</div>` : ""}
     ${sel("address", allEnts("sensor", id => /geocoded|posizione_geocodificata/i.test(id)), "📌 " + t("Indirizzo (posizione geocodificata)", "Address (geocoded location)"))}
     <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="pplDist" ${c.noDist ? "" : "checked"}> ${t("Mostra la distanza da casa", "Show distance from home")}</label>
+    <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" data-chg="pplGiorno" ${c.noGiornata ? "" : "checked"}> 📅 ${t("Mostra «La giornata» (dove è stata oggi)", "Show «The day» (where they've been today)")}</label>
+    <div class="small muted" style="margin-top:4px">${t("Toccando la persona si vede dove è stata oggi, dalla cronologia di Home Assistant. Togli la spunta per non mostrarlo a nessuno.", "Tapping the person shows where they've been today, from Home Assistant's history. Untick it to show it to nobody.")}</div>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="pplSave">💾 ${t("Salva", "Save")}</button>
       <button class="btn bad" data-act="edDel" data-id="${pid}">🙈 ${t("Nascondi dalla plancia", "Hide from the dashboard")}</button></div>
     <p class="small muted" style="margin-top:10px">${t("Una persona nascosta si rimette da ✏️ Modifica nella scheda Persone: «Persone nascoste · Mostra».", "A hidden person comes back from ✏️ Edit in the People card: «Hidden people · Show».")}</p>`;
 }
 CHG.pplSel = el => { bozza = bozza || {}; bozza[el.dataset.k] = el.value || undefined; };
 CHG.pplDist = el => { bozza = bozza || {}; bozza.noDist = !el.checked; };
+CHG.pplGiorno = el => { bozza = bozza || {}; bozza.noGiornata = el.checked ? undefined : true; };
 Object.assign(ACT, {
   pplEdit: el => { chi = el.dataset.id; bozza = null; openSheet(config); },
   pplMostra: el => { const id = el.dataset.id; cambia(l => mostra(l, id), "👤 " + nm(id)); },
@@ -202,3 +205,99 @@ Object.assign(ACT, {
 /* in modifica, la ✏️ di una persona apre questa scheda invece di quella generica */
 const edItem = ACT.edItem;
 ACT.edItem = el => el.dataset.id?.startsWith("person.") ? ACT.pplEdit(el) : edItem(el);
+
+/* ---------- 👣 scheda della persona (0.8.24): la giornata, i dati del telefono, «Apri in Mappe» ----------
+   Si apre toccando la persona (prima apriva i dettagli di Home Assistant, che restano col pulsante ℹ️). La vede solo chi vede già la persona;
+   «La giornata» si spegne per ognuno in ✏️ (LAYOUT.people[pid].noGiornata). */
+const ZONA_IC = n => /lavor|ufficio|office|work|azienda/i.test(n) ? "💼" : /scuol|school|univers|asilo/i.test(n) ? "🎒" : /palestr|gym|piscin/i.test(n) ? "🏋️" : /mare|spiaggia|beach/i.test(n) ? "🏖️"
+  : /nonn|mamma|papà|papa|genitor|parent/i.test(n) ? "👵" : /super|spesa|market|negozi|shop/i.test(n) ? "🛒" : /ospedal|medic|clinic|farmac/i.test(n) ? "🏥" : "📌";
+/** nome e icona di uno stato della persona */
+function zonaDi(s) {
+  if (s === "home") return { n: t("A casa", "Home"), ic: "🏠", k: "home" };
+  if (s === "not_home") return { n: t("Fuori casa", "Away"), ic: "📍", k: "fuori" };
+  const z = idsDi("zone").find(x => String(attr(x, "friendly_name") || "").toLowerCase() === String(s).toLowerCase());
+  const n = z ? attr(z, "friendly_name") : s;
+  return { n, ic: ZONA_IC(n), k: "zona" };
+}
+/** indirizzo corto da un testo «posizione geocodificata» (righe o virgole) */
+const indirizzoCorto = s => String(s || "").split(/\n|,/).map(x => x.trim()).filter(Boolean).slice(0, 2).join(", ");
+const sensoreIndirizzo = pid => { const g = conf(pid).address || sulTelefono(pid, id => id.startsWith("sensor.") && /geocoded|posizione_geocodificata/i.test(id))[0]; return g && S[g] ? g : null; };
+const mezzanotte = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+/** spostamenti di oggi dalla cronologia di Home Assistant (in cache 5 minuti, o finché la persona non cambia zona) */
+function giornata(pid) {
+  const da = mezzanotte(), g = sensoreIndirizzo(pid), ids = [pid, ...(g ? [g] : [])];
+  const r = cached("ppl:g:" + pid + ":" + da.getTime() + ":" + S[pid].last_changed, 5 * 60000, () => ws({ type: "history/history_during_period", start_time: da.toISOString(), entity_ids: ids,
+    minimal_response: true, no_attributes: true, significant_changes_only: false }).catch(() => ({ errore: true })));
+  if (!r) return null;
+  if (r.errore) return { errore: true, seg: [] };
+  const quando = x => Math.max(da.getTime(), ((x.lc ?? x.lu) || 0) * 1000);
+  const seg = [];
+  for (const x of r[pid] || []) {
+    if (["unknown", "unavailable", ""].includes(x.s)) continue;
+    const q = quando(x); if (seg.length && seg[seg.length - 1].s === x.s) continue;
+    if (seg.length && seg[seg.length - 1].da === q) seg.pop();   // due cambi nello stesso istante: vale l'ultimo
+    seg.push({ s: x.s, da: q });
+  }
+  if (!seg.length && ok(pid)) seg.push({ s: S[pid].state, da: Math.max(da.getTime(), Date.parse(S[pid].last_changed) || da.getTime()) });
+  const G = (g && r[g] || []).map(x => ({ s: x.s, q: quando(x) })).filter(x => x.s && !["unknown", "unavailable"].includes(x.s));
+  seg.forEach((x, i) => {
+    x.a = seg[i + 1]?.da ?? null;
+    if (x.s === "not_home") { const L = G.filter(y => y.q >= x.da && (x.a == null || y.q < x.a)); x.ind = L.length ? indirizzoCorto(L[L.length - 1].s) : x.a == null ? indirizzo(pid) : ""; }
+  });
+  return { seg };
+}
+const ora2 = ms => new Date(ms).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+function vistaGiornata(pid) {
+  const G = giornata(pid);
+  if (!G) return `<div class="small muted">${t("Carico gli spostamenti di oggi…", "Loading today's movements…")}</div>`;
+  if (G.errore) return `<div class="small muted">${t("La cronologia di oggi non si legge: controlla che il registro (recorder) di Home Assistant sia acceso.", "Today's history can't be read: check that Home Assistant's recorder is on.")}</div>`;
+  const ini = mezzanotte().getTime(), ora = Date.now(), tot = Math.max(1, ora - ini);
+  const barra = G.seg.map(x => { const a = x.a ?? ora, z = zonaDi(x.s); return `<i class="${z.k}" style="left:${((x.da - ini) / tot * 100).toFixed(2)}%;width:${Math.max(.4, (a - x.da) / tot * 100).toFixed(2)}%" title="${esc(z.n)} · ${ora2(x.da)}–${x.a ? ora2(x.a) : t("adesso", "now")}"></i>`; }).join("");
+  const righe = [...G.seg].reverse().map(x => { const z = zonaDi(x.s), fine = x.a == null;
+    return `<div class="pg3r ${z.k} ${fine ? "ora" : ""}"><span class="pg3i">${z.ic}</span><div class="tx"><b>${esc(z.n)}</b>
+      <span>${x.da <= ini ? t("da mezzanotte", "since midnight") : t("dalle ", "from ") + ora2(x.da)}${fine ? " · " + t("adesso", "now") : t(" alle ", " to ") + ora2(x.a)} · ${esc(durata(((x.a ?? ora) - x.da) / 1000))}</span>
+      ${x.ind ? `<small>📌 ${esc(x.ind)}</small>` : ""}</div></div>`; }).join("");
+  const zone = idsDi("zone").filter(z => z !== "zone.home" && !attr(z, "passive")).length;
+  return `<div class="pg3b" role="img" aria-label="${t("La giornata da mezzanotte a adesso", "The day from midnight to now")}">${barra}</div>
+    <div class="pg3x"><span>00:00</span><span>${t("adesso", "now")} ${ora2(ora)}</span></div>
+    <div class="pg3l">${righe}</div>
+    ${zone < 2 ? `<div class="small muted pg3h">💡 ${t("Con più zone la giornata è più precisa («Lavoro», «Scuola», «Palestra»…): si creano in Home Assistant → Impostazioni → Aree, etichette e zone → Zone.", "With more zones the day is more precise («Work», «School», «Gym»…): create them in Home Assistant → Settings → Areas, labels & zones → Zones.")}${isAdmin() && !ESEMPIO ? ` <a href="${esc(myHA("zones"))}" target="_blank" rel="noopener">↗ ${t("Apri le zone", "Open zones")}</a>` : ""}</div>` : ""}`;
+}
+/* dal telefono: passi di oggi, attività, rete (solo quelli che ci sono) */
+const ATTIVITA = () => ({ stationary: t("fermo", "still"), still: t("fermo", "still"), walking: t("a piedi", "walking"), on_foot: t("a piedi", "on foot"), running: t("di corsa", "running"),
+  automotive: t("in auto", "driving"), in_vehicle: t("in auto", "driving"), cycling: t("in bici", "cycling"), on_bicycle: t("in bici", "cycling") });
+const ATT_IC = { stationary: "🧍", still: "🧍", walking: "🚶", on_foot: "🚶", running: "🏃", automotive: "🚗", in_vehicle: "🚗", cycling: "🚲", on_bicycle: "🚲" };
+function datiTelefono(pid) {
+  const uno = re => sulTelefono(pid, id => id.startsWith("sensor.") && re.test(id) && ok(id))[0] || null, C = [];
+  /* passi: quello dell'iPhone conta da mezzanotte; lo «steps_sensor» di Android conta dall'ultima accensione e non è «oggi» */
+  const p = sulTelefono(pid, id => id.startsWith("sensor.") && /_steps$|_passi$/.test(id) && ok(id) && !isNaN(+S[id].state))[0];
+  if (p) C.push(["👣", Math.round(+S[p].state).toLocaleString(LOC), t("passi oggi", "steps today"), p]);
+  const a = uno(/_activity$|_detected_activity$/);
+  if (a) { const k = String(S[a].state).toLowerCase().replace(/\s+/g, "_"); if (ATTIVITA()[k]) C.push([ATT_IC[k] || "🧍", ATTIVITA()[k], t("attività", "activity"), a]); }
+  const ct = uno(/_connection_type$|_network_type$/), ss = uno(/_ssid$|_wifi_connection$/);
+  const ssid = ss && !/not.?connected|<.*>|^none$|^unknown$/i.test(S[ss].state) ? S[ss].state : "", tipo = ct ? String(S[ct].state).toLowerCase() : "";
+  if (ssid || /wi-?fi|wlan/.test(tipo)) C.push(["📶", "Wi‑Fi", ssid || t("rete", "network"), ss || ct]);
+  else if (/cell|mobile|lte|5g|4g/.test(tipo)) C.push(["📡", t("rete mobile", "mobile data"), t("rete", "network"), ct]);
+  else if (/no.?conn|none|offline/.test(tipo)) C.push(["🚫", "offline", t("rete", "network"), ct]);
+  return C;
+}
+const suApple = () => /iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(navigator.userAgent);
+const linkMappe = (p, nome) => suApple() ? `https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(nome)}` : `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+let vista = null;
+function schedaPersona() {
+  const pid = vista; if (!S[pid]) return `<div class="sh-head"><h3>👤</h3><button class="x" data-act="sheetClose">×</button></div>`;
+  const i = info(pid), p = posizione(pid), C = datiTelefono(pid), c = conf(pid);
+  return `<div class="sh-head"><div class="row" style="gap:12px"><span class="av2 pg3a" style="${i.foto ? `background-image:url('${esc(i.foto)}')` : ""}">${i.foto ? "" : esc(i.nome[0] || "?")}</span>
+      <div><h3>${esc(i.nome)}</h3><div class="small muted">${i.casa ? "🏠" : "📍"} ${esc(i.zona)} · ${t("da", "since")} ${esc(ora2(Date.parse(i.da)))} (${esc(ago(i.da))})</div></div></div>
+      <div class="row" style="gap:6px">${isAdmin() ? `<button class="btn sm" data-act="pplEdit" data-id="${pid}" aria-label="${t("Modifica", "Edit")}">✏️</button>` : ""}<button class="x" data-act="sheetClose">×</button></div></div>
+    ${i.dove ? `<div class="pg3ad">📌 ${esc(i.dove)}</div>` : ""}
+    <div class="pg3c">
+      ${i.dist != null && c.noDist !== true ? `<div><b>📏 ${esc(kmTesto(i.dist))}</b><span>${t("da casa", "from home")}</span></div>` : ""}
+      ${i.bat != null ? `<div class="${i.bat < 20 && !i.carica ? "ko" : ""}"><b>${i.carica ? "⚡" : "🔋"} ${Math.round(i.bat)}%</b><span>${i.carica ? t("in carica", "charging") : t("batteria", "battery")}${vecchia(i) ? " · " + esc(vecchia(i)) : ""}</span></div>` : ""}
+      ${C.map(([ic, v, l, id]) => `<div data-act="more" data-id="${id}" role="button"><b>${ic} ${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}
+    </div>
+    <div class="row pg3k">${p ? `<a class="btn sm" href="${esc(linkMappe(p, i.nome))}" target="_blank" rel="noopener">🗺 ${t("Apri in Mappe", "Open in Maps")}</a>` : ""}
+      <button class="btn sm" data-act="more" data-id="${pid}">ℹ️ ${t("Dettagli di Home Assistant", "Home Assistant details")}</button></div>
+    ${c.noGiornata ? "" : `<div class="fl1">📅 ${t("La giornata", "The day")}</div>${vistaGiornata(pid)}`}`;
+}
+ACT.pplApri = el => { vista = el.dataset.id; openSheet(schedaPersona); setTimeout(() => render(), 60); };

@@ -895,11 +895,13 @@ export const PAGINE = [
   {
     id: "robot", scatto: { p: "robot" },
     it: {
-      sotto: "Il robot aspirapolvere: stato, mappa, stanze, ricambi.",
-      serve: "Il robot visto dall'alto mentre pulisce, torna alla base o si ricarica; batteria, mappa (quella del piano in uso), pulizia per stanza, impostazioni rapide, lo stato di spazzole e filtri e la **🏠 Base**: svuotamento, lavaggio dei panni, acqua pulita e sporca, asciugatura.",
+      sotto: "Il robot aspirapolvere: stato, mappa, stanze, mocio, ultime pulizie, ricambi.",
+      serve: "Il robot visto dall'alto mentre pulisce, torna alla base o si ricarica; batteria, mappa (quella del piano in uso), pulizia per stanza, impostazioni rapide, il **💧 mocio** (umidità e lavaggio dei moci, quando il robot lava), le **🕘 ultime pulizie**, lo stato di spazzole e filtri e la **🏠 Base**: svuotamento, lavaggio dei panni, acqua pulita e sporca, asciugatura.",
       tocchi: [
         "**Pulisci tutto · Pausa · Alla base**: pulsanti grandi; «Trova» lo fa suonare.",
         "**Pulisci solo alcune stanze**: toccale nell'ordine in cui vuoi pulirle.",
+        "**💧 Mocio**: il cursore dell'umidità invia quando lo lasci; con «solo aspira» compare solo la riga che lo ricorda.",
+        "**🕘 Ultime pulizie**: tocca una pulizia per vedere il percorso a tutta scheda (Dreame); con gli altri robot l'ultima pulizia dai sensori.",
         "**✏️**: mappa (telecamera o immagine, anche di un altro dispositivo), base, comandi della base da mostrare, soglia dei ricambi, passate.",
       ],
       sola: "Compare se c'è un robot in Home Assistant. Mappa e base le trova da solo; se la mappa manca, la scheda dice cosa installare per la tua marca.",
@@ -908,11 +910,13 @@ export const PAGINE = [
       ],
     },
     en: {
-      sotto: "The robot vacuum: state, map, rooms, parts.",
-      serve: "The robot seen from above while it cleans, goes home or charges; battery, map (the floor in use), room cleaning, quick settings, the state of brushes and filters and the **🏠 Dock**: emptying, mop washing, clean and dirty water, drying.",
+      sotto: "The robot vacuum: state, map, rooms, mop, recent cleanings, parts.",
+      serve: "The robot seen from above while it cleans, goes home or charges; battery, map (the floor in use), room cleaning, quick settings, the **💧 mop** (wetness and mop washing, when the robot mops), **🕘 recent cleanings**, the state of brushes and filters and the **🏠 Dock**: emptying, mop washing, clean and dirty water, drying.",
       tocchi: [
         "**Clean all · Pause · Dock**: big buttons; «Locate» makes it beep.",
         "**Clean some rooms only**: tap them in the order you want them cleaned.",
+        "**💧 Mop**: the wetness slider sends when you let go; with «vacuum only» there's just the line that says so.",
+        "**🕘 Recent cleanings**: tap one to see its path full card (Dreame); with other robots, the last cleaning from the sensors.",
         "**✏️**: map (camera or image, from another device too), dock, dock controls to show, parts threshold, passes.",
       ],
       sola: "It appears if Home Assistant has a robot vacuum. It finds map and dock by itself; if the map is missing, the card says what to install for your brand.",
@@ -1404,27 +1408,29 @@ export const PAGINE = [
   {
     id: "rete", scatto: { p: "rete" },
     it: {
-      sotto: "Internet, modem, server e Wi-Fi ospiti.",
-      serve: "Internet c'è o no, download e upload in tempo reale, Speedtest con il grafico; schede per modem, mini PC, NAS, Proxmox, Raspberry e stampanti (acceso, CPU, RAM, disco, temperatura); dispositivi online e **nuovi visti oggi**; Wi-Fi ospiti con il QR; gruppo di continuità.",
+      sotto: "Internet, modem, server, rete Zigbee e Wi-Fi ospiti.",
+      serve: "Internet c'è o no, download e upload in tempo reale, Speedtest con il grafico; la **🐝 rete Zigbee** (ZHA e Zigbee2MQTT: coordinatore, router e terminali, segnale, chi non risponde); schede per modem, mini PC, NAS, Proxmox, Raspberry e stampanti (acceso, CPU, RAM, disco, temperatura); dispositivi online e **nuovi visti oggi**; Wi-Fi ospiti con il QR; gruppo di continuità.",
       tocchi: [
         "**Tocco sull'IP pubblico**: lo mostra (di base è nascosto).",
         "**▶ Prova adesso**: Speedtest.",
         "**Riavvia · Spegni · Accendi**: con doppia conferma.",
+        "**🐝 Zigbee**: «Solo problemi» lascia chi non risponde o ha il segnale debole; tocca un dispositivo per segnale, ultima volta visto, batteria ed entità. ⚙️ sceglie dopo quante ore è «non risponde» (24), il segnale debole e l'avviso in Home.",
       ],
-      sola: "Compare solo se trova qualcosa: FRITZ!Box, UniFi, Omada, Deco, Mikrotik, OpenWrt, Netgear, Asus, Vodafone Station, UPnP…",
+      sola: "Compare solo se trova qualcosa: ZHA, Zigbee2MQTT, FRITZ!Box, UniFi, Omada, Deco, Mikrotik, OpenWrt, Netgear, Asus, Vodafone Station, UPnP…",
       consigli: [
         "Con ✏️ scrivi nome e password della rete ospiti: gli ospiti inquadrano il QR e sono connessi.",
       ],
     },
     en: {
-      sotto: "Internet, modem, servers and guest Wi-Fi.",
-      serve: "Whether Internet is up, live download and upload, Speedtest with a chart; cards for modem, mini PC, NAS, Proxmox, Raspberry and printers (on, CPU, RAM, disk, temperature); devices online and **new ones seen today**; guest Wi-Fi with a QR code; UPS.",
+      sotto: "Internet, modem, servers, Zigbee network and guest Wi-Fi.",
+      serve: "Whether Internet is up, live download and upload, Speedtest with a chart; the **🐝 Zigbee network** (ZHA and Zigbee2MQTT: coordinator, routers and end devices, signal, who isn't responding); cards for modem, mini PC, NAS, Proxmox, Raspberry and printers (on, CPU, RAM, disk, temperature); devices online and **new ones seen today**; guest Wi-Fi with a QR code; UPS.",
       tocchi: [
         "**Tap the public IP**: shows it (hidden by default).",
         "**▶ Test now**: Speedtest.",
         "**Restart · Shut down · Power on**: with double confirmation.",
+        "**🐝 Zigbee**: «Problems only» keeps those not responding or with a weak signal; tap a device for signal, last seen, battery and entities. ⚙️ sets after how many hours it's «not responding» (24), the weak signal and the Home alert.",
       ],
-      sola: "It appears only if it finds something: FRITZ!Box, UniFi, Omada, Deco, Mikrotik, OpenWrt, Netgear, Asus, Vodafone Station, UPnP…",
+      sola: "It appears only if it finds something: ZHA, Zigbee2MQTT, FRITZ!Box, UniFi, Omada, Deco, Mikrotik, OpenWrt, Netgear, Asus, Vodafone Station, UPnP…",
       consigli: [
         "With ✏️ type the guest network name and password: guests scan the QR and they're on.",
       ],
@@ -1461,7 +1467,7 @@ export const PAGINE = [
     id: "impostazioni", scatto: { p: "impostazioni" },
     it: {
       sotto: "Il manuale, le scelte di questo dispositivo e quelle della casa.",
-      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, dove sta ✏️ Modifica, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant, 🛟 Copie di sicurezza e 🛟 Backup di Home Assistant. Per tutti c'è 🐞 Segnala un problema.",
+      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, dove sta ✏️ Modifica, 🧭, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant, 🛟 Copie di sicurezza e 🛟 Backup di Home Assistant. Per tutti c'è 🐞 Segnala un problema.",
       tocchi: [
         "**📖 Apri / ⬇️ Scarica PDF**: questo manuale.",
         "**👀 Prova la casa di esempio**: una casa inventata dentro la plancia; niente arriva a Home Assistant.",
@@ -1477,7 +1483,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "The manual, this device's choices and the home's.",
-      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, where ✏️ Edit sits, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant, 🛟 Safety copies and 🛟 Home Assistant backups. Everyone has 🐞 Report a problem.",
+      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, where ✏️ Edit sits, 🧭, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant, 🛟 Safety copies and 🛟 Home Assistant backups. Everyone has 🐞 Report a problem.",
       tocchi: [
         "**📖 Open / ⬇️ Download PDF**: this manual.",
         "**👀 Try the sample home**: a made-up home inside the dashboard; nothing reaches Home Assistant.",

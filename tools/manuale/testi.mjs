@@ -33,7 +33,7 @@ export const TESTI = {
             "**✏️ Modifica** (amministratori): aggiungi, togli, rinomina e sposta quello che vedi. Quando hai finito, **✓ Fatto**.",
             "**Pillole** con le cose da sapere al volo: chi è in casa, luci accese, energia, meteo. Toccale per aprire la pagina.",
             "**🎙️ Assistente vocale**: parla o scrivi alla casa.",
-            "**◐ Tema**: automatico (come Home Assistant), chiaro o scuro. **⛶** mette la plancia a tutto schermo.",
+            "**◐ Tema**: automatico (come Home Assistant), chiaro o scuro. **⛶** mette la plancia a tutto schermo. **🧭** apre le altre plance di Home Assistant (Panoramica, Mappa, Energia…).",
           ] },
           { h: "Tre gesti per tutto" },
           { ul: [
@@ -277,7 +277,7 @@ export const TESTI = {
             "**✏️ Edit** (admins): add, remove, rename and move what you see. When you're done, **✓ Done**.",
             "**Pills** with things to know at a glance: who's home, lights on, energy, weather. Tap them to open the page.",
             "**🎙️ Voice assistant**: talk or type to your home.",
-            "**◐ Theme**: automatic (like Home Assistant), light or dark. **⛶** makes the dashboard full screen.",
+            "**◐ Theme**: automatic (like Home Assistant), light or dark. **⛶** makes the dashboard full screen. **🧭** opens Home Assistant's other dashboards (Overview, Map, Energy…).",
           ] },
           { h: "Three gestures for everything" },
           { ul: [

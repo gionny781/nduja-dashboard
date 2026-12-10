@@ -840,6 +840,7 @@ function renderStrip() {
     ${ents("person").length ? `<span class="pillv">🏠 ${home} ${t("in casa", "home")}</span>` : ""}
     ${L ? `<span class="pillv sun" data-act="go" data-id="luci">💡 ${L}</span>` : ""}
     ${w ? `<span class="pillv">${(WX()[S[w].state] || ["🌡️"])[0]} ${fnum(tempFuori(w))}°</span>` : ""}
+    ${(() => { try { return VISTE.plancePill?.() || ""; } catch { return ""; } })()}
     <button class="pillv th1" data-act="theme" title="${t("Tema", "Theme")}">${{ auto: "◐", light: "☀︎", dark: "☾" }[tema()]}</button>
     <button class="pillv th1 ${fsEl() || chiosco() ? "on" : ""}" data-act="fullscreen" title="${t("Tutto schermo", "Full screen")}">${fsEl() ? "🗗" : "⛶"}</button>
     ${UI.page === "home" ? "" : `<span class="pillv"><span class="st ${conn?.connected ? "ok" : ""}"></span>${hhmm(Date.now())}</span>`}`);

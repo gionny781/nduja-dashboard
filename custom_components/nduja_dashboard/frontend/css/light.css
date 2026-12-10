@@ -548,6 +548,13 @@ body.light .gr1{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0
 body.light .gr1e{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .gr1d>div{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
 body.light .gr1q{background:rgba(0,0,0,0.035)!important}
+body.light .zb1h>div{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0,0,0.042)!important}
+body.light .zb1t i{background:rgba(0,0,0,0.085)!important}
+body.light .zb1b{background:rgba(0,0,0,0.050)!important}
+body.light .pg3c>div{background:rgba(0,0,0,0.028)!important;border:1px solid rgba(0,0,0,0.042)!important}
+body.light .pg3b{background:rgba(0,0,0,0.035)!important}
+body.light .pg3r.ora{background:rgba(0,0,0,0.028)!important}
+body.light .vh1 button{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.049)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}
@@ -825,6 +832,19 @@ body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .gr1e.k-ok b{color:#1a7539}
 :where(body.light) .gr1e.k-bad b{color:#c71c00}
 :where(body.light) .gr1err{color:#8f5800}
+:where(body.light) .zb1h>div.ko b{color:#ce0b00}
+:where(body.light) .zb1c.g{color:#1a7631}
+:where(body.light) .zb1c.o{color:#8f5700}
+:where(body.light) .zb1c.r{color:#ce0b00}
+:where(body.light) .zb1r em.bad{color:#ce0b00}
+:where(body.light) .zb1r em.warn{color:#8f5700}
+:where(body.light) .zb1s.g b{color:#1a7631}
+:where(body.light) .zb1s.o b{color:#8f5700}
+:where(body.light) .zb1s.r b{color:#ce0b00}
+:where(body.light) .note1.bad{color:#ce0b00}
+:where(body.light) .pg3c>div.ko b{color:#ce0b00}
+:where(body.light) .pg3h a{color:#0063c7}
+:where(body.light) .vh1 button.ko span{color:#8f5700}
 /* ---- tema chiaro: regole scritte a mano (vengono dopo quelle generate) ---- */
 body.light{--bg:#eef2f8;--tx:#1c1c1e;--tx2:rgba(28,28,30,.68);--tx3:rgba(28,28,30,.66);--line:rgba(0,0,0,.08);--line2:rgba(0,0,0,.16);--glass:rgba(255,255,255,.7);color-scheme:light}
 body.light .bg{background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#eef2f8 55%,#e4e9f2 100%)}
@@ -1182,4 +1202,9 @@ body.light .gr1.k-bad .tx,body.light .gr1e.k-bad b{color:#c71c00}
 body.light .gr1.k-run .tx{color:#0062cc}
 body.light .gr1err{color:#8a5200}
 body.light .gr1q{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
+
+/* 0.8.24 · Zigbee: le tacche accese del segnale e la barra tengono il loro colore anche nel tema chiaro */
+body.light .zb1s.g .zb1t i.on,body.light .zb1b i{background:var(--green)}
+body.light .zb1s.o .zb1t i.on,body.light .zb1b i.o{background:var(--orange)}
+body.light .zb1s.r .zb1t i.on,body.light .zb1b i.r{background:var(--red)}
 

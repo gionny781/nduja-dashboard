@@ -171,6 +171,7 @@ export function avvisi() {
   try { A.push(...(VISTE.scadenzeAvvisi?.() || [])); } catch {}   // scadenze di oggi e scadute (pages/scadenze.js)
   try { A.push(...(VISTE.pianteAvvisi?.() || [])); } catch {}   // piante da annaffiare o concimare, piante con sete (pages/piante.js)
   try { A.push(...(VISTE.carburanteAvvisi?.() || [])); } catch {}   // carburante sotto la soglia scelta (pages/carburante.js)
+  try { A.push(...(VISTE.zigbeeAvvisi?.() || [])); } catch {}   // 🐝 dispositivi Zigbee che non rispondono (zigbee.js, pagina Rete)
   A.push(...novitaAvvisi());   // dispositivi nuovi e auto nuove (solo amministratori)
   const U = idsDi("update").filter(id => S[id].state === "on");
   if (U.length && inHome("aggiornamenti")) A.push({ k: "up:" + U.join(","), ic: "⬆️", b: `${U.length} ${t(U.length === 1 ? "aggiornamento" : "aggiornamenti", U.length === 1 ? "update" : "updates")}`, s: U.slice(0, 3).map(id => esc(String(attr(id, "title") || nm(id)).replace(/\s*(update|aggiornamento)$/i, ""))).join(", "), go: "aggiornamenti" });

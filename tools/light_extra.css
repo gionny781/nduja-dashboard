@@ -355,3 +355,8 @@ body.light .gr1.k-bad .tx,body.light .gr1e.k-bad b{color:#c71c00}
 body.light .gr1.k-run .tx{color:#0062cc}
 body.light .gr1err{color:#8a5200}
 body.light .gr1q{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
+
+/* 0.8.24 · Zigbee: le tacche accese del segnale e la barra tengono il loro colore anche nel tema chiaro */
+body.light .zb1s.g .zb1t i.on,body.light .zb1b i{background:var(--green)}
+body.light .zb1s.o .zb1t i.on,body.light .zb1b i.o{background:var(--orange)}
+body.light .zb1s.r .zb1t i.on,body.light .zb1b i.r{background:var(--red)}

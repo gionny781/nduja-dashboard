@@ -16,6 +16,7 @@ import "./codice.js";
 import "./badge.js";
 import "./raccoltacrea.js";
 import "./grafici.js";
+import "./plance.js";
 import "./pages/benvenuto.js";
 import "./pages/home.js";
 import "./pages/colpo.js";

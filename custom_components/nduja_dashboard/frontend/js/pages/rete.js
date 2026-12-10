@@ -11,6 +11,7 @@ import { cambia, scegli } from "../edit.js";
 import { statistiche, linea } from "../grafici.js";
 import { qrSvg, wifiQR } from "../qr.js";
 import { pulsante } from "../integrazioni.js";
+import { zigbeeSchede, haZigbee, zigbeeRigaHome, zigbeeMuti, zbScelte } from "../zigbee.js";
 
 /* ---------- integrazioni ---------- */
 const ROUTER = /^(fritz|unifi|tplink_omada|omada|tplink_deco|tplink_router|mikrotik|luci|openwrt|ubus|netgear|asuswrt|huawei_lte|vodafone_station|sfr_box|keenetic_ndms2|sky_hub|skyhub|bt_smarthub|freebox|upnp|eero|google_wifi|linksys_smart_wifi|zyxel|starlink|airos|ruckus_unleashed|aruba|ddwrt|opnsense|pfsense|zte_router|technicolor|tim_hub)$/;
@@ -407,16 +408,18 @@ function pagina() {
       <div class="ch"><h2>✏️ ${t("Scelte della rete", "Network settings")}</h2></div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="add1" data-act="rtAggiungi"><span>＋</span>${t("Aggiungi un dispositivo", "Add a device")}</button>
         <button class="btn" data-act="rtInet">🌐 ${t("Sensori di internet e speedtest", "Internet and speedtest sensors")}</button><button class="btn" data-act="rtOsp">📶 ${t("Wi-Fi ospiti", "Guest Wi-Fi")}</button>
-        <button class="btn" data-act="rtSoglie">📊 ${t("Soglie e avvisi", "Thresholds and alerts")}</button></div>
+        <button class="btn" data-act="rtSoglie">📊 ${t("Soglie e avvisi", "Thresholds and alerts")}</button>${haZigbee() ? `<button class="btn" data-act="zbCfg">🐝 Zigbee</button>` : ""}</div>
       ${nascosti.length ? `<div class="fl1">👁 ${t("Tolti dalla pagina", "Removed from the page")} (${nascosti.length})</div><div class="stack">${nascosti.map(k => `<div class="li"><span class="ic">🙈</span><div class="tx"><b>${esc(c0(k))}</b><span>${esc(DEVICES[k]?.model || k)}</span></div><button class="btn sm" data-act="rtRimetti" data-k="${esc(k)}">👁 ${t("Rimetti", "Restore")}</button></div>`).join("")}</div>` : ""}
     </section>` : "";
-  const vuoto = !haInternet && !D.length && !U.length ? card("🌐 " + t("Rete", "Network"), empty(t("Non ho trovato modem, server o gruppi di continuità in Home Assistant.", "I found no modem, server or UPS in Home Assistant."))
+  const zb = zigbeeSchede();
+  const vuoto = !haInternet && !D.length && !U.length && !zb ? card("🌐 " + t("Rete", "Network"), empty(t("Non ho trovato modem, server o gruppi di continuità in Home Assistant.", "I found no modem, server or UPS in Home Assistant."))
     + (isAdmin() ? manca(t("Aggiungi l'integrazione del modem o del server, oppure scegli un dispositivo che c'è già.", "Add your modem or server integration, or pick a device that's already there."), comeFare("rete") + `<button class="btn sm" data-act="rtAggiungi">🔎 ${t("Scegli il dispositivo", "Pick the device")}</button>`) : ""), { cls: "span3" }) : "";
   const altro = [cardCollegati(I), cardOspiti(I), ...U.map(cardUps)].filter(Boolean).join("");
   return `<div class="g g3 rt1">
     ${haInternet ? cardInternet(I) + (cardSpeedtest(I) || `<section class="card rt1st">${empty(t("Nessuno speedtest: aggiungi l'integrazione Speedtest.net in Home Assistant per misurare la linea.", "No speedtest: add the Speedtest.net integration in Home Assistant to measure your line."))}
       ${isAdmin() ? manca(t("Se hai già un sensore della velocità, sceglilo tu.", "If you already have a speed sensor, pick it yourself."), pulsante("speedtestdotnet", "pri", true) + `<button class="btn sm" data-act="rtInet">🔎 ${t("Scegli il sensore", "Pick the sensor")}</button>`) : ""}</section>`) : ""}
     ${vuoto}
+    ${zb}
     ${altro}
     ${sezione(`🖥️ ${t("Dispositivi e server", "Devices and servers")}`, D.map(cardDispositivo).join(""))}
     ${modifica}
@@ -572,7 +575,7 @@ Object.assign(ACT, {
 /* ---------- pagina, Home, collegamenti con le altre pagine ---------- */
 /** c'è qualcosa da mostrare? */
 export function haRete() {
-  try { const I = internet(); return !!(I.routers.length || I.stato || I.down || I.sd || I.pingNet.length || dispositivi().length || trovaTutto().U.length || I.ospiti || trackers().length); } catch { return false; }
+  try { const I = internet(); return !!(I.routers.length || I.stato || I.down || I.sd || I.pingNet.length || dispositivi().length || trovaTutto().U.length || I.ospiti || trackers().length) || haZigbee(); } catch { return false; }
 }
 /* dispositivi da tenere accesi (avvisa(), in alto): se sono spenti lo dico in Home e nel menu */
 function homeCard() {
@@ -582,6 +585,7 @@ function homeCard() {
   return card("🌐 " + t("Rete", "Network"), `<button class="rt1h ${st[0]}" data-act="go" data-id="rete">
       <span class="rt1hi">${st[1]}</span><div class="tx"><b>${st[2]}</b><span>${I.collegato === false && I.stato && S[I.stato] ? t("giù da", "down for") + " " + esc(durata((Date.now() - new Date(S[I.stato].last_changed).getTime()) / 1000)) : dm != null || um != null ? `⬇ ${velocita(dm)} · ⬆ ${velocita(um)}` : I.sd && mbit(I.sd) != null ? `🚀 ${velocita(mbit(I.sd))}` : ""}${on ? ` · 🔗 ${on} online` : ""}</span></div><span class="st">›</span></button>
     ${spenti.length ? `<div class="rt1hs">${spenti.map(d => `<span class="tag bad">⏻ ${esc(d.nome)} ${t("spento", "off")}</span>`).join("")}</div>` : D.some(avvisa) ? `<div class="small muted" style="margin-top:8px">✅ ${t("Modem e server accesi", "Modem and servers on")}</div>` : ""}
+    ${(() => { const z = zigbeeRigaHome(); return z ? `<div class="rt1hs">${z}</div>` : ""; })()}
     ${U.map(u => `<div class="rt1hs"><span class="tag bad">🔋 ${esc(u.nome)} ${t("a batteria", "on battery")}${u.carica && val(u.carica) != null ? " · " + Math.round(val(u.carica)) + "%" : ""}</span></div>`).join("")}`, { link: [t("Tutto", "All"), "rete"] });
 }
 HOME_EXTRA.rete = { title: () => t("Rete", "Network"), render: homeCard, show: haRete };
@@ -598,4 +602,4 @@ const RICHIEDE = {
   integ: ["speedtestdotnet"], link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]],
   scegli: ["rtAggiungi", t("Ce l'ho già: scegli il dispositivo", "I have one: pick the device")] };
 page("rete", { richiede: RICHIEDE, title: t("Rete e server", "Network and servers"), short: t("Rete", "Network"), icon: "🌐", order: 85, editable: true,
-  show: () => haRete() || (conf().extra || []).length > 0, badge: () => internet().collegato === false || dispositivi().some(d => d.on === false && avvisa(d)), render: pagina });
+  show: () => haRete() || (conf().extra || []).length > 0, badge: () => internet().collegato === false || dispositivi().some(d => d.on === false && avvisa(d)) || (zbScelte().avviso && zigbeeMuti().length > 0), render: pagina });
