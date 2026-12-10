@@ -526,6 +526,7 @@ function insMuro(m) {
     <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3muroSpD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroSpV" value="${Math.round((+m.sp >= .02 ? +m.sp : m.est ? cfg().muroEst : cfg().muroInt) * 100)}"><small>cm</small><button data-act="c3muroSpD" data-d="0.01" aria-label="+">＋</button></div>
     <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3muroHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroHV" value="${+m.h >= .2 ? Math.round(+m.h * 100) : ""}" placeholder="${soffitto(E.f) ? t("tetto", "roof") : Math.round(altPiano(E.f) * 100)}"><small>cm</small><button data-act="c3muroHD" data-d="0.05" aria-label="+">＋</button></div>
     <label class="fld1"><span>${t("Lunghezza (m)", "Length (m)")}</span><input inputmode="decimal" data-chg="c3lungMuro" value="${fnum(G.dist(m.a, m.b), 2)}"></label>
+    <div class="c3nr"><span>${t("Sposta", "Move")}</span>${[["←", -1, 0], ["→", 1, 0], ["↑", 0, -1], ["↓", 0, 1]].map(([f, x, y]) => `<button data-act="c3muroSposta" data-x="${x}" data-y="${y}" aria-label="${f}">${f}</button>`).join("")}<small>10 cm</small></div>
     <p class="small muted">${t("Trascina il muro per spostarlo, i pallini per i capi. I muri delle stanze si fanno da soli: questo serve per muretti e pareti che non chiudono una stanza.", "Drag the wall to move it, the dots for its ends. Room walls are made automatically: this is for low walls and walls that don't close a room.")}</p>
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina il muro", "Delete the wall")}</button>`;
 }
@@ -579,6 +580,10 @@ CHG.c3muroHV = el => { const v = parseFloat(String(el.value).replace(",", "."));
 ACT.c3muroSpD = el => modSel(o => { const v = (+o.sp >= .02 ? +o.sp : o.est ? cfg().muroEst : cfg().muroInt) + +el.dataset.d; o.sp = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
 CHG.c3muroSpV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modSel(o => { o.sp = Math.round(v) / 100; }); };
 ACT.c3muroEst = el => modSel(o => { o.est = el.dataset.v === "1"; delete o.sp; });
+/* ← → ↑ ↓ (0.8.24.1): sposta il muro di 10 cm, con le porte e le finestre che ci stanno sopra */
+ACT.c3muroSposta = el => modSel((o, P) => { const dd = [+el.dataset.x * .1, +el.dataset.y * .1];
+  for (const ap of P.aperture || []) if (G.suSegmento([ap.x, ap.y], o.a, o.b).d < .05) { ap.x = +(ap.x + dd[0]).toFixed(3); ap.y = +(ap.y + dd[1]).toFixed(3); }
+  o.a = G.pulito(G.add(o.a, dd)); o.b = G.pulito(G.add(o.b, dd)); });
 CHG.c3lungMuro = el => { const L = parseFloat(String(el.value).replace(",", ".")); if (!(L > .05 && L < 200)) return toast(t("Scrivi la lunghezza in metri, per esempio 3,50", "Type the length in metres, e.g. 3.50"), true);
   modSel(o => { const u = G.norm(G.sub(o.b, o.a)); o.b = G.pulito(G.add(o.a, G.mul(u, L))); }); };
 ACT.c3tipoAp = el => modSel(o => { const A = APERTURE()[el.dataset.v]; if (o.tipo === el.dataset.v) return false; o.tipo = el.dataset.v; o.w = A[1]; o.h = A[2]; o.dav = A[3];
@@ -921,7 +926,8 @@ function colpito(p) {
   if (s?.tipo === "stanza" && E.tool === "sposta") { const x = c.st.get(s.id);
     if (x) { for (let i = 0; i < x.s.pts.length; i++) if (G.dist(p, x.s.pts[i]) < R) return { sel: s, modo: "vertice", i };
       for (let i = 0; i < x.s.pts.length; i++) if (G.dist(p, G.lerp(x.s.pts[i], x.s.pts[(i + 1) % x.s.pts.length], .5)) < R * .8) return { sel: s, modo: "mezzo", i }; } }
-  if (s?.tipo === "muro" && E.tool === "sposta") { const m = c.P.muri.find(x => x.id === s.id); if (m) { if (G.dist(p, m.a) < R) return { sel: s, modo: "muroA" }; if (G.dist(p, m.b) < R) return { sel: s, modo: "muroB" }; } }
+  if (s?.tipo === "muro" && E.tool === "sposta") { const m = c.P.muri.find(x => x.id === s.id); if (m) { const rc = Math.min(R, G.dist(m.a, m.b) * .25);   // muro corto: i capi non coprono tutto il muro, così il centro si trascina
+      if (G.dist(p, m.a) < rc) return { sel: s, modo: "muroA" }; if (G.dist(p, m.b) < rc) return { sel: s, modo: "muroB" }; } }
   const sof = soffitto(E.f), lu = sof && lucernarioSotto(c.P, sof, p, R * .4); if (lu) return { sel: { tipo: "lucernario", id: lu.id }, modo: "luc" };
   for (const x of c.pos) { if (x.orfana) { if (G.dist(p, [x.ap.x, x.ap.y]) < R) return { sel: { tipo: "apertura", id: x.ap.id }, modo: "apertura" }; continue; }
     const r = G.suSegmento(p, G.sub(x.c, G.mul(x.w.u, (x.t1 - x.t0) / 2)), G.add(x.c, G.mul(x.w.u, (x.t1 - x.t0) / 2))); if (r.d < Math.max(R * .8, x.w.m.sp / 2 + .05)) return { sel: { tipo: "apertura", id: x.ap.id }, modo: "apertura" }; }

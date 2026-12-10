@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.24.1
+- 🇮🇹 🔧 Casa 3D: i **muri corti** (per esempio un muretto di 1 m) si possono di nuovo **spostare** trascinandoli dal centro. Prima i pallini dei capi coprivano quasi tutto il muro e si riusciva solo ad allungarlo.
+- 🇮🇹 🧱 Nel pannello del muro ci sono le frecce **← → ↑ ↓** per spostarlo di 10 cm alla volta, con porte e finestre che ci stanno sopra.
+- 🇬🇧 🔧 Home 3D: **short walls** (e.g. a 1 m low wall) can be **moved** again by dragging their middle. Before, the end dots covered almost the whole wall, so you could only stretch it.
+- 🇬🇧 🧱 The wall panel has **← → ↑ ↓** arrows to move it 10 cm at a time, together with the doors and windows on it.
+
 ## 0.8.24
 - 🇮🇹 🐝 **Rete Zigbee** nella pagina Rete: la plancia trova da sola **ZHA** e **Zigbee2MQTT** (se ci sono tutti e due, due schede). Coordinatore o bridge (con lo stato della connessione e l'accoppiamento aperto), quanti dispositivi, **router e terminali**, **segnale medio** e chi **non risponde**. Ogni dispositivo ha il segnale (LQI) con le tacche colorate, l'ultima volta visto, la batteria e il ruolo; «⚠️ Solo problemi» lascia chi non risponde o ha il segnale debole. Toccandolo si apre la sua scheda: segnale con la barra, RSSI, ultima volta visto, batteria, entità e «Apri in Home Assistant» (amministratori), con un consiglio se non risponde o prende poco.
 - 🇮🇹 🐝 Con ⚙️ (amministratori) si sceglie **dopo quante ore** un dispositivo è «non risponde» (24 se non scegli), sotto che LQI il segnale è **debole** (60) e se avere l'**avviso negli Avvisi della Home** («Zigbee: 3 non rispondono»). Nella scheda Rete della Home una riga con lo stato dello Zigbee. Se manca un dato (sensori LQI o «last seen» spenti, ZHA che dà l'elenco completo solo agli amministratori) la scheda dice cosa accendere.
