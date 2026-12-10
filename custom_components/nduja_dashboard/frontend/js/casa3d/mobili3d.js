@@ -37,6 +37,7 @@ function geometria(f, taglio) {
     const y1 = Math.min(f.y1, T); if (y1 - f.y0 < .002) return null;
     const g = new THREE.BoxGeometry(Math.max(.001, f.x1 - f.x0), y1 - f.y0, Math.max(.001, f.z1 - f.z0)); g.translate((f.x0 + f.x1) / 2, (f.y0 + y1) / 2, (f.z0 + f.z1) / 2);
     if (f.rz) { g.translate(-f.o[0], -f.o[1], 0); g.rotateZ(f.rz); g.translate(f.o[0], f.o[1], 0); }
+    if (f.rx) { g.translate(0, -f.ox[0], -f.ox[1]); g.rotateX(f.rx); g.translate(0, f.ox[0], f.ox[1]); }   // 0.8.24.3: girata intorno all'asse x (travetti, grigliati)
     return { g, cap: f.y1 > T + .001 ? { t: "b", x0: f.x0 - .002, x1: f.x1 + .002, z0: f.z0 - .002, z1: f.z1 + .002 } : null };
   }
   if (f.t === "c") {
@@ -104,7 +105,7 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false } = {}) {
   for (const f of F) {
     const r = geometria(f, fantasma ? null : T); if (!r) continue;
     const k = f.g || "", M = mat(f.r);
-    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
+    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = D.perno?.[k] ? D.perno[k](x.w, x.d, x.h) : c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
     const key = k + "|" + M.uuid; if (!gruppi.has(key)) gruppi.set(key, { k, M, L: [] }); gruppi.get(key).L.push(r.g);
     if (r.cap) {   /* la sezione scura in cima al pezzo tagliato */
       const c = r.cap, cg = c.t === "b" ? new THREE.BoxGeometry(c.x1 - c.x0, .006, c.z1 - c.z0) : new THREE.CylinderGeometry(c.r, c.r, .006, 24);
@@ -117,14 +118,14 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false } = {}) {
     const geo = unisci(L); geos.push(geo);
     const mesh = new THREE.Mesh(geo, M); mesh.userData.mobile = m.id;
     mesh.castShadow = ombre && !D.piatto && !fantasma && !M.transparent; mesh.receiveShadow = ombre && !fantasma;
-    if (k) { const p = perni[k]; if (!giri[k]) { giri[k] = new THREE.Group(); giri[k].position.set(p[0], p[1], 0); dentro.add(giri[k]); } geo.translate(-p[0], -p[1], 0); giri[k].add(mesh); }
+    if (k) { const p = perni[k], pz = p[2] || 0; if (!giri[k]) { giri[k] = new THREE.Group(); giri[k].position.set(p[0], p[1], pz); if (D.giro?.[k]) giri[k].rotation.x = D.giro[k]; dentro.add(giri[k]); } geo.translate(-p[0], -p[1], -pz); giri[k].add(mesh); }
     else dentro.add(mesh);
   }
   const ces = giri.ces || Object.values(giri)[0] || null, ces2 = giri.ces2 || null;
   let luce = null;
   if (D.luce) { const [lx, ly, lz] = D.luce(x.w, x.d, x.h), a = rad(+m.a || 0), u = lx - x.w / 2, v = lz - x.d / 2;
     luce = [m.x + u * Math.cos(a) - v * Math.sin(a), x.q + ly, m.y + u * Math.sin(a) + v * Math.cos(a)]; }
-  return { g, acc, ces, ces2, luce, fantasma, libera: () => { geos.forEach(q => q.dispose()); propri.forEach(q => q.dispose()); } };
+  return { g, acc, ces, ces2, giri, luce, fantasma, libera: () => { geos.forEach(q => q.dispose()); propri.forEach(q => q.dispose()); } };
 }
 
 /** tutti i mobili del piano: { gruppo, items: Map(id → { m, D, ...costruisciMobile }), libera() } */

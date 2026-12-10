@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.24.3
+- 🇮🇹 🌿 Casa 3D, **balconi e terrazzi**: due parapetti nuovi, **Muretti e ringhiera** (muretti ai lati e ringhiera in mezzo) e **Muretto basso e ringhiera** (la ringhiera sopra uno zoccolo). Si sceglie anche **lato per lato** (tocca il lato), l'**altezza** e il **colore della ringhiera** (nera, grigia, bianca, legno).
+- 🇮🇹 🪵 **Pergola in legno addossata**: pilastri, travi e travetti in legno (chiaro, noce, bianco o nero), **coperta** (con guaina, grondaia e pluviale) o **solo travi**, pendenza 5–15% e **grigliati** a rombi a scelta (sui fianchi o anche davanti). Si appoggia da sola al muro.
+- 🇮🇹 🏖 **Tende da sole**: a bracci e a caduta. Collegate a una tenda motorizzata di Home Assistant (cover) **si aprono e si chiudono** nel 3D come quella vera; senza, si sceglie aperta o chiusa.
+- 🇮🇹 Nella casa vista da fuori («Completa») ora si vedono le cose che stanno fuori: pergole, tende, gazebo, ombrelloni.
+- 🇬🇧 🌿 Home 3D, **balconies and terraces**: two new railings, **Walls and railing** (low walls at the ends, railing in the middle) and **Base wall and railing** (railing on a low wall). You can also choose it **side by side** (tap the side), the **height** and the **railing colour** (black, grey, white, wood).
+- 🇬🇧 🪵 **Wall-mounted wooden pergola**: wooden posts, beams and rafters (light, walnut, white or black), **covered** (membrane, gutter and downpipe) or **beams only**, 5–15% pitch and optional diamond **lattice panels** (on the sides or the front too). It leans against the wall by itself.
+- 🇬🇧 🏖 **Awnings**: folding-arm and drop-down. Linked to a Home Assistant motorised awning (cover) they **open and close** in 3D like the real one; otherwise you choose open or closed.
+- 🇬🇧 The home seen from outside («Whole») now shows what's outside: pergolas, awnings, gazebos, umbrellas.
+
 ## 0.8.24.2
 - 🇮🇹 🏠 Casa 3D: la **sporgenza del tetto** (gronde e pensiline) si sceglie. Nel tetto «✎ Su misura» ogni lato ha il campo **Sporgenza** in cm (prima era sempre 40 cm); «⧉ Uguale per tutti i lati» copia anche quella. Così le pensiline si vedono senza allargare le stanze.
 - 🇬🇧 🏠 Home 3D: the **roof overhang** (eaves and canopies) can be chosen. In the «✎ Custom» roof every side has an **Overhang** field in cm (it was always 40 cm); «⧉ Same for all sides» copies it too. Canopies show up without making the rooms bigger.

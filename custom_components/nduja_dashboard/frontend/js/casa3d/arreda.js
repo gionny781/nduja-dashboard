@@ -109,7 +109,7 @@ const hex = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0,
 function impronte(m) {
   const x = misure(m), hw = x.w / 2, hd = x.d / 2, out = [];
   for (const f of forme(m)) {
-    if (f.g || f.rz) continue;   // il cestello della lavatrice: dall'alto non si vede
+    if (f.g || f.rz || f.rx) continue;   // il cestello della lavatrice: dall'alto non si vede
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1;
     if (f.t === "b" || f.t === "pz") out.push({ tipo: "poly", pts: [[f.x0 - hw, f.z0 - hd], [f.x1 - hw, f.z0 - hd], [f.x1 - hw, f.z1 - hd], [f.x0 - hw, f.z1 - hd]], col, alfa, y: f.t === "pz" ? Math.max(f.yb, f.yf) : f.y1 });
     else if (f.t === "c" && (f.th || f.sc)) {   /* spicchio o ovale: il contorno a punti (three.js: x = r sin θ, z = r cos θ) */
@@ -156,7 +156,7 @@ export function anteprima(k, mat) {
   const m = { k, x: 0, y: 0, a: 0, ...(mat ? { mat } : {}) }, x = misure(m), facce = [];
   const giro = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2));
   for (const f of forme(m)) {
-    if (f.rz) continue;
+    if (f.rz || f.rx) continue;
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1, key = (fx, fy, fz) => fx + fz + fy * .9;
     if (f.t === "b") {
       const { x0, x1, y0, y1, z0, z1 } = f;

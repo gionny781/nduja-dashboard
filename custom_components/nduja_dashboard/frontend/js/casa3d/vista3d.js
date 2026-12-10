@@ -26,7 +26,7 @@ import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo, robotPulisce } from "./arredaui.js";
-import { misure } from "./catalogo.js";
+import { misure, def } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
@@ -148,7 +148,8 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
     if (L2.length) { vano = costruisciScale(L2, hs, V.MS, { ombre: alta, da: hs - .75 }); vano.gruppo.position.y = -hs; }
   }
   /* nella «Completa» la casa si guarda da fuori: i mobili non si vedono (e non bucano il tetto se sono più alti del soffitto inclinato) */
-  const arr = costruisciArredo(V.completa ? { ...P, mobili: [] } : P, V.MM, { taglio, ombre: alta });
+  /* nella casa vista da fuori: solo quello che sta fuori (0.8.24.3: pergole, tende da sole, gazebo, ombrelloni…) */
+  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => def(m.k)?.cat === "esterno") } : P, V.MM, { taglio, ombre: alta });
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
@@ -700,6 +701,12 @@ function inoltraGesti(ov, cv) {
 
 /* ================= 🛋️ mobili (parte 3): stati dei dispositivi collegati, «Arreda», trascinare e girare nel 3D ================= */
 const SPENTI = ["off", "standby", "unavailable", "unknown"];
+/** quanto è aperta una tenda: 0 chiusa … 1 tutta fuori */
+function tendaAperta(e, m) {
+  const x = e && ok(e) ? S[e] : null;
+  if (x) { const p = +x.attributes?.current_position; if (Number.isFinite(p)) return Math.max(0, Math.min(1, p / 100)); return ["open", "opening"].includes(x.state) ? 1 : 0; }
+  return m.ap === "chiusa" ? 0 : 1;
+}
 function statiMobili() {
   if (!V.arr) return;
   const giri = [], robot = [];
@@ -726,6 +733,9 @@ function statiMobili() {
       const on = robotPulisce(e);
       for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .2 : 0, on ? 1 : 0, on ? .4 : 0); m.emissiveIntensity = on ? 1.6 : 0; }
       if (on) robot.push(it); else if (it.rob) { it.g.position.x = it.m.x; it.g.position.z = it.m.y; it.g.rotation.y = -rad(+it.m.a || 0); it.rob = null; chiedi(); }
+    } else if (Dm.lega === "tenda") {   /* 🏖 tende da sole (0.8.24.3): aperte quanto quella vera (cover: posizione o aperta/chiusa); senza, come scelto nella scheda */
+      const f = tendaAperta(e, it.m), gr = it.giri?.tel, ax = Dm.anima?.tel || "z";
+      if (gr) { const v = Math.max(.04, f); if (Math.abs(gr.scale[ax] - v) > .001) { gr.scale[ax] = v; chiedi(); } }
     } else if (Dm.lega === "elettro2") {   /* lavatrice e asciugatrice nello stesso mobile: ognuna il suo cestello */
       if (it.ces && elettroAcceso(e)) giri.push({ ces: it.ces });
       if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });

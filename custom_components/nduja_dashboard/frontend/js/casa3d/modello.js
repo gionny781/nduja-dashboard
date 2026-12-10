@@ -346,25 +346,28 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
 
   /* ---------- parapetti dei terrazzi: ringhiera (montanti sottili e corrimano), muretto o vetro; alti 1 m (anche con i muri tagliati) ---------- */
   function parapetto(m, L) {
-    const hp = modo === "pavimenti" ? .04 : Math.min(G.PARAPETTO.h, alt), u = G.mul(G.sub(m.b, m.a), 1 / L);
-    const a = G.sub(m.a, G.mul(u, m.ea)), b = G.add(m.b, G.mul(u, m.eb)), pezzi = [];
-    if (m.par === "muretto" || modo === "pavimenti") {
-      const pz = new Pezzi(); pz.scatola(a, b, m.sp, 0, hp); pezzi.push(new THREE.Mesh(tieni(pz.geometria()), [M.muretto, M.muretto]));
-    } else {
-      const fe = new Pezzi(), LL = G.dist(a, b);
-      fe.scatola(a, b, .05, hp - .045, hp);                                   // corrimano
-      if (m.par === "vetro") {
-        for (const t of [0, LL]) { const c = G.add(a, G.mul(u, Math.min(LL - .02, Math.max(.02, t)))); fe.scatola(G.sub(c, G.mul(u, .02)), G.add(c, G.mul(u, .02)), .04, 0, hp); }
-        const vt = new Pezzi(); vt.scatola(a, b, .02, .04, hp - .045);
-        const v = new THREE.Mesh(tieni(vt.geometria()), [M.vetro, M.vetro]); pezzi.push(v);
-      } else {
-        fe.scatola(a, b, .03, .07, .1);                                       // traverso basso
-        const k = Math.max(2, Math.round(LL / .11));
-        for (let i = 0; i <= k; i++) { const c = G.add(a, G.mul(u, LL * i / k)), w = i % 12 === 0 || i === k ? .022 : .009;   // montanti (ogni tanto uno più grosso)
-          fe.scatola(G.sub(c, G.mul(u, w)), G.add(c, G.mul(u, w)), i % 12 === 0 || i === k ? .04 : .018, i % 12 === 0 || i === k ? 0 : .1, hp - .045); }
-      }
-      const mf = new THREE.Mesh(tieni(fe.geometria()), [M.ferro, M.ferro]); mf.castShadow = ombre; pezzi.unshift(mf);
-    }
+    const hp = modo === "pavimenti" ? .04 : Math.min(m.ph ?? G.PARAPETTO.h, alt), u = G.mul(G.sub(m.b, m.a), 1 / L);
+    const a = G.sub(m.a, G.mul(u, m.ea)), b = G.add(m.b, G.mul(u, m.eb)), pezzi = [], LL = G.dist(a, b), fe = new Pezzi(), mu = new Pezzi(), Mf = ferroDi(M, m.pc);
+    const muretto = (p, q, y0, y1) => mu.scatola(p, q, m.sp, y0, y1);
+    /* la ringhiera tra p e q, da y0 a y1: corrimano, traverso basso e montanti (ogni tanto uno più grosso) */
+    const ringhiera = (p, q, y0, y1) => { const l = G.dist(p, q); if (l < .05) return;
+      fe.scatola(p, q, .05, y1 - .045, y1); fe.scatola(p, q, .03, y0 + .07, y0 + .1);
+      const k = Math.max(2, Math.round(l / .11));
+      for (let i = 0; i <= k; i++) { const c = G.add(p, G.mul(u, l * i / k)), grosso = i % 12 === 0 || i === k, w = grosso ? .022 : .009;
+        fe.scatola(G.sub(c, G.mul(u, w)), G.add(c, G.mul(u, w)), grosso ? .04 : .018, grosso ? y0 : y0 + .1, y1 - .045); } };
+    if (m.par === "muretto" || modo === "pavimenti") muretto(a, b, 0, hp);
+    else if (m.par === "zoccolo") { const hz = Math.min(.45, hp * .45); muretto(a, b, 0, hz); ringhiera(a, b, hz, hp); }
+    else if (m.par === "misto") {   /* i muretti ai due lati (un quarto ciascuno, da 30 cm a 1,20 m) e la ringhiera in mezzo */
+      const e = Math.max(.3, Math.min(1.2, LL * .25));
+      if (LL < 2 * e + .4) muretto(a, b, 0, hp);
+      else { const p1 = G.add(a, G.mul(u, e)), p2 = G.sub(b, G.mul(u, e)); muretto(a, p1, 0, hp); muretto(p2, b, 0, hp); ringhiera(p1, p2, 0, hp - .02); }
+    } else if (m.par === "vetro") {
+      fe.scatola(a, b, .05, hp - .045, hp);
+      for (const t of [0, LL]) { const c = G.add(a, G.mul(u, Math.min(LL - .02, Math.max(.02, t)))); fe.scatola(G.sub(c, G.mul(u, .02)), G.add(c, G.mul(u, .02)), .04, 0, hp); }
+      const vt = new Pezzi(); vt.scatola(a, b, .02, .04, hp - .045); pezzi.push(new THREE.Mesh(tieni(vt.geometria()), [M.vetro, M.vetro]));
+    } else ringhiera(a, b, 0, hp);
+    if (!mu.vuoto()) pezzi.push(new THREE.Mesh(tieni(mu.geometria()), [M.muretto, M.muretto]));
+    if (!fe.vuoto()) { const mf = new THREE.Mesh(tieni(fe.geometria()), [Mf, Mf]); mf.castShadow = ombre; pezzi.unshift(mf); }
     pezzi.forEach(x => { x.receiveShadow = ombre; gruppo.add(x); });
     muriOut.push({ pezzi, est: true, fuori: null, par: true });
   }
@@ -383,6 +386,9 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
   return { gruppo, stanze, muri: muriOut, mobili, tapp, sensori, B, H, alt, fori, libera: () => { geos.forEach(g => g.dispose()); mats.forEach(m => { m.map?.dispose(); m.dispose(); }); } };
 }
 
+/* 0.8.24.3: il colore della ringhiera dei terrazzi (nero di sempre, grigio, bianco, legno): un materiale in più in M, liberato con gli altri */
+const TINTE = { grigio: 0x8d9299, bianco: 0xeceae5, legno: 0x9a6b42 };
+function ferroDi(M, c) { if (!TINTE[c]) return M.ferro; const k = "ferro_" + c; if (!M[k]) { const x = M.ferro.clone(); x.color.setHex(TINTE[c]); if (c === "legno") { x.metalness = 0; x.roughness = .75; } M[k] = x; } return M[k]; }
 /** posizione di un'anta: f = 0 chiusa … 1 aperta */
 export function apriAnte(mo, f) { mo.f = f; for (const a of mo.ante) a.pivot.rotation.y = a.aC + a.delta * f; if (mo.scorre) mo.scorre.g.position.lerpVectors(mo.scorre.da, mo.scorre.a, f); }
 

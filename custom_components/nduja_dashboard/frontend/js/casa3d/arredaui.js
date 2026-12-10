@@ -52,6 +52,7 @@ export function acceso(m) {
   if (Dm.lega === "caldo") return scalda(e);
   if (Dm.lega === "clima") return !!climaModo(e);
   if (Dm.lega === "robot") return robotPulisce(e);
+  if (Dm.lega === "tenda") return !!S[e] && ["open", "opening"].includes(S[e].state);
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
 }
 /** un termostato, una valvola o una presa sta scaldando? (per i termosifoni: climate con hvac_action «heating», o acceso) */
@@ -80,6 +81,8 @@ export function proposta(m, P, due = false) {
   if (due) return null;
   /* il robot: quello della stanza, altrimenti il primo robot della casa (di solito non hanno un'area) */
   if (Dm.lega === "robot") { const ar = stanzaIn(P, [m.x, m.y])?.area, L = ar ? inArea(ar, "vacuum").filter(id => !U.has(id)) : []; return L[0] || Object.keys(S).find(id => id.startsWith("vacuum.") && !U.has(id)) || null; }
+  /* le tende: una tenda motorizzata (cover «awning», «shade» o col nome) non ancora collegata */
+  if (Dm.lega === "tenda") return Object.keys(S).find(id => id.startsWith("cover.") && !U.has(id) && (["awning", "shade"].includes(S[id].attributes?.device_class) || /tend|awning|parasol/i.test(id + " " + nm(id)))) || null;
   const area = stanzaIn(P, [m.x, m.y])?.area; if (!area) return null;
   /* termosifoni: il termostato (o la valvola) della stanza, anche se è già collegato a un altro termosifone */
   if (Dm.lega === "caldo") return inArea(area, "climate").find(id => /valv|trv|termosif|radiat|testina/i.test(id + " " + nm(id))) || inArea(area, "climate")[0] || null;
@@ -124,6 +127,8 @@ function ispettore(m, P) {
     ${Dm.h2 && soffitto(A.f) ? `<button class="btn sm c3mobr" data-act="c3mobAdatta">📐 ${t("Adatta al tetto", "Fit under the roof")}</button>` : ""}
     ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
     ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
+    ${(Dm.opz?.() || []).map(([k, n, V]) => `<div class="c3lbl">${esc(n)}</div><div class="seg c3seg2">${V.map(([v, nv]) => `<button class="${x[k] === v ? "act" : ""}" data-act="c3mobOpz" data-k="${k}" data-v="${esc(v)}" aria-pressed="${x[k] === v}">${esc(nv)}</button>`).join("")}</div>`).join("")}
+    ${Dm.lega === "tenda" && !(m.ent && S[m.ent]) ? `<div class="c3lbl">${t("Tenda", "Awning")}</div><div class="seg c3seg2">${[["aperta", t("Aperta", "Open")], ["chiusa", t("Chiusa", "Closed")]].map(([v, nv]) => `<button class="${(m.ap || "aperta") === v ? "act" : ""}" data-act="c3mobAp" data-v="${v}">${nv}</button>`).join("")}</div>` : ""}
     <div class="c3lbl">${t("Rotazione", "Rotation")}</div>
     <div class="c3rot"><button class="btn sm" data-act="c3mobGira" data-v="-15" aria-label="${t("Gira a sinistra di 15°", "Turn left 15°")}">⟲ 15°</button><b>${Math.round(normAng(+m.a || 0))}°</b><button class="btn sm" data-act="c3mobGira" data-v="15" aria-label="${t("Gira a destra di 15°", "Turn right 15°")}">⟳ 15°</button><button class="btn sm" data-act="c3mobGira" data-v="90" aria-label="${t("Gira di 90°", "Turn 90°")}">↻ 90°</button></div>
     ${Dm.asimm ? `<button class="btn sm c3mobsx ${m.sx ? "act" : ""}" data-act="c3mobSpecchia" aria-pressed="${!!m.sx}">⇆ ${m.sx ? t("Specchiato (penisola, lato aperto… dall'altra parte)", "Mirrored (chaise, open side… on the other side)") : t("Specchia: dall'altra parte", "Mirror: the other way round")}</button>` : ""}
@@ -137,12 +142,13 @@ function legame(m, Dm, P) {
   if (Dm.lega === "elettro2") return `<div class="c3lbl">🫧 ${t("Lavatrice collegata", "Linked washer")}</div>${chipElettro(m, Dm, P, false)}
     <div class="c3lbl">🌀 ${t("Asciugatrice collegata", "Linked dryer")}</div>${chipElettro(m, Dm, P, true)}
     <p class="small muted">${t("Mentre lavorano, nel 3D i cestelli girano piano (ognuno il suo).", "While they run, the drums turn slowly in 3D (each its own).")}</p>`;
-  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve"), clima: "❄️ " + t("Clima collegato", "Linked climate"), robot: "🤖 " + t("Robot collegato", "Linked robot") }[Dm.lega];
+  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve"), clima: "❄️ " + t("Clima collegato", "Linked climate"), robot: "🤖 " + t("Robot collegato", "Linked robot"), tenda: "🏖 " + t("Tenda motorizzata collegata", "Linked motorised awning") }[Dm.lega];
   const cosa = { media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
     luce: t("Quando è accesa, la lampada si illumina e nel 3D la luce parte da qui.", "When it's on, the lamp lights up and in 3D the light comes from here."),
     caldo: t("Quando scalda (il termostato o la valvola dicono «riscalda»), nel 3D e nella pianta diventa rosso caldo. Più termosifoni possono avere lo stesso termostato.", "When it's heating (the thermostat or valve says «heating»), it glows warm red in 3D and on the plan. Several radiators can share one thermostat."),
     robot: t("Mentre pulisce, nel 3D gira da solo per la stanza in cui l'hai messo; quando finisce torna qui, alla sua base.", "While cleaning it roams the room you put it in, in 3D; when it's done it comes back here, to its dock."),
     clima: t("Quando raffresca la spia e l'aria sono azzurre, quando scalda arancioni; spento resta bianco.", "When cooling the light and the air are blue, when heating orange; off it stays white."),
+    tenda: t("Collegata a una tenda di Home Assistant, nel 3D si apre e si chiude come quella vera. Senza, resta come scegli qui sopra.", "Linked to a Home Assistant awning, in 3D it opens and closes like the real one. Without, it stays as you choose above."),
     elettro: Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega];
   let corpo;
   if (Dm.lega === "elettro") corpo = chipElettro(m, Dm, P, false);
@@ -189,15 +195,17 @@ CHG.c3mobNum = el => {
 };
 ACT.c3mobRimetti = () => mod((m, P, d) => misura(m, P, d, () => { for (const k of ["w", "d", "h", "q", "h2"]) delete m[k]; }));
 ACT.c3mobMat = el => mod(m => { m.mat = el.dataset.v; });
+ACT.c3mobOpz = el => mod(m => { const k = el.dataset.k; if (!/^[a-z]{1,8}$/.test(k) || ["x", "y", "w", "d", "h", "q", "a", "k", "id", "mat", "ent"].includes(k) || m[k] === el.dataset.v) return false; m[k] = el.dataset.v; });
+ACT.c3mobAp = el => mod(m => { if ((m.ap || "aperta") === el.dataset.v) return false; m.ap = el.dataset.v; });
 ACT.c3mobAdatta = () => { const f = A.f; if (mod(m => { const r = adattaTetto(m, f); if (!r) return false; m.h = r.h; m.h2 = r.h2; })) toast("📐 " + t("Adattato alla falda", "Fitted to the slope")); };
 ACT.c3mobProp = el => mod(m => { m.ent = el.dataset.id; });
 ACT.c3mobElettro = el => mod(m => { const k = el.dataset.slot === "2" ? "ent2" : "ent"; if (el.dataset.id) m[k] = el.dataset.id; else delete m[k]; });
 ACT.c3mobLega = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
-  const media = Dm.lega === "media", caldo = Dm.lega === "caldo", clima = Dm.lega === "clima", robot = Dm.lega === "robot", sel = A.sel;
-  scegli({ titolo: media ? "📺 " + t("TV collegata", "Linked TV") : robot ? "🤖 " + t("Robot collegato", "Linked robot") : clima ? "❄️ " + t("Clima collegato", "Linked climate") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
-    sotto: media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : robot ? t("Mentre pulisce si muove per la stanza.", "While cleaning it moves around the room.") : clima ? t("Azzurro quando raffresca, arancione quando scalda.", "Blue when cooling, orange when heating.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
-    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => media ? id.startsWith("media_player.") : robot ? id.startsWith("vacuum.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : id.startsWith("light."),
+  const media = Dm.lega === "media", caldo = Dm.lega === "caldo", clima = Dm.lega === "clima", robot = Dm.lega === "robot", tenda = Dm.lega === "tenda", sel = A.sel;
+  scegli({ titolo: tenda ? "🏖 " + t("Tenda motorizzata", "Motorised awning") : media ? "📺 " + t("TV collegata", "Linked TV") : robot ? "🤖 " + t("Robot collegato", "Linked robot") : clima ? "❄️ " + t("Clima collegato", "Linked climate") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
+    sotto: tenda ? t("Nel 3D si apre e si chiude come quella vera.", "In 3D it opens and closes like the real one.") : media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : robot ? t("Mentre pulisce si muove per la stanza.", "While cleaning it moves around the room.") : clima ? t("Azzurro quando raffresca, arancione quando scalda.", "Blue when cooling, orange when heating.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
+    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => tenda ? id.startsWith("cover.") : media ? id.startsWith("media_player.") : robot ? id.startsWith("vacuum.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : id.startsWith("light."),
     onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } });
 };
 ACT.c3mobDup = () => {

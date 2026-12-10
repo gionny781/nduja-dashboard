@@ -109,6 +109,12 @@ export const FUORI = ["terrazzo", "giardino"];
 export const fuoriDi = s => FUORI.includes(s?.fuori) ? s.fuori : null;
 /** la stanza è una veranda (0.8.20.10)? Chiusa e coperta (fa parte della casa e del tetto), ma i lati liberi sono vetrate */
 export const verandaDi = s => !!s?.vetrata && !fuoriDi(s);
+/** il parapetto di un lato di un terrazzo (0.8.24.3: si sceglie anche lato per lato, stanza.pl[k]; misto = muretti ai lati e ringhiera
+    in mezzo, zoccolo = muretto basso con la ringhiera sopra) */
+export const PAR_TIPI = ["ringhiera", "muretto", "misto", "zoccolo", "vetro", "no"], PAR_COL = ["nero", "grigio", "bianco", "legno"];
+export function parDi(s, k) { const v = s?.pl?.[k] ?? s?.par; return PAR_TIPI.includes(v) ? v : "ringhiera"; }
+/** l'altezza del parapetto di un terrazzo (metri; 1 m se non scelta) */
+export const parH = s => Number.isFinite(+s?.parH) && +s.parH >= .3 && +s.parH <= 2 ? +s.parH : PARAPETTO.h;
 /** il parapetto dei terrazzi: spessore e altezza (metri) */
 export const PARAPETTO = { sp: .12, h: 1 };
 /** lo spessore delle vetrate delle verande (il telaio) */
@@ -125,7 +131,7 @@ export const altMano = (s, k) => s?.hm && typeof s.hm === "object" ? hOk(s.hm[k]
 export function spRimappa(o, vecchi) {
   if (!Array.isArray(vecchi)) return;
   const prima = lati(vecchi);
-  for (const K of ["sp", "hm"]) {   /* sp = spessore, hm = altezza del muro (0.8.20.12) */
+  for (const K of ["sp", "hm", "pl"]) {   /* sp = spessore, hm = altezza del muro (0.8.20.12) */
     if (!o?.[K] || typeof o[K] !== "object") continue;
     const nuovo = {};
     for (const [a, b, k] of lati(o.pts)) {
@@ -164,7 +170,7 @@ export function muri(piano, cfg) {
         const Jcasa = Jin.filter(j => !verandaDi(R[j])), Jver = Jin.length - Jcasa.length;
         /* int = muro interno; est = esterno disegnato da questa stanza; altro = esterno disegnato dalla stanza vicina; par = parapetto; vet = vetrata
            della veranda; null = niente */
-        const tipo = ve ? (Jcasa.length ? "altro" : Jver ? "int" : "vet") : !fi ? (Jcasa.length ? "int" : "est") : Jin.length ? "altro" : Jout ? null : fi === "terrazzo" && s.par !== "no" ? "par" : null;
+        const tipo = ve ? (Jcasa.length ? "altro" : Jver ? "int" : "vet") : !fi ? (Jcasa.length ? "int" : "est") : Jin.length ? "altro" : Jout ? null : fi === "terrazzo" && parDi(s, k) !== "no" ? "par" : null;
         /* lo spessore scelto a mano per questo lato (0.8.20.11: stanza.sp[k]) o per il lato della stanza vicina sullo stesso muro */
         const mano = tipo === "int" || tipo === "est" || tipo === "altro" ? spMano(s, k) ?? sopra.filter(([lo, hi]) => m > lo && m < hi).map(([, , j, kk]) => spMano(R[j], kk)).find(v => v != null) : null;
         const altM = tipo === "int" || tipo === "est" || tipo === "altro" ? altMano(s, k) ?? sopra.filter(([lo, hi]) => m > lo && m < hi).map(([, , j, kk]) => altMano(R[j], kk)).find(v => v != null) : null;
@@ -173,7 +179,7 @@ export function muri(piano, cfg) {
         if (!tipo || tipo === "altro") continue;
         if (tipo === "int" && Math.min(...(ve ? Jin.filter(j => verandaDi(R[j])) : Jcasa)) < i) continue;   // lo disegna la stanza che viene prima
         out.push({ a: add(a, mul(u, t0)), b: add(a, mul(u, t1)), sp: spes, est: tipo !== "int", man: false, id: `s${s.id}:${k}:${q}`, st: s.id,
-          ...(tipo === "par" ? { par: ["muretto", "vetro"].includes(s.par) ? s.par : "ringhiera" } : {}), ...(tipo === "vet" || (tipo === "int" && ve) ? { vetrata: true } : {}), ...(altM != null ? { alt: altM } : {}) });
+          ...(tipo === "par" ? { par: parDi(s, k), ph: parH(s), pc: PAR_COL.includes(s.parC) ? s.parC : "nero" } : {}), ...(tipo === "vet" || (tipo === "int" && ve) ? { vetrata: true } : {}), ...(altM != null ? { alt: altM } : {}) });
       }
       sp.push(somma / L);
     }

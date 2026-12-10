@@ -9,7 +9,7 @@ import { t } from "../core.js";
 
 /** i materiali tra cui si sceglie: [nome, colore, ruvidità, metallo] */
 export const MAT = () => ({
-  legno: [t("Legno", "Wood"), "#b98a5e", .72, 0], tessuto_chiaro: [t("Tessuto chiaro", "Light fabric"), "#d8d1c4", .96, 0], tessuto_scuro: [t("Tessuto scuro", "Dark fabric"), "#525a68", .96, 0],
+  legno: [t("Legno", "Wood"), "#b98a5e", .72, 0], noce: [t("Noce", "Walnut"), "#7a5233", .7, 0], tessuto_chiaro: [t("Tessuto chiaro", "Light fabric"), "#d8d1c4", .96, 0], tessuto_scuro: [t("Tessuto scuro", "Dark fabric"), "#525a68", .96, 0],
   bianco: [t("Bianco", "White"), "#eceae5", .45, 0], nero: [t("Nero", "Black"), "#2e3036", .5, 0], metallo: [t("Metallo", "Metal"), "#a9afb7", .32, .75],
   intonaco: [t("Intonaco", "Plaster"), "#e9e5de", .92, 0], cemento: [t("Cemento", "Concrete"), "#a9a69f", .95, 0], pietra: [t("Pietra", "Stone"), "#b7a58a", .98, 0], mattoni: [t("Mattoni", "Brick"), "#a65a3f", .95, 0],
 });
@@ -21,6 +21,7 @@ export const RUOLI = {
   pal: ["#c7ccd3", .4, .3], vas: ["#b46c4a", .8, 0], ter: ["#4a3628", 1, 0], ver: ["#4f8f54", .85, 0], ver2: ["#3b7444", .85, 0],
   rad: ["#f1f1ee", .38, .05], pel: ["#a8784f", 1, 0], leg: ["#c89a63", .7, 0], spe: ["#c4d3dc", .12, .15], pel2: ["#e2c8a4", 1, 0], acq: ["#5fb7e6", .05, 0, .35], lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
 };
+RUOLI.gua = ["#4a4d52", .8, .2];   // guaina e lamiera della copertura (0.8.24.3)
 const mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, "0")).join(""); };
 /** il colore di un ruolo per un mobile col materiale mat: [colore, ruvidità, metallo, trasparenza] */
 export function colore(r, mat) {
@@ -63,6 +64,23 @@ function macchina(w, h, d, asciuga, g) { return [B("sed", 0, w, 0, h, 0, d), ...
 /** la base a stella delle sedie da ufficio: due barre incrociate e cinque rotelle */
 const razze = (c, z, r, ro) => [B("ner", c - r * .95, c + r * .95, .05, .085, z - .022, z + .022), B("ner", c - .022, c + .022, .05, .085, z - r * .95, z + r * .95),
   ...[0, 1, 2, 3, 4].map(i => Sf("ner", c + Math.cos(i * 1.2566) * r, ro, z + Math.sin(i * 1.2566) * r, ro))];
+/* 0.8.24.3: il grigliato a rombi in un riquadro verticale. Su un fianco (piano x = x0…x1, nel riquadro z0…z1 × y0…y1) o davanti (piano z = z0…z1,
+   nel riquadro x0…x1 × y0…y1): listelli a 45° nei due versi, tagliati sul bordo, più la cornice */
+function grigliato(r, fianco, p0, p1, a0, a1, y0, y1, passo = .16) {
+  const L = [], sp = .025, lato = (u0, u1, v0, v1) => fianco ? B(r, p0, p1, v0, v1, u0, u1) : B(r, u0, u1, v0, v1, p0, p1);
+  L.push(lato(a0, a1, y0, y0 + .05), lato(a0, a1, y1 - .05, y1), lato(a0, a0 + .05, y0, y1), lato(a1 - .05, a1, y0, y1));
+  const W = a1 - a0, H = y1 - y0;
+  for (const sg of [1, -1]) for (let c = -H; c < W; c += passo) {
+    /* la retta v = sg·(u − c) (u da 0 a W, v da 0 a H), tagliata nel riquadro */
+    const ua = sg > 0 ? Math.max(0, c) : Math.max(0, c - H), ub = sg > 0 ? Math.min(W, c + H) : Math.min(W, c);
+    if (ub - ua < .02) continue;
+    const va = sg > 0 ? ua - c : c - ua, len = (ub - ua) * Math.SQRT2, ang = sg > 0 ? -Math.PI / 4 : Math.PI / 4;
+    const u = a0 + ua, v = y0 + va;
+    if (fianco) L.push(B(r, p0 + .01, p1 - .01, v - sp / 2, v + sp / 2, u, u + len, { rx: ang, ox: [v, u] }));
+    else L.push(B(r, u, u + len, v - sp / 2, v + sp / 2, p0 + .01, p1 - .01, { rz: -ang, o: [u, v] }));
+  }
+  return L;
+}
 const gambe = (r, w, d, h, s = .04, m = .05) => [[m, m], [w - m - s, m], [m, d - m - s], [w - m - s, d - m - s]].map(([x, z]) => B(r, x, x + s, 0, h, z, z + s));
 /** fessure e maniglie sul davanti (z = d) */
 const fessuraV = (x, y0, y1, d) => B("ner", x - .003, x + .003, y0, y1, d, d + .003);
@@ -486,6 +504,39 @@ export const CATALOGO = () => ({
       for (let z = s + .05; z < d - s - .1; z += .2) L.push(B("a", s, w - s, h - .07, h - .03, z, z + .16));
       L.push(B("par", s, w - s, h - .215, h - .2, s, s + .03), B("par", s, w - s, h - .215, h - .2, d - s - .03, d - s), B("par", s, s + .03, h - .215, h - .2, s, d - s), B("par", w - s - .03, w - s, h - .215, h - .2, s, d - s));
       return L; } },
+  /* ---------- 0.8.24.3: la pergola in legno addossata al muro (coperta o solo travi, grigliati a scelta) e le tende da sole ---------- */
+  pergola_legno: { cat: "esterno", n: t("Pergola in legno addossata", "Wall-mounted wooden pergola"), w: 450, d: 350, h: 240, mat: "legno", mats: ["legno", "noce", "bianco", "nero"], muro: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h + .1, d / 2],
+    opz: () => [["cop", t("Copertura", "Roof"), [["chiusa", t("Coperta", "Covered")], ["aperta", t("Solo travi", "Beams only")]]],
+      ["gr", t("Grigliati", "Lattice panels"), [["no", t("Nessuno", "None")], ["fianchi", t("Sui fianchi", "On the sides")], ["tre", t("Fianchi e davanti", "Sides and front")]]],
+      ["pend", t("Pendenza", "Pitch"), [["5", "5%"], ["10", "10%"], ["15", "15%"]], "10"]],
+    parti: (w, d, h, x) => {
+      const s = .14, k = (+x?.pend || 10) / 100, ang = Math.atan(k), zp = Math.max(.6, d - .55), L = [];
+      const tr = .16, yb = h + .24 + tr + k * (zp + s / 2), Lr = d / Math.cos(ang), giu = z => yb - k * z;   // giu = la cima dei travetti a z
+      /* pilastri (ogni ~3,5 m), con la piastra a terra */
+      const n = Math.max(1, Math.ceil((w - s) / 3.5)), px = Array.from({ length: n + 1 }, (_, i) => i * (w - s) / n);
+      for (const x0 of px) L.push(B("c", x0, x0 + s, 0, h, zp, zp + s), B("acc", x0 - .02, x0 + s + .02, 0, .015, zp - .02, zp + s + .02), B("c", x0 - .04, x0 + s + .04, h - .02, h + .24, zp + s / 2 - .05, zp + s / 2 + .05, { rz: 0 }));
+      L.push(B("c", -.15, w + .15, h, h + .24, zp - .01, zp + s + .01));                                  // la trave davanti
+      L.push(B("c", -.1, w + .1, yb - tr - .16, yb - tr, 0, .12));                                         // la trave contro il muro
+      for (let xr = 0; xr <= w - .08 + 1e-6; xr += Math.max(.5, (w - .08) / Math.max(1, Math.round((w - .08) / .65)))) L.push(B("c", xr, xr + .08, yb - tr, yb, 0, Lr, { rx: ang, ox: [yb, 0] }));
+      if (x?.cop !== "aperta") {
+        L.push(B("a", -.12, w + .12, yb, yb + .025, 0, Lr + .04, { rx: ang, ox: [yb, 0] }), B("gua", -.14, w + .14, yb + .025, yb + .06, 0, Lr + .07, { rx: ang, ox: [yb, 0] }));
+        const yf = giu(d) + .02; L.push(B("gua", -.14, w + .14, yf - .1, yf, d + .03, d + .15), C("gua", -.08, d + .09, .035, 0, yf - .08));   // grondaia e pluviale
+      }
+      if (x?.gr === "fianchi" || x?.gr === "tre") for (const x0 of [0, w - s]) L.push(...grigliato("c", true, x0 + .04, x0 + s - .04, .12, zp, .08, h - .05));
+      if (x?.gr === "tre") for (let i = 0; i < n; i++) L.push(...grigliato("c", false, zp + .04, zp + s - .04, px[i] + s, px[i + 1], .08, h - .05));
+      return L; } },
+  tenda_bracci: { cat: "esterno", n: t("Tenda da sole a bracci", "Folding-arm awning"), w: 400, d: 250, h: 30, q: 250, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "legno"], muro: 1, sospeso: 1, intero: 1, lega: "tenda",
+    /* il telo è il gruppo «tel»: si allunga e si accorcia col motore (anima: lungo z), girato in giù di 0,3 rad intorno al perno sotto il cassonetto */
+    anima: { tel: "z" }, perno: { tel: (w, d, h) => [w / 2, h - .14, .12] }, giro: { tel: .3 },
+    parti: (w, d, h) => { const yb = h - .14, z0 = .12, z1 = z0 + d * .95, L = [B("rad", 0, w, h - .2, h, 0, .2), B("acc", .2, .3, h - .25, h, 0, .04), B("acc", w - .3, w - .2, h - .25, h, 0, .04)];
+      L.push(B("c", .04, w - .04, yb - .012, yb, z0, z1, { g: "tel" }), B("acc", 0, w, yb - .05, yb, z1 - .04, z1, { g: "tel" }), B("c", .04, w - .04, yb - .24, yb - .04, z1 - .012, z1 - .002, { g: "tel" }));
+      for (const x0 of [.25, w - .29]) L.push(B("acc", x0, x0 + .04, yb - .045, yb - .015, z0, z1 - .05, { g: "tel" }));
+      return L; } },
+  tenda_caduta: { cat: "esterno", n: t("Tenda a caduta", "Drop-down awning"), w: 200, d: 15, h: 250, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "legno"], muro: 1, intero: 1, lega: "tenda",
+    anima: { tel: "y" }, perno: { tel: (w, d, h) => [w / 2, h - .15, .075] },
+    parti: (w, d, h) => [B("rad", 0, w, h - .15, h, 0, .15), B("acc", 0, .03, 0, h - .15, .06, .09), B("acc", w - .03, w, 0, h - .15, .06, .09),
+      B("c", .03, w - .03, 0, h - .15, .07, .08, { g: "tel" }), B("acc", .03, w - .03, 0, .04, .06, .1, { g: "tel" })] },
   tavolo_esterno: { cat: "esterno", n: t("Tavolo da giardino con sedie", "Garden table and chairs"), w: 180, d: 160, h: 75, mat: "legno", mats: ["legno", "bianco", "nero", "metallo"],
     parti: (w, d, h) => { const L = [B("c", .3, w - .3, h - .04, h, .3, d - .3), ...sposta(gambe("c", w - .6, d - .6, h - .04, .05, .03), .3, 0, .3)];
       for (const [x, z, r] of [[.45, .02, 0], [w - .9, .02, 0], [.45, d - .5, 1], [w - .9, d - .5, 1]]) { L.push(B("c", x, x + .45, .43, .47, z, z + .45), ...sposta(gambe("c", .45, .45, .43, .03, .02), x, 0, z), B("c", x, x + .45, .47, .88, r ? z + .42 : z, r ? z + .45 : z + .03)); }
@@ -593,12 +644,14 @@ let CACHE = null, LINGUA = null;
 export function def(k) { const l = t("it", "en"); if (!CACHE || LINGUA !== l) { CACHE = CATALOGO(); LINGUA = l; } return CACHE[k] || null; }
 export const tipi = () => { def("x"); return Object.keys(CACHE); };
 const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d;
+/** le scelte di un mobile (0.8.24.3: D.opz() = [[chiave, nome, [[valore, nome], …], valore di partenza]]) */
+export function opzioni(D, m) { const o = {}; for (const [k, , V, d0] of D?.opz?.() || []) o[k] = V.some(v => v[0] === m?.[k]) ? m[k] : d0 ?? V[0][0]; return o; }
 /** le misure di un mobile in metri (quelle scelte, altrimenti quelle della libreria) e il materiale */
 export function misure(m) {
   const D = def(m.k) || { w: 50, d: 50, h: 50 }, w = num(m.w, .1, 6, D.w / 100);
   const h = num(m.h, .01, 3, D.h / 100);
   return { w, d: D.tondo ? w : num(m.d, .1, 6, D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
-    mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}) };
+    ...opzioni(D, m), mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}) };
 }
 /** le forme del mobile con le sue misure */
 export function forme(m) { const D = def(m.k); if (!D) return []; const x = misure(m); try { const F = D.parti(x.w, x.d, x.h, x); return m.sx && D.asimm ? specchia(F, x.w) : F; } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }

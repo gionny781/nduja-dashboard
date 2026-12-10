@@ -451,8 +451,12 @@ function insStanza(x) {
     <div class="seg c3seg2">${[["", "🏠 " + t("Dentro", "Indoors")], ["veranda", "🪟 " + t("Veranda", "Conservatory")], ["terrazzo", "🌿 " + t("Terrazzo o balcone", "Terrace or balcony")], ["giardino", "🌳 " + t("Giardino", "Garden")]].map(([k, n]) => `<button class="${(G.verandaDi(s) ? "veranda" : G.fuoriDi(s) || "") === k ? "act" : ""}" data-act="c3fuori" data-v="${k}">${n}</button>`).join("")}</div>
     ${G.verandaDi(s) ? `<p class="small muted">${t("Chiusa e coperta come una stanza (ha il tetto e conta nei m²), ma i lati liberi sono vetrate. Verso la casa resta il muro esterno; porte scorrevoli e finestre si mettono anche sulle vetrate.", "Closed and covered like a room (it has the roof and counts in the m²), but the open sides are glass. Towards the house the outer wall stays; sliding doors and windows can go on the glass too.")}</p>` : ""}
     ${G.fuoriDi(s) === "terrazzo" ? `<div class="c3lbl">${t("Parapetto sui lati liberi", "Railing on the open sides")}</div>
-      <div class="seg c3seg2">${[["ringhiera", t("Ringhiera", "Railing")], ["muretto", t("Muretto", "Low wall")], ["vetro", t("Vetro", "Glass")], ["no", t("Niente", "None")]].map(([k, n]) => `<button class="${(s.par || "ringhiera") === k ? "act" : ""}" data-act="c3par" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
-    ${G.fuoriDi(s) ? `<p class="small muted">${t("Il muro verso la casa resta un muro esterno; i lati liberi hanno il parapetto (alto 1 m) o niente (giardino).", "The wall towards the house stays an outer wall; the open sides get the railing (1 m high) or nothing (garden).")}</p>` : ""}
+      <div class="seg c3seg2">${PAR_NOMI().map(([k, n]) => `<button class="${(s.par || "ringhiera") === k ? "act" : ""}" data-act="c3par" data-v="${k}">${n}</button>`).join("")}</div>
+      <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3parHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3parHV" value="${Math.round(G.parH(s) * 100)}"><small>cm</small><button data-act="c3parHD" data-d="0.05" aria-label="+">＋</button></div>
+      <div class="c3lbl">${t("Colore della ringhiera", "Railing colour")}</div>
+      <div class="seg c3seg2">${[["nero", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")]].map(([k, n]) => `<button class="${(s.parC || "nero") === k ? "act" : ""}" data-act="c3parC" data-v="${k}">${n}</button>`).join("")}</div>
+      <p class="small muted">${t("Per un lato diverso dagli altri (per esempio il muretto solo davanti), tocca quel lato.", "For one side different from the others (e.g. the low wall only at the front), tap that side.")}</p>` : ""}
+    ${G.fuoriDi(s) ? `<p class="small muted">${t("Il muro verso la casa resta un muro esterno; i lati liberi hanno il parapetto o niente (giardino).", "The wall towards the house stays an outer wall; the open sides get the railing or nothing (garden).")}</p>` : ""}
     <div class="c3lbl">${t("Pavimento", "Floor")}</div><div class="c3pavs">${PAV().map(([k, n]) => `<button class="${(s.pav || "legno_chiaro") === k ? "act" : ""}" data-act="c3pav" data-v="${k}" data-id="${s.id}"><i class="c3sw p-${k}"></i><span>${n}</span></button>`).join("")}</div>
     <div class="c3num"><b>${mq(x.netta)}</b><span>${t("calpestabili", "floor area")}</span><b>${mq(x.lorda)}</b><span>${t("al centro dei muri", "to wall centres")}</span><b>${mm(G.perimetro(s.pts))}</b><span>${t("perimetro", "perimeter")}</span></div>
     ${mansarda(E.f) && soffitto(E.f) && !G.fuoriDi(s) ? soffPiano(s) : ""}
@@ -488,6 +492,10 @@ function spessoreLato(x) {
   const s = x.s, i = E.lato?.id === s.id ? E.lato.i : null;
   if (i == null || i >= s.pts.length) return `<p class="small muted">🧱 ${t("Tocca un lato della stanza per scegliere lo spessore e l'altezza di quel muro.", "Tap a side of the room to choose that wall's thickness and height.")}</p>`;
   const c = conti(), m = c.muri.find(w => w.st === s.id && w.id.startsWith(`s${s.id}:${i}:`)) || c.muri.find(w => !w.man && G.suSegmento(G.lerp(s.pts[i], s.pts[(i + 1) % s.pts.length], .5), w.a, w.b).d < .02);
+  if (G.fuoriDi(s) === "terrazzo") { const sc = s.pl?.[i];
+    return `<div class="c3lbl">🧱 ${t("Parapetto di questo lato", "Railing on this side")} · ${fnum(G.dist(s.pts[i], s.pts[(i + 1) % s.pts.length]), 2)} m</div>
+      <div class="seg c3seg2"><button class="${sc == null ? "act" : ""}" data-act="c3parLato" data-v="">${t("Come gli altri", "Like the others")}</button>${PAR_NOMI().map(([k, n]) => `<button class="${sc === k ? "act" : ""}" data-act="c3parLato" data-v="${k}">${n}</button>`).join("")}</div>
+      <p class="small muted">${t("Il lato verso la casa resta un muro: qui conta solo per i lati liberi.", "The side towards the house stays a wall: this only matters for the open sides.")}</p>`; }
   const ora = m?.sp ?? null, mano = G.spMano(s, i), cm_ = v => Math.round(v * 100);
   const scelte = [[.1, "10 cm"], [.15, "15 cm"], [.2, "20 cm"], [.3, "30 cm"], [.4, "40 cm"]];
   return `<div class="c3lbl">🧱 ${t("Spessore del muro scelto", "Thickness of the chosen wall")} · ${fnum(G.dist(s.pts[i], s.pts[(i + 1) % s.pts.length]), 2)} m</div>
@@ -565,6 +573,13 @@ ACT.c3fuori = el => modSel(o => { let v = el.dataset.v || null; const ver = v ==
   if ((G.fuoriDi(o) || null) === v && G.verandaDi(o) === ver) return false; if (v) o.fuori = v; else delete o.fuori; if (ver) o.vetrata = true; else delete o.vetrata;
   if (!o.pavScelto) o.pav = v === "terrazzo" ? "cotto" : v === "giardino" ? "prato" : pavDalNome(o.nome || ""); });
 ACT.c3par = el => modSel(o => { if ((o.par || "ringhiera") === el.dataset.v) return false; o.par = el.dataset.v; });
+/* 0.8.24.3: parapetto più alto o più basso, colore della ringhiera, un lato diverso dagli altri */
+const PAR_NOMI = () => [["ringhiera", t("Ringhiera", "Railing")], ["muretto", t("Muretto", "Low wall")], ["misto", t("Muretti e ringhiera", "Walls and railing")], ["zoccolo", t("Muretto basso e ringhiera", "Base wall and railing")], ["vetro", t("Vetro", "Glass")], ["no", t("Niente", "None")]];
+ACT.c3parHD = el => modSel(o => { o.parH = Math.round(Math.max(.3, Math.min(2, G.parH(o) + +el.dataset.d)) * 100) / 100; });
+CHG.c3parHV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 30 || v > 200) { toast(t("Scrivi un'altezza tra 30 e 200 cm", "Type a height between 30 and 200 cm"), true); return ridisegna(); } modSel(o => { o.parH = Math.round(v) / 100; }); };
+ACT.c3parC = el => modSel(o => { if ((o.parC || "nero") === el.dataset.v) return false; o.parC = el.dataset.v; });
+ACT.c3parLato = el => { const L = E.lato; if (!L) return; muta(d => { const st = pianoDi(d).stanze.find(o => o.id === L.id); if (!st) return false; const pl = { ...(st.pl || {}) };
+  if (el.dataset.v === "") delete pl[L.i]; else pl[L.i] = el.dataset.v; if (Object.keys(pl).length) st.pl = pl; else delete st.pl; }); };
 /* ⧉ un piano nuovo parte dalle forme delle stanze del piano di sotto */
 ACT.c3copiaSotto = () => {
   const giu = pianoSotto(E.f), L = giu ? piano(giu).stanze.filter(x => x.pts?.length >= 3) : []; if (!L.length || piano(E.f).stanze.length) return;
