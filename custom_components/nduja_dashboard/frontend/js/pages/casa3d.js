@@ -10,7 +10,7 @@
 import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, isAdmin, t, esc, fnum, sGet, sSet, toast, render, openSheet, closeSheet } from "../core.js";
 import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0, tettoDi } from "../casa3d/dati.js";
 import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome } from "../casa3d/editor.js";
-import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso } from "../casa3d/livello.js";
+import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso, cieloAcceso } from "../casa3d/livello.js";
 import { PL, bottoneFile } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
 import { piani as pianiMappa, posizioni, pezzi, aperture as apertureMappa, nomeStanza, casaCfg } from "../pianta.js";
@@ -120,6 +120,7 @@ function schedaCfg() {
       ${auto ? " " + t(`In automatico qui uso «${NQ[auto]}»: se la casa va a scatti scendo da solo.`, `Automatic here uses «${NQ[auto]}»: if the home stutters I step down by myself.`) : ""}</small>
     <div class="c3cf"><span>${t("Muri", "Walls")}</span><div class="seg">${[["tagliata", t("Tagliata", "Cut away")], ["intera", t("Intera", "Full")], ["pavimenti", t("Solo pavimenti", "Floors only")]].map(([k, n]) => `<button class="${M === k ? "act" : ""}" data-act="c3muriSet" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("Tagliata: i muri a mezza altezza, come un plastico. Intera: muri fino al soffitto, quelli davanti a te diventano trasparenti. Solo pavimenti: le stanze senza muri.", "Cut away: half-height walls, like a model. Full: walls up to the ceiling, the ones in front of you become see-through. Floors only: rooms without walls.")}</small>
+    <div class="stack"><div class="li"><div class="tx"><b>☀️ ${t("Sole e luna nel cielo", "Sun and moon in the sky")}</b><span style="white-space:normal">${t("Il sole dove si trova davvero (da sun.sun e dal nord della pianta), di notte la luna con la sua fase e le stelle, dietro la casa. Si vedono guardando dalla loro parte.", "The sun where it really is (from sun.sun and the plan's north), at night the moon with its phase and the stars, behind the home. You see them looking their way.")}</span></div><button class="sw ${cieloAcceso() ? "on" : ""}" data-act="c3cieloSw" role="switch" aria-checked="${cieloAcceso()}" aria-label="${t("Sole e luna nel cielo", "Sun and moon in the sky")}"><i></i></button></div></div>
     <div class="fl1">${t("Riquadri sopra la casa · questo dispositivo", "Panels over the home · this device")}</div>
     <div class="stack">${sw("casa", "🏠 " + t("Casa", "Home"), t("Luci accese, tapparelle, temperatura media e clima.", "Lights on, covers, average temperature and climate."))}${sw("scene", "✨ " + t("Momenti", "Moments"), t("I pulsanti dei momenti (o le scene di Home Assistant).", "The moments' buttons (or Home Assistant scenes)."))}</div>
     <small class="muted">${t("Si spostano trascinandoli dal titolo e si richiudono con ▾.", "Move them by dragging the title; collapse them with ▾.")}</small>` : "";
@@ -184,6 +185,7 @@ CHG.c3mansMin = el => {
 };
 ACT.c3qSet = el => { const v = el.dataset.v; sSet("c3q", v); if (v === "auto") sSet("c3qAuto", autoIniziale()); render(true); };
 ACT.c3muriSet = el => { sSet("c3muri", el.dataset.v); render(true); };
+ACT.c3cieloSw = () => { sSet("c3cielo", cieloAcceso() ? "0" : "1"); V3?.ridisegnaCielo?.(); render(true); };
 ACT.c3rqSw = el => { const k = el.dataset.k; sSet("c3rq_" + k, riquadroAcceso(k) ? "0" : "1"); V3?.aggiornaRiquadri?.(); render(true); };
 const nordOk = v => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const n = ((Math.round(v) % 360) + 360) % 360; if (d.cfg.nord === n) return false; d.cfg.nord = n; });
 ACT.c3nordV = el => nordOk(+el.dataset.v);

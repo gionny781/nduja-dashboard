@@ -35,7 +35,8 @@ const STRUMENTI = () => [
   ["img", "🖼️", t("Planimetria", "Floor plan")], ["scala", "📏", t("Scala", "Scale")], ["rett", "▭", t("Stanza", "Room")], ["libera", "⬠", t("Forma libera", "Free shape")],
   ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["mobili", "🛋️", t("Mobili", "Furniture")], ["scalini", "🪜", t("Scale", "Stairs")], ["icone", "📍", t("Dispositivi", "Devices")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
 export const PAV = () => [["legno_chiaro", t("Legno chiaro", "Light wood")], ["legno_scuro", t("Legno scuro", "Dark wood")], ["piastrella", t("Piastrella", "Tiles")], ["marmo", t("Marmo", "Marble")], ["moquette", t("Moquette", "Carpet")],
-  ["cotto", t("Cotto", "Terracotta")], ["pietra", t("Pietra", "Stone")], ["prato", t("Prato", "Lawn")]];
+  ["cotto", t("Cotto", "Terracotta")], ["pietra", t("Pietra", "Stone")], ["prato", t("Prato", "Lawn")],
+  ["ghiaia", t("Ghiaia", "Gravel")], ["vialetto", t("Vialetto in pietra", "Stone path")], ["autobloccanti", t("Autobloccanti", "Concrete pavers")], ["terra", t("Terra", "Soil")]];
 const APERTURE = () => ({ porta: [t("Porta", "Door"), .8, 2.1, 0], scorrevole: [t("Scorrevole", "Sliding door"), .9, 2.1, 0], arco: [t("Arco", "Arch"), 1, 2.3, 0],
   finestra: [t("Finestra", "Window"), 1.2, 1.4, .9], portafinestra: [t("Portafinestra", "French window"), 1.2, 2.3, 0] });
 /** i passaggi «da porta» (si mettono con lo strumento 🚪): porta a battente, scorrevole (legno o vetro), arco in muratura senza porta */
@@ -203,7 +204,11 @@ function motivi() {
     + p("moquette", 8, 8, `<rect width="8" height="8" class="pv-mo"/><circle cx="4" cy="4" r="1" class="pv-d"/>`)
     + p("cotto", 30, 30, `<rect width="30" height="30" class="pv-co"/><path d="M0 29.5H30M29.5 0V30" class="pv-cg"/>`)
     + p("pietra", 60, 40, `<rect width="60" height="40" class="pv-pt"/><path d="M0 19.5H60M0 39.5H60M30 0V20M0 20V40M59.5 20V40" class="pv-g"/>`)
-    + p("prato", 24, 24, `<rect width="24" height="24" class="pv-pr"/><path d="M4 18l1-5M11 9l1-5M18 20l-1-5M20 8l1-4" class="pv-pe"/>`);
+    + p("prato", 24, 24, `<rect width="24" height="24" class="pv-pr"/><path d="M4 18l1-5M11 9l1-5M18 20l-1-5M20 8l1-4" class="pv-pe"/>`)
+    + p("ghiaia", 12, 12, `<rect width="12" height="12" class="pv-gh"/><circle cx="3" cy="3" r="1.4" class="pv-gs"/><circle cx="9" cy="5" r="1.1" class="pv-gs2"/><circle cx="5" cy="9.5" r="1.2" class="pv-gs2"/><circle cx="10.5" cy="10.5" r=".9" class="pv-gs"/>`)
+    + p("vialetto", 80, 80, `<rect width="80" height="80" class="pv-vi"/><path d="M0 22L30 18L44 0M30 18L36 46L0 52M36 46L72 40L80 22M72 40L64 80M36 46L30 80M44 0L58 24L80 22M58 24L72 40M0 52L0 80" class="pv-vg"/>`)
+    + p("autobloccanti", 40, 40, `<rect width="40" height="40" class="pv-ab"/><path d="M0 .5H40M0 10.5H20M0 20.5H40M20 30.5H40M.5 0V40M20.5 0V40M30.5 0V20M10.5 20V40" class="pv-g"/>`)
+    + p("terra", 30, 30, `<rect width="30" height="30" class="pv-te"/><circle cx="6" cy="8" r="1.3" class="pv-td"/><circle cx="20" cy="4" r="1" class="pv-td"/><circle cx="14" cy="20" r="1.6" class="pv-td"/><circle cx="26" cy="24" r="1" class="pv-td"/>`);
 }
 function griglia() {
   const k = E.v.k, A = aMondo(0, 0), B = aMondo(E.W, E.H);

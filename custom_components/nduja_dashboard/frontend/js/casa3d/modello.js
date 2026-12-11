@@ -45,8 +45,48 @@ const MOTIVI = {
   prato: [1.6, (g, n) => { const r = caso(41); g.fillStyle = "#5d8f3e"; g.fillRect(0, 0, n, n);
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < .5 ? "40,80,30" : "140,180,80"},${.08 + r() * .1})`; const x = r() * n, y = r() * n, w = n * (.04 + r() * .08); g.beginPath(); g.ellipse(x, y, w, w * .7, r() * 3, 0, 7); g.fill(); }
     for (let i = 0; i < 3200; i++) { const x = r() * n, y = r() * n, l = 3 + r() * 6; g.strokeStyle = `rgba(${r() < .5 ? "38,84,30" : "150,196,92"},${.25 + r() * .35})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - l); g.stroke(); } }],
+  /* 0.8.28, giardino più vero: ghiaia (sassolini da 1–2 cm con la loro ombra), vialetto (lastre irregolari con l'erba nelle fughe),
+     autobloccanti (masselli 20 × 10 a cestino, tre grigi), terra (zolle, sassi e qualche ciuffo) */
+  ghiaia: [1, (g, n) => { const r = caso(53); g.fillStyle = "#8f877a"; g.fillRect(0, 0, n, n);
+    const tinte = ["#cfc8bb", "#b9b1a3", "#a39b8e", "#d9d4ca", "#9a9184", "#c4b59c"];
+    for (let i = 0; i < 5200; i++) { const x = r() * n, y = r() * n, w = n * (.005 + r() * .009), h = w * (.6 + r() * .4), a = r() * 3.14;
+      for (const dx of [0, -n, n]) for (const dy of [0, -n, n]) { if (x + dx < -12 || x + dx > n + 12 || y + dy < -12 || y + dy > n + 12) continue;
+        g.fillStyle = "rgba(40,34,28,.35)"; g.beginPath(); g.ellipse(x + dx + w * .25, y + dy + w * .3, w, h, a, 0, 7); g.fill();
+        g.fillStyle = tinte[i % tinte.length]; g.beginPath(); g.ellipse(x + dx, y + dy, w, h, a, 0, 7); g.fill();
+        g.fillStyle = "rgba(255,255,255,.22)"; g.beginPath(); g.ellipse(x + dx - w * .3, y + dy - h * .35, w * .35, h * .3, a, 0, 7); g.fill(); } } }],
+  vialetto: [2, (g, n) => lastre(g, n, caso(61))],
+  autobloccanti: [1.2, (g, n) => { const r = caso(67), q = n / 6, b = q / 2, tinte = ["#8e8d89", "#a3a19b", "#7d7b77", "#b2aea5"];
+    g.fillStyle = "#5c5a56"; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) for (let k = 0; k < 2; k++) {
+      const oriz = (i + j) % 2 === 0, x = i * q + (oriz ? 0 : k * b), y = j * q + (oriz ? k * b : 0), w = oriz ? q : b, h = oriz ? b : q;
+      g.fillStyle = rgb(tinte[Math.floor(r() * tinte.length)], (r() - .5) * 10); g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(x + 1.5, y + 1.5, w - 3, 2); g.fillStyle = "rgba(0,0,0,.14)"; g.fillRect(x + 1.5, y + h - 3.5, w - 3, 2);
+      for (let v = 0; v < 6; v++) { g.fillStyle = `rgba(${r() < .5 ? "255,255,255" : "40,40,40"},${.05 + r() * .06})`; g.fillRect(x + 3 + r() * (w - 8), y + 3 + r() * (h - 8), 3, 3); } } }],
+  terra: [1.6, (g, n) => { const r = caso(71); g.fillStyle = "#6e5039"; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 420; i++) { const x = r() * n, y = r() * n, w = n * (.02 + r() * .06); g.fillStyle = `rgba(${r() < .5 ? "48,32,20" : "140,108,78"},${.1 + r() * .14})`; g.beginPath(); g.ellipse(x, y, w, w * (.5 + r() * .4), r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? "36,24,14" : "168,136,100"},${.2 + r() * .3})`; g.fillRect(r() * n, r() * n, 2, 2); }
+    for (let i = 0; i < 90; i++) { const x = r() * n, y = r() * n, w = 2 + r() * 4; g.fillStyle = "rgba(30,20,12,.4)"; g.beginPath(); g.arc(x + 1, y + 1.5, w, 0, 7); g.fill(); g.fillStyle = rgb("#a89b88", (r() - .5) * 30); g.beginPath(); g.arc(x, y, w, 0, 7); g.fill(); }
+    for (let i = 0; i < 26; i++) { const x = r() * n, y = r() * n; for (let k = 0; k < 7; k++) { g.strokeStyle = `rgba(${r() < .5 ? "70,110,44" : "110,150,64"},.7)`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 8, y - 4 - r() * 7); g.stroke(); } } }],
 };
-export const PAV_FUORI = ["cotto", "pietra", "prato"];
+/* le lastre del vialetto: celle di Voronoi su una griglia mossa a caso, ripetibili (i punti si guardano anche nelle copie intorno) */
+function lastre(g, n, r) {
+  const k = 5, c = n / k, P = [];
+  for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) P.push([(i + .2 + r() * .6) * c, (j + .2 + r() * .6) * c, (r() - .5) * 28]);
+  /* per ogni pixel bastano le celle vicine (5 × 5, con le copie oltre il bordo) */
+  const vicini = (ci, cj) => { const L = []; for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) { const i = ci + di, j = cj + dj, ii = (i + k) % k, jj = (j + k) % k, p = P[ii * k + jj];
+    L.push([p[0] + (i - ii) * c, p[1] + (j - jj) * c, p[2]]); } return L; };
+  const VC = []; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) VC[i * k + j] = vicini(i, j);
+  const im = g.createImageData(n, n), d = im.data, fuga = n * .012, base = [178, 168, 150], erba = [84, 122, 58];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let a = 1e9, b = 1e9, s = 0; for (const q of VC[Math.min(k - 1, Math.floor(x / c)) * k + Math.min(k - 1, Math.floor(y / c))]) { const dd = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (dd < a) { b = a; a = dd; s = q[2]; } else if (dd < b) b = dd; }
+    const bordo = Math.sqrt(b) - Math.sqrt(a), o = (y * n + x) * 4, z = ((x * 7 + y * 13) % 11) - 5;
+    if (bordo < fuga) { const v = (x * 31 + y * 17) % 9 - 4; d[o] = erba[0] + v * 3; d[o + 1] = erba[1] + v * 4; d[o + 2] = erba[2] + v * 2; }
+    else { const sc = bordo < fuga * 2.2 ? -18 : 0; d[o] = base[0] + s + z + sc; d[o + 1] = base[1] + s + z + sc; d[o + 2] = base[2] + s * .8 + z + sc; }
+    d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+export const PAV_FUORI = ["cotto", "pietra", "prato", "ghiaia", "vialetto", "autobloccanti", "terra"];
 function assi(g, n, base, seme) {
   const r = caso(seme), h = n / 12, L = n / 2;   // 2,4 m: 12 file da 20 cm, assi da 1,2 m
   for (let j = 0; j < 12; j++) {
@@ -92,7 +132,7 @@ export function materiali() {
 export function liberaMateriali(M) {
   for (const [k, m] of Object.entries(M)) { if (k === "pav") Object.values(m).forEach(x => x.dispose()); else m.dispose?.(); }
 }
-export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" || K === "prato" ? 1 : K === "cotto" || K === "pietra" ? .85 : .72, metalness: 0 })); }
+export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" || K === "prato" || K === "terra" ? 1 : K === "ghiaia" || K === "vialetto" ? .95 : K === "cotto" || K === "pietra" || K === "autobloccanti" ? .85 : .72, metalness: 0 })); }
 
 /* ================= scatole: geometria fatta a mano (niente librerie in più) ================= */
 const V3 = (p, y) => [p[0], y, p[1]];   // [x, y] del disegno + altezza → punto 3D

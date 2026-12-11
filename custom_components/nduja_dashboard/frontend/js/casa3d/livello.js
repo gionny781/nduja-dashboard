@@ -27,3 +27,5 @@ export function qualita() {
 /** tagliata | intera | pavimenti */
 export const modoMuri = () => ["tagliata", "intera", "pavimenti"].includes(sGet("c3muri")) ? sGet("c3muri") : "tagliata";
 export const riquadroAcceso = k => sGet("c3rq_" + k) !== "0";
+/** ☀️ sole, luna e stelle nel cielo dietro la casa (0.8.28, #44; acceso di partenza) */
+export const cieloAcceso = () => sGet("c3cielo") !== "0";

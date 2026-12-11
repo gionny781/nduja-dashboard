@@ -230,7 +230,7 @@ if (tocca("scale", PASSI) && !TEL) {
   await f.locator('[data-act="c3fuori"][data-v="terrazzo"]').click(); await pausa(500);
   const st = (await pianoDi("primo")).stanze.find(x => x.fuori === "terrazzo");
   ok(st && st.pav === "cotto", "«Dove → Terrazzo o balcone»: pavimento in cotto");
-  ok(await f.locator('[data-act="c3par"]').count() === 4, "scelta del parapetto: ringhiera, muretto, vetro, niente");
+  ok(await f.locator('[data-act="c3par"]').count() === 6, "scelta del parapetto: ringhiera, muretto, muretti e ringhiera, muretto basso e ringhiera, vetro, niente");   // 6 dalla 0.8.24.3
   await f.locator('[data-act="c3par"][data-v="vetro"]').click(); await pausa(400);
   ok((await muri("primo")).par >= 2, "parapetti sui lati liberi");
   await foto("88-terrazzo-2d");

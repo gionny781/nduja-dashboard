@@ -244,3 +244,26 @@ strisce `par`, tavolo, ombrellone, lettino, barbecue, piscina). `robot_aspirapol
 `base_robot`; vista3d.js `muoviRobot()`: 20 passi al secondo, va dritto a 22 cm/s dentro la stanza in cui è posato (a 22 cm dai lati) e gira a
 caso quando sbatte; «returning» torna al punto posato, finito si rimette lì. Prova: `casa3d_fuori.mjs`.
 
+
+**0.8.28 · Giardino, getto d'aria, sole e luna (#43, #44).**
+- `catalogo.js`: in `esterno` `siepe` (flag `siepe`: tra due siepi niente bordo rosso; opz `tipo` fitta|potata|fiori, `verde`, `fiore`), `cespuglio`,
+  `arbusto_fiorito`, `palma`, `ulivo`, `albero_frutto` (opz `frutto`), `cipresso`, `vaso_grande` (opz `pianta`), `aiuola`. Ruoli `v_<verde>`/`v_<verde>2`
+  (`VERDI`), `fi_<colore>`, `tro*`, `fr_*`; materiale `terracotta`. `lim: { w|d|h: [min, max] }` in cm = limiti propri del mobile (`misure()` e le
+  righe della scheda in arredaui.js); senza, quelli di sempre (6 m e 3 m). Forme nuove: `Sf(…, { lp: 1 })` = sfera con pochi lati (7 × 5), `B(…, { ry, oy })`
+  = girata intorno all'asse verticale per (oy[0], oy[1]) dopo `rx` (le foglie della palma; in pianta l'impronta girata, in anteprima no).
+  `forme(m, { semplice: true })` (vista3d con la grafica semplice → `costruisciArredo(…, { semplice })`): siepi = scatole, piante = una o due palle.
+- `arredaui.js → siepeBordo(f, id)` (pulsante «Lungo tutto il bordo della zona»): un pezzo per lato della stanza in cui sta la siepe (o della zona
+  all'aperto più vicina), dentro la zona, dall'angolo fino a uno spessore prima del successivo; niente sui lati contro una stanza al chiuso e, vicino
+  alla casa, parte metà muro esterno più in là. Pezzi da 20 m al massimo; un passo di ↶.
+- `modello.js`: pavimenti `ghiaia`, `vialetto` (Voronoi ripetibile con le celle vicine), `autobloccanti` (a cestino), `terra`; nella pianta i motivi
+  `c3p-*` in editor.js e i campioni `.c3sw.p-*` in casa3d.css.
+- 🌬️ `arredaui.js → flussoClima(e)` = `{ k: freddo|caldo|aria, vel (da fan_mode: parole o %), swing: { v, o } }` (dry e fan = aria; idle = niente).
+  `vista3d.js`: `aria(it, fl)` = `THREE.Points` dentro il gruppo dello split (150 in alta, 70 in semplice, colori con l'alfa), `passoAria()` = ogni
+  particella segue la direzione che aveva quando è uscita (l'onda dello swing); `soffia()` 25 passi al secondo solo se si vede; `fermo()` = menoMoto o
+  leggera → un fotogramma fisso.
+- ☀️ `cielo.js` (senza three.js): `luna(data, [lat, lon])` (formule semplificate, ~1°; posizione da `zone.home`, altrimenti 42°, 12,5°), `fase(eta)`
+  (sensore dell'integrazione Luna se dice un'altra delle otto fasi), `disegna()` su una tela 2D `.c33sky` dietro la tela WebGL (la casa la copre da sola).
+  Mappa «panoramica»: in orizzontale l'angolo rispetto a dove guarda la telecamera (±75° = bordi), in verticale l'altezza tra l'orizzonte (quello vero,
+  tenuto tra il 30 e il 90% dello schermo) e il 7% dall'alto. `vista3d.js → cielo()` si ridisegna solo se cambiano vista, misura, tema o astri
+  (`V.skyK`); la luce della luna viene dalla luna quando è sopra i 5°. Gradiente all'alba e al tramonto in `giornoNotte()` (picco con il sole a 1,5°).
+  Interruttore del dispositivo `c3cielo` (`livello.js → cieloAcceso`). Prove: `node tools/mock/casa3d_giardino.mjs <cartella> [foto]` (W, H, L, Q=semplice).

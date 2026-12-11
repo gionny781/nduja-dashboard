@@ -38,6 +38,7 @@ function geometria(f, taglio) {
     const g = new THREE.BoxGeometry(Math.max(.001, f.x1 - f.x0), y1 - f.y0, Math.max(.001, f.z1 - f.z0)); g.translate((f.x0 + f.x1) / 2, (f.y0 + y1) / 2, (f.z0 + f.z1) / 2);
     if (f.rz) { g.translate(-f.o[0], -f.o[1], 0); g.rotateZ(f.rz); g.translate(f.o[0], f.o[1], 0); }
     if (f.rx) { g.translate(0, -f.ox[0], -f.ox[1]); g.rotateX(f.rx); g.translate(0, f.ox[0], f.ox[1]); }   // 0.8.24.3: girata intorno all'asse x (travetti, grigliati)
+    if (f.ry) { g.translate(-f.oy[0], 0, -f.oy[1]); g.rotateY(f.ry); g.translate(f.oy[0], 0, f.oy[1]); }   // 0.8.28: girata intorno all'asse verticale (le foglie della palma)
     return { g, cap: f.y1 > T + .001 ? { t: "b", x0: f.x0 - .002, x1: f.x1 + .002, z0: f.z0 - .002, z1: f.z1 + .002 } : null };
   }
   if (f.t === "c") {
@@ -51,7 +52,7 @@ function geometria(f, taglio) {
   /* cz: th = [inizio, ampiezza] (π/2, π = il mezzo cerchio di sopra: lo specchio ad arco), sc = [sx, sy] (lo specchio ovale) */
   if (f.t === "cz") { if (f.y - f.ra * .5 > T) return null; const g = f.th ? new THREE.CylinderGeometry(f.ra, f.ra, Math.max(.001, f.z1 - f.z0), 28, 1, false, f.th[0], f.th[1]) : new THREE.CylinderGeometry(f.ra, f.ra, Math.max(.001, f.z1 - f.z0), 28);
     g.rotateX(Math.PI / 2); if (f.sc) g.scale(f.sc[0], f.sc[1], 1); g.translate(f.x, f.y, (f.z0 + f.z1) / 2); return { g }; }
-  if (f.t === "s") { if (f.y - f.ra * .3 > T) return null; const g = new THREE.SphereGeometry(f.ra, 16, 12); if (f.sc) g.scale(...f.sc); g.translate(f.x, f.y, f.z); return { g }; }
+  if (f.t === "s") { if (f.y - f.ra * .3 > T) return null; const g = f.lp ? new THREE.SphereGeometry(f.ra, 7, 5) : new THREE.SphereGeometry(f.ra, 16, 12);   /* lp = pochi lati (foglie, fiori) */ if (f.sc) g.scale(...f.sc); g.translate(f.x, f.y, f.z); return { g }; }
   if (f.t === "o") { if (f.y > T) return null; const g = new THREE.TorusGeometry(f.ra, f.tubo, 8, 32); g.translate(f.x, f.y, f.z); return { g }; }
   if (f.t === "pz") return prisma(f, T);
   return null;
@@ -90,8 +91,8 @@ function unisci(L) {
  * Un mobile: { g (gruppo già al suo posto), acc: { sch|par|forno|led: [materiali] }, ces, ces2 (i gruppi dei cestelli: il secondo nei mobili con due macchine) | null, luce: [x,y,z] nel mondo | null, libera() }.
  * taglio = altezza del taglio dei muri (null = muri interi); MM = materialiMobili().
  */
-export function costruisciMobile(m, MM, { taglio = null, ombre = false } = {}) {
-  const D = def(m.k), x = misure(m), F = forme(m), geos = [], propri = [];
+export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice = false } = {}) {
+  const D = def(m.k), x = misure(m), F = forme(m, semplice ? { semplice: true } : undefined), geos = [], propri = [];
   const g = new THREE.Group(), dentro = new THREE.Group(); g.add(dentro); dentro.position.set(-x.w / 2, 0, -x.d / 2);
   g.position.set(m.x, x.q, m.y); g.rotation.y = -rad(+m.a || 0); g.userData.mobile = m.id;
   const T = taglio == null || D.intero ? null : taglio - x.q, fantasma = T != null && T <= .02;

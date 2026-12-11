@@ -12,6 +12,7 @@ export const MAT = () => ({
   legno: [t("Legno", "Wood"), "#b98a5e", .72, 0], noce: [t("Noce", "Walnut"), "#7a5233", .7, 0], tessuto_chiaro: [t("Tessuto chiaro", "Light fabric"), "#d8d1c4", .96, 0], tessuto_scuro: [t("Tessuto scuro", "Dark fabric"), "#525a68", .96, 0],
   bianco: [t("Bianco", "White"), "#eceae5", .45, 0], nero: [t("Nero", "Black"), "#2e3036", .5, 0], metallo: [t("Metallo", "Metal"), "#a9afb7", .32, .75],
   intonaco: [t("Intonaco", "Plaster"), "#e9e5de", .92, 0], cemento: [t("Cemento", "Concrete"), "#a9a69f", .95, 0], pietra: [t("Pietra", "Stone"), "#b7a58a", .98, 0], mattoni: [t("Mattoni", "Brick"), "#a65a3f", .95, 0],
+  terracotta: [t("Terracotta", "Terracotta"), "#b46c4a", .85, 0],
 });
 /** i colori fissi: [colore, ruvidità, metallo, trasparenza] */
 export const RUOLI = {
@@ -22,6 +23,12 @@ export const RUOLI = {
   rad: ["#f1f1ee", .38, .05], pel: ["#a8784f", 1, 0], leg: ["#c89a63", .7, 0], spe: ["#c4d3dc", .12, .15], pel2: ["#e2c8a4", 1, 0], acq: ["#5fb7e6", .05, 0, .35], lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
 };
 RUOLI.gua = ["#4a4d52", .8, .2];
+/* 0.8.28, giardino: i verdi di siepi e piante (due toni ciascuno), i fiori, i tronchi e i frutti */
+export const VERDI = { scuro: ["#2e5a32", "#3d6e3f"], medio: ["#467d3b", "#5b9248"], chiaro: ["#6e9e45", "#88b457"], oro: ["#8e9b38", "#aab24b"], rosso: ["#7a3b31", "#94503c"], argento: ["#7f9170", "#98a887"] };
+const FIORI = { rosa: "#e483ad", bianco: "#f4f1e8", giallo: "#ecc94b", lilla: "#a77fd6", rosso: "#d2453c", arancio: "#ee8a3a" };
+for (const [k, [a, b]] of Object.entries(VERDI)) { RUOLI["v_" + k] = [a, .92, 0]; RUOLI["v_" + k + "2"] = [b, .9, 0]; }
+for (const [k, c] of Object.entries(FIORI)) RUOLI["fi_" + k] = [c, .8, 0];
+Object.assign(RUOLI, { tro: ["#6a4b33", .95, 0], tro_p: ["#8a7458", .95, 0], tro_p2: ["#76624a", .95, 0], tro_u: ["#6f675a", .95, 0], fr_arance: ["#f08a1c", .6, 0], fr_limoni: ["#f2d43a", .6, 0], fr_mele: ["#c8322b", .55, 0] });
 RUOLI.teg = ["#a9532f", .75, 0]; RUOLI.ard = ["#3f4247", .7, .05]; RUOLI.pol = ["#dde8ee", .15, 0, .45]; RUOLI.mur = ["#ece8e1", .9, 0];   // tegole, ardesia, policarbonato, muratura (0.8.24.4)   // guaina e lamiera della copertura (0.8.24.3)
 const mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, "0")).join(""); };
 /** il colore di un ruolo per un mobile col materiale mat: [colore, ruvidità, metallo, trasparenza] */
@@ -588,6 +595,70 @@ export const CATALOGO = () => ({
       B("acc", w / 2 - .15, w / 2 + .15, 1.05, 1.07, d - .02, d), B("acc", 0, .15, .85, .87, .05, d - .05), B("acc", w - .15, w, .85, .87, .05, d - .05), ...gambe("acc", w, d, .05, .03, .1)] },
   piscina_fuori_terra: { cat: "esterno", n: t("Piscina fuori terra", "Above-ground pool"), w: 360, d: 360, h: 90, mat: "bianco", mats: ["bianco", "nero", "legno"], tondo: 1,
     parti: (w, d, h) => [C("c", w / 2, d / 2, w / 2, 0, h), C("acq", w / 2, d / 2, w / 2 - .05, h - .12, h - .1), C("a", w / 2, d / 2, w / 2 + .02, h - .03, h + .01)] },
+  /* ---------- 0.8.28 (#43): giardino più vero. Siepi (lunghe quanto vuoi, anche lungo tutto il bordo della zona: arredaui.js → c3mobSiepeBordo),
+     cespugli, arbusti fioriti, palma, ulivo, albero da frutto, cipresso, vaso grande e aiuola. Forme leggere (sfere «lp» con pochi lati);
+     con la grafica semplice (x.semplice) siepi e piante diventano scatole e sfere. ---------- */
+  siepe: { cat: "esterno", n: t("Siepe", "Hedge"), w: 300, d: 60, h: 150, intero: 1, siepe: 1, lim: { w: [20, 2000], d: [40, 120], h: [50, 300] },
+    opz: () => [["tipo", t("Tipo", "Type"), [["fitta", t("Verde fitta", "Dense")], ["potata", t("Potata squadrata", "Clipped square")], ["fiori", t("Con fiori", "Flowering")]]],
+      ["verde", t("Verde", "Green"), OPZ_VERDE(), "medio"], ["fiore", t("Fiori (siepe con fiori)", "Flowers (flowering hedge)"), OPZ_FIORE(), "rosa"]],
+    parti: (w, d, h, x) => siepe(w, d, h, x) },
+  cespuglio: { cat: "esterno", n: t("Cespuglio tondo", "Round shrub"), w: 90, d: 90, h: 75, tondo: 1, intero: 1, lim: { w: [20, 400], h: [20, 300] },
+    opz: () => [["verde", t("Verde", "Green"), OPZ_VERDE(), "medio"]],
+    parti: (w, d, h, x) => chioma(w / 2, 0, w / 2, w / 2, h, verde(x), x?.semplice, 5) },
+  arbusto_fiorito: { cat: "esterno", n: t("Arbusto fiorito", "Flowering shrub"), w: 110, d: 110, h: 130, tondo: 1, intero: 1, lim: { w: [30, 400], h: [30, 400] },
+    opz: () => [["fiore", t("Fiori", "Flowers"), OPZ_FIORE(), "rosa"], ["verde", t("Verde", "Green"), OPZ_VERDE(), "medio"]],
+    parti: (w, d, h, x) => { const L = chioma(w / 2, 0, w / 2, w / 2, h, verde(x), x?.semplice, 6); if (!x?.semplice) L.push(...fiori(w / 2, h * .52, w / 2, w * .46, h * .5, x?.fiore, Math.round(26 + w * 18))); return L; } },
+  palma: { cat: "esterno", n: t("Palma", "Palm tree"), w: 300, d: 300, h: 450, tondo: 1, intero: 1, lim: { w: [80, 800], h: [100, 1200] },
+    parti: (w, d, h, x) => { const c = w / 2, yt = h - Math.min(.4, h * .08), n = 10, L = [];
+      for (let i = 0; i < n; i++) { const y0 = yt * i / n, y1 = yt * (i + 1) / n + .01, r0 = .17 - .05 * i / n, r1 = .17 - .05 * (i + 1) / n; L.push(C(i % 2 ? "tro_p2" : "tro_p", c, c, r0 + .015, y0, y1, r1)); }
+      L.push(Sf("tro_p2", c, yt, c, .2, { sc: [1, 1.3, 1], lp: 1 }));
+      /* le foglie: ognuna un arco di tre pezzi sempre più piegati verso il basso e più stretti */
+      const nf = x?.semplice ? 6 : 12, lf = c * 1.02, larg = Math.min(.5, lf * .26), PZ = x?.semplice ? [[.5, .35, 1]] : [[.36, -.22, 1], [.34, .32, .8], [.3, .85, .45]];
+      for (let i = 0; i < nf; i++) { const a = i * 2 * Math.PI / nf + (i % 2) * .18, V = i % 3 ? "v_medio" : "v_scuro2", su = (i % 2) * .12;
+        let y = yt + .06, z = c;
+        for (const [l, gi, k] of PZ) { const ll = lf * l, g2 = gi + su; L.push(B(V, c - larg * k / 2, c + larg * k / 2, y - .012, y + .012, z, z + ll + .02, { rx: g2, ox: [y, z], ry: a, oy: [c, c] }));
+          z += ll * Math.cos(g2); y -= ll * Math.sin(g2); } }
+      return L; } },
+  ulivo: { cat: "esterno", n: t("Ulivo", "Olive tree"), w: 300, d: 300, h: 320, tondo: 1, intero: 1, lim: { w: [80, 800], h: [100, 1000] },
+    parti: (w, d, h, x) => { const c = w / 2, L = [C("tro_u", c, c, .19, 0, h * .34, .14), C("tro_u", c + .08, c - .05, .1, h * .3, h * .56, .06), C("tro_u", c - .1, c + .06, .09, h * .3, h * .52, .05)];
+      if (x?.semplice) { L.push(Sf("v_argento", c, h * .7, c, w * .45, { sc: [1, (h * .32) / (w * .45), 1] })); return L; }
+      for (let i = 0; i < 9; i++) { const a = i * 2.39, r = i ? w * .26 : 0, rr = w * (i ? .2 : .26);
+        L.push(Sf(i % 2 ? "v_argento" : "v_argento2", c + Math.cos(a) * r, h * (.66 + .05 * (i % 3)) - (i ? 0 : -h * .06), c + Math.sin(a) * r, rr, { sc: [1, .55, 1], lp: 1 })); }
+      return L; } },
+  albero_frutto: { cat: "esterno", n: t("Albero da frutto", "Fruit tree"), w: 250, d: 250, h: 300, tondo: 1, intero: 1, lim: { w: [60, 700], h: [100, 900] },
+    opz: () => [["frutto", t("Frutti", "Fruit"), [["arance", t("Arance", "Oranges")], ["limoni", t("Limoni", "Lemons")], ["mele", t("Mele", "Apples")], ["no", t("Nessuno", "None")]]]],
+    parti: (w, d, h, x) => { const c = w / 2, hc = h * .36, L = [C("tro", c, c, .1, 0, hc + .2, .07)], rc = Math.min(w / 2, (h - hc) / 2) * .98, yc = h - rc;
+      L.push(...chioma(c, hc, c, w / 2, h - hc, "v_scuro", x?.semplice, 5));
+      if (!x?.semplice && x?.frutto !== "no") { const R = "fr_" + (x?.frutto || "arance");
+        for (let i = 0; i < 22; i++) { const u = (i + .5) / 22, th = Math.acos(1 - 1.6 * u), ph = i * 2.39996; L.push(Sf(R, c + Math.sin(th) * Math.cos(ph) * w * .44, yc + Math.cos(th) * rc * .85 - rc * .1, c + Math.sin(th) * Math.sin(ph) * w * .44, .045, { lp: 1 })); } }
+      return L; } },
+  cipresso: { cat: "esterno", n: t("Cipresso", "Cypress"), w: 90, d: 90, h: 600, tondo: 1, intero: 1, lim: { w: [30, 300], h: [100, 1500] },
+    opz: () => [["verde", t("Verde", "Green"), OPZ_VERDE(), "scuro"]],
+    parti: (w, d, h, x) => { const c = w / 2, r = w / 2, V = verde(x, "scuro"), L = [C("tro", c, c, .07, 0, h * .08)];
+      if (x?.semplice) { L.push(C(V, c, c, r * .7, h * .05, h * .4, r), C(V, c, c, r, h * .4, h - .02, .03)); return L; }
+      /* la sagoma a fiamma: larga poco sopra la base, poi sempre più stretta fino alla punta; ogni piano un ciuffo e tre intorno */
+      const n = Math.max(6, Math.round(h / .45));
+      for (let i = 0; i < n; i++) { const tt = (i + .5) / n, y = h * .06 + h * .9 * tt, rr = Math.max(.05, r * Math.min(1, .7 + tt * 1.6) * (1 - Math.pow(tt, 1.8) * .88));
+        L.push(Sf(V, c, y, c, rr, { sc: [1, 1.9, 1], lp: 1 }));
+        for (let k = 0; k < 2; k++) { const a = i * 1.9 + k * 3.14; L.push(Sf(k ? V + "2" : V, c + Math.cos(a) * rr * .36, y + (k - .5) * h / n * .3, c + Math.sin(a) * rr * .36, Math.max(.05, rr * .7), { sc: [1, 2.3, 1], lp: 1 })); } }
+      L.push(Sf(V, c, h - .14, c, Math.max(.05, r * .12), { sc: [1, 2.2, 1], lp: 1 }));
+      return L; } },
+  vaso_grande: { cat: "esterno", n: t("Vaso grande con pianta", "Large pot with plant"), w: 70, d: 70, h: 160, tondo: 1, intero: 1, mat: "terracotta", mats: ["terracotta", "cemento", "bianco", "nero", "pietra"], lim: { w: [30, 200], h: [40, 400] },
+    opz: () => [["pianta", t("Pianta", "Plant"), [["foglie", t("Verde", "Leafy")], ["alberello", t("Alberello", "Topiary")], ["fiori", t("Fiorita", "Flowering")]]]],
+    parti: (w, d, h, x) => { const c = w / 2, r = w / 2, hv = Math.min(.65, h * .36), L = [C("c", c, c, r * .72, 0, hv - .04, r * .96), C("a", c, c, r, hv - .05, hv, r), C("ter", c, c, r * .9, hv - .06, hv - .035)];
+      if (x?.pianta === "alberello") { const rb = Math.min(w * .48, (h - hv) * .32); L.push(C("tro", c, c, .025, hv - .04, h - rb * 1.6), Sf("v_medio", c, h - rb, c, rb)); }
+      else { L.push(...chioma(c, hv - .05, c, r * 1.05, h - hv + .05, "v_medio", x?.semplice, 4)); if (x?.pianta === "fiori" && !x?.semplice) L.push(...fiori(c, hv + (h - hv) * .5, c, r * .95, (h - hv) * .45, "rosa", 22)); }
+      return L; } },
+  aiuola: { cat: "esterno", n: t("Aiuola", "Flower bed"), w: 200, d: 80, h: 45, intero: 1, mat: "pietra", mats: ["pietra", "mattoni", "legno", "cemento", "terracotta"], lim: { w: [40, 1000], d: [30, 400], h: [15, 150] },
+    opz: () => [["fiore", t("Fiori", "Flowers"), [["misti", t("Misti", "Mixed")], ...OPZ_FIORE()]]],
+    parti: (w, d, h, x) => { const hb = Math.min(.3, h * .55), s = .06, L = [B("c", 0, w, 0, hb, 0, s), B("c", 0, w, 0, hb, d - s, d), B("c", 0, s, 0, hb, s, d - s), B("c", w - s, w, 0, hb, s, d - s), B("ter", s, w - s, 0, hb - .03, s, d - s)];
+      if (x?.semplice) { L.push(B("v_medio", s + .02, w - s - .02, hb - .03, h, s + .02, d - s - .02)); return L; }
+      const nx = Math.max(1, Math.round((w - 2 * s) / .3)), nz = Math.max(1, Math.round((d - 2 * s) / .3)), px = (w - 2 * s) / nx, pz = (d - 2 * s) / nz, rp = Math.min(px, pz) * .55, hp = Math.max(.06, h - hb);
+      const M = Object.keys(FIORI), ky = Math.max(.55, Math.min(1.25, hp * .55 / rp)), yc = hb - .02 + rp * ky * .45;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const cx = s + px * (i + .5), cz = s + pz * (j + .5), fi = x?.fiore && x.fiore !== "misti" ? x.fiore : M[(i * 3 + j * 5) % M.length];
+        L.push(Sf((i + j) % 2 ? "v_medio" : "v_medio2", cx, yc, cz, rp, { sc: [1, ky, 1], lp: 1 }));
+        for (let k = 0; k < 3; k++) { const a = k * 2.09 + i + j; L.push(Fi("fi_" + fi, cx + Math.cos(a) * rp * .42, yc + rp * ky * (.78 + .08 * (k % 2)), cz + Math.sin(a) * rp * .42, Math.min(.04, rp * .26))); } }
+      return L; } },
   robot_aspirapolvere: { cat: "lavanderia", n: t("Robot aspirapolvere", "Robot vacuum"), w: 35, d: 35, h: 10, mat: "bianco", mats: ["bianco", "nero"], tondo: 1, lega: "robot",
     parti: (w, d, h) => [C("c", w / 2, d / 2, w / 2, .01, h * .8), C("ner", w / 2, d / 2, w / 2 - .01, h * .8, h * .82), C("c", w / 2, d / 2 - .06, .045, h * .8, h), C("led", w / 2, d * .82, .012, h * .8, h * .82 + .002),
       B("ner", w * .2, w * .8, .01, h * .7, d - .02, d + .004), C("ner", w / 2, d / 2, w / 2 - .02, 0, .012)] },
@@ -665,6 +736,48 @@ export const CATALOGO = () => ({
       return [C("vas", cx, cz, r * .62, 0, hv, r * .8), C("ter", cx, cz, r * .74, hv - .03, hv - .01), Sf("ver", cx, hv + rf * 1.1, cz, rf), Sf("ver2", cx - rf * .55, hv + rf * 2, cz + rf * .3, rf * .8),
         Sf("ver", cx + rf * .5, hv + rf * 2.5, cz - rf * .35, rf * .74), Sf("ver2", cx, Math.max(hv + rf * 2.7, h - rf * .62), cz, rf * .62)]; } },
 });
+/* ---------- 0.8.28: aiuti per siepi e piante ---------- */
+const OPZ_VERDE = () => [["scuro", t("Scuro", "Dark")], ["medio", t("Verde", "Green")], ["chiaro", t("Chiaro", "Light")], ["oro", t("Dorato", "Golden")], ["rosso", t("Rosso", "Red")]];
+const OPZ_FIORE = () => [["rosa", t("Rosa", "Pink")], ["bianco", t("Bianchi", "White")], ["giallo", t("Gialli", "Yellow")], ["lilla", t("Lilla", "Lilac")], ["rosso", t("Rossi", "Red")], ["arancio", t("Arancio", "Orange")]];
+const verde = (x, d0 = "medio") => "v_" + (VERDI[x?.verde] ? x.verde : d0);
+/* un fiorellino: un cubetto (12 triangoli: da lontano è un puntino di colore, come una sfera ma molto più leggero) */
+const Fi = (R, x, y, z, r) => B(R, x - r, x + r, y - r, y + r, z - r, z + r);
+/* un numero fisso a caso per ogni i (le piante non cambiano a ogni disegno) */
+const fisso = i => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+/** una chioma tonda: n palle intorno a una centrale, dentro il cilindro di raggio r e alto h che parte da y0 (semplice = una palla sola) */
+function chioma(cx, y0, cz, r, h, V, semplice, n = 5) {
+  const k = Math.max(.35, Math.min(2.2, h / (2 * r)));
+  if (semplice) return [Sf(V, cx, y0 + h / 2, cz, r * .96, { sc: [1, k, 1] })];
+  const L = [Sf(V, cx, y0 + h * .5, cz, r * .72, { sc: [1, k * 1.05, 1], lp: 1 })];
+  for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n + .4, q = r * .36;
+    L.push(Sf(i % 2 ? V + "2" : V, cx + Math.cos(a) * q, y0 + h * (.4 + .12 * (i % 2)), cz + Math.sin(a) * q, r * .6, { sc: [1, k * .95, 1], lp: 1 })); }
+  L.push(Sf(V + "2", cx + r * .08, y0 + h - r * .42 * k, cz - r * .06, r * .45, { sc: [1, k, 1], lp: 1 }));
+  return L;
+}
+/** n fiorellini sulla superficie di una palla (centro cx, cy, cz; raggio r in pianta, ry in altezza), solo nella metà alta e intorno */
+function fiori(cx, cy, cz, r, ry, col, n) {
+  const R = "fi_" + (FIORI[col] ? col : "rosa"), L = [];
+  for (let i = 0; i < n; i++) { const u = (i + .5) / n, th = Math.acos(1 - 1.5 * u), ph = i * 2.39996;
+    L.push(Fi(R, cx + Math.sin(th) * Math.cos(ph) * r, cy + Math.cos(th) * ry, cz + Math.sin(th) * Math.sin(ph) * r, .03 + fisso(i) * .012)); }
+  return L;
+}
+/** la siepe: lunga w, spessa d, alta h; fitta (bozzi in cima e sui fianchi), potata (squadrata) o con fiori */
+function siepe(w, d, h, x) {
+  const V = verde(x), V2 = V + "2", tipo = x?.tipo || "fitta";
+  if (tipo === "potata" || x?.semplice) return [B("tro", .04, w - .04, 0, .1, d * .2, d * .8), B(V, 0, w, .08, h - .04, 0, d), B(V2, .012, w - .012, h - .04, h, .012, d - .012)];
+  const L = [B(V, .03, w - .03, .06, h - d * .3, .03, d - .03), B("tro", .06, w - .06, 0, .08, d * .25, d * .75)];
+  const r = d * .42, n = Math.max(2, Math.round((w - r) / (r * 1.25)));
+  for (let i = 0; i < n; i++) { const xi = r * .9 + (w - r * 1.8) * (n > 1 ? i / (n - 1) : .5);
+    L.push(Sf(i % 2 ? V : V2, xi, h - r * .8, d / 2 + (fisso(i) - .5) * d * .1, r, { sc: [1.15, .8, 1.12], lp: 1 })); }
+  /* i fianchi: grandi rigonfiamenti piatti dello stesso verde, a caso e sovrapposti (da lontano una superficie mossa, non a pallini) */
+  const nf = Math.max(2, Math.round(w / (d * .55)));
+  for (let i = 0; i < nf; i++) for (const z of [d * .2, d * .8]) { const xi = (i + .5) * w / nf + (fisso(i + z) - .5) * d * .3, y = (h - r) * (.3 + .45 * fisso(i * 3 + z)), rr = d * (.38 + .12 * fisso(i * 7 + z));
+    L.push(Sf(V, Math.min(w - rr, Math.max(rr, xi)), y, z, rr, { sc: [1.25, 1.25, .4], lp: 1 })); }
+  if (tipo === "fiori") { const R = "fi_" + (FIORI[x?.fiore] ? x.fiore : "rosa"), m = Math.round(w * 9);
+    for (let i = 0; i < m; i++) { const u = fisso(i * 7 + 1), sopra = i % 3 === 0, z = sopra ? d * (.15 + .7 * fisso(i * 5)) : i % 3 === 1 ? -.005 : d + .005, y = sopra ? h - .03 : (h - r) * (.25 + .7 * fisso(i * 11));
+      L.push(Fi(R, .05 + u * (w - .1), y, z, .026 + fisso(i * 13) * .012)); } }
+  return L;
+}
 function letto(w, d, h) {
   const L = [...gambe("ner", w, d, .1, .05, .04), B("c", 0, w, .1, .32, .05, d), B("c", 0, w, 0, h, 0, .06), B("len", .03, w - .03, .32, .52, .07, d - .03), B("cop", .015, w - .015, .3, .555, Math.min(.62, d * .32), d - .015)];
   const n = w > 1.2 ? 2 : 1, pw = (w - .12) / n;
@@ -686,13 +799,13 @@ const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) :
 export function opzioni(D, m) { const o = {}; for (const [k, , V, d0] of D?.opz?.() || []) o[k] = V.some(v => v[0] === m?.[k]) ? m[k] : d0 ?? V[0][0]; return o; }
 /** le misure di un mobile in metri (quelle scelte, altrimenti quelle della libreria) e il materiale */
 export function misure(m) {
-  const D = def(m.k) || { w: 50, d: 50, h: 50 }, w = num(m.w, .1, 6, D.w / 100);
-  const h = num(m.h, .01, 3, D.h / 100);
-  return { w, d: D.tondo ? w : num(m.d, .1, 6, D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
+  const D = def(m.k) || { w: 50, d: 50, h: 50 }, lim = k => (D.lim?.[k]?.[1] ?? (k === "h" ? 300 : 600)) / 100, w = num(m.w, .1, lim("w"), D.w / 100);
+  const h = num(m.h, .01, lim("h"), D.h / 100);
+  return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
     ...opzioni(D, m), mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}) };
 }
 /** le forme del mobile con le sue misure */
-export function forme(m) { const D = def(m.k); if (!D) return []; const x = misure(m); try { const F = D.parti(x.w, x.d, x.h, x); return m.sx && D.asimm ? specchia(F, x.w) : F; } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }
+export function forme(m, extra) { const D = def(m.k); if (!D) return []; const x = { ...misure(m), ...extra }; try { const F = D.parti(x.w, x.d, x.h, x); return m.sx && D.asimm ? specchia(F, x.w) : F; } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }
 /** il mobile specchiato da sinistra a destra (0.8.21: il divano ad angolo con la penisola dall'altra parte); three.js: x = r sin θ, quindi θ → −θ */
 function specchia(F, w) {
   return F.map(f => { const g = { ...f };

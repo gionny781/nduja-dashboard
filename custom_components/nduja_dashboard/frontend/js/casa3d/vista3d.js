@@ -15,17 +15,17 @@
    - 0.8.20.1: «🏠 Completa» (f = "#"): tutti i piani uniti alla loro quota, muri interi e il tetto sopra (tetto.js), la casa vista da fuori. */
 import * as THREE from "../vendor/three/three.module.min.js";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
-import { S, ACT, UI, AREAS, VERS, isAdmin, t, esc, fnum, sGet, sSet, toast, patch, isOn, ok, nm, attr, moreInfo, svc, menoMoto, render, go, visible, lightsOn, luciContate, roomTempSrc, openSheet, LOC } from "../core.js";
+import { S, ACT, UI, AREAS, VERS, isAdmin, t, esc, fnum, sGet, sSet, toast, patch, isOn, ok, nm, attr, moreInfo, svc, menoMoto, leggera, render, go, visible, lightsOn, luciContate, roomTempSrc, openSheet, LOC } from "../core.js";
 import { coloreDi, iconaPiccola } from "../luce.js";
 import { momentiBottoni } from "../momenti.js";
 import * as G from "./geometria.js";
 import { D, piano, cfg, muta } from "./dati.js";
 import { costruisci, materiali, liberaMateriali, apriAnte, bagliore } from "./modello.js";
 import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta, dispPiano, attivoDisp, testoDisp } from "./icone.js";
-import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl } from "./livello.js";
+import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo, robotPulisce } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo, robotPulisce, flussoClima } from "./arredaui.js";
 import { misure, def } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
@@ -37,6 +37,7 @@ import { costruisciLucernari, costruisciSoffitto } from "./sottotetto3d.js";
 import { misureAccese, altezzeMuri, testoAltezza, lineeSoffitto, puntoScritta, suMisure, m2 } from "./misure.js";
 import { curva, regole, spessoreTetto } from "./falde.js";
 import "./sezione.js";
+import { luna as posLuna, fase as faseLuna, dove, disegna as disegnaCielo } from "./cielo.js";
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -56,7 +57,7 @@ export function monta(el, f) {
 }
 /** toglie tutto e libera la scheda video (uscendo dalla pagina) */
 export function smonta() {
-  cancelAnimationFrame(raf); raf = 0; RO?.disconnect(); RO = null; UI.fluiditaPropria = false; clearTimeout(giroT); giroT = 0;
+  cancelAnimationFrame(raf); raf = 0; RO?.disconnect(); RO = null; UI.fluiditaPropria = false; clearTimeout(giroT); giroT = 0; clearTimeout(ariaT); ariaT = 0;
   if (V.mod) { V.scene?.remove(V.mod.gruppo); V.mod.libera(); V.mod = null; }
   togliSelezione(); togliArredo(); V.MM?.libera(); V.MM = null; V.MS?.libera(); V.MS = null;
   togliLuci();
@@ -64,7 +65,7 @@ export function smonta() {
   TENUI.forEach(m => m.dispose()); TENUI.clear();
   V.controls?.dispose();
   if (V.renderer) { V.renderer.dispose(); try { V.renderer.forceContextLoss(); } catch {} V.renderer.domElement.remove(); }
-  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null, arreda: false, giri: [], completa: false });
+  Object.assign(V, { el: null, renderer: null, scene: null, camera: null, controls: null, q: null, modo: null, dati: null, f: null, ancore: [], anim: [], ver: -1, intro: null, camPronta: false, dx: 0, dimensioni: null, arreda: false, giri: [], arie: [], completa: false, sky: null, skyK: "" });
 }
 
 /* ---------- avvio: renderer, telecamera, gesti ---------- */
@@ -94,6 +95,7 @@ function avvia(el, q) {
   renderer.shadowMap.enabled = q === "alta"; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0x000000, 0);
   const cv = renderer.domElement; cv.className = "c33cv"; tela.prepend(cv);
+  const sky = document.createElement("canvas"); sky.className = "c33sky"; sky.setAttribute("aria-hidden", "true"); tela.prepend(sky);   /* ☀️ sole, luna e stelle dietro la casa (0.8.28) */
   cv.addEventListener("webglcontextlost", e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
   cv.addEventListener("webglcontextrestored", () => { V.dati = null; ricostruisci(); });
 
@@ -110,7 +112,7 @@ function avvia(el, q) {
   controls.addEventListener("start", () => { V.anim = V.anim.filter(a => a.tipo !== "cam"); V.intro = null; el.querySelector(".c33hint")?.classList.add("via"); });
   controls.addEventListener("end", salvaCamera);
 
-  Object.assign(V, { el, q, renderer, scene, camera, controls, hemi, sole, luna, M: materiali(), MM: materialiMobili(), MS: materialiScale(), fps: null });
+  Object.assign(V, { el, q, renderer, scene, camera, controls, hemi, sole, luna, sky, M: materiali(), MM: materialiMobili(), MS: materialiScale(), fps: null, skyK: "" });
   UI.fluiditaPropria = true;   // la misura della plancia (fluido.js) aspetta: qui gli fps li conto e li regolo io
   toccoStanze(cv); trascinaRiquadri(tela); inoltraGesti(el.querySelector(".c33ov"), cv); gestiMobili(tela, cv);
   RO = new ResizeObserver(() => { misura(); V.dimensioni = null; if (V.mod) icone(); chiedi(); posizionaRiquadri(); }); RO.observe(tela);   // con un'altra larghezza cambiano anche le scritte
@@ -157,7 +159,7 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   }
   /* nella «Completa» la casa si guarda da fuori: i mobili non si vedono (e non bucano il tetto se sono più alti del soffitto inclinato) */
   /* nella casa vista da fuori: solo quello che sta fuori (0.8.24.3: pergole, tende da sole, gazebo, ombrelloni…) */
-  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => def(m.k)?.cat === "esterno") } : P, V.MM, { taglio, ombre: alta });
+  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => def(m.k)?.cat === "esterno") } : P, V.MM, { taglio, ombre: alta, semplice: !alta });
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo); if (scaT) g.add(scaT.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
@@ -284,7 +286,7 @@ function scritteMisure(ANC, out) {
     }
   }
 }
-function togliArredo() { if (!V.arr) return; V.arr.libera(); V.arr = null; V.giri = []; }
+function togliArredo() { if (!V.arr) return; V.arr.libera(); V.arr = null; V.giri = []; V.arie = []; }
 function togliLuci() {
   if (!V.gLuci) return;
   V.scene?.remove(V.gLuci);
@@ -320,14 +322,49 @@ function giornoNotte() {
   V.sole.position.set(C.x + dir[0] * Math.cos(e) * D_, Math.sin(e) * D_, C.z + dir[1] * Math.cos(e) * D_); V.sole.target.position.copy(C);
   V.sole.intensity = 2.8 * f; V.sole.color.setHSL(.09, .9 - .55 * cl(el / 30, 0, 1), .5 + .42 * cl(el / 30, 0, 1));
   V.sole.castShadow = V.q === "alta" && f > .05;
-  V.luna.position.set(C.x - V.R, V.R * 1.6, C.z - V.R * .6); V.luna.target.position.copy(C); V.luna.intensity = .55 * (1 - f);
+  /* la luna (0.8.28): dalla sua direzione vera quando è sopra l'orizzonte, altrimenti dall'alto come prima */
+  const lu = posLuna(DATA_PROVA || new Date()); lu.eta = faseLuna(lu.eta);
+  if (lu.el > 5) { const dl = dirCielo(lu.az), el2 = lu.el * Math.PI / 180; V.luna.position.set(C.x + dl[0] * Math.cos(el2) * D_, Math.sin(el2) * D_, C.z + dl[1] * Math.cos(el2) * D_); }
+  else V.luna.position.set(C.x - V.R, V.R * 1.6, C.z - V.R * .6);
+  V.luna.target.position.copy(C); V.luna.intensity = .55 * (1 - f);
+  V.astro = { sole: { el, az }, luna: lu, notte: cl(1 - f / .35, 0, 1), sud: dove()[0] < 0 }; V.skyK = "";
   V.hemi.intensity = .42 + 1.15 * f; V.hemi.color.setRGB(.35 + .52 * f, .42 + .5 * f, .65 + .35 * f); V.hemi.groundColor.setRGB(.1 + .44 * f, .1 + .39 * f, .13 + .3 * f);
   V.giorno = f;
   /* il cielo dietro la casa (segue anche il tema) */
-  const chiaro = V.tema, mix = (a, b) => a.map((x, i) => Math.round(x + (b[i] - x) * f));
+  const chiaro = V.tema, mix = (a, b) => a.map((x, i) => Math.round(x + (b[i] - x) * f)), verso = (a, b, k) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
   const n1 = chiaro ? [62, 74, 104] : [16, 22, 40], n2 = chiaro ? [30, 36, 56] : [7, 10, 20], g1 = chiaro ? [226, 236, 248] : [38, 56, 84], g2 = chiaro ? [196, 210, 228] : [16, 24, 38];
-  const tela = V.el.querySelector(".c33tela"); tela.style.setProperty("--c3s1", `rgb(${mix(n1, g1)})`); tela.style.setProperty("--c3s2", `rgb(${mix(n2, g2)})`);
+  /* 0.8.28: all'alba e al tramonto il cielo si scalda (più forte col sole a un paio di gradi dall'orizzonte), in alto un po' di viola */
+  const tw = cl(1 - Math.abs(el - 1.5) / 10, 0, 1);
+  const s1 = verso(mix(n1, g1), chiaro ? [196, 184, 214] : [70, 58, 96], tw * .38), s2 = verso(mix(n2, g2), chiaro ? [240, 172, 130] : [122, 66, 58], tw * .55);
+  const tela = V.el.querySelector(".c33tela"); tela.style.setProperty("--c3s1", `rgb(${s1})`); tela.style.setProperty("--c3s2", `rgb(${s2})`);
   tela.classList.toggle("notte", f < .35);
+}
+/* la direzione nella pianta (x, z del 3D) di un azimut (gradi da nord), con il nord della pianta da ⚙️ */
+function dirCielo(az) {
+  const nord = (+cfg().nord || 0) * Math.PI / 180, a = az * Math.PI / 180, N = [Math.sin(nord), -Math.cos(nord)], E = [Math.cos(nord), Math.sin(nord)];
+  return [N[0] * Math.cos(a) + E[0] * Math.sin(a), N[1] * Math.cos(a) + E[1] * Math.sin(a)];
+}
+let DATA_PROVA = null;   // per le prove: una data fissa per la luna
+/* ☀️ il cielo dietro la casa (0.8.28, #44): si ridisegna solo quando cambiano la vista, la misura, il sole o la luna */
+const UP = new THREE.Vector3(), OR = new THREE.Vector3();
+function cielo(forza = false) {
+  const c = V.sky; if (!c || !V.astro) return;
+  const on = cieloAcceso(); c.hidden = !on; if (!on) return;
+  const cam = V.camera.position, tg = V.controls.target, kk = [cam.x, cam.y, cam.z, tg.x, tg.z].map(v => v.toFixed(2)).join() + V.W + "x" + V.H + V.tema;
+  if (!forza && kk === V.skyK) return; V.skyK = kk;
+  let fx = tg.x - cam.x, fz = tg.z - cam.z;
+  if (Math.hypot(fx, fz) < .05 * Math.max(.1, cam.y - tg.y)) { UP.set(0, 1, 0).applyQuaternion(V.camera.quaternion); fx = UP.x; fz = UP.z; }   // dall'alto: verso la cima dello schermo
+  const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
+  /* la linea dell'orizzonte vera (all'altezza degli occhi, lontanissima), tenuta tra il 30 e il 90% dell'altezza: guardando dall'alto il cielo resta sopra la casa */
+  OR.set(cam.x + fx * 5000, cam.y, cam.z + fz * 5000).project(V.camera);
+  const hy = cl((1 - OR.y) / 2 * V.H, V.H * .3, V.H * .9), top = V.H * .07;
+  const punto = (az, el) => {
+    const d = dirCielo(az), rel = Math.atan2(d[0] * -fz + d[1] * fx, d[0] * fx + d[1] * fz) * 180 / Math.PI;
+    if (Math.abs(rel) > 82) return null;
+    return [V.W / 2 + rel / 75 * V.W / 2, hy - (hy - top) * cl(el / 72, 0, 1)];
+  };
+  disegnaCielo(c, V.W, V.H, Math.min(2, devicePixelRatio || 1), { punto, orizzonte: hy, chiaro: V.tema, ...V.astro });
+  const A_ = V.astro; V.cieloP = { hy, sole: A_.sole.el > -1.5 ? punto(A_.sole.az, A_.sole.el) : null, luna: A_.luna.el > -1 ? punto(A_.luna.az, Math.max(0, A_.luna.el)) : null };
 }
 const coloreLuce = id => { const c = coloreDi(id) || [255, 194, 112]; return new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); };
 const lum = id => { if (!isOn(id)) return 0; const b = attr(id, "brightness"); return b == null ? 1 : cl(+b / 255, .04, 1); };
@@ -612,7 +649,7 @@ ACT.c3foto = async () => {
   const cv = r.domElement, out = document.createElement("canvas"); out.width = cv.width; out.height = cv.height;
   const g = out.getContext("2d"), st = getComputedStyle(V.el.querySelector(".c33tela")), sky = g.createLinearGradient(0, 0, 0, out.height);
   sky.addColorStop(0, st.getPropertyValue("--c3s1").trim() || "#26384f"); sky.addColorStop(1, st.getPropertyValue("--c3s2").trim() || "#101826");
-  g.fillStyle = sky; g.fillRect(0, 0, out.width, out.height); g.drawImage(cv, 0, 0);
+  g.fillStyle = sky; g.fillRect(0, 0, out.width, out.height); if (V.sky && !V.sky.hidden && V.sky.width) g.drawImage(V.sky, 0, 0, out.width, out.height); g.drawImage(cv, 0, 0);
   r.setPixelRatio(pr0); r.setSize(V.W, V.H, false);
   /* i nomi delle stanze nella foto: dove stanno senza lo spostamento */
   const nomi = [...V.el.querySelectorAll(".c33ov .c33s")].filter(el => el.style.visibility !== "hidden" && el.dataset.l !== "0").map(el => [V.ancore[+el.dataset.k], el.querySelector(".c3nm")?.textContent?.trim()]).filter(([a, n]) => a && n).map(([a, n]) => [aSchermo(a.v), n]);
@@ -717,7 +754,7 @@ function tendaAperta(e, m) {
 }
 function statiMobili() {
   if (!V.arr) return;
-  const giri = [], robot = [];
+  const giri = [], robot = [], arie = [];
   for (const it of V.arr.items.values()) {
     const e = it.m.ent, Dm = it.D;
     if (Dm.lega === "media") {
@@ -737,6 +774,7 @@ function statiMobili() {
     } else if (Dm.lega === "clima") {   /* condizionatore: azzurro quando raffresca, arancione quando scalda, bianco con la sola ventola */
       const k = climaModo(e), c = k === "freddo" ? [.25, .7, 1] : k === "caldo" ? [1, .45, .12] : k === "aria" ? [.85, .9, 1] : [0, 0, 0];
       for (const m of it.acc.led || []) { m.emissive.setRGB(...c); m.emissiveIntensity = k ? 1.6 : 0; }
+      const fl = flussoClima(e); aria(it, fl); if (fl) arie.push(it);
     } else if (Dm.lega === "robot") {   /* robot aspirapolvere: la spia verde e, mentre pulisce, gira per la sua stanza (muoviRobot) */
       const on = robotPulisce(e);
       for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .2 : 0, on ? 1 : 0, on ? .4 : 0); m.emissiveIntensity = on ? 1.6 : 0; }
@@ -749,9 +787,64 @@ function statiMobili() {
       if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });
     }
   }
-  V.giri = giri; V.robot = robot;
+  V.giri = giri; V.robot = robot; V.arie = arie;
+  for (const it of arie) passoAria(it.aria, fermo() ? 1.35 : performance.now() / 1000);
+  if (arie.length && !fermo()) soffia();
   if (giri.length && !menoMoto()) giraCestelli();
   if (robot.length && !menoMoto()) muoviRobot();
+}
+/* 🌬️ il getto d'aria dello split (0.8.28, #43): particelle trasparenti che escono dall'aletta, azzurre quando raffresca, arancioni quando scalda,
+   bianche con la sola ventola o deumidifica; più veloci e lunghe con la ventola alta, il getto oscilla col «swing» (su e giù e/o di lato).
+   Ogni particella tiene la direzione che aveva quando è uscita, così l'oscillazione si vede come un'onda. 25 passi al secondo, solo se si vede;
+   con «Riduci movimento» o la grafica leggera il getto resta fermo. */
+const SOFFIO = { freddo: [.16, .55, 1], caldo: [1, .42, .08], aria: [.97, .98, 1] };
+let SOFFI = null, ariaT = 0;
+const fermo = () => menoMoto() || leggera();
+function texSoffio() {
+  if (SOFFI) return SOFFI;
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), R = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  R.addColorStop(0, "rgba(255,255,255,1)"); R.addColorStop(.35, "rgba(255,255,255,.8)"); R.addColorStop(.7, "rgba(255,255,255,.25)"); R.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = R; g.fillRect(0, 0, 64, 64);
+  SOFFI = new THREE.CanvasTexture(c); SOFFI.colorSpace = THREE.SRGBColorSpace; return SOFFI;
+}
+function aria(it, fl) {
+  if (!fl) { if (it.aria) it.aria.pts.visible = false; return; }
+  if (!it.aria) {
+    const N = V.q === "alta" ? 150 : 70, geo = new THREE.BufferGeometry(), x = misure(it.m);
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3)); geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(N * 4), 4));
+    const mat = new THREE.PointsMaterial({ size: .26, map: texSoffio(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true });
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; pts.raycast = () => {}; pts.position.set(0, .03, x.d / 2);
+    it.g.add(pts);
+    const r = (i, k) => { const v = Math.sin(i * 91.7 + k * 37.3) * 43758.5; return v - Math.floor(v); };
+    it.aria = { pts, geo, mat, N, w: x.w, seme: Array.from({ length: N }, (_, i) => [r(i, 1), r(i, 2) * 2 - 1, r(i, 3) * 2 - 1]) };
+    const lib = it.libera; it.libera = () => { lib(); geo.dispose(); mat.dispose(); };
+  }
+  it.aria.fl = fl; it.aria.pts.visible = true;
+}
+function passoAria(A_, ts) {
+  const { N, seme, fl, w } = A_, vel = .7 + 1.5 * fl.vel, L = 1.1 + 1.9 * fl.vel, c = SOFFIO[fl.k], P = A_.geo.attributes.position.array, Co = A_.geo.attributes.color.array;
+  const giu = fl.k === "caldo" ? -.95 : fl.k === "freddo" ? -.3 : -.5;   /* l'aria calda va verso il pavimento, quella fredda più dritta */
+  for (let i = 0; i < N; i++) {
+    const s = seme[i], vita = (ts * vel / L + s[0]) % 1, te = ts - vita * L / vel;
+    const p = giu + (fl.swing.v ? Math.sin(te * 1.1) * .38 : 0), yw = (fl.swing.o ? Math.sin(te * .8) * .6 : 0) + s[1] * .1;
+    const d = vita * L, ap = .03 + vita * (.22 + .2 * fl.vel);
+    P[i * 3] = s[1] * w * .4 + Math.sin(yw) * d * Math.cos(p);
+    P[i * 3 + 1] = Math.sin(p) * d + s[2] * ap * .6;
+    P[i * 3 + 2] = Math.cos(yw) * Math.cos(p) * d + Math.abs(s[2]) * ap * .3;
+    Co[i * 4] = c[0]; Co[i * 4 + 1] = c[1]; Co[i * 4 + 2] = c[2]; Co[i * 4 + 3] = Math.min(1, Math.sin(Math.PI * vita) * 1.3) * (.42 + .3 * fl.vel);
+  }
+  A_.geo.attributes.position.needsUpdate = true; A_.geo.attributes.color.needsUpdate = true;
+}
+function soffia() {
+  if (ariaT) return;
+  const passo = () => {
+    ariaT = 0;
+    if (!V.renderer || !V.arie?.length || document.hidden || !V.el?.isConnected || fermo()) return;
+    const ts = performance.now() / 1000; for (const it of V.arie) passoAria(it.aria, ts);
+    const vede = V.arie.some(it => { it.g.getWorldPosition(PG); const [x, y, z] = aSchermo(PG); return z < 1 && x > -80 && y > -80 && x < V.W + 80 && y < V.H + 80; });
+    if (vede) chiedi();
+    ariaT = setTimeout(passo, vede ? 40 : 400);
+  };
+  ariaT = setTimeout(passo, 40);
 }
 /* 🤖 il robot aspirapolvere (0.8.21, idea di Fabrizio): mentre pulisce va dritto per la sua stanza e quando trova un muro gira a caso;
    mentre torna alla base va verso il punto dove l'hai messo. 20 passi al secondo, solo se la pagina si vede. */
@@ -921,6 +1014,7 @@ function fotogramma(now) {
   if (V.controls.update()) ancora = true;
   trasparenze();
   V.renderer.render(V.scene, V.camera);
+  cielo();
   posiziona();
   misuraFps(now, daCatena);
   if (ancora) { catena = true; chiedi(); } else FPS.prima = 0;
@@ -974,8 +1068,10 @@ function abbassa(fps) {
     [t("Tieni com'era", "Keep it as it was"), () => { sSet("c3q", prima); render(true); }]);
   render(true);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { chiedi(); if (V.giri?.length) giraCestelli(); if (V.robot?.length) muoviRobot(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { chiedi(); if (V.giri?.length) giraCestelli(); if (V.robot?.length) muoviRobot(); if (V.arie?.length && !fermo()) soffia(); } });
 
+/** ⚙️ «Sole e luna nel cielo» cambiato: ridisegna */
+export function ridisegnaCielo() { if (!V.renderer) return; cielo(true); chiedi(); }
 /** per le prove (tools/mock/casa3d_3d.mjs) */
 export const prova = {
   V, vistaCasa, aSchermo: (x, y, z) => aSchermo(new THREE.Vector3(x, y, z)), foto: () => FOTO,
@@ -983,5 +1079,8 @@ export const prova = {
   gira: (dAz, dPol = 0) => { SPH.setFromVector3(V.camera.position.clone().sub(V.controls.target)); SPH.theta += dAz; SPH.phi = cl(SPH.phi + dPol, .05, 1.3); V.camera.position.setFromSpherical(SPH).add(V.controls.target); V.controls.update(); chiedi(); },
   /** finge 40 fotogrammi di fila a questi fps (per provare la discesa di livello senza dipendere dalla macchina) */
   suPavimento: (x, y) => suPavimento(x, y),
+  /* ☀️ il cielo (0.8.28): una data fissa per la luna, dove stanno sole e luna sullo schermo, la direzione di un azimut nella pianta */
+  data: d => { DATA_PROVA = d ? new Date(d) : null; V.ver = -1; statiCambiati(); cielo(true); chiedi(); return V.astro; },
+  cieloP: () => V.cieloP, dirCielo: az => dirCielo(az),
   simulaFps: fps => { FPS.salta = 0; FPS.campioni = Array(39).fill(1000 / fps); let t = 1000; FPS.prima = t; misuraFps(t + 1000 / fps, true); },
 };

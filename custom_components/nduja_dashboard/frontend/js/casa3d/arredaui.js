@@ -11,6 +11,7 @@ import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
 import { CATEGORIE, MAT, def, tipi, misure } from "./catalogo.js";
 import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn, ingombro, cima } from "./arreda.js";
 import { soffitto } from "./falde.js";
+import * as G from "./geometria.js";
 
 /** sel = id del mobile scelto; f = il piano del pannello; ridisegna = come ridisegnare chi mostra il pannello */
 export const A = { sel: null, f: "_", cat: sGet("c3cat") || "soggiorno", ridisegna: null, mangia: 0 };
@@ -70,6 +71,22 @@ export function climaModo(e) {
   if (a) return a === "cooling" || a === "drying" ? "freddo" : a === "heating" || a === "preheating" ? "caldo" : a === "fan" ? "aria" : null;
   return st === "cool" || st === "dry" ? "freddo" : st === "heat" ? "caldo" : st === "fan_only" ? "aria" : st === "heat_cool" || st === "auto" ? "aria" : null;
 }
+/* 🌬️ il getto d'aria dello split (0.8.28, #43): { k: freddo | caldo | aria, vel: 0…1 dalla ventola, swing: { v, o } } o null se non soffia.
+   Deumidifica e sola ventola = aria (bianco); «idle» (temperatura raggiunta) = niente getto. */
+const VENTOLA = [[/turbo|max|power|boost|super|^5$/i, 1], [/high|alta|strong|forte|^4$/i, .8], [/med|mid|^2$|^3$/i, .55], [/low|bass|quiet|silen|night|sleep|min|^1$/i, .25]];
+export function flussoClima(e) {
+  if (!e || !S[e] || !ok(e) || S[e].state === "off") return null;
+  const a = attr(e, "hvac_action"), st = S[e].state;
+  const k = a ? (a === "cooling" ? "freddo" : a === "heating" || a === "preheating" ? "caldo" : a === "drying" || a === "fan" ? "aria" : null)
+    : st === "cool" ? "freddo" : st === "heat" ? "caldo" : ["dry", "fan_only", "heat_cool", "auto"].includes(st) ? "aria" : null;
+  if (!k) return null;
+  const fm = String(attr(e, "fan_mode") ?? "").trim(), pc = parseFloat(fm);
+  let vel = .55;
+  if (/%$/.test(fm) && Number.isFinite(pc)) vel = cl(pc / 100, .15, 1);
+  else if (fm && !/auto/i.test(fm)) for (const [re, v] of VENTOLA) if (re.test(fm)) { vel = v; break; }
+  const no = v => !v || /^(off|stop|fixed|none|spento|0|false)$/i.test(v), sv = String(attr(e, "swing_mode") ?? "").toLowerCase(), sh = String(attr(e, "swing_horizontal_mode") ?? "").toLowerCase();
+  return { k, vel, swing: { v: !no(sv) && !/horizontal|orizz/.test(sv), o: /horizontal|orizz|both|3d|all|entramb/.test(sv) || !no(sh) } };
+}
 const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne).flatMap(m => [m.ent, m.ent2]).filter(Boolean));
 /** il dispositivo da proporre per un mobile appena messo (nella sua stanza), o null; due = per la seconda macchina (elettro2: l'asciugatrice) */
 export function proposta(m, P, due = false) {
@@ -123,11 +140,13 @@ function ispettore(m, P) {
   return `<div class="c3h"><span class="c3mobi" aria-hidden="true">${anteprima(m.k, x.mat)}</span>${esc(Dm.n)}<button class="x" data-act="c3mobDesel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     ${cz ? `<p class="small c3warn">⚠️ ${cz === "tetto" ? t("Passa il soffitto inclinato: abbassalo o spostalo verso il centro.", "It goes through the sloping ceiling: lower it or move it towards the middle.") : cz === "muro" ? t("Entra in un muro: spostalo o rimpiccioliscilo.", "It goes into a wall: move it or make it smaller.") : t(`Si sovrappone a «${esc(def(altro?.k)?.n || "")}».`, `It overlaps «${esc(def(altro?.k)?.n || "")}».`)}</p>` : ""}
     <div class="c3lbl">${t("Misure", "Size")}</div>
-    ${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}
+    ${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : Dm.siepe ? t("Lunghezza", "Length") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, Dm.siepe ? t("Spessore", "Thickness") : t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}
     ${Dm.h2 && soffitto(A.f) ? `<button class="btn sm c3mobr" data-act="c3mobAdatta">📐 ${t("Adatta al tetto", "Fit under the roof")}</button>` : ""}
     ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
     ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
     ${(Dm.opz?.() || []).map(([k, n, V]) => `<div class="c3lbl">${esc(n)}</div><div class="seg c3seg2">${V.map(([v, nv]) => `<button class="${x[k] === v ? "act" : ""}" data-act="c3mobOpz" data-k="${k}" data-v="${esc(v)}" aria-pressed="${x[k] === v}">${esc(nv)}</button>`).join("")}</div>`).join("")}
+    ${Dm.siepe ? `<button class="btn sm c3mobr" data-act="c3mobSiepeBordo">🌳 ${t("Lungo tutto il bordo della zona", "Along the whole edge of the area")}</button>
+      <p class="small muted">${t("La siepe segue i lati della zona in cui sta (giardino, terrazzo…), tranne quelli contro la casa; ogni lato è un pezzo che puoi spostare, accorciare o togliere (per il cancello). Per una linea spezzata: ⧉ Duplica e gira i pezzi.", "The hedge follows the sides of the area it's in (garden, terrace…), except those against the house; each side is a piece you can move, shorten or remove (for the gate). For a broken line: ⧉ Duplicate and turn the pieces.")}</p>` : ""}
     ${Dm.lega === "tenda" && !(m.ent && S[m.ent]) ? `<div class="c3lbl">${t("Tenda", "Awning")}</div><div class="seg c3seg2">${[["aperta", t("Aperta", "Open")], ["chiusa", t("Chiusa", "Closed")]].map(([v, nv]) => `<button class="${(m.ap || "aperta") === v ? "act" : ""}" data-act="c3mobAp" data-v="${v}">${nv}</button>`).join("")}</div>` : ""}
     <div class="c3lbl">${t("Rotazione", "Rotation")}</div>
     <div class="c3rot"><button class="btn sm" data-act="c3mobGira" data-v="-15" aria-label="${t("Gira a sinistra di 15°", "Turn left 15°")}">⟲ 15°</button><b>${Math.round(normAng(+m.a || 0))}°</b><button class="btn sm" data-act="c3mobGira" data-v="15" aria-label="${t("Gira a destra di 15°", "Turn right 15°")}">⟳ 15°</button><button class="btn sm" data-act="c3mobGira" data-v="90" aria-label="${t("Gira di 90°", "Turn 90°")}">↻ 90°</button></div>
@@ -187,9 +206,11 @@ function misura(m, P, d, fn) {
   fn(); if (def(m.k).tondo) delete m.d;
   if (prima) { const r = aggancia(m, P, c); if (r.muro) { m.x = r.x; m.y = r.y; m.a = r.a; } }
 }
-ACT.c3mobPiu = el => mod((m, P, d) => misura(m, P, d, () => { const k = el.dataset.k, x = misure(m), [a, b] = LIM[k]; m[k] = Math.round(cl(x[k] + +el.dataset.d, a / 100, b / 100) * 100) / 100; }));
+/* 0.8.28: alcuni mobili hanno limiti propri (siepi fino a 20 m, alberi fino a 15 m…) */
+const limite = (m, k) => def(m?.k)?.lim?.[k] || LIM[k];
+ACT.c3mobPiu = el => mod((m, P, d) => misura(m, P, d, () => { const k = el.dataset.k, x = misure(m), [a, b] = limite(m, k); m[k] = Math.round(cl(x[k] + +el.dataset.d, a / 100, b / 100) * 100) / 100; }));
 CHG.c3mobNum = el => {
-  const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", ".")), [a, b] = LIM[k];
+  const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", ".")), [a, b] = limite(mobiliDi(piano(A.f)).find(x => x.id === A.sel), k);
   if (!Number.isFinite(v) || v < a || v > b) { toast(t(`Scrivi un numero tra ${a} e ${b} cm`, `Type a number between ${a} and ${b} cm`), true); return ridisegna(); }
   mod((m, P, d) => misura(m, P, d, () => { m[k] = Math.round(v) / 100; }));
 };
@@ -215,6 +236,33 @@ ACT.c3mobDup = () => {
     d.piani[A.f].mobili.push({ ...c, id, x: +p[0].toFixed(3), y: +p[1].toFixed(3) }); })) { A.sel = id; toast("⧉ " + t("Duplicato", "Duplicated")); }
 };
 ACT.c3mobDel = () => elimina(A.sel);
+/* 🌳 la siepe lungo tutto il bordo della zona in cui sta (0.8.28, #43): un pezzo per lato (al massimo 20 m), dentro la zona, che parte dall'angolo
+   e si ferma uno spessore prima del successivo (così negli angoli non si sovrappongono); niente siepe sui lati contro una stanza al chiuso */
+export function siepeBordo(f, id) {
+  const P = piano(f), m = mobiliDi(P).find(x => x.id === id), Dm = m && def(m.k); if (!Dm?.siepe) return null;
+  const S_ = (P.stanze || []).filter(s => Array.isArray(s.pts) && s.pts.length >= 3), c = s => s.pts.reduce((a, p) => G.add(a, G.mul(p, 1 / s.pts.length)), [0, 0]);
+  const st = stanzaIn(P, [m.x, m.y]) || S_.filter(s => s.fuori).sort((a, b) => G.dist(c(a), [m.x, m.y]) - G.dist(c(b), [m.x, m.y]))[0];
+  if (!st) { toast(t("Metti prima la siepe dentro una zona (un giardino o un terrazzo disegnato come stanza).", "First put the hedge inside an area (a garden or terrace drawn as a room)."), true); return null; }
+  const x = misure(m), sp = x.d, pts = st.pts, chiuse = S_.filter(s => s !== st && !s.fuori), nuovi = [];
+  const tieni = {}; for (const k of ["d", "h", "mat", ...(Dm.opz?.() || []).map(o => o[0])]) if (m[k] != null) tieni[k] = m[k];
+  const n = pts.length, lato = i => { const a = pts[(i + n) % n], b = pts[(i + 1) % n], u = G.norm(G.sub(b, a)), mid = G.mul(G.add(a, b), .5), n0 = G.perp(u);
+    const dn = G.dentro(G.add(mid, G.mul(n0, .05)), pts) ? n0 : G.mul(n0, -1); return { a, b, u, dn, L: G.dist(a, b), casa: chiuse.some(s => G.dentro(G.add(mid, G.mul(dn, -.3)), s.pts)) }; };
+  const muro = (+cfg().muroEst || .3) / 2 + .02;   /* vicino alla casa la siepe parte fuori dal muro */
+  for (let i = 0; i < n; i++) {
+    const { a, u, dn, L, casa } = lato(i); if (casa) continue;   // contro la casa
+    const da = lato(i - 1).casa ? muro : 0, fino = lato(i + 1).casa ? L - muro : L - sp;
+    const lungo = fino - da; if (lungo < .2) continue;
+    const k = Math.ceil(lungo / 20 - 1e-9), pz = lungo / k, ang = normAng(Math.atan2(u[1], u[0]) * 180 / Math.PI);
+    for (let j = 0; j < k; j++) { const p = G.add(G.add(a, G.mul(u, da + pz * (j + .5))), G.mul(dn, sp / 2));
+      nuovi.push({ ...tieni, id: nuovoId(), k: m.k, x: +p[0].toFixed(3), y: +p[1].toFixed(3), a: ang, w: Math.round(pz * 100) / 100 }); }
+  }
+  if (!nuovi.length) { toast(t("Questa zona non ha lati liberi per la siepe.", "This area has no free sides for a hedge."), true); return null; }
+  if (!muta(d => { const Q = d.piani[f]; Q.mobili = [...Q.mobili.filter(o => o.id !== id), ...nuovi]; })) return null;
+  A.sel = nuovi[0].id;
+  toast(`🌳 ${t(`Siepe lungo «${st.nome || t("la zona", "the area")}»: ${nuovi.length} pezzi`, `Hedge along «${st.nome || "the area"}»: ${nuovi.length} pieces`)}`, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
+  return nuovi;
+}
+ACT.c3mobSiepeBordo = () => siepeBordo(A.f, A.sel);
 export function elimina(id) {
   const f = A.f, m = mobiliDi(piano(f)).find(x => x.id === id); if (!m) return;
   if (muta(d => { const P = d.piani[f]; P.mobili = P.mobili.filter(x => x.id !== id); })) {

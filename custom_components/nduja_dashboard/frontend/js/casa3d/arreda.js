@@ -5,7 +5,7 @@
    - controlla(): i mobili che si sovrappongono tra loro o entrano in un muro (solo un avviso: il mobile resta dove l'utente lo mette);
    - pianta(): il mobile visto dall'alto per la pianta SVG; anteprima(): il disegnino in assonometria per il pannello. */
 import * as G from "./geometria.js";
-import { def, misure, forme, colore } from "./catalogo.js";
+import { def, misure, forme, colore, opzioni } from "./catalogo.js";
 
 export const rad = a => a * Math.PI / 180;
 export const normAng = a => { const v = ((a % 360) + 360) % 360; return Math.round(v * 10) / 10 % 360; };
@@ -91,6 +91,7 @@ export function controlla(P, cfg) {
     if (A.y1 <= B.y0 + .005 || B.y1 <= A.y0 + .005) continue;                                  // uno sopra l'altro (pensile sopra la base)
     if ((A.D.passa && TAVOLI.has(B.m.k)) || (B.D.passa && TAVOLI.has(A.m.k))) continue;          // le sedie vanno sotto il tavolo
     if (A.D.strutt && B.D.strutt) continue;                                                      // la trave appoggiata sul pilastro
+    if (A.D.siepe && B.D.siepe) continue;                                                        // 0.8.28: i pezzi di siepe si toccano negli angoli
     if (!separati(A.poly, B.poly)) { if (!out.has(A.m.id)) out.set(A.m.id, B.m.id); if (!out.has(B.m.id)) out.set(B.m.id, A.m.id); }
   }
   const { muri } = G.muri(P, cfg), R = muri.filter(w => G.dist(w.a, w.b) > .02).map(w => {
@@ -109,8 +110,13 @@ const hex = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0,
 function impronte(m) {
   const x = misure(m), hw = x.w / 2, hd = x.d / 2, out = [];
   for (const f of forme(m)) {
-    if (f.g || f.rz || f.rx) continue;   // il cestello della lavatrice: dall'alto non si vede
+    if (f.g || f.rz || (f.rx && !f.ry)) continue;   // il cestello della lavatrice: dall'alto non si vede
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1;
+    if (f.ry && f.t === "b") {   /* 0.8.28: girata intorno all'asse verticale (le foglie della palma), con rx accorciata in pianta */
+      const k = f.rx ? Math.cos(f.rx) : 1, z0 = f.rx ? f.ox[1] + (f.z0 - f.ox[1]) * k : f.z0, z1 = f.rx ? f.ox[1] + (f.z1 - f.ox[1]) * k : f.z1, c = Math.cos(f.ry), s = Math.sin(f.ry);
+      const gira = ([u, v]) => { const a = u - f.oy[0], b = v - f.oy[1]; return [f.oy[0] + a * c + b * s - hw, f.oy[1] - a * s + b * c - hd]; };
+      out.push({ tipo: "poly", pts: [[f.x0, z0], [f.x1, z0], [f.x1, z1], [f.x0, z1]].map(gira), col, alfa, y: f.y1 }); continue;
+    }
     if (f.t === "b" || f.t === "pz") out.push({ tipo: "poly", pts: [[f.x0 - hw, f.z0 - hd], [f.x1 - hw, f.z0 - hd], [f.x1 - hw, f.z1 - hd], [f.x0 - hw, f.z1 - hd]], col, alfa, y: f.t === "pz" ? Math.max(f.yb, f.yf) : f.y1 });
     else if (f.t === "c" && (f.th || f.sc)) {   /* spicchio o ovale: il contorno a punti (three.js: x = r sin θ, z = r cos θ) */
       const r = Math.max(f.ra, f.rt), [a0, da] = f.th || [0, 2 * Math.PI], sx = f.sc?.[0] ?? 1, sz = f.sc?.[1] ?? 1, P = f.th ? [[f.x - hw, f.z - hd]] : [];
@@ -124,7 +130,7 @@ function impronte(m) {
   return out.sort((a, b) => a.y - b.y);
 }
 const IMP = new Map();
-function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
+function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat, JSON.stringify(opzioni(def(m.k), m))].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
 /**
  * Il mobile visto dall'alto in SVG. X(p) = punto della pianta → [x, y] sullo schermo; k = pixel per metro.
  * cls: classi in più (sel, sovrap, fantasma…); acceso = il dispositivo collegato è acceso (si illumina).
@@ -156,7 +162,7 @@ export function anteprima(k, mat) {
   const m = { k, x: 0, y: 0, a: 0, ...(mat ? { mat } : {}) }, x = misure(m), facce = [];
   const giro = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2));
   for (const f of forme(m)) {
-    if (f.rz || f.rx) continue;
+    if (f.rz || f.rx || f.ry) continue;
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1, key = (fx, fy, fz) => fx + fz + fy * .9;
     if (f.t === "b") {
       const { x0, x1, y0, y1, z0, z1 } = f;
