@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.28.1
+- 🇮🇹 🏷️ **Casa 3D, nomi delle stanze da togliere**: nella vista 3D due tasti nuovi accanto a ✂️, **🏷️ Nomi** toglie e rimette i nomi delle stanze, **🌡️ Dati** toglie e rimette i dati delle stanze (temperatura e umidità, CO₂, clima, presenza, tapparelle). Spenti, il tasto si fa grigio; la scelta resta su quel dispositivo (per esempio senza nomi sul tablet, con i nomi sul telefono). Luci, dispositivi e porte aperte restano. Nell'editor i nomi si vedono sempre.
+- 🇬🇧 🏷️ **3D home, room names can be hidden**: two new buttons next to ✂️ in the 3D view, **🏷️ Names** hides and shows the room names, **🌡️ Data** hides and shows the room data (temperature and humidity, CO₂, climate, presence, covers). When off the button turns grey; the choice is kept on that device (e.g. no names on the tablet, names on the phone). Lights, devices and open doors stay. The editor always shows the names.
+
 ## 0.8.28
 - 🇮🇹 🌳 **Casa 3D, giardino più vero** (#43): in Mobili → Esterno le **siepi** (lunghe fino a 20 m, alte da 50 cm a 3 m, spesse da 40 a 120 cm; verde fitta, potata squadrata o con fiori; cinque verdi e sei colori di fiori). **«Lungo tutto il bordo della zona»** mette la siepe su tutti i lati del giardino tranne quelli contro la casa, un pezzo per lato da spostare, accorciare o togliere (il cancello). E poi **cespuglio tondo, arbusto fiorito, palma, ulivo, albero da frutto** (arance, limoni o mele), **cipresso** (fino a 15 m), **vaso grande** con la pianta e **aiuola**, tutti con la misura che vuoi.
 - 🇮🇹 🪨 **Pavimenti all'aperto** nuovi per giardini e terrazzi: **ghiaia**, **vialetto in pietra** (lastre con l'erba nelle fughe), **autobloccanti** e **terra**, disegnati da 'Nduja, anche nella pianta. Con la grafica semplice siepi e piante diventano forme più leggere.

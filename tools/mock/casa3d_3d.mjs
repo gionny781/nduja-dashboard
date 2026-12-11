@@ -228,6 +228,23 @@ if (await chip.count()) { const ids = (await chip.getAttribute("data-ids")).spli
   ok(P.every(v => v === 0) || P.every(v => v === 100), `🪟 della stanza (${area}): tutte insieme → ${P.join(", ")}`); }
 await foto("39-dopo-modifiche");
 
+/* ---------- 🏷️ nomi e 🌡️ dati delle stanze (0.8.28.1): si tolgono e tornano, la scelta resta ---------- */
+const conta = () => V(() => ({ nomi: document.querySelectorAll(".c33ov .c3nm").length, chip: document.querySelectorAll(".c33ov .c33s .c33c").length }));
+const et0 = await conta();
+ok(et0.nomi > 0, `🏷️ nomi delle stanze visibili all'inizio (${et0.nomi})`);
+await f.locator(".c33nomi").click(); await pausa(600);
+let et1 = await conta();
+ok(et1.nomi === 0 && et1.chip === et0.chip, `🏷️ tolti i nomi: 0 nomi, i dati restano (${et1.chip})`);
+await foto("40-senza-nomi");
+await f.locator(".c33chip").click(); await pausa(600);
+et1 = await conta();
+ok(et1.nomi === 0 && et1.chip === 0, "🌡️ tolti anche i dati: la vista è pulita");
+ok(await V(() => localStorage.getItem("nduja_c3nomi") === "0" && localStorage.getItem("nduja_c3chip") === "0"), "la scelta resta su questo dispositivo");
+await foto("41-senza-nomi-ne-dati");
+await f.locator(".c33nomi").click(); await f.locator(".c33chip").click(); await pausa(600);
+et1 = await conta();
+ok(et1.nomi === et0.nomi && et1.chip === et0.chip, "🏷️🌡️ tornano tutti e due");
+
 /* ---------- uscita: la scheda video si libera; si torna e riparte ---------- */
 await vai("luci");
 ok(await V(async () => !(await import("./js/casa3d/vista3d.js")).V.renderer), "uscendo dalla pagina: renderer liberato");

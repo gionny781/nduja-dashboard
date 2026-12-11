@@ -76,6 +76,8 @@ function avvia(el, q) {
       <button class="c33b" data-act="c3foto" title="${t("Fotografa la vista (PNG)", "Take a picture of the view (PNG)")}" aria-label="${t("Fotografa la vista", "Take a picture of the view")}">📷</button>
       <button class="c33b c33mis" data-act="c3misSw" aria-pressed="false" title="${t("Misure: altezze dei muri, colmo, linee a 1,50 m", "Measures: wall heights, ridge, lines at 1.50 m")}" aria-label="${t("Misure", "Measures")}" hidden>📏</button>
       <button class="c33b" data-act="c3sezione" title="${t("Sezione: la casa tagliata e vista di lato", "Section: the home cut and seen from the side")}" aria-label="${t("Sezione", "Section")}">✂️</button>
+      <button class="c33b c33nomi" data-act="c3nomiSw" aria-pressed="true" title="${t("Nomi delle stanze", "Room names")}" aria-label="${t("Nomi delle stanze", "Room names")}">🏷️</button>
+      <button class="c33b c33chip" data-act="c3chipSw" aria-pressed="true" title="${t("Temperatura, clima, presenza e tapparelle nelle stanze", "Temperature, climate, presence and covers in the rooms")}" aria-label="${t("Dati delle stanze", "Room data")}">🌡️</button>
       <div class="seg c33seg">${[["alto", "⬇", t("Dall'alto", "From above")], ["iso", "◇", t("Isometrica", "Isometric")], ["stanza", "▭", t("Per stanza", "By room")]].map(([k, i, n]) => `<button data-act="c3vista" data-v="${k}"><span aria-hidden="true">${i}</span> ${n}</button>`).join("")}</div>
       <span class="c33hint">${t("Tocco lungo su una stanza per inquadrarla", "Long-press a room to frame it")}</span></div>
     <div class="c33st" hidden></div>
@@ -403,8 +405,19 @@ function porte() {
 
 /* ================= icone sopra le stanze (HTML) ================= */
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+/* 🏷️ nomi e 🌡️ dati delle stanze (0.8.28.1): si tolgono dalla vista, la scelta resta su questo dispositivo */
+const nomiAccesi = () => sGet("c3nomi") !== "0", chipAccesi = () => sGet("c3chip") !== "0";
+function tastiEtichette() {
+  for (const [c, on] of [[".c33nomi", nomiAccesi()], [".c33chip", chipAccesi()]]) {
+    const b = V.el?.querySelector(c); if (b) { b.setAttribute("aria-pressed", String(on)); b.classList.toggle("on", on); }
+  }
+}
+ACT.c3nomiSw = () => { sSet("c3nomi", nomiAccesi() ? "0" : "1"); tastiEtichette(); if (V.mod) { icone(); chiedi(); } };
+ACT.c3chipSw = () => { sSet("c3chip", chipAccesi() ? "0" : "1"); tastiEtichette(); if (V.mod) { icone(); chiedi(); } };
+
 function icone() {
   const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
+  tastiEtichette();
   /* la casa completa si guarda da fuori: niente icone sopra il tetto */
   if (V.completa) { V.ancore = []; patch(ov, ""); return; }
   scritteMisure(ANC, out);   // per prime: le icone stanno sopra
@@ -420,7 +433,9 @@ function icone() {
     ANC.push({ v: v3(x.p[0], hh + (pz.y || 0), x.p[1]), st: x.st, y: pz.y || 0 });
     out.push(`<button class="c33d ${attivoDisp(x.id) ? "on" : ""} ${ok(x.id) ? "" : "dis"} ${x.id.startsWith("climate.") ? "cl-" + (x.ic === "🔥" ? "caldo" : x.ic === "❄️" ? "freddo" : "aria") : ""}" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${esc(x.id)}" data-c3lp="${esc(x.id)}" title="${esc(nm(x.id))}" aria-label="${esc(nm(x.id))}${v ? " " + esc(v) : ""}"><i>${x.ic}</i>${v ? `<b>${esc(v)}</b>` : ""}</button>`);
   }
+  const vediNomi = nomiAccesi(), vediChip = chipAccesi();
   for (const [id, x] of V.mod.stanze) {
+    if (!vediNomi && !vediChip) break;
     const s = x.s, d = datiStanza(s), p = posIcone(s), nome = esc(s.nome || (d.a ? AREAS[d.a].name : t("Stanza", "Room")));
     const B = x.B, y = x.y || 0; ANC.push({ v: v3(p[0], .06 + y, p[1]), st: id, y, box: [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(q => v3(q[0], y, q[1])) });
     const ch = [];
@@ -429,8 +444,11 @@ function icone() {
     if (d.clima && !messi.has(d.clima)) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
     if (d.pres) ch.push(`<button class="c33c pr" data-act="c3mi" data-id="${d.pres.on[0]}" data-c3lp="${d.pres.on[0]}" title="${esc(d.pres.on.map(nm).join(", "))}">${d.pres.ic || "🚶"}</button>`);
     if (d.tapp) ch.push(`<button class="c33c tp" data-act="c3tapp" data-ids="${d.tapp.L.join(",")}" data-c3lp="${d.tapp.L[0]}" title="${t("Tapparelle", "Covers")}: ${d.tapp.media}%" aria-label="${t("Tapparelle", "Covers")} ${d.tapp.media}%">🪟 ${d.tapp.media}%</button>`);
-    out.push(`<div class="c33s ${d.pres ? "pres" : ""}" data-k="${ANC.length - 1}" data-st="${esc(id)}">${d.pres ? `<i class="c33al" aria-hidden="true"></i>` : ""}
-      ${d.a ? `<button class="c3nm" data-act="room" data-id="${d.a}">${nome}</button>` : `<span class="c3nm">${nome}</span>`}${ch.length ? `<span class="c33i">${ch.join("")}</span>` : ""}</div>`);
+    if (!vediChip) ch.length = 0;
+    if (!vediNomi && !ch.length) continue;
+    const pres = d.pres && vediChip;
+    out.push(`<div class="c33s ${pres ? "pres" : ""}" data-k="${ANC.length - 1}" data-st="${esc(id)}">${pres ? `<i class="c33al" aria-hidden="true"></i>` : ""}
+      ${!vediNomi ? "" : d.a ? `<button class="c3nm" data-act="room" data-id="${d.a}">${nome}</button>` : `<span class="c3nm">${nome}</span>`}${ch.length ? `<span class="c33i">${ch.join("")}</span>` : ""}</div>`);
   }
   for (const x of V.mod.sensori) {
     const e = x.ap.ent; if (!S[e] || !isOn(e)) continue;

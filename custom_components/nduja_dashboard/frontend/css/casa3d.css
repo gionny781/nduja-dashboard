@@ -344,6 +344,7 @@ body.lite.light .c3card{--c3vetro:rgba(255,255,255,.94)}
 html.c3trasc,html.c3trasc *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
 /* casa in 3D: «🛋️ Arreda» */
 .c33ar[aria-pressed="true"]{background:#0a84ff;border-color:#0a84ff}
+.c33nomi[aria-pressed="false"],.c33chip[aria-pressed="false"]{opacity:.45;filter:grayscale(1)}
 .c33tela.arreda .c33ov,.c33tela.arreda .c33hint{display:none}
 .c33pan{position:absolute;left:10px;top:58px;bottom:10px;width:304px;z-index:3;overflow:auto;overscroll-behavior:contain;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .c33pan[hidden]{display:none}
