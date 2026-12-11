@@ -17,7 +17,12 @@ export const MODI = ["tagliata", "intera", "pavimenti"];
 export const altezzaMuri = (modo, alt) => modo === "intera" ? alt : modo === "pavimenti" ? .04 : Math.min(alt * .5, 1.35);
 const SP_PAV = .12, TELAIO = .045;
 /** l'altezza di partenza dei vani, se non è scritta (per l'arco è l'altezza in chiave) */
-const H_AP = { porta: 2.1, scorrevole: 2.1, arco: 2.3, portafinestra: 2.3, finestra: 1.4 };
+const H_AP = { porta: 2.1, scorrevole: 2.1, arco: 2.3, portafinestra: 2.3, finestra: 1.4, garage: 2.2, cancello: 1.6, pedonale: 1.6 };
+/* 0.8.28.3: i varchi verso fuori: porta del garage (sezionale, serranda, basculante), cancello carraio (a battente o scorrevole), cancelletto pedonale */
+export const VARCHI = ["garage", "cancello", "pedonale"];
+export const COL_VARCO = { bianco: 0xeceae4, marrone: 0x5a3a26, verde: 0x2f5b3c, beige: 0xd6c6a6, zinco: 0x9ba1a7, nero: 0x232529 };
+function matVarco(M, c) { const k = COL_VARCO[c] ? c : "marrone", kk = "vc_" + k;
+  return M[kk] || (M[kk] = new THREE.MeshStandardMaterial({ color: COL_VARCO[k], roughness: k === "zinco" ? .38 : .6, metalness: k === "zinco" ? .65 : .18 })); }
 
 /* ================= motivi dei pavimenti (disegnati da noi, in metri) ================= */
 function caso(seme) { let s = seme >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -55,6 +60,15 @@ const MOTIVI = {
         g.fillStyle = tinte[i % tinte.length]; g.beginPath(); g.ellipse(x + dx, y + dy, w, h, a, 0, 7); g.fill();
         g.fillStyle = "rgba(255,255,255,.22)"; g.beginPath(); g.ellipse(x + dx - w * .3, y + dy - h * .35, w * .35, h * .3, a, 0, 7); g.fill(); } } }],
   vialetto: [2, (g, n) => lastre(g, n, caso(61))],
+  /* 0.8.28.3: porfido (cubetti da 10 cm a file un po' storte, rossicci e grigi) e cemento (lastre da 1 m con i giunti e la grana) */
+  porfido: [.8, (g, n) => { const r = caso(83), q = n / 8, tinte = ["#8a5a4e", "#7a6a62", "#956b5c", "#6e5d57", "#a07866", "#7f5248"];
+    g.fillStyle = "#4b403b"; g.fillRect(0, 0, n, n);
+    for (let j = 0; j < 8; j++) { const off = (j % 2) * q / 2; for (let i = -1; i < 9; i++) { const x = i * q + off + (r() - .5) * q * .12, y = j * q + (r() - .5) * q * .1, w = q * (.86 + r() * .1), h = q * (.86 + r() * .1);
+      g.fillStyle = rgb(tinte[Math.floor(r() * tinte.length)], (r() - .5) * 16); g.beginPath(); g.moveTo(x + 2, y + r() * 3); g.lineTo(x + w - r() * 3, y + 1); g.lineTo(x + w, y + h - r() * 3); g.lineTo(x + r() * 3, y + h); g.closePath(); g.fill();
+      g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(x + 3, y + 3, w * .5, 2); } } }],
+  cemento: [2, (g, n) => { const r = caso(89); g.fillStyle = "#b9b6af"; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() < .5 ? "255,255,255" : "70,68,64"},${.04 + r() * .07})`; g.fillRect(r() * n, r() * n, 2, 2); }
+    g.strokeStyle = "rgba(80,78,72,.5)"; g.lineWidth = n / 220; for (const k of [0, n / 2, n]) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, n); g.moveTo(0, k); g.lineTo(n, k); g.stroke(); } }],
   autobloccanti: [1.2, (g, n) => { const r = caso(67), q = n / 6, b = q / 2, tinte = ["#8e8d89", "#a3a19b", "#7d7b77", "#b2aea5"];
     g.fillStyle = "#5c5a56"; g.fillRect(0, 0, n, n);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) for (let k = 0; k < 2; k++) {
@@ -86,7 +100,7 @@ function lastre(g, n, r) {
   }
   g.putImageData(im, 0, 0);
 }
-export const PAV_FUORI = ["cotto", "pietra", "prato", "ghiaia", "vialetto", "autobloccanti", "terra"];
+export const PAV_FUORI = ["cotto", "pietra", "prato", "ghiaia", "vialetto", "autobloccanti", "terra", "porfido", "cemento"];
 function assi(g, n, base, seme) {
   const r = caso(seme), h = n / 12, L = n / 2;   // 2,4 m: 12 file da 20 cm, assi da 1,2 m
   for (let j = 0; j < 12; j++) {
@@ -279,6 +293,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     const pz = new Pezzi(), bs = new Pezzi(), telai = new Pezzi(), extra = [], vfe = new Pezzi(), vvt = new Pezzi();   // vfe, vvt: telaio e vetri delle verande   // extra: ante e tapparelle di questo muro (sbiadiscono con lui)
     const buchi = (vani.get(m) || []).map(x => ({ x, t0: x.t0, t1: x.t1 })).sort((a, b) => a.t0 - b.t0);
     let t = 0;
+    if (m.fin) m.mfin = matZoccolo(M, m.fin);   // 0.8.28.3: muretto in pietra o mattoni
     const capH = y => m.alt ? Math.min(y, m.alt) : y;   // l'altezza scelta per questo muro (0.8.20.12): mai più del soffitto o del tetto
     const pieno = (t0, t1, y0, y1, ea, eb, conBs) => {
       const a = G.sub(at(t0), G.mul(u, ea)), b = G.add(at(t1), G.mul(u, eb)), yb = y0 === 0 && modo !== "pavimenti" ? -giuMuri : y0;
@@ -304,7 +319,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       if (h.x) {
         const ap = h.x.ap, arco = ap.tipo === "arco", dav = ap.tipo === "finestra" ? Math.max(0, +ap.dav || 0) : 0, alto0 = dav + (+ap.h || H_AP[ap.tipo] || 1.4);
         /* sotto il soffitto inclinato una porta o una finestra troppo alta si ferma 8 cm sotto il soffitto */
-        const Hv = Math.min(Hp(at(h.t0)), Hp(at(h.t1))), alto = capH(soffitto ? Math.min(alto0, Math.max(dav + .3, Hv - .08)) : alto0);   // in un muretto più basso la porta si ferma lì
+        const Hv = Math.min(Hp(at(h.t0)), Hp(at(h.t1))), alto1 = soffitto ? Math.min(alto0, Math.max(dav + .3, Hv - .08)) : alto0, alto = VARCHI.includes(ap.tipo) ? Math.min(alto1, H) : capH(alto1);   // in un muretto più basso la porta si ferma lì
         if (dav > 0) pieno(h.t0, h.t1, 0, Math.min(dav, H), 0, 0, true);   // sotto la finestra
         if (arco && ap.arco !== "dritto") {   /* arco in muratura (0.8.20.9): il muro sopra a fette sottili, con la curva sotto */
           const w = h.t1 - h.t0, rise = Math.max(.05, Math.min(ap.arco === "ribassato" ? w / 6 : w / 2, alto - 1.5)), imp = alto - rise, N = 32;
@@ -312,16 +327,29 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
           const R = (w * w / 4 + rise * rise) / (2 * rise), yA = q => ap.arco === "ribassato" ? imp + rise - R + Math.sqrt(Math.max(0, R * R - ((q - .5) * w) ** 2)) : imp + rise * Math.sqrt(Math.max(0, 1 - (2 * q - 1) ** 2));
           const pts = []; for (let k = 0; k <= N; k++) { const tt = h.t0 + w * k / N, top = capH(Math.min(H, Hp(at(tt)))); pts.push({ p: at(tt), yt: top, yb: Math.min(top, yA(k / N)) }); }
           pz.arcata(pts, u, m.sp);
-        } else if (alto < H) pieno(h.t0, h.t1, alto, H, 0, 0, false);       // architrave
+        } else if (alto < capH(H) - 1e-3) pieno(h.t0, h.t1, alto, H, 0, 0, false);       // architrave (in un muretto più basso del cancello: niente)
         if (modo !== "pavimenti" && !arco) apertura(h.x, m, u, n, dav, alto, fuori, telai, extra);
       }
       t = Math.max(t, h.t1);
     }
-    const pezzi = [];
+    const pezzi = [], pezzi0 = pezzi;
     /* lo zoccolo sotto i muri esterni della casa rialzata, da terra al pavimento (0.8.25): a filo con l'intonaco, un po' in fuori se è pietra o mattoni */
     if (Mz && m.est) { const zc = new Pezzi(), a = G.sub(m.a, G.mul(u, m.ea || 0)), b = G.add(m.b, G.mul(u, m.eb || 0));
       zc.scatola(a, b, m.sp + (flush ? 0 : .04), -rialzo - .05, -giuMuri || 0, { cima: !flush });   /* 5 cm sotto terra: niente fessura sul prato */ const mz = new THREE.Mesh(tieni(zc.geometria()), [Mz, Mz]); mz.castShadow = ombre; mz.receiveShadow = ombre; pezzi.push(mz); }
-    if (!pz.vuoto()) { const mesh = new THREE.Mesh(tieni(pz.geometria()), [M.muro, M.taglio]); mesh.castShadow = ombre && modo !== "pavimenti"; mesh.receiveShadow = ombre; pezzi.push(mesh); }
+    /* 0.8.28.3, recinzione: sopra il muretto una ringhiera, una grata o una siepe, solo dove non ci sono cancelli */
+    if (m.sopra && m.alt && modo !== "pavimenti") {
+      const y0 = m.alt, sh = m.sh || (m.sopra === "siepe" ? .6 : .9), y1 = y0 + sh, fe = new Pezzi(), Mf = ferroDi(M, m.sc), liberi = [];
+      let tt = 0; for (const h of buchi) { if (h.t0 - tt > .05) liberi.push([tt, h.t0 - (h.x && ["cancello", "pedonale"].includes(h.x.ap.tipo) ? .3 : 0)]); tt = Math.max(tt, h.t1 + (h.x && ["cancello", "pedonale"].includes(h.x.ap.tipo) ? .3 : 0)); }
+      if (L - tt > .05) liberi.push([tt, L]);
+      for (const [s0, s1] of liberi) { const p = at(s0), q = at(s1), l = s1 - s0; if (l < .05) continue;
+        if (m.sopra === "siepe") { const sp2 = new Pezzi(); sp2.scatola(p, q, m.sp + .12, y0, y1); const ms = new THREE.Mesh(tieni(sp2.geometria()), [M.siepeTop || (M.siepeTop = new THREE.MeshStandardMaterial({ color: 0x3f6a34, roughness: 1 })), M.siepeTop]); ms.castShadow = ombre; pezzi0.push(ms); continue; }
+        fe.scatola(p, q, .045, y1 - .04, y1); fe.scatola(p, q, .03, y0 + .02, y0 + .05); if (m.sopra === "grata") fe.scatola(p, q, .02, (y0 + y1) / 2 - .015, (y0 + y1) / 2 + .015);
+        const k = Math.max(2, Math.round(l / (m.sopra === "grata" ? .1 : .13)));
+        for (let i = 0; i <= k; i++) { const c = at(s0 + l * i / k), w = i === 0 || i === k ? .02 : .008; fe.scatola(G.sub(c, G.mul(u, w)), G.add(c, G.mul(u, w)), .016, y0, y1 - .04); }
+      }
+      if (!fe.vuoto()) { const mf = new THREE.Mesh(tieni(fe.geometria()), [Mf, Mf]); mf.castShadow = ombre; pezzi0.push(mf); }
+    }
+    if (!pz.vuoto()) { const mesh = new THREE.Mesh(tieni(pz.geometria()), [m.mfin || M.muro, m.mfin || M.taglio]); mesh.castShadow = ombre && modo !== "pavimenti"; mesh.receiveShadow = ombre; pezzi.push(mesh); }
     if (!bs.vuoto()) pezzi.push(new THREE.Mesh(tieni(bs.geometria()), [M.battiscopa, M.battiscopa]));
     if (!vfe.vuoto()) { const mf = new THREE.Mesh(tieni(vfe.geometria()), [M.ferro, M.taglio]); mf.castShadow = ombre; pezzi.push(mf); }
     if (!vvt.vuoto()) pezzi.push(new THREE.Mesh(tieni(vvt.geometria()), [M.vetro, M.vetro]));
@@ -330,12 +358,13 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     if (pezzi.length) muriOut.push({ pezzi: [...pezzi, ...extra], est: m.est, fuori });
   }
   /* i sensori delle porte e delle finestre (anche senza muri, in «Solo pavimenti»): per le icone arancioni */
-  const sensori = pos.filter(x => !x.orfana && x.ap.ent && x.ap.tipo !== "arco").map(x => ({ ap: x.ap, c: x.c, porta: x.ap.tipo === "porta" || x.ap.tipo === "scorrevole" }));
+  const sensori = pos.filter(x => !x.orfana && x.ap.ent && x.ap.tipo !== "arco" && !(VARCHI.includes(x.ap.tipo) && (x.ap.cmd || x.ap.ent.startsWith("cover.")))).map(x => ({ ap: x.ap, c: x.c, porta: x.ap.tipo === "porta" || x.ap.tipo === "scorrevole" }));
 
   /* ---------- porte, finestre, tapparelle ---------- */
   function apertura(x, m, u, n, dav, alto, fuori, telai, extra) {
     const ap = x.ap, y1 = Math.min(alto, H), cA = G.add(m.a, G.mul(u, x.t0)), cB = G.add(m.a, G.mul(u, x.t1)), w = x.t1 - x.t0;
     if (y1 - dav < .05) return;
+    if (VARCHI.includes(ap.tipo)) return varco(ap, m, u, n, cA, cB, w, y1, fuori, telai, extra);
     /* stipiti, traverso e davanzale */
     telai.scatola(cA, G.add(cA, G.mul(u, TELAIO)), m.sp + .02, dav, y1);
     telai.scatola(G.sub(cB, G.mul(u, TELAIO)), cB, m.sp + .02, dav, y1);
@@ -372,6 +401,64 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
       ms.visible = false; gruppo.add(ms); extra.push(ms);
       tapp.push({ mesh: ms, ap, h: Math.max(.05, top - dav) });
     }
+  }
+
+  /* ---------- 0.8.28.3: porta del garage, cancello carraio, cancelletto pedonale ----------
+     Il garage sta nel vano, a filo della faccia di fuori; si apre come quello vero (vista3d.js → apriAnte): la sezionale e la serranda salgono,
+     la basculante si ribalta in fuori e in su. I cancelli hanno due pilastri e ante a bacchette: a battente girano verso «verso», scorrevoli corrono lungo il muro. */
+  function varco(ap, m, u, n, cA, cB, w, hh, fuori, telai, extra) {
+    const Mc = matVarco(M, ap.col), c = G.lerp(cA, cB, .5), vers = (ap.verso || 1) >= 0 ? 1 : -1, out = fuori || G.mul(n, -vers);
+    const mesh = (pz, mat) => { const ms = new THREE.Mesh(tieni(pz.geometria()), [mat, mat]); ms.castShadow = ombre; return ms; };
+    if (ap.tipo === "garage") {
+      const st = ["serranda", "basculante"].includes(ap.stile) ? ap.stile : "sezionale";
+      telai.scatola(cA, G.add(cA, G.mul(u, TELAIO)), m.sp + .02, 0, hh); telai.scatola(G.sub(cB, G.mul(u, TELAIO)), cB, m.sp + .02, 0, hh);
+      const lw = w - 2 * TELAIO + .02, cc = G.add(c, G.mul(out, Math.max(0, m.sp / 2 - .06))), g = new THREE.Group(), pv = new THREE.Group();
+      const th = ruotaY(u); g.rotation.y = th; g.position.set(cc[0], hh, cc[1]); g.add(pv);
+      const sOut = Math.sign(out[0] * Math.sin(th) + out[1] * Math.cos(th)) || 1, x0 = -lw / 2, x1 = lw / 2, pz = new Pezzi();
+      if (st === "sezionale") { const k = Math.max(3, Math.round(hh / .55)), q = hh / k;
+        for (let i = 0; i < k; i++) { const y0 = -hh + i * q; pz.scatola([x0, 0], [x1, 0], .045, y0 + .006, y0 + q - .006);
+          pz.scatola([x0 + .02, sOut * .024], [x1 - .02, sOut * .024], .006, y0 + q * .48, y0 + q * .52); } }   // la scanalatura in mezzo al pannello
+      else if (st === "serranda") { for (let y = -hh; y < -.005; y += .075) pz.scatola([x0, 0], [x1, 0], .025, y + .004, Math.min(0, y + .071));
+        const cs = new Pezzi(), co = G.add(c, G.mul(out, m.sp / 2 + .13)); cs.scatola(G.sub(co, G.mul(u, lw / 2 + .06)), G.add(co, G.mul(u, lw / 2 + .06)), .26, hh, Math.min(H, hh + .26));
+        const mcs = mesh(cs, Mc); gruppo.add(mcs); extra.push(mcs); }   // il cassonetto fuori, sopra il vano
+      else { pz.scatola([x0, 0], [x1, 0], .04, -hh + .01, -.005);
+        for (let x = x0 + .12; x < x1 - .06; x += .16) pz.scatola([x, sOut * .025], [x + .03, sOut * .025], .012, -hh + .05, -.05);
+        pz.scatola([-.12, sOut * .035], [.12, sOut * .035], .02, -hh + .95, -hh + 1.0); }   // la maniglia
+      const ms = mesh(pz, Mc); pv.add(ms); gruppo.add(g); extra.push(ms);
+      mobili.push({ ap, ante: [], f: -1, porta: true, garage: { pv, st, sOut }, c, yt: hh });
+      return;
+    }
+    /* cancelli: i pilastri (30 × 30, poco più alti dell'anta e del muretto) */
+    const top = Math.max(hh, m.alt || 0) + .1, sq = Math.max(.3, m.sp + .06), pil = new Pezzi();
+    pil.scatola(G.sub(cA, G.mul(u, .3)), cA, sq, -.02, top); pil.scatola(cB, G.add(cB, G.mul(u, .3)), sq, -.02, top);
+    pil.scatola(G.sub(cA, G.mul(u, .32)), G.add(cA, G.mul(u, .02)), sq + .04, top, top + .05); pil.scatola(G.sub(cB, G.mul(u, .02)), G.add(cB, G.mul(u, .32)), sq + .04, top, top + .05);
+    const mp = new THREE.Mesh(tieni(pil.geometria()), [m.mfin || M.muro, m.mfin || M.muro]); mp.castShadow = ombre; gruppo.add(mp); extra.push(mp);
+    const hA = hh - .06;
+    /* un'anta a bacchette larga lw (da 0 a lw lungo x), alta hA */
+    const anta = lw => { const p = new Pezzi();
+      p.scatola([0, 0], [lw, 0], .05, .06, .12); p.scatola([0, 0], [lw, 0], .05, hA - .07, hA); p.scatola([0, 0], [lw, 0], .03, hA * .55, hA * .55 + .04);
+      p.scatola([0, 0], [.05, 0], .05, .06, hA); p.scatola([lw - .05, 0], [lw, 0], .05, .06, hA);
+      const k = Math.max(2, Math.round(lw / .12)); for (let i = 1; i < k; i++) { const x = lw * i / k; p.scatola([x - .011, 0], [x + .011, 0], .022, .12, hA - .07); }
+      return mesh(p, Mc); };
+    if (ap.tipo === "cancello" && ap.stile === "scorrevole") {
+      const s = (ap.cern || 1) >= 0 ? 1 : -1, cc = G.add(c, G.mul(out, -(m.sp / 2 + .06))), g = new THREE.Group();
+      g.rotation.y = ruotaY(u); g.position.set(cc[0], 0, cc[1]);
+      const ms = anta(w + .1); ms.position.x = -(w + .1) / 2; g.add(ms); gruppo.add(g); extra.push(ms);
+      const rb = new Pezzi(), r0 = G.add(cc, G.mul(u, -s * w / 2)), r1 = G.add(cc, G.mul(u, s * (w * 1.5 + .1))); rb.scatola(r0, r1, .05, -.01, .03);
+      const mr = mesh(rb, M.ferro); gruppo.add(mr); extra.push(mr);
+      const da = new THREE.Vector3(cc[0], 0, cc[1]), a = new THREE.Vector3(cc[0] + u[0] * s * w, 0, cc[1] + u[1] * s * w);
+      mobili.push({ ap, ante: [], f: -1, porta: true, scorre: { g, da, a }, c, yt: hh });
+      return;
+    }
+    const apre = G.mul(n, vers), due = ap.tipo === "cancello", cardini = due ? [[cA, 1], [cB, -1]] : [(ap.cern || 1) >= 0 ? [cB, -1] : [cA, 1]];
+    const lw = (w - .02) / cardini.length, ante = [];
+    for (const [c0, sg] of cardini) {
+      const dirC = G.mul(u, sg), pivot = new THREE.Group(); pivot.position.set(c0[0], .02, c0[1]);
+      const ms = anta(lw); pivot.add(ms); extra.push(ms);
+      const aC = ruotaY(dirC), aO = ruotaY(apre); let delta = aO - aC; while (delta > Math.PI) delta -= 2 * Math.PI; while (delta < -Math.PI) delta += 2 * Math.PI;
+      pivot.rotation.y = aC; gruppo.add(pivot); ante.push({ pivot, aC, delta });
+    }
+    mobili.push({ ap, ante, f: -1, porta: true, c, yt: hh });
   }
 
   /* porta scorrevole (0.8.20.9): un'anta di legno o di vetro sulla faccia del muro (dalla parte «verso»), con il binario sopra;
@@ -440,7 +527,8 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
 const TINTE = { grigio: 0x8d9299, bianco: 0xeceae5, legno: 0x9a6b42 };
 function ferroDi(M, c) { if (!TINTE[c]) return M.ferro; const k = "ferro_" + c; if (!M[k]) { const x = M.ferro.clone(); x.color.setHex(TINTE[c]); if (c === "legno") { x.metalness = 0; x.roughness = .75; } M[k] = x; } return M[k]; }
 /** posizione di un'anta: f = 0 chiusa … 1 aperta */
-export function apriAnte(mo, f) { mo.f = f; for (const a of mo.ante) a.pivot.rotation.y = a.aC + a.delta * f; if (mo.scorre) mo.scorre.g.position.lerpVectors(mo.scorre.da, mo.scorre.a, f); }
+export function apriAnte(mo, f) { mo.f = f; for (const a of mo.ante) a.pivot.rotation.y = a.aC + a.delta * f; if (mo.scorre) mo.scorre.g.position.lerpVectors(mo.scorre.da, mo.scorre.a, f);
+  if (mo.garage) { const { pv, st, sOut } = mo.garage; if (st === "basculante") pv.rotation.x = -sOut * f * Math.PI * .47; else pv.scale.y = Math.max(.05, 1 - f * .95); } }
 
 /* ================= bagliore delle luci sul pavimento: un cerchio sfumato che resta dentro la stanza ================= */
 const VS = `varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`;

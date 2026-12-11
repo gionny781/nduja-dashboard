@@ -36,11 +36,18 @@ const STRUMENTI = () => [
   ["muro", "🧱", t("Muro", "Wall")], ["porta", "🚪", t("Porta", "Door")], ["finestra", "🪟", t("Finestra", "Window")], ["mobili", "🛋️", t("Mobili", "Furniture")], ["scalini", "🪜", t("Scale", "Stairs")], ["icone", "📍", t("Dispositivi", "Devices")], ["sposta", "✋", t("Sposta", "Move")], ["cancella", "🗑", t("Cancella", "Erase")]];
 export const PAV = () => [["legno_chiaro", t("Legno chiaro", "Light wood")], ["legno_scuro", t("Legno scuro", "Dark wood")], ["piastrella", t("Piastrella", "Tiles")], ["marmo", t("Marmo", "Marble")], ["moquette", t("Moquette", "Carpet")],
   ["cotto", t("Cotto", "Terracotta")], ["pietra", t("Pietra", "Stone")], ["prato", t("Prato", "Lawn")],
-  ["ghiaia", t("Ghiaia", "Gravel")], ["vialetto", t("Vialetto in pietra", "Stone path")], ["autobloccanti", t("Autobloccanti", "Concrete pavers")], ["terra", t("Terra", "Soil")]];
+  ["ghiaia", t("Ghiaia", "Gravel")], ["vialetto", t("Vialetto in pietra", "Stone path")], ["autobloccanti", t("Autobloccanti", "Concrete pavers")], ["terra", t("Terra", "Soil")], ["porfido", t("Porfido", "Porphyry setts")], ["cemento", t("Cemento", "Concrete")]];
 const APERTURE = () => ({ porta: [t("Porta", "Door"), .8, 2.1, 0], scorrevole: [t("Scorrevole", "Sliding door"), .9, 2.1, 0], arco: [t("Arco", "Arch"), 1, 2.3, 0],
-  finestra: [t("Finestra", "Window"), 1.2, 1.4, .9], portafinestra: [t("Portafinestra", "French window"), 1.2, 2.3, 0] });
+  finestra: [t("Finestra", "Window"), 1.2, 1.4, .9], portafinestra: [t("Portafinestra", "French window"), 1.2, 2.3, 0],
+  garage: [t("Porta del garage", "Garage door"), 2.5, 2.2, 0], cancello: [t("Cancello carraio", "Driveway gate"), 3.5, 1.6, 0], pedonale: [t("Cancelletto", "Wicket gate"), 1, 1.6, 0] });
+/* 0.8.28.3: garage e cancelli (VARCHI): stile, colore, comando per aprire, chi può aprire, dopo quanto si richiude senza sensore */
+const VARCHI = ["garage", "cancello", "pedonale"];
+const STILI = () => ({ garage: [["sezionale", t("Sezionale", "Sectional")], ["serranda", t("Serranda", "Roller door")], ["basculante", t("Basculante", "Up-and-over")]],
+  cancello: [["battente", t("A battente", "Swing")], ["scorrevole", t("Scorrevole", "Sliding")]] });
+const COLORI_VARCO = () => [["bianco", t("Bianco", "White"), "#eceae4"], ["marrone", t("Marrone", "Brown"), "#5a3a26"], ["verde", t("Verde", "Green"), "#2f5b3c"],
+  ["beige", t("Beige", "Beige"), "#d6c6a6"], ["zinco", t("Zinco", "Zinc"), "#9ba1a7"], ["nero", t("Nero", "Black"), "#232529"]];
 /** i passaggi «da porta» (si mettono con lo strumento 🚪): porta a battente, scorrevole (legno o vetro), arco in muratura senza porta */
-const DA_PORTA = ["porta", "scorrevole", "arco"];
+const DA_PORTA = ["porta", "scorrevole", "arco", "garage", "cancello", "pedonale"];
 const tipoPorta = () => DA_PORTA.includes(sGet("c3tipoPorta")) ? sGet("c3tipoPorta") : "porta";
 ACT.c3tipoPorta = el => { sSet("c3tipoPorta", el.dataset.v); ridisegna(); };
 export const angoli = () => ({ "90": 90, "45": 45, "0": 0 }[sGet("c3angoli")] ?? 90);
@@ -208,7 +215,9 @@ function motivi() {
     + p("ghiaia", 12, 12, `<rect width="12" height="12" class="pv-gh"/><circle cx="3" cy="3" r="1.4" class="pv-gs"/><circle cx="9" cy="5" r="1.1" class="pv-gs2"/><circle cx="5" cy="9.5" r="1.2" class="pv-gs2"/><circle cx="10.5" cy="10.5" r=".9" class="pv-gs"/>`)
     + p("vialetto", 80, 80, `<rect width="80" height="80" class="pv-vi"/><path d="M0 22L30 18L44 0M30 18L36 46L0 52M36 46L72 40L80 22M72 40L64 80M36 46L30 80M44 0L58 24L80 22M58 24L72 40M0 52L0 80" class="pv-vg"/>`)
     + p("autobloccanti", 40, 40, `<rect width="40" height="40" class="pv-ab"/><path d="M0 .5H40M0 10.5H20M0 20.5H40M20 30.5H40M.5 0V40M20.5 0V40M30.5 0V20M10.5 20V40" class="pv-g"/>`)
-    + p("terra", 30, 30, `<rect width="30" height="30" class="pv-te"/><circle cx="6" cy="8" r="1.3" class="pv-td"/><circle cx="20" cy="4" r="1" class="pv-td"/><circle cx="14" cy="20" r="1.6" class="pv-td"/><circle cx="26" cy="24" r="1" class="pv-td"/>`);
+    + p("terra", 30, 30, `<rect width="30" height="30" class="pv-te"/><circle cx="6" cy="8" r="1.3" class="pv-td"/><circle cx="20" cy="4" r="1" class="pv-td"/><circle cx="14" cy="20" r="1.6" class="pv-td"/><circle cx="26" cy="24" r="1" class="pv-td"/>`)
+    + p("porfido", 20, 20, `<rect width="20" height="20" class="pv-po"/><path d="M0 .5H20M0 10.5H20M.5 0V10M10.5 10V20" class="pv-g"/>`)
+    + p("cemento", 80, 80, `<rect width="80" height="80" class="pv-ce"/><path d="M0 79.5H80M79.5 0V80" class="pv-g"/>`);
 }
 function griglia() {
   const k = E.v.k, A = aMondo(0, 0), B = aMondo(E.W, E.H);
@@ -238,7 +247,10 @@ function pezziMuro(c) {
   return out;
 }
 /* porte con l'anta e l'arco, finestre con il vetro, portefinestre con il vetro e le due ante */
-function apertura(x) {
+function apertura(x0) {
+  /* 0.8.28.3: il garage si disegna come una scorrevole che sale (vano e anta), il cancello a battente come una portafinestra, scorrevole come la scorrevole,
+     il cancelletto come una porta */
+  const a0 = x0.ap, x = VARCHI.includes(a0.tipo) ? { ...x0, ap: { ...a0, tipo: a0.tipo === "pedonale" ? "porta" : a0.tipo === "cancello" ? (a0.stile === "scorrevole" ? "scorrevole" : "portafinestra") : "garageP" } } : x0;
   const { ap } = x, mod = E.modifica, sel = mod && E.sel?.tipo === "apertura" && E.sel.id === ap.id;
   if (x.orfana) return mod ? `<g class="c3orf"><circle cx="${aSchermo([ap.x, ap.y])[0].toFixed(1)}" cy="${aSchermo([ap.x, ap.y])[1].toFixed(1)}" r="9"/></g>` : "";
   const { u, n, m } = x.w, sp = m.sp, hw = (x.t1 - x.t0) / 2, c = x.c, A = G.sub(c, G.mul(u, hw)), B = G.add(c, G.mul(u, hw));
@@ -249,6 +261,7 @@ function apertura(x) {
     return `<g class="${cls} arc"><path class="vano" d="M${XY(G.add(A, nn))}L${XY(G.add(B, nn))}L${XY(G.sub(B, nn))}L${XY(G.sub(A, nn))}Z"/><path class="st" d="${stipiti}"/>
       <path class="arco" d="M${XY(G.add(A, nn))}L${XY(G.add(B, nn))}M${XY(G.sub(A, nn))}L${XY(G.sub(B, nn))}"/></g>`;
   }
+  if (ap.tipo === "garageP") return `<g class="${cls} gar"><path class="vano" d="M${XY(G.add(A, nn))}L${XY(G.add(B, nn))}L${XY(G.sub(B, nn))}L${XY(G.sub(A, nn))}Z"/><path class="st" d="${stipiti}"/><path class="anta" d="M${XY(A)}L${XY(B)}"/></g>`;
   if (ap.tipo === "scorrevole") {   /* scorrevole: l'anta lungo il muro (dalla parte «verso»), la freccia verso dove scorre */
     const s = (ap.cern || 1) >= 0 ? 1 : -1, off = G.mul(n, vers * (sp / 2 + .03)), a0 = G.add(A, off), b0 = G.add(B, off), w = 2 * hw;
     const apert = ap.ent && S[ap.ent] && isOn(ap.ent), sh = G.mul(x.w.u, s * w * (apert ? .9 : 0)), pa = G.add(a0, sh), pb = G.add(b0, sh);
@@ -540,6 +553,14 @@ function insMuro(m) {
     <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3muroHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroHV" value="${+m.h >= .2 ? Math.round(+m.h * 100) : ""}" placeholder="${soffitto(E.f) ? t("tetto", "roof") : Math.round(altPiano(E.f) * 100)}"><small>cm</small><button data-act="c3muroHD" data-d="0.05" aria-label="+">＋</button></div>
     <label class="fld1"><span>${t("Lunghezza (m)", "Length (m)")}</span><input inputmode="decimal" data-chg="c3lungMuro" value="${fnum(G.dist(m.a, m.b), 2)}"></label>
     <div class="c3nr"><span>${t("Sposta", "Move")}</span>${[["←", -1, 0], ["→", 1, 0], ["↑", 0, -1], ["↓", 0, 1]].map(([f, x, y]) => `<button data-act="c3muroSposta" data-x="${x}" data-y="${y}" aria-label="${f}">${f}</button>`).join("")}<small>10 cm</small></div>
+    <div class="c3lbl">🧱 ${t("Recinzione: sopra il muretto", "Fence: on top of the low wall")}</div>
+    <div class="seg c3seg2">${[["", t("Niente", "Nothing")], ["ringhiera", t("Ringhiera", "Railing")], ["grata", t("Grata", "Grille")], ["siepe", t("Siepe", "Hedge")]].map(([k, n]) => `<button class="${(m.sopra || "") === k ? "act" : ""}" data-act="c3muroSopra" data-v="${k}">${n}</button>`).join("")}</div>
+    ${m.sopra ? `<div class="c3nr"><span>${t("Alta", "Height")}</span><input inputmode="decimal" data-chg="c3muroSh" value="${Math.round((+m.sh || (m.sopra === "siepe" ? .6 : .9)) * 100)}"><small>cm</small></div>
+      ${m.sopra !== "siepe" ? `<div class="seg c3seg2">${[["", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")]].map(([k, n]) => `<button class="${(m.sc || "") === k ? "act" : ""}" data-act="c3muroSc" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+      ${+m.h >= .2 ? "" : `<p class="small c3warn">${t("Dai al muro un'altezza (per esempio 80 cm): la recinzione sta sopra.", "Give the wall a height (e.g. 80 cm): the fence sits on top.")}</p>`}` : ""}
+    <div class="c3lbl">${t("Finitura", "Finish")}</div>
+    <div class="seg c3seg2">${[["", t("Intonaco", "Plaster")], ["pietra", t("Pietra", "Stone")], ["mattoni", t("Mattoni", "Brick")]].map(([k, n]) => `<button class="${(m.fin || "") === k ? "act" : ""}" data-act="c3muroFin" data-v="${k}">${n}</button>`).join("")}</div>
+    <p class="small muted">${t("Per una recinzione: muro esterno, alto 80–150 cm. Il cancello e il cancelletto si mettono con 🚪.", "For a boundary fence: outer wall, 80–150 cm high. Gates go on it with 🚪.")}</p>
     <p class="small muted">${t("Trascina il muro per spostarlo, i pallini per i capi. I muri delle stanze si fanno da soli: questo serve per muretti e pareti che non chiudono una stanza.", "Drag the wall to move it, the dots for its ends. Room walls are made automatically: this is for low walls and walls that don't close a room.")}</p>
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina il muro", "Delete the wall")}</button>`;
 }
@@ -553,11 +574,12 @@ function insApertura(a, c) {
     ${num("w", a.w || A[a.tipo][1], t("Larghezza", "Width"))}
     ${num("h", a.h || A[a.tipo][2], arco ? t("Altezza in chiave", "Height at the top") : t("Altezza", "Height"))}
     ${porta ? "" : num("dav", a.dav ?? A[a.tipo][3], t("Dal pavimento", "From the floor"))}
+    ${VARCHI.includes(a.tipo) ? pannelloVarco(a) : ""}
     ${arco ? `<div class="c3lbl">${t("Forma dell'arco", "Arch shape")}</div><div class="seg c3seg2">${[["tondo", t("A tutto sesto", "Round")], ["ribassato", t("Ribassato", "Segmental")], ["dritto", t("Vano senza arco", "Plain opening")]].map(([k, n]) => `<button class="${(a.arco || "tondo") === k ? "act" : ""}" data-act="c3arco" data-v="${k}">${n}</button>`).join("")}</div>
       <p class="small muted">${t("Un passaggio in muratura senza porta: nel 3D il muro sopra ha la curva dell'arco.", "A masonry opening without a door: in 3D the wall above has the arch's curve.")}</p>` : ""}
     ${sc ? `<div class="c3lbl">${t("Anta", "Panel")}</div><div class="seg c3seg2">${[["legno", t("Legno", "Wood")], ["vetro", t("Vetro", "Glass")]].map(([k, n]) => `<button class="${(a.mat || "legno") === k ? "act" : ""}" data-act="c3scMatAp" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
     ${arco ? "" : `<div class="row c3rw"><button class="btn sm" data-act="c3verso">⇅ ${sc ? t("Scorre dall'altra parte del muro", "Slides on the other side of the wall") : porta || a.tipo === "portafinestra" ? t("Apre dall'altra parte", "Opens the other way") : t("Gira", "Flip")}</button>${porta ? `<button class="btn sm" data-act="c3cern">⇆ ${sc ? t("Scorre verso l'altro lato", "Slides towards the other side") : t("Cardini dall'altro lato", "Hinges on the other side")}</button>` : ""}</div>`}
-    ${arco ? "" : `<div class="c3lbl">${t("Sensore di apertura", "Opening sensor")}</div>
+    ${arco || VARCHI.includes(a.tipo) ? "" : `<div class="c3lbl">${t("Sensore di apertura", "Opening sensor")}</div>
     <button class="btn sm c3sens" data-act="c3sensore">${a.ent && S[a.ent] ? `${isOn(a.ent) ? "🟠" : "⚪"} ${esc(nm(a.ent))}` : "＋ " + t("Collega un sensore (facoltativo)", "Link a sensor (optional)")}</button>
     ${a.ent && S[a.ent] ? `<p class="small muted">${t("Nel 3D si apre e si chiude da sola come quella vera (e nella pianta è arancione quando è aperta).", "In 3D it opens and closes by itself like the real one (and it's orange on the plan when open).")}</p>`
       : `<div class="c3lbl">${t("Senza sensore, nel 3D sta", "Without a sensor, in 3D it's")}</div><div class="seg c3seg2">${[["", t("Come di solito", "As usual")], ["aperta", t("Aperta", "Open")], ["chiusa", t("Chiusa", "Closed")]].map(([k, n]) => `<button class="${(a.fisso || "") === k ? "act" : ""}" data-act="c3fisso" data-v="${k}">${n}</button>`).join("")}</div>
@@ -568,6 +590,34 @@ function insApertura(a, c) {
     <p class="small muted">${t("Nel 3D la vedi scendere davanti alla finestra.", "In 3D you see it come down in front of the window.")}</p>`}
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina", "Delete")}</button>`;
 }
+/** 🚗🚧 il pannello di garage e cancelli: stile, colore, sensore, comando, chi apre, richiusura */
+function pannelloVarco(a) {
+  const st = STILI()[a.tipo], cmd = a.cmd && S[a.cmd] ? a.cmd : null, sens = a.ent && S[a.ent] ? a.ent : null;
+  return `${st ? `<div class="c3lbl">${t("Tipo", "Type")}</div><div class="seg c3seg2">${st.map(([k, n]) => `<button class="${(a.stile || st[0][0]) === k ? "act" : ""}" data-act="c3stileAp" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+    <div class="c3lbl">${t("Colore", "Colour")}</div><div class="c3chips c3col">${COLORI_VARCO().filter(([k]) => a.tipo !== "garage" || k !== "nero").map(([k, n, c]) => `<button class="${(a.col || "marrone") === k ? "pro" : ""}" data-act="c3colAp" data-v="${k}" aria-pressed="${(a.col || "marrone") === k}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
+    <div class="c3lbl">${a.tipo === "garage" ? t("Porta del garage in Home Assistant", "Garage door in Home Assistant") : t("Sensore di apertura", "Opening sensor")}</div>
+    <button class="btn sm c3sens" data-act="c3sensoreVarco">${sens ? `${(S[sens].state === "open" || isOn(sens)) ? "🟢" : "⚪"} ${esc(nm(sens))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>
+    <div class="c3lbl">${t("Comando per aprire", "Command to open")}</div>
+    <button class="btn sm c3sens" data-act="c3cmdVarco">${cmd ? `⚡ ${esc(nm(cmd))}` : sens?.startsWith("cover.") ? `⚡ ${esc(nm(sens))}` : "＋ " + t("Collega il relè o il pulsante (facoltativo)", "Link the relay or button (optional)")}</button>
+    <p class="small muted">${t("Nel 3D sopra c'è un pulsante: un tocco, poi «Apro?» e un secondo tocco per confermare.", "In 3D there's a button above it: one tap, then «Open?» and a second tap to confirm.")}</p>
+    ${cmd || sens?.startsWith("cover.") ? `<div class="c3lbl">${t("Chi può aprirlo dalla casa 3D", "Who can open it from the 3D home")}</div><div class="seg c3seg2">${[["", t("Tutti", "Everyone")], ["admin", t("Solo amministratori", "Admins only")]].map(([k, n]) => `<button class="${(a.chi || "") === k ? "act" : ""}" data-act="c3chiVarco" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+    ${!sens ? `<div class="c3nr"><span>${t("Senza sensore si richiude dopo", "Without a sensor it closes after")}</span><input inputmode="numeric" data-chg="c3chiudiVarco" value="${+a.chiudi || (a.tipo === "pedonale" ? 15 : 45)}"><small>s</small></div>` : ""}`;
+}
+ACT.c3stileAp = el => modSel(o => { if ((o.stile || "") === el.dataset.v) return false; o.stile = el.dataset.v; });
+ACT.c3colAp = el => modSel(o => { if ((o.col || "marrone") === el.dataset.v) return false; o.col = el.dataset.v; });
+ACT.c3chiVarco = el => modSel(o => { const v = el.dataset.v || null; if ((o.chi || null) === v) return false; if (v) o.chi = v; else delete o.chi; });
+CHG.c3chiudiVarco = el => { const v = Math.round(parseFloat(String(el.value).replace(",", "."))); if (!(v >= 5 && v <= 600)) { toast(t("Scrivi da 5 a 600 secondi", "Type 5 to 600 seconds"), true); return ridisegna(); } modSel(o => { o.chiudi = v; }); };
+ACT.c3sensoreVarco = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id === s?.id); if (!a) return;
+  scegli({ titolo: (a.tipo === "garage" ? "🚗 " : "🚧 ") + t("Stato aperto o chiuso", "Open or closed state"), sotto: t("Il sensore della porta o del cancello, o la porta del garage di Home Assistant: nel 3D si apre e si chiude come quello vero.", "The door or gate sensor, or Home Assistant's garage door: in 3D it opens and closes like the real one."),
+    auto: false, nessuno: true, attuale: a.ent || "",
+    filtro: id => (id.startsWith("binary_sensor.") && OPENING.includes(deviceClass(id))) || (id.startsWith("cover.") && (a.tipo === "garage" ? ["garage", "door", ""].includes(deviceClass(id) || "") : ["gate", "door", "garage", ""].includes(deviceClass(id) || ""))),
+    onPick: id => { E.sel = s; modSel(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } }); };
+ACT.c3cmdVarco = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id === s?.id); if (!a) return;
+  scegli({ titolo: "⚡ " + t("Comando per aprire", "Command to open"), sotto: t("Il relè, il pulsante, lo script o la serratura che apre. Con una porta del garage di Home Assistant non serve: apre e chiude lei.", "The relay, button, script or lock that opens it. With a Home Assistant garage door you don't need it: it opens and closes by itself."),
+    auto: false, nessuno: true, attuale: a.cmd || "",
+    filtro: id => /^(switch|button|input_button|input_boolean|script|lock|cover)\./.test(id),
+    onPick: id => { E.sel = s; modSel(o => { if (!id || id === "none") delete o.cmd; else o.cmd = id; }); } }); };
+
 const modSel = fn => { const s = E.sel; if (!s) return; muta(d => { const P = d.piani[E.f]; const L = s.tipo === "stanza" ? P?.stanze : s.tipo === "muro" ? P?.muri : P?.aperture; const o = L?.find(x => x.id === s.id); if (!o) return false; return fn(o, P); }); };
 ACT.c3desel = () => { E.sel = null; E.vert = null; E.lato = null; ridisegna(); };
 ACT.c3areaChip = el => modSel(o => { const a = el.dataset.id; o.area = a; if (!o.nome || /^(stanza|room) \d+$/i.test(o.nome)) { o.nome = AREAS[a]?.name || o.nome; o.pav = pavDalNome(o.nome); } });
@@ -599,6 +649,10 @@ CHG.c3muroHV = el => { const v = parseFloat(String(el.value).replace(",", "."));
   if (!Number.isFinite(v) || v < 20 || v > 800) { toast(t("Scrivi un'altezza tra 20 e 800 cm", "Type a height between 20 and 800 cm"), true); return ridisegna(); } modSel(o => { o.h = Math.round(v) / 100; }); };
 ACT.c3muroSpD = el => modSel(o => { const v = (+o.sp >= .02 ? +o.sp : o.est ? cfg().muroEst : cfg().muroInt) + +el.dataset.d; o.sp = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
 CHG.c3muroSpV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modSel(o => { o.sp = Math.round(v) / 100; }); };
+ACT.c3muroSopra = el => modSel(o => { const v = el.dataset.v; if ((o.sopra || "") === v) return false; if (v) { o.sopra = v; if (!(+o.h >= .2)) o.h = .8; } else { delete o.sopra; delete o.sh; delete o.sc; } });
+ACT.c3muroSc = el => modSel(o => { const v = el.dataset.v; if ((o.sc || "") === v) return false; if (v) o.sc = v; else delete o.sc; });
+ACT.c3muroFin = el => modSel(o => { const v = el.dataset.v; if ((o.fin || "") === v) return false; if (v) o.fin = v; else delete o.fin; });
+CHG.c3muroSh = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!(v >= 20 && v <= 200)) { toast(t("Scrivi un'altezza tra 20 e 200 cm", "Type a height between 20 and 200 cm"), true); return ridisegna(); } modSel(o => { o.sh = Math.round(v) / 100; }); };
 ACT.c3muroEst = el => modSel(o => { o.est = el.dataset.v === "1"; delete o.sp; });
 /* ← → ↑ ↓ (0.8.24.1): sposta il muro di 10 cm, con le porte e le finestre che ci stanno sopra */
 ACT.c3muroSposta = el => modSel((o, P) => { const dd = [+el.dataset.x * .1, +el.dataset.y * .1];
@@ -607,6 +661,8 @@ ACT.c3muroSposta = el => modSel((o, P) => { const dd = [+el.dataset.x * .1, +el.
 CHG.c3lungMuro = el => { const L = parseFloat(String(el.value).replace(",", ".")); if (!(L > .05 && L < 200)) return toast(t("Scrivi la lunghezza in metri, per esempio 3,50", "Type the length in metres, e.g. 3.50"), true);
   modSel(o => { const u = G.norm(G.sub(o.b, o.a)); o.b = G.pulito(G.add(o.a, G.mul(u, L))); }); };
 ACT.c3tipoAp = el => modSel(o => { const A = APERTURE()[el.dataset.v]; if (o.tipo === el.dataset.v) return false; o.tipo = el.dataset.v; o.w = A[1]; o.h = A[2]; o.dav = A[3];
+  if (VARCHI.includes(o.tipo)) { o.col = o.col || "marrone"; if (STILI()[o.tipo]) o.stile = STILI()[o.tipo].some(x => x[0] === o.stile) ? o.stile : STILI()[o.tipo][0][0]; else delete o.stile; delete o.fisso; }
+  else { delete o.col; delete o.stile; delete o.cmd; delete o.chi; delete o.chiudi; }
   if (o.tipo === "scorrevole") o.mat = o.mat || "legno"; else delete o.mat; if (o.tipo === "arco") { o.arco = o.arco || "tondo"; delete o.ent; } else delete o.arco; });
 ACT.c3fisso = el => modSel(o => { const v = el.dataset.v || null; if ((o.fisso || null) === v) return false; if (v) o.fisso = v; else delete o.fisso; });
 ACT.c3arco = el => modSel(o => { if ((o.arco || "tondo") === el.dataset.v) return false; o.arco = el.dataset.v; });
@@ -905,7 +961,7 @@ function posaApertura(p) {
   /* da che parte si apre: verso la stanza se il muro è esterno (una sola stanza accanto), altrimenti dalla parte toccata */
   const stanza = s => [...c.st.values()].some(x => G.dentro(G.add(w.q, G.mul(w.n, s * (w.m.sp / 2 + .25))), x.s.pts));
   const s1 = stanza(1), s2 = stanza(-1), lato = s1 !== s2 ? (s1 ? 1 : -1) : G.dot(G.sub(p, w.q), w.n) >= 0 ? 1 : -1;
-  b.posa = { ap: { tipo, w: larg, h: A[2], dav: A[3], verso: lato, cern: 1, ...(tipo === "scorrevole" ? { mat: "legno" } : tipo === "arco" ? { arco: "tondo" } : {}) }, w, c: G.add(w.m.a, G.mul(w.u, tt)), t0: tt - mezza, t1: tt + mezza };
+  b.posa = { ap: { tipo, w: larg, h: A[2], dav: A[3], verso: lato, cern: 1, ...(tipo === "scorrevole" ? { mat: "legno" } : tipo === "arco" ? { arco: "tondo" } : VARCHI.includes(tipo) ? { col: "marrone", ...(STILI()[tipo] ? { stile: STILI()[tipo][0][0] } : {}) } : {}) }, w, c: G.add(w.m.a, G.mul(w.u, tt)), t0: tt - mezza, t1: tt + mezza };
 }
 
 /* ---------- lucernari (0.8.20.3) ---------- */

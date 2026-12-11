@@ -20,7 +20,7 @@ import { coloreDi, iconaPiccola } from "../luce.js";
 import { momentiBottoni } from "../momenti.js";
 import * as G from "./geometria.js";
 import { D, piano, cfg, muta } from "./dati.js";
-import { costruisci, materiali, liberaMateriali, apriAnte, bagliore } from "./modello.js";
+import { costruisci, materiali, liberaMateriali, apriAnte, bagliore, VARCHI } from "./modello.js";
 import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta, dispPiano, attivoDisp, testoDisp } from "./icone.js";
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
@@ -173,6 +173,7 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   for (const it of luc?.items || []) if (it.l.ent) mod.sensori.push({ ap: { ent: it.l.ent }, c: it.c, porta: false });
   for (const x of mod.stanze.values()) { x.y = y; x.f = f; x.H = mod.H; }
   for (const x of mod.sensori) { x.y = y; x.H = mod.H; }
+  for (const x of mod.mobili) x.yb = y;   // 0.8.28.3: il piano del cancello o del garage (per il pulsante sopra)
   return { f, P, y, mod, arr, g, alt, sof, luc, libera: () => { mod.libera(); sca.libera(); scaT?.libera(); rin.libera(); vano?.libera(); luc?.libera(); cielo?.libera(); } };
 }
 function ricostruisci() {
@@ -390,11 +391,53 @@ function luciVere() {
   }
 }
 /* porte e finestre: col sensore si aprono e si chiudono davvero; le porte senza sensore stanno aperte come nella pianta */
+/* ================= 🚗🚧 garage e cancelli (0.8.28.3): aperti come quelli veri; un tocco (e la conferma) li apre ================= */
+const APERTI = new Map();   // senza sensore: fino a quando il varco resta aperto dopo il comando
+export function statoVarco(ap) {
+  const e = ap.ent, x = e && ok(e) ? S[e] : null;
+  if (x) { if (e.startsWith("cover.")) { const p = +x.attributes?.current_position; if (Number.isFinite(p)) return Math.max(0, Math.min(1, p / 100)); return ["open", "opening"].includes(x.state) ? 1 : 0; }
+    return isOn(e) ? 1 : 0; }
+  if ((APERTI.get(ap.id) || 0) > Date.now()) return 1;
+  return ap.fisso === "aperta" ? 1 : 0;
+}
+const comandoVarco = ap => ap.cmd && S[ap.cmd] ? ap.cmd : ap.ent?.startsWith("cover.") && S[ap.ent] ? ap.ent : null;
+const puoAprire = ap => ap.chi === "admin" ? isAdmin() : true;
+let confVarco = null, confT = 0;
+ACT.c3varco = async el => {
+  const id = el.dataset.id, mo = V.mod?.mobili.find(x => x.ap.id === id); if (!mo) return;
+  const ap = mo.ap, c = comandoVarco(ap); if (!c || !puoAprire(ap)) return;
+  if (confVarco !== id) { confVarco = id; clearTimeout(confT); confT = setTimeout(() => { confVarco = null; if (V.mod) { icone(); chiedi(); } }, 4000); icone(); chiedi(); return; }
+  confVarco = null; clearTimeout(confT);
+  const d = c.split(".")[0], aperto = statoVarco(ap) > .5, dati = { entity_id: c };
+  try {
+    if (d === "cover") await svc("cover", aperto ? "close_cover" : "open_cover", dati);
+    else if (d === "button" || d === "input_button") await svc(d, "press", dati);
+    else if (d === "lock") await svc("lock", "open", dati);
+    else if (d === "script" || d === "scene") await svc(d, "turn_on", dati);
+    else await svc(d === "input_boolean" ? d : d === "switch" ? "switch" : "homeassistant", "turn_on", dati);
+  } catch { icone(); chiedi(); return; }
+  toast((ap.tipo === "garage" ? "🚗 " : ap.tipo === "cancello" ? "🚧 " : "🚪 ") + (d === "cover" && aperto ? t("Chiudo", "Closing") : t("Apro", "Opening")));
+  if (!(ap.ent && S[ap.ent])) { const ms = Math.max(5, Math.min(600, +ap.chiudi || (ap.tipo === "pedonale" ? 15 : 45))) * 1000; APERTI.set(ap.id, Date.now() + ms);
+    setTimeout(() => { if (V.mod) { porte(); icone(); chiedi(); } }, ms + 60); }
+  if (V.mod) { porte(); icone(); chiedi(); }
+};
+function pulsantiVarchi(ANC, out) {
+  if (!V.mod || V.arreda) return;
+  for (const mo of V.mod.mobili) {
+    const ap = mo.ap; if (!VARCHI.includes(ap.tipo) || !mo.c || !comandoVarco(ap) || !puoAprire(ap)) continue;
+    const aperto = statoVarco(ap) > .5, conf = confVarco === ap.id, ic = ap.tipo === "garage" ? "🚗" : ap.tipo === "cancello" ? "🚧" : "🚪";
+    const tit = ap.tipo === "garage" ? t("Garage", "Garage") : ap.tipo === "cancello" ? t("Cancello", "Gate") : t("Cancelletto", "Wicket gate");
+    const dom = comandoVarco(ap).split(".")[0], chiude = dom === "cover" && aperto;
+    ANC.push({ v: v3(mo.c[0], (mo.yb || 0) + (mo.yt || 2) + .3, mo.c[1]), y: mo.yb || 0 });
+    out.push(`<button class="c33a c33v ${aperto ? "on" : ""} ${conf ? "conf" : ""}" data-k="${ANC.length - 1}" data-act="c3varco" data-id="${esc(ap.id)}" title="${esc(tit)}" aria-label="${esc(tit)}: ${conf ? (chiude ? t("tocca ancora per chiudere", "tap again to close") : t("tocca ancora per aprire", "tap again to open")) : chiude ? t("chiudi", "close") : t("apri", "open")}">${ic}${conf ? ` ${chiude ? t("Chiudo?", "Close?") : t("Apro?", "Open?")}` : ""}</button>`);
+  }
+}
+
 function porte() {
   const muovi = !menoMoto();
   for (const mo of V.mod.mobili) {
     /* col sensore: aperta o chiusa come quella vera; senza: come scelto nella scheda (ap.fisso), altrimenti le porte aperte e le finestre chiuse */
-    const e = mo.ap.ent, fx = mo.ap.fisso, dest = e && S[e] ? (isOn(e) ? 1 : 0) : fx === "chiusa" ? 0 : fx === "aperta" ? (mo.porta ? .92 : 1) : mo.porta ? .92 : 0;
+    const e = mo.ap.ent, fx = mo.ap.fisso, dest = VARCHI.includes(mo.ap.tipo) ? statoVarco(mo.ap) : e && S[e] ? (isOn(e) ? 1 : 0) : fx === "chiusa" ? 0 : fx === "aperta" ? (mo.porta ? .92 : 1) : mo.porta ? .92 : 0;
     if (mo.f < 0 || !muovi) { apriAnte(mo, dest); continue; }
     if (Math.abs(mo.f - dest) > .001 && !V.anim.some(a => a.mo === mo && a.dest === dest)) { V.anim = V.anim.filter(a => a.mo !== mo); V.anim.push({ tipo: "anta", mo, da: mo.f, dest, t0: performance.now(), ms: 700 }); }
   }
@@ -421,7 +464,7 @@ function icone() {
   const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
   tastiEtichette();
   /* la casa completa si guarda da fuori: niente icone sopra il tetto */
-  if (V.completa) { V.ancore = []; patch(ov, ""); return; }
+  if (V.completa) { pulsantiVarchi(ANC, out); V.ancore = ANC; OCC.key = ""; patch(ov, out.join("")); return; }   // da fuori solo garage e cancelli (0.8.28.3)
   scritteMisure(ANC, out);   // per prime: le icone stanno sopra
   for (const l of V.luci) {
     if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
@@ -457,6 +500,7 @@ function icone() {
     ANC.push({ v: v3(x.c[0], (x.y || 0) + Math.min(x.H ?? V.mod.H, 1.2) + .4, x.c[1]), y: x.y || 0 });
     out.push(`<button class="c33a" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${e}" data-c3lp="${e}" title="${esc(nm(e))}" aria-label="${esc(nm(e))}: ${t("aperta", "open")}">${x.porta ? "🚪" : "🪟"}</button>`);
   }
+  pulsantiVarchi(ANC, out);
   V.ancore = ANC; OCC.key = ""; patch(ov, out.join(""));
   /* quanto è grande ogni gruppo di icone a ogni livello di dettaglio (posiziona() poi fa solo conti); si rimisura solo se il testo è cambiato */
   const prima = V.dimensioni || new Map(); V.dimensioni = new Map();

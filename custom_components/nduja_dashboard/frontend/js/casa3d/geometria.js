@@ -185,7 +185,8 @@ export function muri(piano, cfg) {
     }
     spLato.set(s.id, sp);
   });
-  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: spOk(m.sp) ?? (m.est ? est : int), ...(hOk(m.h) != null ? { alt: hOk(m.h) } : {}), est: !!m.est, man: true, id: "m" + m.id, mid: m.id });
+  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: spOk(m.sp) ?? (m.est ? est : int), ...(hOk(m.h) != null ? { alt: hOk(m.h) } : {}), est: !!m.est, man: true, id: "m" + m.id, mid: m.id,
+    ...(["ringhiera", "grata", "siepe"].includes(m.sopra) ? { sopra: m.sopra, sh: +m.sh >= .2 && +m.sh <= 2 ? +m.sh : null, sc: m.sc || null } : {}), ...(["pietra", "mattoni"].includes(m.fin) ? { fin: m.fin } : {}) });   // 0.8.28.3: recinzione
   unisci(out);
   return { muri: out, spLato };
 }

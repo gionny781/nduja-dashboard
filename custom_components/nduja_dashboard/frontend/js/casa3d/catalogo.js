@@ -602,6 +602,14 @@ export const CATALOGO = () => ({
     opz: () => [["tipo", t("Tipo", "Type"), [["fitta", t("Verde fitta", "Dense")], ["potata", t("Potata squadrata", "Clipped square")], ["fiori", t("Con fiori", "Flowering")]]],
       ["verde", t("Verde", "Green"), OPZ_VERDE(), "medio"], ["fiore", t("Fiori (siepe con fiori)", "Flowers (flowering hedge)"), OPZ_FIORE(), "rosa"]],
     parti: (w, d, h, x) => siepe(w, d, h, x) },
+  /* 0.8.28.3: il vialetto d'ingresso, una striscia lunga e larga quanto vuoi, col pavimento scelto (mobili3d.js lo disegna con il motivo dei pavimenti)
+     e, se vuoi, il cordolo ai due lati; per le curve si mettono più pezzi girati */
+  vialetto_ingresso: { cat: "esterno", n: t("Vialetto d'ingresso", "Entrance path"), w: 400, d: 120, h: 3, intero: 1, piatto: 1, pavim: 1, mat: "cemento", mats: ["cemento", "pietra", "bianco"],
+    lim: { w: [50, 3000], d: [50, 400], h: [1, 20] },
+    opz: () => [["pav", t("Pavimento", "Paving"), [["porfido", t("Porfido", "Porphyry setts")], ["autobloccanti", t("Autobloccanti", "Concrete pavers")], ["vialetto", t("Lastre di pietra", "Stone slabs")],
+      ["pietra", t("Pietra", "Stone")], ["cemento", t("Cemento", "Concrete")], ["ghiaia", t("Ghiaia", "Gravel")], ["cotto", t("Cotto", "Terracotta")]], "porfido"],
+      ["bordo", t("Cordolo", "Kerb"), [["si", t("Sì, ai due lati", "Yes, both sides")], ["no", t("No", "No")]], "si"]],
+    parti: (w, d, h, x) => x?.bordo === "no" ? [] : [B("c", 0, w, 0, h + .03, 0, .08), B("c", 0, w, 0, h + .03, d - .08, d)] },
   cespuglio: { cat: "esterno", n: t("Cespuglio tondo", "Round shrub"), w: 90, d: 90, h: 75, tondo: 1, intero: 1, lim: { w: [20, 400], h: [20, 300] },
     opz: () => [["verde", t("Verde", "Green"), OPZ_VERDE(), "medio"]],
     parti: (w, d, h, x) => chioma(w / 2, 0, w / 2, w / 2, h, verde(x), x?.semplice, 5) },

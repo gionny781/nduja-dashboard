@@ -8,6 +8,7 @@
 import * as THREE from "../vendor/three/three.module.min.js";
 import { def, misure, forme, colore } from "./catalogo.js";
 import { mobiliDi, rad } from "./arreda.js";
+import { matPav } from "./modello.js";
 
 const ACCENDE = new Set(["sch", "par", "forno", "led", "rad"]);
 /** i materiali dei mobili: uno per colore, condivisi; quelli che si accendono, uno per mobile (libera() li butta tutti) */
@@ -26,7 +27,7 @@ export function materialiMobili() {
       const R = g.createRadialGradient(44, 30, 2, 44, 30, 70); R.addColorStop(0, "rgba(180,220,255,.55)"); R.addColorStop(1, "rgba(180,220,255,0)"); g.fillStyle = R; g.fillRect(0, 0, 128, 72);
       const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; C.set("_sch", tx); return tx;
     },
-    libera() { C.forEach(m => m.dispose()); C.clear(); },
+    libera() { C.forEach(m => m.dispose()); C.clear(); if (this.pavC) { Object.values(this.pavC.pav).forEach(m => m.dispose()); this.pavC = null; } },
   };
 }
 
@@ -113,6 +114,16 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
       cg.translate(c.t === "b" ? (c.x0 + c.x1) / 2 : c.x, T - .002, c.t === "b" ? (c.z0 + c.z1) / 2 : c.z);
       const Mt = MM.get("taglio"), kt = "|" + Mt.uuid; if (!gruppi.has(kt)) gruppi.set(kt, { k: "", M: Mt, L: [] }); gruppi.get(kt).L.push(cg);
     }
+  }
+  /* 0.8.28.3, vialetto: una lastra col motivo del pavimento scelto, coordinate in metri (come i pavimenti delle stanze) */
+  if (D.pavim && !fantasma) {
+    const y = Math.max(.005, x.h), geo = new THREE.BufferGeometry(), w = x.w, d = x.d;
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, y, 0, 0, y, d, w, y, d, w, y, 0]), 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([0, 0, 0, -d, w, -d, w, 0]), 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); geos.push(geo);
+    MM.pavC = MM.pavC || { pav: {} }; const mp = new THREE.Mesh(geo, matPav(MM.pavC, x.pav || "porfido")); mp.receiveShadow = ombre; mp.userData.mobile = m.id; dentro.add(mp);
+    const sk = new THREE.BoxGeometry(w, y, d); sk.translate(w / 2, y / 2 - .002, d / 2); geos.push(sk);
+    const ms = new THREE.Mesh(sk, MM.get("c", "cemento")); ms.userData.mobile = m.id; dentro.add(ms);
   }
   const giri = {};
   for (const { k, M, L } of gruppi.values()) {

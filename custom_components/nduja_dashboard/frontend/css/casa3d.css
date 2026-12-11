@@ -206,6 +206,9 @@ body.rm .c33al{animation:none}
 @media (prefers-reduced-motion:reduce){.c33al{animation:none}}
 /* porta o finestra aperta (col sensore) */
 .c33a{pointer-events:auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(255,159,10,.92);box-shadow:0 0 0 4px rgba(255,159,10,.28),0 0 18px rgba(255,159,10,.55)}
+.c33v{width:auto;min-width:36px;height:36px;padding:0 9px;border-radius:18px;gap:6px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:600;background:rgba(28,30,36,.86);border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 14px rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.c33v.on{background:rgba(48,176,90,.92);box-shadow:0 0 0 4px rgba(48,176,90,.25)}
+.c33v.conf{background:#0a84ff;box-shadow:0 0 0 4px rgba(10,132,255,.3);font-size:14px}
 /* barra delle viste */
 .c33bar{position:absolute;left:10px;top:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2;pointer-events:none}
 .c33bar>*{pointer-events:auto}
@@ -375,7 +378,7 @@ body.lite .c33pan .c3ins{backdrop-filter:none;-webkit-backdrop-filter:none}
 .c3sw.p-pietra{background:linear-gradient(0deg,transparent 47%,rgba(80,76,70,.5) 47% 53%,transparent 53%),#b9b2a5}
 .c3sw.p-prato{background:radial-gradient(circle at 30% 40%,#78a957 0 18%,transparent 19%),radial-gradient(circle at 70% 65%,#4b7d31 0 16%,transparent 17%),#5d8f3e}
 /* 0.8.28: ghiaia, vialetto, autobloccanti, terra (pianta e campioni) */
-.pv-gh{fill:#a39b8e}.pv-gs{fill:#d3cdc2}.pv-gs2{fill:#857d70}.pv-vi{fill:#b2a896}.pv-vg{fill:none;stroke:#5f8a42;stroke-width:2.4;stroke-linejoin:round}
+.pv-gh{fill:#a39b8e}.pv-po{fill:#86625a}.pv-ce{fill:#bdbab3}.pv-gs{fill:#d3cdc2}.pv-gs2{fill:#857d70}.pv-vi{fill:#b2a896}.pv-vg{fill:none;stroke:#5f8a42;stroke-width:2.4;stroke-linejoin:round}
 .pv-ab{fill:#97958f}.pv-te{fill:#6e5039}.pv-td{fill:rgba(190,168,140,.6)}
 .c3sw.p-ghiaia{background:radial-gradient(circle at 25% 30%,#d6d0c6 0 9%,transparent 10%) 0 0/8px 8px,radial-gradient(circle at 70% 70%,#81796c 0 10%,transparent 11%) 0 0/7px 7px,#a39b8e}
 .c3sw.p-vialetto{background:linear-gradient(115deg,transparent 40%,#5f8a42 40% 45%,transparent 45%),linear-gradient(20deg,transparent 55%,#5f8a42 55% 60%,transparent 60%),#b2a896}
@@ -511,3 +514,6 @@ body.light .c3szm .st{fill:rgba(0,0,0,.04);stroke:rgba(0,0,0,.3)}
 .c3imp{overflow-x:auto;margin:6px 0 10px}.c3imp table{width:100%;border-collapse:collapse;font-size:13px}
 .c3imp th{font-size:11px;font-weight:700;color:var(--tx3);text-align:left;padding:4px 6px}.c3imp td{padding:6px;border-top:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
 .c3imp tr.nuovo .tag{background:rgba(48,209,88,.2)}.c3imp tr.via .tag{background:rgba(255,69,58,.2)}.c3imp tr.cambia .tag{background:rgba(255,159,10,.22)}
+
+/* 0.8.28.3: i colori di garage e cancelli */
+.c3col i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px}

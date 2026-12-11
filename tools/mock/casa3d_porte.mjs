@@ -38,7 +38,7 @@ const clic = async (x, y) => { await p.mouse.click(...await da2d(x, y)); await p
 /* ---------- ✏️ Modifica → 🚪 Porta: Porta / Scorrevole / Arco ---------- */
 await f.locator('[data-act="edToggle"]').first().click(); await pausa(900);
 await f.locator('[data-act="c3tool"][data-v="porta"]').click(); await pausa(500);
-ok(await f.locator('[data-act="c3tipoPorta"]').count() === 3, "strumento porta: si sceglie Porta, Scorrevole o Arco");
+ok(await f.locator('[data-act="c3tipoPorta"]').count() === 6, "strumento porta: Porta, Scorrevole, Arco, Garage, Cancello, Cancelletto");
 await f.locator('[data-act="c3tipoPorta"][data-v="scorrevole"]').click(); await pausa(300);
 await clic(10.2, 2.5);
 let P = await piano(), sc = P.aperture.find(a => a.tipo === "scorrevole");

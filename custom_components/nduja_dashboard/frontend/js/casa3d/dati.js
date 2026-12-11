@@ -20,6 +20,9 @@
    Ogni stanza può avere ico: { p:[x,y], no:["temp",…] } = dove stanno le sue icone nel 3D e quali sono nascoste (icone.js).
    0.8.20: una stanza può essere all'aperto: fuori = "terrazzo" (balcone, terrazzo, loggia: parapetto sui lati liberi, par = "ringhiera" |
    "muretto" | "vetro" | "no") o "giardino" (niente muri). I muri verso una stanza all'aperto sono muri esterni (geometria.js).
+   0.8.28.3: aperture anche tipo "garage" (stile sezionale | serranda | basculante) e "cancello" (stile battente | scorrevole) o "pedonale", con col (bianco |
+   marrone | verde | beige | zinco | nero), ent (sensore o cover), cmd (relè, pulsante, script, serratura o cover che apre), chi ("admin" = solo amministratori),
+   chiudi (secondi: senza sensore si richiude); i muri a mano possono avere sopra = "ringhiera" | "grata" | "siepe" (sh altezza, sc colore) e fin = "pietra" | "mattoni".
    cfg.tetto = { tipo, pend, col, falde: [{ lato, a, b, gronda, pend, punto: { d, h }, no }], colmo } (0.8.21.1: le falde una per una, falde.js).
    cfg.nord = dove punta il nord nella pianta, in gradi (0 = in alto): serve per il sole del 3D.
    cfg.solaio = spessore tra un piano e l'altro (0.8.20, piani.js); cfg.terreno = "no" | "prato" | "cortile": il terreno intorno alla casa nel 3D.

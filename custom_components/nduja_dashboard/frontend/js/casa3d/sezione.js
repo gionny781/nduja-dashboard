@@ -54,7 +54,7 @@ export function calcola({ asse, v } = SZ) {
       const x = taglia(m.a, m.b, asse, v), top = q => { const h = m.par ? G.PARAPETTO.h : sof ? Math.min(H, sof.h(q)) : H; return m.alt ? Math.min(h, m.alt) : h; };
       if (x) {
         const w = m.sp / Math.max(.2, x.sin), q = punto(x.s, asse, v), ap = pos.find(o => !o.orfana && o.w?.m === m && x.t >= o.t0 - 1e-6 && x.t <= o.t1 + 1e-6)?.ap;
-        pz.muri.push({ a: x.s - w / 2, b: x.s + w / 2, h: top(q), par: !!m.par, vet: !!m.vetrata, est: m.est, ap: ap ? { porta: ["porta", "scorrevole", "arco"].includes(ap.tipo), dav: +ap.dav || 0, h: +ap.h || 2.1 } : null });
+        pz.muri.push({ a: x.s - w / 2, b: x.s + w / 2, h: top(q), par: !!m.par, vet: !!m.vetrata, est: m.est, ap: ap ? { porta: ["porta", "scorrevole", "arco", "garage", "cancello", "pedonale"].includes(ap.tipo), dav: +ap.dav || 0, h: +ap.h || 2.1 } : null });
         allarga(x.s - w / 2, y0); allarga(x.s + w / 2, y0 + top(q));
       } else {
         /* la linea passa dentro un muro parallelo: si vede il muro per il lungo */
