@@ -158,12 +158,12 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.27 ✅ | gio 10 dic | 👔 Ore di lavoro e presenze (#41) · 🐞 titolo in «Segnala un problema» (#40) |
 | 0.8.28 ✅ | ven 11 dic | 🏠 Casa 3D: 🌳 giardino più vero, 🌬️ flusso d'aria del condizionatore (#43), ☀️ sole e luna nel cielo (#44) |
 | 0.8.29 ✅ | ven 11 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) · 💡 Casa 3D: faretti, applique, lampadari e tutte le luci, luci da giardino, camerette dei bambini · ☕ macchinetta del caffè · ▭ controsoffitto in cartongesso con i neon |
-| 0.8.30 | dom 13 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
-| 0.8.31 | lun 14 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
-| 0.8.32 | mar 15 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
-| 0.8.33 | mer 16 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
-| 0.8.34 | gio 17 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
-| 0.8.35 | ven 18 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
+| 0.8.30 | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
+| 0.8.31 | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
+| 0.8.32 | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
+| 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
+| 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
+| 0.8.35 | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
