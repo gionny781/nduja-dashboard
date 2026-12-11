@@ -153,7 +153,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.26 ✅ | gio 10 dic | 📻 le tue radio (preferite, multiroom, radio sveglia, package per le web radio) · 📰 notizie a scorrimento nel saluto |
 | 0.8.26.1 ✅ | gio 10 dic | 🔧 riassunto automatico con le previsioni orarie senza probabilità di pioggia |
 | 0.8.26.2 ✅ | gio 10 dic | 🖼 loghi di tutte le stazioni dei package per le web radio (non solo di quella che suona) |
-| 0.8.28.2 | ven 11 dic | 🪜 ringhiere di scale e gradini a scelta · 🌙 gradini a mezzaluna e a quarto di cerchio (dalla scheda della 0.8.26) |
+| 0.8.28.2 ✅ | ven 11 dic | 🪜 ringhiere di scale e gradini a scelta · 🌙 gradini a mezzaluna e a quarto di cerchio (dalla scheda della 0.8.26) |
 | 0.8.27 ✅ | gio 10 dic | 👔 Ore di lavoro e presenze (#41) · 🐞 titolo in «Segnala un problema» (#40) |
 | 0.8.28 ✅ | ven 11 dic | 🏠 Casa 3D: 🌳 giardino più vero, 🌬️ flusso d'aria del condizionatore (#43), ☀️ sole e luna nel cielo (#44) |
 | 0.8.29 | sab 12 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) |

@@ -13,6 +13,7 @@
      dal lato dietro della botola verso chi sale); serve di solito per il sottotetto. Niente ringhiera intorno al buco.
    - gradini (0.8.20.10): pochi gradini a scelta (n, alzata alz, pedata ped) e, se pl > 0, il pianerottolo in cima profondo pl; non arriva al
      piano di sopra (niente buco): un dislivello in casa, i gradini dell'ingresso, una pedana. Alta n × alz.
+   0.8.28.2: i gradini possono essere a mezzaluna o a quarto di cerchio (forma, vedi sotto), e ogni scala sceglie la sua ringhiera (rg).
    Tutte le scale (tranne la botola) possono avere il numero di gradini scelto (n); senza, si calcola dall'altezza.
    Le misure mancanti si calcolano dall'altezza da salire: alzata di circa 17,5 cm e pedata di 27 cm (2a + p ≈ 62 cm, la regola di Blondel).
    I gradini sono «pieni» (scala in muratura) per dritta ed elle, lastre sospese intorno al palo per la chiocciola. */
@@ -41,6 +42,21 @@ export const MAT_SCALA = () => [["pietra", t("Pietra", "Stone")], ["legno", t("L
 export const TEX_SCALA = { cotto: "cotto", piastrella: "piastrella", marmo: "marmo", lastre: "pietra", parquet: "legno_chiaro", parquet_scuro: "legno_scuro" };
 /** il materiale di una scala: quello scelto o quello di partenza del tipo */
 export const matScala = (sc, tipo) => MAT_SCALA().some(([k]) => k === sc?.mat) && !(tipo === "botola" && !["legno", "metallo"].includes(sc.mat)) ? sc.mat : tipo === "chiocciola" ? "metallo" : tipo === "botola" ? "legno" : "pietra";
+/* 0.8.28.2: la ringhiera della scala (sc.rg = { l, t, c, buco }), a scelta toccando la scala:
+   l = lato, guardando chi sale (nessuna, sinistra, destra, tutte e due); lungo un muro non si disegna mai;
+   t = tipo (solo corrimano, ringhiera a bacchette, vetro, muretto: gli stessi dei parapetti dei terrazzi); c = colore (come parC dei terrazzi);
+   buco = la ringhiera intorno al buco al piano di sopra (stesso tipo e colore). Di partenza come prima: le scale col corrimano sui due lati
+   e il buco protetto, i gradini senza. La chiocciola ha solo il corrimano a elica (sì/no: l = "no" lo toglie). */
+export const RG_LATI = () => [["no", t("Nessuna", "None")], ["sx", t("Sinistra", "Left")], ["dx", t("Destra", "Right")], ["due", t("Tutte e due", "Both")]];
+export const RG_TIPI = () => [["corrimano", t("Solo corrimano", "Handrail only")], ["ringhiera", t("A bacchette", "Balusters")], ["vetro", t("Vetro", "Glass")], ["muretto", t("Muretto", "Low wall")]];
+export const RG_COL = () => [["nero", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")]];
+/** la ringhiera scelta per la scala sc (con i valori di partenza) */
+export function ringDi(sc) {
+  const r = sc?.rg && typeof sc.rg === "object" ? sc.rg : {}, gr = sc?.tipo === "gradini", has = (L, v) => L().some(([k]) => k === v);
+  return { l: has(RG_LATI, r.l) ? r.l : gr ? "no" : "due", t: has(RG_TIPI, r.t) ? r.t : "corrimano", c: has(RG_COL, r.c) ? r.c : "nero", buco: r.buco !== false && !gr && sc?.tipo !== "botola" };
+}
+/** 0.8.28.2: la forma dei «gradini» (sc.forma): dritti, a mezzaluna (semicerchi uno sull'altro), a quarto di cerchio (per un angolo) */
+export const FORME_GRADINI = () => [["dritti", "▤", t("Dritti", "Straight")], ["mezzaluna", "◓", t("A mezzaluna", "Half-moon")], ["quarto", "◔", t("A quarto di cerchio", "Quarter circle")]];
 const ALZ = .175, PED = .27, CUT = 1.2, RI = .07;
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d, a, b) => { const x = +v; return Number.isFinite(x) && x >= a && x <= b ? x : d; };
@@ -55,7 +71,16 @@ export function misure(sc, h) {
   if (tipo === "botola") { const w = num(sc.w, .7, .5, 1.5), l = num(sc.l, 1.2, .6, 2.5), n = cl(Math.round(h / .26), 4, 20); return { tipo, n, h, w, l, run: h * .42, lw: Math.min(w - .1, .5) }; }
   if (tipo === "gradini") {
     const n = nScelto(sc, 1, 20) ?? 3, alz = num(sc.alz, .17, .05, .3), ped = num(sc.ped, .3, .15, 1), pl = num(sc.pl, 0, 0, 8), w = num(sc.w, 1, .4, 8);
-    return { tipo, n, h: n * alz, w, alz, ped, pl, l: pl > 0 ? (n - 1) * ped + pl : n * ped };
+    const fg = ["mezzaluna", "quarto"].includes(sc.forma) ? sc.forma : "dritti";
+    if (fg !== "dritti") {
+      /* gradini curvi: w = il diametro del gradino più basso (a quarto di cerchio: il raggio); ognuno rientra di una pedata.
+         Con il pianerottolo in cima c'è il mezzo cerchio (o il quarto) pieno, di raggio pl, e i gradini gli girano intorno */
+      let R, rTop, pedC = ped;
+      if (pl > 0) { rTop = cl(pl, .2, 8); R = rTop + (n - 1) * ped; }
+      else { R = fg === "quarto" ? w : w / 2; if (n > 1) pedC = Math.min(ped, (R - .12) / (n - 1)); pedC = Math.max(pedC, .02); rTop = R - (n - 1) * pedC; }
+      return { tipo, forma: fg, n, h: n * alz, w, alz, ped, pedC, pl, R, rTop, l: R, bw: fg === "quarto" ? R : 2 * R };
+    }
+    return { tipo, forma: fg, n, h: n * alz, w, alz, ped, pl, l: pl > 0 ? (n - 1) * ped + pl : n * ped };
   }
   const n = nScelto(sc, 2, 40) ?? nGradini(h), corsa = (n - 1) * PED;
   const w = num(sc.w, tipo === "chiocciola" ? .7 : .9, .5, 3), gap = num(sc.gap, .1, 0, 1.5);
@@ -67,7 +92,7 @@ export function misure(sc, h) {
   return { tipo, n, h, w, l: num(sc.l, Math.round(n * PED * 20) / 20, .6, 12) };
 }
 /** quanto è grande l'ingombro (larghezza lungo x e profondità lungo la salita, prima della rotazione) */
-export function ingombro(x) { return x.tipo === "gradini" ? [x.w, x.l] : x.tipo === "botola" ? [x.w, 2 * Math.max(x.l / 2, x.l / 2 - .06 + x.run)] : x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
+export function ingombro(x) { return x.tipo === "gradini" ? [x.bw ?? x.w, x.l] : x.tipo === "botola" ? [x.w, 2 * Math.max(x.l / 2, x.l / 2 - .06 + x.run)] : x.pezzi ? [x.bx, x.bz] : x.tipo === "chiocciola" ? [2 * x.r, 2 * x.r] : x.tipo === "elle" ? [x.w + x.l2, x.l + x.w] : [x.w, x.l]; }
 
 /* ---------- scale a pezzi (u e su misura): una «tartaruga» che parte in basso e sale verso l'alto della pianta ---------- */
 const destraDi = u => [-u[1], u[0]], sinistraDi = u => [u[1], -u[0]];
@@ -154,7 +179,22 @@ export function forma(sc, h) {
     out.linea = [P(0, vf - .05), P(0, -l2 + .15)]; out.arrivo = [P(-w2, -l2), P(w2, -l2)]; out.pedata = x.run / x.n;
     return out;
   }
-  if (x.tipo === "gradini") {
+  if (x.tipo === "gradini" && x.forma !== "dritti") {
+    /* 0.8.28.2 gradini curvi: il centro sta sul lato dietro (mezzaluna: a metà; quarto: nell'angolo dietro a sinistra), i semicerchi (o i quarti)
+       si aprono verso chi sale; ogni gradino è un prisma curvo (32 o 16 lati sull'arco) appoggiato su quello sotto */
+    const q = x.forma === "quarto", l2 = x.l / 2, c = q ? [-l2, -l2] : [0, -l2], a1 = q ? Math.PI / 2 : Math.PI, N = q ? 16 : 32;
+    const arco = r => Array.from({ length: N + 1 }, (_, k) => { const th = a1 * k / N; return [c[0] + r * Math.cos(th), c[1] + r * Math.sin(th)]; });
+    const raggio = i => x.pl > 0 ? x.rTop + (x.n - 1 - i) * x.ped : x.R - i * x.pedC;
+    for (let i = 0; i < x.n; i++) {
+      const r = raggio(i), A = arco(r), pts = (q ? [...A, c] : A).map(p => P(...p));
+      out.gradini.push({ pts, y0: i * alz, y1: (i + 1) * alz, r, bordo: A.map(p => P(...p)), curvo: true });
+    }
+    out.pts = (q ? [...arco(x.R), c] : arco(x.R)).map(p => P(...p));
+    out.centro = P(...c); out.archi = [0, a1].map(th => P(c[0] + Math.cos(th), c[1] + Math.sin(th)));   // le due estremità dritte (destra, sinistra di chi sale)
+    const d = q ? [Math.SQRT1_2, Math.SQRT1_2] : [0, 1], lungoD = r => P(c[0] + d[0] * r, c[1] + d[1] * r);
+    out.linea = [lungoD(x.R - .08), lungoD(Math.max(x.rTop * .45, .05))];
+    out.arrivo = q ? [P(...c), lungoD(Math.min(.2, x.rTop))] : [P(-x.rTop, -l2), P(x.rTop, -l2)]; out.pedata = x.pl > 0 ? x.ped : x.pedC;
+  } else if (x.tipo === "gradini") {
     /* dal basso della pianta (lz = l/2) verso l'alto: i gradini e, in cima, il pianerottolo (alto quanto l'ultimo gradino) */
     const w2 = x.w / 2, l2 = x.l / 2, k = x.pl > 0 ? x.n - 1 : x.n;
     for (let i = 0; i < k; i++) { const q = [[-w2, l2 - i * x.ped], [w2, l2 - i * x.ped], [w2, l2 - (i + 1) * x.ped], [-w2, l2 - (i + 1) * x.ped]].map(q => P(...q)); out.gradini.push({ pts: q, y0: 0, y1: (i + 1) * alz, bordo: [q[3], q[2]] }); }
@@ -202,6 +242,17 @@ export function comoda(F) {
   return { ok: true };
 }
 
+/** il numero di gradini scelto a mano per i «gradini» (1–20), o null */
+export const nManoGradini = sc => { const n = Math.round(+sc?.n); return Number.isFinite(n) && n >= 1 && n <= 20 ? n : null; };
+/**
+ * Casa rialzata (0.8.25): i «gradini» partono da terra e arrivano al pavimento? Di partenza sì se sono fuori dalle stanze al chiuso e senza
+ * un numero scelto a mano; 0.8.28.2: sc.terra = true sempre (anche col numero scelto: l'alzata la dà il rialzo), false mai.
+ */
+export function daTerraScala(sc, P) {
+  if (sc?.tipo !== "gradini" || sc.terra === false) return false;
+  if (sc.terra === true) return true;
+  return !nManoGradini(sc) && !(P?.stanze || []).some(s => !s.fuori && Array.isArray(s.pts) && s.pts.length >= 3 && G.dentro([+sc.x, +sc.y], s.pts));
+}
 /** le scale del piano che si sanno disegnare */
 export const scaleDi = P => (Array.isArray(P?.scale) ? P.scale : []).filter(s => s && Number.isFinite(+s.x) && Number.isFinite(+s.y)).map(s => ({ ...s, x: +s.x, y: +s.y }));
 /** la scala sotto il punto p */
@@ -243,7 +294,8 @@ export function pianta(sc, h, aSchermo, { cls = "", giu = false, testo = true } 
   let pieni = "", sopra = "";
   for (const g of F.gradini) {
     if (g.ripiano) continue;
-    const L = `M${XY(f, g.bordo[0])}L${XY(f, g.bordo[1])}`;   // il bordo di arrivo del gradino
+    if (!g.bordo) continue;
+    const L = `M${g.bordo.map(p => XY(f, p)).join("L")}`;   // il bordo di arrivo del gradino (curvo per i gradini a mezzaluna)
     if (giu || g.y1 > CUT) sopra += L; else pieni += L;
   }
   if (pieni) out.push(`<path class="c3scg" d="${pieni}"/>`);

@@ -30,6 +30,7 @@ import { misure, def } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
+import { daTerraScala, nManoGradini } from "./scale.js";
 import { costruisciTetto } from "./tetto.js";
 import { soffitto } from "./falde.js";
 import { apertura as aperturaLuc } from "./lucernari.js";
@@ -148,11 +149,12 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   /* nella «Completa» una scala dell'ultimo piano (che sale verso il tetto) si ferma al soffitto: niente pezzi che bucano il tetto */
   /* casa rialzata (0.8.25): i «gradini» fuori dalle stanze al chiuso partono da terra e arrivano al pavimento; senza un numero scelto a mano,
      quanti gradini lo dice il rialzo (alzata di circa 17 cm). Quelli con il numero scelto restano come sono */
-  const SC = scaleDi(P), daTerra = r ? SC.filter(sc => sc.tipo === "gradini" && !(Math.round(+sc.n) >= 1 && Math.round(+sc.n) <= 20) && !P.stanze.some(s => !s.fuori && Array.isArray(s.pts) && s.pts.length >= 3 && G.dentro([+sc.x, +sc.y], s.pts))) : [];
-  const sca = costruisciScale(daTerra.length ? SC.filter(sc => !daTerra.includes(sc)) : SC, salita(f), V.MS, V.completa && !sopraDi(f) ? { taglio: alt - .05, ombre: alta, fantasmi: false } : { taglio, ombre: alta });
-  const scaT = daTerra.length ? costruisciScale(daTerra.map(sc => { const k = Math.max(1, Math.round(r / .17)); return { ...sc, n: k, alz: r / k }; }), r, V.MS, { ombre: alta }) : null;
+  /* 0.8.28.2: sc.terra = true li fa partire da terra anche col numero scelto (l'alzata la dà il rialzo), false mai */
+  const SC = scaleDi(P), muriP = G.muri(P, c).muri, daTerra = r ? SC.filter(sc => daTerraScala(sc, P)) : [];
+  const sca = costruisciScale(daTerra.length ? SC.filter(sc => !daTerra.includes(sc)) : SC, salita(f), V.MS, V.completa && !sopraDi(f) ? { taglio: alt - .05, ombre: alta, fantasmi: false, muri: muriP } : { taglio, ombre: alta, muri: muriP });
+  const scaT = daTerra.length ? costruisciScale(daTerra.map(sc => { const k = Math.max(1, Math.round(r / .17)); return { ...sc, n: sc.terra === true && nManoGradini(sc) ? nManoGradini(sc) : k, alz: r / (sc.terra === true && nManoGradini(sc) ? nManoGradini(sc) : k) }; }), r, V.MS, { ombre: alta, muri: muriP }) : null;
   if (scaT) scaT.gruppo.position.y = -r;
-  const rin = ringhiere(Ls, hs, mod.fori, G.muri(P, c).muri, V.MS, { alt, modo });
+  const rin = ringhiere(Ls, hs, mod.fori, muriP, V.MS, { alt, modo });
   /* un piano da solo: nel buco si vedono gli ultimi gradini della scala che sale da sotto (solo quelli che cadono in un buco aperto) */
   let vano = null;
   if (!V.tutti && Ls.length) {

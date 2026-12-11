@@ -18,8 +18,8 @@ import { luciPiano, posIcone, TIPI, nascosta, candidati, dispPiano, tipoDisp, ic
 import { def } from "./catalogo.js";
 import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
-import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI, matScala } from "./scale.js";
-import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani, altezza as altPiano } from "./piani.js";
+import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI, matScala, daTerraScala, ringDi, RG_LATI, RG_TIPI, RG_COL, FORME_GRADINI } from "./scale.js";
+import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani, altezza as altPiano, rialzo, quote } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
 import { soffitto, curva, abitabile, mansarda, pianoTetto, regoleDi, nomiLati, latoDi, soffStanza } from "./falde.js";
 import { riassunto as riassuntoFalda } from "./sumisura.js";
@@ -1324,17 +1324,21 @@ function riepilogoScale(c) {
 function insScala(sc) {
   const h = salita(E.f), F = formaScala(sc, h), x = F.x, cm_ = v => fnum(v * 100, 0), su = pianoSopra(E.f), co = comoda(F);
   const num = (k, v, n, min, max, st = .05) => `<div class="c3nr"><span>${n}</span><button data-act="c3scNum" data-k="${k}" data-d="${-st}" aria-label="−">−</button><input inputmode="decimal" data-chg="c3scNumV" data-k="${k}" data-min="${min}" data-max="${max}" value="${cm_(v)}"><small>cm</small><button data-act="c3scNum" data-k="${k}" data-d="${st}" aria-label="+">＋</button></div>`;
-  const grd = x.tipo === "gradini", nGr = `<div class="c3nr"><span>${t("Gradini", "Steps")}</span><button data-act="c3scN" data-d="-1" aria-label="−">−</button><input inputmode="numeric" data-chg="c3scNV" value="${x.n}"><small>${grd || Number.isFinite(+sc.n) ? "" : t("auto", "auto")}</small><button data-act="c3scN" data-d="1" aria-label="+">＋</button></div>`;
+  const grd = x.tipo === "gradini", curvo = grd && x.forma !== "dritti", nGr = `<div class="c3nr"><span>${t("Gradini", "Steps")}</span><button data-act="c3scN" data-d="-1" aria-label="−">−</button><input inputmode="numeric" data-chg="c3scNV" value="${x.n}"><small>${grd || Number.isFinite(+sc.n) ? "" : t("auto", "auto")}</small><button data-act="c3scN" data-d="1" aria-label="+">＋</button></div>`;
   /* il buco al piano di sopra si apre solo se la scala cade tutta dentro una stanza di quel piano */
   const sopra = su && !grd ? piano(su).stanze.filter(o => o.pts?.length >= 3) : [], buco = grd || !su || !sopra.length || sopra.some(o => F.pts.every(q => G.dentro(q, o.pts)) && !o.pts.some(q => G.dentro(q, F.pts)));
   return `<div class="c3h">🪜 ${t("Scala", "Stairs")}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     <div class="seg c3seg2">${TIPI_SCALA().map(([k, , n]) => `<button class="${x.tipo === k ? "act" : ""}" data-act="c3scTipo" data-v="${k}">${n}</button>`).join("")}</div>
-    ${x.tipo === "chiocciola" ? num("r", x.r, t("Raggio", "Radius"), .5, 2) : num("w", x.w, x.pezzi ? t("Larghezza delle rampe", "Flight width") : x.tipo === "botola" ? t("Larghezza della botola", "Hatch width") : t("Larghezza", "Width"), .5, x.tipo === "botola" ? 1.5 : 3)}
+    ${grd ? `<div class="c3lbl">${t("Forma", "Shape")}</div><div class="seg c3seg2">${FORME_GRADINI().map(([k, ic, n]) => `<button class="${x.forma === k ? "act" : ""}" data-act="c3scForma" data-v="${k}">${ic} ${n}</button>`).join("")}</div>` : ""}
+    ${curvo ? (x.pl > 0 ? `<p class="small muted">${x.forma === "quarto" ? t(`Raggio del gradino più basso: ${cm_(x.R)} cm (il pianerottolo più i gradini).`, `Radius of the lowest step: ${cm_(x.R)} cm (the landing plus the steps).`) : t(`Diametro del gradino più basso: ${cm_(x.bw)} cm (il pianerottolo più i gradini).`, `Diameter of the lowest step: ${cm_(x.bw)} cm (the landing plus the steps).`)}</p>`
+      : num("w", x.w, x.forma === "quarto" ? t("Raggio del gradino più basso", "Radius of the lowest step") : t("Diametro del gradino più basso", "Diameter of the lowest step"), .4, 8))
+    : x.tipo === "chiocciola" ? num("r", x.r, t("Raggio", "Radius"), .5, 2) : num("w", x.w, x.pezzi ? t("Larghezza delle rampe", "Flight width") : x.tipo === "botola" ? t("Larghezza della botola", "Hatch width") : t("Larghezza", "Width"), .5, x.tipo === "botola" ? 1.5 : 3)}
     ${x.tipo === "botola" ? num("l", x.l, t("Lunghezza della botola", "Hatch length"), .6, 2.5) : ""}
     ${x.tipo !== "botola" ? nGr : ""}${!grd && Number.isFinite(+sc.n) ? `<button class="btn sm" data-act="c3scNauto">↺ ${t("Gradini calcolati dall'altezza", "Steps worked out from the height")}</button>` : ""}
     ${grd ? `${num("alz", x.alz, t("Alzata (altezza di un gradino)", "Rise (height of one step)"), 5, 30, .01)}${num("ped", x.ped, t("Pedata (profondità)", "Tread (depth)"), 15, 100, .01)}
+      ${terraScala(sc)}
       <div class="c3lbl">${t("In cima", "At the top")}</div><div class="seg c3seg2"><button class="${x.pl > 0 ? "" : "act"}" data-act="c3scPl" data-v="0">${t("Solo gradini", "Steps only")}</button><button class="${x.pl > 0 ? "act" : ""}" data-act="c3scPl" data-v="1">▭ ${t("Pianerottolo", "Landing")}</button></div>
-      ${x.pl > 0 ? num("pl", x.pl, t("Profondità del pianerottolo", "Landing depth"), 30, 800) : ""}` : ""}
+      ${x.pl > 0 ? num("pl", x.pl, curvo ? t("Raggio del pianerottolo", "Landing radius") : t("Profondità del pianerottolo", "Landing depth"), 30, 800) : ""}` : ""}
     ${["dritta", "elle", "u"].includes(x.tipo) ? num("l", x.l, x.tipo === "dritta" ? t("Lunghezza", "Length") : t("Prima rampa", "First flight"), .5, 12) : ""}
     ${["elle", "u"].includes(x.tipo) ? num("l2", x.l2, t("Seconda rampa", "Second flight"), .3, 10) : ""}
     ${x.pezzi && x.pezzi.some(z => z.g?.startsWith("u_")) ? num("gap", x.gap, t("Spazio tra le rampe", "Gap between flights"), 0, 1.5) : ""}
@@ -1342,6 +1346,7 @@ function insScala(sc) {
     ${x.tipo === "composta" ? pezziScala(x) : ""}
     <div class="c3lbl">${x.tipo === "botola" ? t("Scaletta", "Ladder") : t("Gradini", "Treads")}</div>
     <div class="seg c3seg2">${(x.tipo === "botola" ? MAT_SCALA().filter(([k]) => ["legno", "metallo"].includes(k)) : MAT_SCALA()).map(([k, n]) => `<button class="${matScala(sc, x.tipo) === k ? "act" : ""}" data-act="c3scMat" data-v="${k}">${n}</button>`).join("")}</div>
+    ${x.tipo === "botola" ? "" : pannelloRg(sc, x, su)}
     ${x.tipo === "botola" ? `<div class="c3num"><b>${x.n - 1}</b><span>${t("pioli", "rungs")}</span><b>${fnum(x.run, 2)} m</b><span>${t("di spazio davanti", "of room in front")}</span></div>
       <p class="small muted">${t("La scaletta retrattile scende dal lato dietro della botola: davanti serve spazio libero per aprirla e salire.", "The folding ladder comes down from the back edge of the hatch: you need free room in front to open it and climb.")}</p>`
     : `<div class="c3num"><b>${x.n}</b><span>${t("gradini", "steps")}</span><b>${fnum(F.alzata * 100, 1)} cm</b><span>${t("alzata", "rise")}</span><b>${fnum(F.pedata * 100, 0)} cm</b><span>${t("pedata", "tread")}</span></div>`}
@@ -1350,13 +1355,43 @@ function insScala(sc) {
     ${buco ? "" : `<p class="small c3warn">⚠️ ${t(`Al piano «${esc(nomePiano(su))}» la scala non cade dentro una sola stanza: disegna lì una stanza che la contenga tutta (il corridoio, il disimpegno…), così si apre il buco nel pavimento.`, `On «${esc(nomePiano(su))}» the stairs don't fall inside a single room: draw a room there that contains them completely (the corridor, the landing…), so the floor opens.`)}</p>`}
     <div class="row c3rw"><button class="btn sm" data-act="c3scGira">↻ 90°</button><button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina", "Delete")}</button></div>`;
 }
+/* 0.8.28.2: casa rialzata: i gradini partono da terra (l'alzata la dà il rialzo) o dal pavimento */
+function terraScala(sc) {
+  const r = rialzo(); if (!r || (quote().get(E.f) ?? 0) !== 0) return "";
+  const on = daTerraScala(sc, piano(E.f));
+  return `<div class="c3lbl">${t(`Partono (la casa è rialzata di ${fnum(r * 100, 0)} cm)`, `They start (the house is raised by ${fnum(r * 100, 0)} cm)`)}</div>
+    <div class="seg c3seg2"><button class="${on ? "act" : ""}" data-act="c3scTerra" data-v="1">${t("Da terra", "From the ground")}</button><button class="${on ? "" : "act"}" data-act="c3scTerra" data-v="0">${t("Dal pavimento", "From the floor")}</button></div>
+    ${on ? `<p class="small muted">${t("Arrivano al pavimento della casa: l'alzata viene dal rialzo diviso i gradini.", "They reach the home's floor: the rise is the raise divided by the steps.")}</p>` : ""}`;
+}
+ACT.c3scTerra = el => modScala(sc => { const v = el.dataset.v === "1"; if (daTerraScala(sc, piano(E.f)) === v && sc.terra === v) return false; sc.terra = v; });
+/* 0.8.28.2: la ringhiera della scala (lato, tipo, colore) e quella intorno al buco al piano di sopra */
+function pannelloRg(sc, x, su) {
+  const R = ringDi(sc), seg = (k, L, cur) => `<div class="seg c3seg2">${L.map(([v, n]) => `<button class="${String(cur) === String(v) ? "act" : ""}" data-act="c3scRg" data-k="${k}" data-v="${v}">${n}</button>`).join("")}</div>`;
+  const spira = x.tipo === "chiocciola", sopra = saleSu(sc) && !!su, on = R.l !== "no";
+  return `<div class="c3lbl">${spira ? t("Corrimano a elica", "Spiral handrail") : t("Ringhiera della scala", "Stair railing")}</div>
+    ${spira ? seg("l", [["due", t("Sì", "Yes")], ["no", t("No", "No")]], on ? "due" : "no") : `${seg("l", RG_LATI(), R.l)}${on ? seg("t", RG_TIPI(), R.t) : ""}`}
+    ${on || (sopra && R.buco) ? seg("c", RG_COL(), R.c) : ""}
+    ${sopra ? `<div class="c3lbl">${t("Ringhiera intorno al buco, al piano di sopra", "Railing around the opening, upstairs")}</div>${seg("buco", [["1", t("Sì", "Yes")], ["0", t("No", "No")]], R.buco ? "1" : "0")}` : ""}
+    <p class="small muted">${spira ? t("Il corrimano segue la chiocciola.", "The handrail follows the spiral.") : t("Sinistra e destra guardando chi sale. Lungo un muro la ringhiera non si mette.", "Left and right as seen by someone going up. No railing along a wall.")}${sopra ? " " + t("Il buco ha lo stesso tipo e colore (con «solo corrimano», le bacchette).", "The opening gets the same type and colour (balusters with «handrail only»).") : ""}</p>`;
+}
+ACT.c3scRg = el => modScala(sc => {
+  const k = el.dataset.k, v = k === "buco" ? el.dataset.v === "1" : el.dataset.v; if (ringDi(sc)[k] === v) return false;
+  sc.rg = { ...(sc.rg && typeof sc.rg === "object" ? sc.rg : {}), [k]: v };
+});
+/* 0.8.28.2: la forma dei gradini; passando a una forma curva la misura parte da una grandezza che ci sta */
+ACT.c3scForma = el => modScala(sc => {
+  const v = el.dataset.v, x = misureScala(sc, salita(E.f)); if (x.forma === v) return false;
+  const giro = Math.round(((x.n - 1) * x.ped + .45) * 20) / 20;
+  if (v === "mezzaluna") sc.w = Math.min(8, Math.max(x.forma === "quarto" ? x.w * 2 : x.w, 2 * giro)); else if (v === "quarto") sc.w = Math.min(8, Math.max(x.forma === "mezzaluna" ? x.w / 2 : .6, giro));
+  if (v === "dritti") delete sc.forma; else sc.forma = v;
+});
 ACT.c3scTipo = el => modScala(sc => {
   const v = el.dataset.v; if (sc.tipo === v) return false;
   /* «Su misura» parte dalla forma che c'era (una U diventa rampa, pianerottolo, rampa), così si ritocca invece di ricominciare */
   if (v === "composta") { const x = misureScala(sc, salita(E.f));
     sc.pezzi = x.pezzi ? x.pezzi.map(z => ({ ...z })) : x.tipo === "elle" ? [{ t: "r", l: x.l }, { t: "p", l: x.w, g: x.verso > 0 ? "destra" : "sinistra" }, { t: "r", l: x.l2 }] : x.tipo === "dritta" ? [{ t: "r", l: x.l }] : undefined;
     if (!sc.pezzi) delete sc.pezzi; sc.tipo = v; delete sc.l; delete sc.l2; delete sc.r; return; }
-  if (sc.tipo === "gradini" || v === "gradini") for (const k of ["n", "alz", "ped", "pl"]) delete sc[k];
+  if (sc.tipo === "gradini" || v === "gradini") for (const k of ["n", "alz", "ped", "pl", "forma"]) delete sc[k];
   sc.tipo = v; delete sc.l; delete sc.l2; delete sc.w; delete sc.r; delete sc.pezzi; });
 /* il numero di gradini scelto a mano (per i «gradini» da 1 a 20, per le scale da 2 a 40; «auto» = dall'altezza) */
 const modN = v => modScala(sc => { const x = misureScala(sc, salita(E.f)), g = x.tipo === "gradini", n = Math.round(cl(v, g ? 1 : 2, g ? 20 : 40)); if (n === x.n && Number.isFinite(+sc.n)) return false; sc.n = n; });
