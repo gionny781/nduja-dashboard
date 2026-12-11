@@ -712,7 +712,9 @@ VISTE.elettroPresa = sw => { const a = elenco().find(x => x.switch === sw); retu
 /** l'elettrodomestico su quella presa è in funzione (a metà ciclo)? */
 VISTE.elettroInFunzione = sw => { const a = elenco().find(x => x.switch === sw); return !!a && stato(a).k === "on"; };
 /** gli elettrodomestici da collegare ai mobili della Casa 3D (🧪 parte 3): { id, nome, on = in funzione } */
-VISTE.elettroCasa3d = () => elenco().map(a => ({ id: a.id, nome: a.nome, on: stato(a).k === "on" }));
+/* 0.8.29: «acceso» per la macchinetta del caffè nella Casa 3D: in funzione, presa accesa o qualche watt (la spia); «on» = in funzione (sopra la soglia) */
+VISTE.elettroCasa3d = () => elenco().map(a => { const st = stato(a), on = st.k === "on";
+  return { id: a.id, nome: a.nome, on, acceso: on || (a.switch && S[a.switch] ? S[a.switch].state === "on" : st.w != null && st.w > 1) }; });
 /** stanza di un elettrodomestico: quella della presa, altrimenti dei suoi sensori */
 const stanzaDi = a => [a.switch, a.power, a.status, energiaDi(a), a.end].map(id => id && S[id] ? areaOf(id) : null).find(Boolean) || null;
 /** pallini degli elettrodomestici di una stanza, per la mappa */

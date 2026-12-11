@@ -1515,7 +1515,7 @@ export function casaFinta(O = {}) {
   if (JFF.ws && ENT["media_player.tv_soggiorno"]) ENT["media_player.tv_soggiorno"].a.source_list.push("Jellyfin");
   /* 0.8.24: 🐝 reti Zigbee finte (ZHA con 12 dispositivi, 2 che non rispondono; Zigbee2MQTT con 5, uno non disponibile),
      👣 il telefono di Anna con passi, attività, rete e indirizzo, 🤖 mocio e ultime pulizie di Ambrogio. mockNoZigbee toglie lo Zigbee. */
-  const ZB = { reg: {}, devices: [], zha: [] };
+  const ZB = { reg: {}, devices: [], zha: [], z2m: [] };
   if (!localStorage.getItem("mockNoZigbee")) {
     const ora = Date.now(), loc = ms => { const d = new Date(ms), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
     const Z = (k, nome, maker, model, tipo, lqi, rssi, minFa, batt, disp = true) => {
@@ -1530,7 +1530,6 @@ export function casaFinta(O = {}) {
     Z("coord", "Chiavetta Zigbee", "Nabu Casa", "ZBT-1", "Coordinator", 255, 0, 0, null);
     Z("presa_tv", "Presa TV", "IKEA of Sweden", "TRETAKT", "Router", 214, -52, 1, null);
     Z("presa_lavatrice", "Presa lavatrice", "IKEA of Sweden", "TRETAKT", "Router", 168, -61, 2, null);
-    Z("lampadina_ingresso", "Lampadina ingresso", "Signify", "LWA017", "Router", 190, -57, 3, null);
     Z("ripetitore_garage", "Ripetitore garage", "SONOFF", "ZBDongle-R", "Router", 96, -74, 4, null);
     Z("porta_ingresso", "Sensore porta ingresso", "Aqara", "MCCGQ11LM", "EndDevice", 152, -64, 12, 87);
     Z("finestra_bagno", "Sensore finestra bagno", "Aqara", "MCCGQ11LM", "EndDevice", 44, -86, 38, 62);
@@ -1540,6 +1539,17 @@ export function casaFinta(O = {}) {
     Z("allagamento_cantina", "Sensore allagamento cantina", "Aqara", "SJCGQ11LM", "EndDevice", 60, -80, 31 * 60, 12, false);
     Z("termometro_esterno", "Termometro esterno", "Tuya", "TS0201", "EndDevice", 30, -89, 52 * 60, 8, false);
     Z("valvola_termosifone", "Valvola termosifone studio", "Danfoss", "eTRV0100", "EndDevice", 140, -65, 18, 68);
+    Z("fumo_cucina", "Sensore fumo cucina", "Heiman", "HS1SA", "EndDevice", 126, -67, 20, 79);
+    Z("termometro_bagno", "Termometro bagno", "SONOFF", "SNZB-02D", "EndDevice", 162, -62, 9, 83);
+    Z("movimento_giardino", "Movimento giardino", "Philips", "SML002", "EndDevice", 78, -77, 15, 58);
+    Z("contatto_cassetta", "Cassetta della posta", "Aqara", "MCCGQ11LM", "EndDevice", 70, -78, 44, 66);
+    /* 0.8.29: 🕸️ vicini come li dà ZHA (relazione del vicino rispetto al dispositivo che lo vede), per la mappa */
+    { const ie = k => ZB.zha.find(z => z.device_reg_id === "dev_zha_" + k), V = (k, L) => { ie(k).neighbors = L.map(([n, rel, lqi]) => ({ ieee: ie(n).ieee, nwk: ie(n).nwk, relationship: rel, lqi: String(lqi), depth: 1, device_type: ie(n).device_type })); };
+      V("coord", [["presa_tv", "Child", 214], ["presa_lavatrice", "Child", 168], ["porta_ingresso", "Child", 152], ["movimento_corridoio", "Child", 120], ["ripetitore_garage", "Sibling", 40]]);
+      V("presa_tv", [["coord", "Parent", 220], ["presa_lavatrice", "Sibling", 150], ["ripetitore_garage", "Sibling", 70], ["termometro_camera", "Child", 132], ["pulsante_letto", "Child", 88], ["valvola_termosifone", "Child", 140], ["termometro_bagno", "Child", 162]]);
+      V("presa_lavatrice", [["coord", "Parent", 170], ["presa_tv", "Sibling", 148], ["ripetitore_garage", "Sibling", 96], ["finestra_bagno", "Child", 44], ["fumo_cucina", "Child", 126]]);
+      V("ripetitore_garage", [["presa_lavatrice", "Sibling", 98], ["presa_tv", "Sibling", 66], ["allagamento_cantina", "Child", 60], ["termometro_esterno", "Child", 30], ["movimento_giardino", "Child", 78], ["contatto_cassetta", "Child", 70]]);
+      for (const z of ZB.zha) z.neighbors = z.neighbors || []; }
     /* Zigbee2MQTT */
     const br = "dev_z2m_bridge"; ZB.devices.push({ id: br, name: "Zigbee2MQTT Bridge", manufacturer: "Zigbee2MQTT", model: "Bridge", config_entries: ["mqtt_demo"] });
     const B = (id, s, a, ec, tk) => { ENT[id] = st(s, a, 7 * H); ZB.reg[id] = { pl: "mqtt", di: br, ec, tk }; };
@@ -1547,7 +1557,8 @@ export function casaFinta(O = {}) {
     B("sensor.zigbee2mqtt_bridge_version", "2.1.3", { friendly_name: "Zigbee2MQTT Bridge Version" }, 1, "version");
     B("switch.zigbee2mqtt_bridge_permit_join", "off", { friendly_name: "Zigbee2MQTT Bridge Permit join" }, 0, "permit_join");
     const M = (k, nome, maker, model, lqi, minFa, batt, disp = true) => {
-      const di = "dev_z2m_" + k; ZB.devices.push({ id: di, name: nome, manufacturer: maker, model, via_device_id: br, config_entries: ["mqtt_demo"] });
+      const di = "dev_z2m_" + k, ieee = "0x00158d00" + String(ZB.devices.length).padStart(8, "0"); ZB.devices.push({ id: di, name: nome, manufacturer: maker, model, via_device_id: br, config_entries: ["mqtt_demo"], identifiers: [["mqtt", "zigbee2mqtt_" + ieee]] });
+      ZB.z2m.push({ ieee, nome, tipo: batt != null ? "EndDevice" : "Router", lqi, ko: !disp });
       const E = (id, s, a, ec, tk) => { ENT[id] = st(disp ? s : "unavailable", a, disp ? 300 : minFa * 60); ZB.reg[id] = { pl: "mqtt", di, ec, tk }; };
       E("sensor." + k + "_linkquality", String(lqi), { friendly_name: nome + " Linkquality", unit_of_measurement: "lqi" }, 1, "linkquality");
       if (minFa != null) E("sensor." + k + "_last_seen", new Date(ora - minFa * 60000).toISOString(), { friendly_name: nome + " Last seen", device_class: "timestamp" }, 1, "last_seen");
@@ -1577,6 +1588,35 @@ export function casaFinta(O = {}) {
     const h = {}; [[0.6, "Room Cleaning", "Completed"], [1.4, "Cleaning", "Completed"], [2.5, "Room Cleaning", "Interrupted"], [3.3, "Room Cleaning", "Completed"], [5.6, "Cleaning", "Completed"], [7.2, "Room Cleaning", "Completed"], [9.1, "Cleaning", "Completed"]]
       .forEach(([g, tipo, fine], i) => { h[`${i + 1}: ${md(Date.now() - g * 864e5)} - ${tipo} (${fine})`] = IMG + "percorso-robot.svg?i=" + (i + 1); });
     ENT["camera.ambrogio_map"].a.cleaning_history_picture = h; }
+  /* 0.8.29: 🕸️ mappa del Wi-Fi. FRITZ!Box finto (come FRITZ!Box Tools: connected_to, connection_type, ssid; niente velocità) con un ripetitore
+     e 15 dispositivi senza fili; UniFi finto (ap_mac, essid, radio, is_wired) con 2 access point e qualche sensore di segnale e velocità. mockNoWifiMappa li toglie. */
+  const WF = { devices: [], unifi: {} };
+  if (!localStorage.getItem("mockNoWifiMappa")) {
+    const F = (id, nodo, tipo, ssid, extra = {}) => { if (!ENT[id]) return; Object.assign(ENT[id].a, { connected_to: nodo, connection_type: tipo, ...(ssid ? { ssid } : {}), host_name: ENT[id].a.host_name || id.split(".")[1].replace(/_/g, "-"), last_time_reachable: new Date(Date.now() - 60000).toISOString(), ...extra }); };
+    let n = 70; const nuovo = (k, nome, s = "home") => { ENT["device_tracker." + k] = st(s, { source_type: "router", ip: "192.168.178." + (n++), mac: "02:00:00:00:01:" + String(n).padStart(2, "0"), friendly_name: nome }, 3 * H); return "device_tracker." + k; };
+    F("device_tracker.pixel_demo", "fritz.box", "WLAN", "CasaDemo-5G"); F("device_tracker.portatile_lavoro", "fritz-repeater", "WLAN", "CasaDemo-5G");
+    F("device_tracker.tablet_ospite", "fritz.box", "WLAN", "Ospiti Casa"); F("device_tracker.presa_smart_salotto", "fritz-repeater", "WLAN", "CasaDemo"); F("device_tracker.router_sara", "fritz.box", "WLAN", "CasaDemo");
+    F(nuovo("fritz_repeater", "FRITZ!Repeater"), "fritz.box", "LAN", null, { host_name: "fritz-repeater" });
+    for (const [k, nome, nodo, tipo, ssid] of [["stampante_wifi", "Stampante studio", "fritz.box", "WLAN", "CasaDemo"], ["nas_cavo", "NAS di casa", "fritz.box", "LAN"], ["tv_soggiorno_lan", "TV soggiorno", "fritz-repeater", "LAN"],
+      ["termostato_wifi", "Termostato", "fritz-repeater", "WLAN", "CasaDemo"], ["robot_wifi", "Robot aspirapolvere", "fritz-repeater", "WLAN", "CasaDemo"], ["pc_studio_lan", "PC studio", "fritz.box", "LAN"],
+      ["cassa_wifi", "Cassa cucina", "fritz.box", "WLAN", "CasaDemo-5G"], ["lavatrice_wifi", "Lavatrice", "fritz-repeater", "WLAN", "CasaDemo"], ["telecamera_cortile_wifi", "Telecamera cortile", "fritz-repeater", "WLAN", "CasaDemo"],
+      ["ebook_wifi", "Lettore ebook", "fritz.box", "WLAN", "CasaDemo-5G"], ["ipad_wifi", "iPad cucina", "fritz.box", "WLAN", "CasaDemo-5G"], ["frigo_wifi", "Frigorifero", "fritz-repeater", "WLAN", "CasaDemo"],
+      ["orologio_wifi", "Orologio da polso", "fritz-repeater", "WLAN", "CasaDemo"], ["chromecast_camera", "Chromecast camera", "fritz.box", "WLAN", "CasaDemo-5G"]]) F(nuovo(k, nome), nodo, tipo, ssid);
+    /* UniFi: il gateway e due access point (dispositivi con il MAC), sei client */
+    WF.devices.push({ id: "dev_unifi_gw", name: "Gateway UniFi", manufacturer: "Ubiquiti", model: "UCG-Demo", connections: [["mac", "02:00:00:00:aa:00"]], config_entries: ["unifi_demo"] },
+      { id: "dev_unifi_ap1", name: "AP piano terra", manufacturer: "Ubiquiti", model: "U6-Demo", connections: [["mac", "02:00:00:00:aa:01"]], config_entries: ["unifi_demo"] },
+      { id: "dev_unifi_ap2", name: "AP mansarda", manufacturer: "Ubiquiti", model: "U6-Demo", connections: [["mac", "02:00:00:00:aa:02"]], config_entries: ["unifi_demo"] });
+    const U = (k, nome, ap, radio, extra = {}) => { const id = "device_tracker." + k; ENT[id] = st("home", { source_type: "router", ip: "10.0.20." + (n++), mac: "02:00:00:00:02:" + String(n).padStart(2, "0"), friendly_name: nome, host_name: k.replace(/_/g, "-"),
+      ...(ap ? { ap_mac: ap, essid: "CasaDemo-U", radio, radio_proto: radio === "ng" ? "n" : "ax", is_wired: false } : { is_wired: true }), ...extra }, 2 * H); WF.unifi[id] = "dev_cl_" + k; WF.devices.push({ id: "dev_cl_" + k, name: nome }); };
+    U("ap_piano_terra", "AP piano terra", null, null); U("ap_mansarda", "AP mansarda", null, null);
+    U("telefono_unifi", "Telefono di Pino", "02:00:00:00:aa:01", "na"); U("portatile_unifi", "Portatile mansarda", "02:00:00:00:aa:02", "6e");
+    U("sensore_aria_unifi", "Sensore aria", "02:00:00:00:aa:02", "ng"); U("tv_mansarda_unifi", "TV mansarda", "02:00:00:00:aa:02", "na"); U("desktop_unifi", "Desktop ufficio", null, null);
+    U("campanello_unifi", "Campanello", "02:00:00:00:aa:01", "ng");
+    /* segnale e velocità come sensori del dispositivo (per provare il caso generico) */
+    const SN = (k, dbm, mb) => { ENT["sensor." + k + "_signal"] = st(String(dbm), { friendly_name: "Signal", device_class: "signal_strength", unit_of_measurement: "dBm" }, 600); ENT["sensor." + k + "_tx_rate"] = st(String(mb), { friendly_name: "TX rate", device_class: "data_rate", unit_of_measurement: "Mbit/s" }, 600);
+      WF.unifi["sensor." + k + "_signal"] = WF.unifi["sensor." + k + "_tx_rate"] = "dev_cl_" + k; };
+    SN("telefono_unifi", -58, 866); SN("portatile_unifi", -61, 1201); SN("sensore_aria_unifi", -79, 24); SN("campanello_unifi", -71, 72);
+  }
   const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
@@ -1651,6 +1691,8 @@ export function casaFinta(O = {}) {
     if (/ariston|^climate\.caldaia_/.test(e.ei)) { e.di = "dev_a"; e.pl = "ariston"; if (e.ei === "climate.ariston_zona_1") e.ai = "soggiorno"; }
     if (/^[a-z_]+\.otgw_/.test(e.ei)) { e.di = "dev_otgw"; e.pl = "opentherm_gw"; e.ai = e.ei.startsWith("climate.") ? "soggiorno" : "corridoio"; if (!/^climate\.|flame|boiler_water|return_water|ch_water_pressure|hot_water$/.test(e.ei)) e.ec = 1; }
   }
+  for (const e of REG.entities) if (WF.unifi[e.ei]) { e.pl = "unifi"; e.di = WF.unifi[e.ei]; e.ai = null; if (e.ei.startsWith("sensor.")) e.ec = 1; }
+  for (const e of REG.entities) if (/^device_tracker\.(fritz_repeater|stampante_wifi|nas_cavo|tv_soggiorno_lan|termostato_wifi|robot_wifi|pc_studio_lan|cassa_wifi|lavatrice_wifi|telecamera_cortile_wifi|ebook_wifi|ipad_wifi|frigo_wifi|orologio_wifi|chromecast_camera)$/.test(e.ei)) { e.pl = "fritz"; e.di = null; e.ai = null; }
   for (const e of REG.entities) { const r = RETE.find(([re]) => re.test(e.ei)); if (!r) continue; e.pl = r[1]; e.di = r[2] || (e.ei.startsWith("device_tracker.") ? "dev_cl_" + e.ei.split(".")[1] : null); e.ai = null;
     if (/^(sensor|binary_sensor|button)\./.test(e.ei) && /fritz|nas_di_casa|system_monitor|pve_|ups_studio_(status_data|input)/.test(e.ei) && !/connection$|download|upload|external_ip/.test(e.ei)) e.ec = 1; if (e.ei.startsWith("switch.pixel")) e.ec = 2; }
   /* piante (0.7.46): stanza, dispositivo e integrazione; la pila del Mi Flora è «diagnostica» */
@@ -2660,7 +2702,7 @@ export function casaFinta(O = {}) {
           return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat(JFF.devices || [], MLF.devices || [], ZB.devices, EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat(WF.devices, JFF.devices || [], MLF.devices || [], ZB.devices, EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -2824,6 +2866,19 @@ export function casaFinta(O = {}) {
           if (/\/Salvaschermo\//.test(m.media_content_id)) return { url: IMG + m.media_content_id.split("/").pop(), mime_type: "image/svg+xml" };
           return { url: brano(m.media_content_id), mime_type: "audio/wav" };
         case "auth/sign_path": return { path: /\/chat_foto\//.test(m.path) ? IMG + "cam-hd.svg?authSig=finto" : m.path + "?authSig=finto" };
+        /* 🕸️ mappa (0.8.29): zha/topology/update ci mette un attimo; la mappa di Zigbee2MQTT arriva da nduja_dashboard/zigbee_mappa (zigbeemappa.py).
+           mockZ2mMappa = "no" (MQTT senza risposta: un solo livello) o "vuota" (nessuna mappa finché non si aggiorna) */
+        case "zha/topology/update": if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" }; await new Promise(r => setTimeout(r, 1500)); return null;
+        case "nduja_dashboard/zigbee_mappa": { const modo = localStorage.getItem("mockZ2mMappa") || "";
+          if (modo === "no") return { mqtt: false, mappa: null };
+          if (modo === "vuota" && !m.aggiorna && !window.mockZ2mFatta) return { mqtt: true, mappa: null };
+          if (m.aggiorna) { await new Promise(r => setTimeout(r, 900)); window.mockZ2mFatta = true; }
+          const C = { ieee: "0x00124b0000c0ffee", nome: "Coordinator", tipo: "Coordinator" }, N = [C, ...ZB.z2m.map(z => ({ ieee: z.ieee, nome: z.nome, tipo: z.tipo, ko: z.ko }))];
+          const id = n => ZB.z2m.find(z => z.nome === n), L = [];
+          const lk = (s, t, lqi, rel) => L.push({ s, t, lqi, rel, depth: 1 });
+          lk(id("Presa studio").ieee, C.ieee, 176, 1); lk(id("Luce scale").ieee, C.ieee, 204, 1); lk(id("Luce scale").ieee, id("Presa studio").ieee, 120, 2);
+          lk(id("Sensore porta garage").ieee, id("Presa studio").ieee, 72, 1); lk(id("Vibrazione lavatrice").ieee, id("Luce scale").ieee, 112, 1); lk(id("Pulsante cucina").ieee, C.ieee, 58, 1);
+          return { mqtt: true, mappa: { nodi: N, link: L, quando: Date.now() / 1000 - 600 } }; }
         case "zha/devices": if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" }; await new Promise(r => setTimeout(r, 150)); return JSON.parse(JSON.stringify(ZB.zha));
         case "get_panels": return { lovelace: { component_name: "lovelace", icon: null, title: null, url_path: "lovelace", require_admin: false },
           "dashboard-tablet": { component_name: "lovelace", icon: "mdi:tablet", title: "Tablet cucina", url_path: "dashboard-tablet", require_admin: false },

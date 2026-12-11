@@ -5,8 +5,9 @@
    «linkquality», l'ultima volta visto dal sensore «last_seen» (se acceso in Zigbee2MQTT) e la disponibilità.
    Scelte di tutta la casa in LAYOUT.rete.zigbee { ore (non risponde da più di, 24), lqi (segnale debole sotto, 60), avviso: false (niente avviso in Home) }. */
 import { S, REG, DEVICES, ACT, CHG, LAYOUT, VISTE, t, LOC, esc, nm, ok, val, deviceClass, ago, durata, card, render, ws, cached, memoGen,
-  idsDispositivo, isAdmin, openSheet, closeSheet, toast, sGet, sSet, apriHA, VERS } from "./core.js";
+  idsDispositivo, isAdmin, openSheet, closeSheet, toast, sGet, sSet, apriHA, VERS, uncache } from "./core.js";
 import { cambia } from "./edit.js";
+import { albero, interruttore, vistaMappa } from "./mappa.js";
 
 /* ---------- scelte ---------- */
 export const ZB_DEF = { ore: 24, lqi: 60 };
@@ -15,6 +16,7 @@ export function zbScelte() {
   const z = LAYOUT.rete?.zigbee || {}, r = {};
   for (const k in ZB_DEF) { const v = +z[k], [lo, hi] = ZB_LIM[k]; r[k] = z[k] != null && !isNaN(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : ZB_DEF[k]; }
   r.avviso = z.avviso !== false;
+  r.base = typeof z.base === "string" && /^[A-Za-z0-9_\-/]{1,64}$/.test(z.base) ? z.base : "zigbee2mqtt";   // argomento MQTT di Zigbee2MQTT (0.8.29)
   return r;
 }
 
@@ -57,7 +59,7 @@ function reteZha() {
     return { k: dev || z.ieee, dev, nome: (dev && DEVICES[dev]?.name) || z.user_given_name || z.name || z.ieee, maker: z.manufacturer || "", model: z.model || "",
       ruolo: RUOLO_ZHA[z.device_type] || null, lqi: z.lqi != null && !isNaN(+z.lqi) ? +z.lqi : null, rssi: z.rssi != null && !isNaN(+z.rssi) ? +z.rssi : null,
       visto: quando(z.last_seen), disp: typeof z.available === "boolean" ? z.available : dd.disp, giuDa: dd.da, batt: b?.v ?? null, battId: b?.id || null,
-      rete: /mains/i.test(z.power_source || "") ? "mains" : /battery/i.test(z.power_source || "") ? "batt" : null, ieee: z.ieee, E };
+      rete: /mains/i.test(z.power_source || "") ? "mains" : /battery/i.test(z.power_source || "") ? "batt" : null, ieee: z.ieee, E, vicini: Array.isArray(z.neighbors) ? z.neighbors : null };
   });
   else D = dispositiviDi("zha").map(dev => {
     const E = idsDispositivo(dev), lq = E.find(LQI_ZHA), rs = E.find(RSSI), b = batteriaDev(dev), dd = dispDa(E), m = DEVICES[dev];
@@ -66,7 +68,7 @@ function reteZha() {
       lqi: lq ? val(lq) : null, rssi: rs ? val(rs) : null, visto: null, disp: dd.disp, giuDa: dd.da, batt: b?.v ?? null, battId: b?.id || null, rete: null, E };
   });
   const coord = D.find(d => d.ruolo === "coord");
-  return { k: "zha", fonte: "ZHA", nome: "ZHA", coord: coord ? coord.nome : null, coordSub: coord ? [coord.maker, coord.model].filter(Boolean).join(" ") : "",
+  return { k: "zha", fonte: "ZHA", nome: "ZHA", coord: coord ? coord.nome : null, coordIeee: coord?.ieee || null, coordVicini: coord?.vicini || null, coordSub: coord ? [coord.maker, coord.model].filter(Boolean).join(" ") : "",
     D: D.filter(d => d.ruolo !== "coord"), completo: carico, carica: L === undefined, conVisto: carico };
 }
 /* Zigbee2MQTT: una rete per ogni bridge */
@@ -80,7 +82,7 @@ function retiZ2m() {
     const miei = tutti.filter(d => DEVICES[d].via === br || (B.length === 1 && conLqi.has(d)));
     const D = miei.map(dev => {
       const Ed = idsDispositivo(dev), lq = Ed.find(LQI_Z2M), vs = Ed.find(VISTO), b = batteriaDev(dev), dd = dispDa(Ed), m = DEVICES[dev];
-      return { k: dev, dev, nome: m.name || dev, maker: m.maker || "", model: m.model || "", ruolo: b ? "end" : "router", ruoloStimato: true,
+      return { k: dev, dev, nome: m.name || dev, maker: m.maker || "", model: m.model || "", ruolo: b ? "end" : "router", ruoloStimato: true, ieee: m.zb || null,
         lqi: lq ? val(lq) : null, rssi: null, visto: vs && ok(vs) ? quando(S[vs].state) : null, disp: dd.disp, giuDa: dd.da, batt: b?.v ?? null, battId: b?.id || null, rete: b ? "batt" : "mains", E: Ed };
     });
     return { k: "z2m:" + br, fonte: "Zigbee2MQTT", nome: B.length > 1 ? DEVICES[br].name : "Zigbee2MQTT", bridge: br, coord: DEVICES[br].name || "Zigbee2MQTT",
@@ -134,6 +136,94 @@ function sotto(d) {
 const riga = (r, d) => `<button class="li zb1r ${d.muto || d.giu ? "ko" : d.debole ? "de" : ""}" data-act="zbDev" data-r="${esc(r.k)}" data-k="${esc(d.k)}">
   <span class="ic">${icona(d)}</span><div class="tx"><b>${esc(d.nome)}</b><span>${sotto(d)}</span></div>${tacche(d)}</button>`;
 
+/* ---------- 🕸️ mappa (0.8.29, #44) ----------
+   ZHA: «zha/devices» dà per ogni router e per il coordinatore i vicini (neighbors: ieee, lqi, relationship Parent/Child/Sibling: il vicino rispetto
+   a chi lo vede). Il genitore di un terminale è chi lo vede come Child (o il vicino che lui vede come Parent), con il miglior LQI; i router si attaccano
+   al coordinatore o tra loro con il miglior LQI (albero dei collegamenti più forti partendo dal coordinatore). «zha/topology/update» rifà la scansione.
+   Zigbee2MQTT: la mappa «raw» chiesta via MQTT da zigbeemappa.py (nduja_dashboard/zigbee_mappa); nei collegamenti «source» è il vicino di «target»
+   e relationship 0 = il vicino è il genitore, 1 = è un figlio, 2 = fratello. Senza mappa: un solo livello, coordinatore → dispositivi con il loro segnale. */
+const z2mMappa = base => cached("zb:z2m:" + base, 60000, () => ws({ type: "nduja_dashboard/zigbee_mappa", base }).catch(e => ({ errore: e?.code || "x" })));
+const AGG = {};   // rete → "in corso" | "scaduto" | "errore"
+function alberoZigbee(r) {
+  const D = r.D, perIeee = {}, perNome = {}, C = "coord", gen = {}, adi = {}, ruoloM = {};
+  for (const d of D) { if (d.ieee) perIeee[d.ieee.toLowerCase()] = d; perNome[d.nome.toLowerCase()] = d; }
+  const byK = Object.fromEntries(D.map(d => [d.k, d]));
+  const arco = (a, b, q) => { if (q == null || isNaN(q)) return; for (const [x, y] of [[a, b], [b, a]]) { adi[x] = adi[x] || {}; if ((adi[x][y] ?? -1) < q) adi[x][y] = q; } };
+  const padre = (f, p, q) => { if (f === p) return; const g = gen[f]; if (!g || (q ?? -1) > (g.q ?? -1)) gen[f] = { p, q }; };
+  let livelli = 1, info = null, quando = null;
+  const instradabile = k => k === C || (ruoloM[k] || byK[k]?.ruolo) === "router";
+  if (r.fonte === "ZHA") {
+    const cI = (r.coordIeee || "").toLowerCase(), chi = ie => { ie = String(ie || "").toLowerCase(); return ie && ie === cI ? C : perIeee[ie]?.k || null; };
+    const V = [[C, r.coordVicini], ...D.map(d => [d.k, d.vicini])].filter(([, v]) => Array.isArray(v) && v.length);
+    for (const [a, L] of V) for (const nb of L) {
+      const b = chi(nb.ieee), q = nb.lqi != null && !isNaN(+nb.lqi) ? +nb.lqi : null, rel = String(nb.relationship || "").toLowerCase(); if (!b || b === a) continue;
+      if (rel === "child") padre(b, a, q); else if (rel === "parent") padre(a, b, q);
+      if (/router|coordinator/i.test(nb.device_type || "")) ruoloM[b] = b === C ? "coord" : "router";
+      if (instradabile(a) && (instradabile(b) || /router|coordinator/i.test(nb.device_type || ""))) arco(a, b, q);
+    }
+    if (V.length) livelli = 2;
+    else info = !r.completo ? t("La mappa la dà ZHA solo agli amministratori: qui ogni dispositivo è sotto il coordinatore.", "ZHA gives the map to admins only: here every device is under the coordinator.")
+      : t("ZHA non ha ancora i vicini dei dispositivi: tocca «Aggiorna mappa».", "ZHA doesn't have the device neighbours yet: tap «Update map».");
+  } else if (r.bridge) {
+    const R = z2mMappa(zbScelte().base), M = R?.mappa;
+    if (R === undefined) info = t("Carico la mappa da Zigbee2MQTT…", "Loading the map from Zigbee2MQTT…");
+    else if (R?.mqtt === false || R?.errore) info = t("'Nduja non riesce a parlare con Zigbee2MQTT via MQTT: qui ogni dispositivo è sotto il coordinatore, con il suo segnale.", "'Nduja can't talk to Zigbee2MQTT over MQTT: here every device is under the coordinator, with its signal.");
+    else if (!M) info = isAdmin() ? t("Nessuna mappa ancora: tocca «Aggiorna mappa» (Zigbee2MQTT ci mette fino a un minuto).", "No map yet: tap «Update map» (Zigbee2MQTT takes up to a minute).")
+      : t("Nessuna mappa ancora: la chiede un amministratore con «Aggiorna mappa».", "No map yet: an admin asks for it with «Update map».");
+    else {
+      quando = M.quando ? M.quando * 1000 : null;
+      const coordI = new Set(M.nodi.filter(n => /coordinator/i.test(n.tipo)).map(n => n.ieee.toLowerCase()));
+      const tipo = {}; for (const n of M.nodi) tipo[n.ieee.toLowerCase()] = n;
+      const chi = ie => { ie = String(ie || "").toLowerCase(); if (coordI.has(ie)) return C; const d = perIeee[ie] || perNome[(tipo[ie]?.nome || "").toLowerCase()]; return d?.k || null; };
+      for (const n of M.nodi) { const k = chi(n.ieee); if (k && k !== C) ruoloM[k] = /router/i.test(n.tipo) ? "router" : /end/i.test(n.tipo) ? "end" : null; }
+      for (const l of M.link) {
+        const a = chi(l.s), b = chi(l.t), q = typeof l.lqi === "number" ? l.lqi : null; if (!a || !b || a === b) continue;
+        if (+l.rel === 0) padre(b, a, q); else if (+l.rel === 1) padre(a, b, q);
+        if (instradabile(a) && instradabile(b)) arco(a, b, q);
+      }
+      livelli = 2;
+    }
+  }
+  /* router: i collegamenti più forti partendo dal coordinatore */
+  const dentro = new Set([C]), padreR = {}, router = D.filter(d => instradabile(d.k)).map(d => d.k);
+  for (;;) {
+    let best = null;
+    for (const x of dentro) for (const [y, q] of Object.entries(adi[x] || {})) if (!dentro.has(y) && router.includes(y) && (!best || q > best.q)) best = { x, y, q };
+    if (!best) break; dentro.add(best.y); padreR[best.y] = { p: best.x, q: best.q };
+  }
+  const nodi = {}, d2n = d => { const ko = d.muto || d.giu, g = padreR[d.k] || (instradabile(d.k) ? null : gen[d.k] && (gen[d.k].p === C || byK[gen[d.k].p]) ? gen[d.k] : null);
+    const q = g?.q ?? d.lqi, ruolo = ruoloM[d.k] || d.ruolo;
+    return nodi[d.k] = { k: d.k, nome: d.nome, ic: ko ? "📴" : ruolo === "router" ? "🔌" : (RUOLI()[ruolo] || ["📡"])[0], act: "zbDev", data: { r: r.k, k: d.k }, ko, prob: d.prob, sub: sotto(d), padre: g?.p || C, ruolo,
+      link: { tipo: "zb", testo: q != null ? "LQI " + Math.round(q) : "Zigbee", q: ko ? "ko" : livello(q) }, figli: [] }; };
+  D.forEach(d2n);
+  const rad = { k: C, nome: r.coord || r.fonte, ic: "🧠", sub: esc([r.bridge ? "Zigbee2MQTT" : t("coordinatore", "coordinator"), r.coordSub].filter(Boolean).join(" · ")), figli: [] };
+  for (const n of Object.values(nodi)) (nodi[n.padre] || rad).figli.push(n);
+  const ord = (a, b) => (b.figli.length > 0) - (a.figli.length > 0) || (a.ruolo === "router" ? 0 : 1) - (b.ruolo === "router" ? 0 : 1) || a.nome.localeCompare(b.nome, LOC);
+  (function so(n) { n.figli.sort(ord); n.figli.forEach(so); })(rad);
+  return { rad, livelli, info, quando };
+}
+function mappaHtml(r) {
+  const A = alberoZigbee(r), st = AGG[r.k];
+  const puo = isAdmin() && (r.fonte === "ZHA" ? r.completo : !!r.bridge);
+  const extra = puo ? `<button class="btn sm" data-act="zbAggMappa" data-r="${esc(r.k)}" ${st === "in corso" ? "disabled" : ""}>${st === "in corso" ? "⏳ " + t("Aggiorno la mappa…", "Updating the map…") : "🔄 " + t("Aggiorna mappa", "Update map")}</button>` : "";
+  const N = [A.info, st === "scaduto" ? t("Zigbee2MQTT non ha risposto in tempo: controlla in ⚙️ l'argomento MQTT di Zigbee2MQTT.", "Zigbee2MQTT didn't answer in time: check the Zigbee2MQTT MQTT topic in ⚙️.") : "",
+    st === "errore" ? t("La mappa non si è aggiornata: riprova tra poco.", "The map didn't update: try again shortly.") : "",
+    A.quando ? t("Mappa di ", "Map from ") + ago(new Date(A.quando).toISOString()) + "." : "",
+    A.livelli > 1 ? t("Sulle linee il segnale (LQI) tra i due dispositivi; i router si collegano con il collegamento più forte verso il coordinatore.", "On the lines the signal (LQI) between the two devices; routers attach through the strongest link towards the coordinator.") : ""].filter(Boolean);
+  return albero(A.rad, "zb:" + r.k, { extra, leg: ["zb"] }) + (N.length ? `<div class="small muted zb1n">ℹ️ ${N.map(esc).join("<br>")}</div>` : "");
+}
+ACT.zbAggMappa = async el => {
+  const r = retiZigbee().find(x => x.k === el.dataset.r); if (!r || !isAdmin()) return;
+  AGG[r.k] = "in corso"; render(); toast("🔄 " + t("Chiedo la mappa: può volerci un minuto", "Asking for the map: it may take a minute"));
+  try {
+    if (r.fonte === "ZHA") { await ws({ type: "zha/topology/update" }); uncache("zb:zha"); delete AGG[r.k]; }
+    else { const base = zbScelte().base, x = await ws({ type: "nduja_dashboard/zigbee_mappa", base, aggiorna: true }); uncache("zb:z2m:" + base);
+      AGG[r.k] = x?.scaduto ? "scaduto" : x?.mqtt === false || x?.errore ? "errore" : undefined; if (!AGG[r.k]) delete AGG[r.k]; }
+    if (!AGG[r.k]) toast("🕸️ " + t("Mappa aggiornata", "Map updated"));
+  } catch (e) { console.warn("zigbee mappa", e); AGG[r.k] = "errore"; }
+  render();
+};
+
 /* filtro «solo problemi» e «mostra tutti»: scelte di questo dispositivo / di questa apertura */
 const soloProb = k => sGet("zbProb:" + k) === "1";
 const tutti = {};
@@ -146,7 +236,8 @@ function schedaRete(r) {
   const ord = (a, b) => (b.muto || b.giu) - (a.muto || a.giu) || b.debole - a.debole || (a.lqi ?? 999) - (b.lqi ?? 999) || a.nome.localeCompare(b.nome, LOC);
   const vis = (solo ? P : D).sort(ord), mostra = solo || tutti[r.k] ? vis : vis.slice(0, MAX);
   const statoBr = r.stato == null ? "" : r.stato ? `<span class="tag ok">${t("connesso", "connected")}</span>` : `<span class="tag bad">${t("non connesso", "disconnected")}</span>`;
-  const right = isAdmin() ? `<button class="btn sm" data-act="zbCfg" title="${t("Scelte della rete Zigbee", "Zigbee network settings")}" aria-label="${t("Scelte della rete Zigbee", "Zigbee network settings")}">⚙️</button>` : "";
+  const mappa = D.length && vistaMappa("zb:" + r.k);
+  const right = (D.length ? interruttore("zb:" + r.k) : "") + (isAdmin() ? `<button class="btn sm" data-act="zbCfg" title="${t("Scelte della rete Zigbee", "Zigbee network settings")}" aria-label="${t("Scelte della rete Zigbee", "Zigbee network settings")}">⚙️</button>` : "");
   const nota = [];
   if (r.carica) nota.push(t("Carico l'elenco dei dispositivi da ZHA…", "Loading the device list from ZHA…"));
   if (r.fonte === "ZHA" && !r.completo && !r.carica) nota.push(t("Ruolo, ultima volta visto e segnale di ogni dispositivo li dà ZHA solo agli amministratori: qui vedi quello che dicono le entità.", "ZHA gives role, last seen and signal for each device to admins only: here you see what the entities say."));
@@ -163,10 +254,10 @@ function schedaRete(r) {
       <div class="${M.length ? "ko" : ""}"><small>${t("Non rispondono", "Not responding")}</small><b>${M.length}</b><span>${M.length ? t(`da più di ${Z.ore} h o non disponibili`, `over ${Z.ore} h or unavailable`) : "✅ " + t("tutti a posto", "all fine")}</span></div>
     </div>
     ${r.accoppia ? `<div class="note1">🔓 ${t("Accoppiamento aperto: i dispositivi nuovi possono entrare nella rete.", "Pairing open: new devices can join the network.")}</div>` : ""}
-    ${D.length ? `<div class="row between zb1f"><div class="seg"><button class="${solo ? "" : "act"}" data-act="zbFiltro" data-k="${esc(r.k)}" data-v="0">${t("Tutti", "All")} ${D.length}</button><button class="${solo ? "act" : ""}" data-act="zbFiltro" data-k="${esc(r.k)}" data-v="1" ${P.length ? "" : "disabled"}>⚠️ ${t("Solo problemi", "Problems only")} ${P.length}</button></div></div>
+    ${mappa ? `<div class="zb1mp">${mappaHtml(r)}</div>` : D.length ? `<div class="row between zb1f"><div class="seg"><button class="${solo ? "" : "act"}" data-act="zbFiltro" data-k="${esc(r.k)}" data-v="0">${t("Tutti", "All")} ${D.length}</button><button class="${solo ? "act" : ""}" data-act="zbFiltro" data-k="${esc(r.k)}" data-v="1" ${P.length ? "" : "disabled"}>⚠️ ${t("Solo problemi", "Problems only")} ${P.length}</button></div></div>
     <div class="zb1l">${mostra.map(d => riga(r, d)).join("")}</div>
     ${!solo && vis.length > MAX ? `<button class="btn sm zb1m" data-act="zbTutti" data-k="${esc(r.k)}">${tutti[r.k] ? t("Mostra meno", "Show less") : t(`Mostra tutti (${vis.length})`, `Show all (${vis.length})`)}</button>` : ""}` : ""}
-    ${nota.length ? `<div class="small muted zb1n">${nota.map(esc).join("<br>")}</div>` : ""}`, { cls: "span3 zb1", right });
+    ${nota.length ? `<div class="small muted zb1n">${nota.map(esc).join("<br>")}</div>` : ""}`, { cls: "span3 zb1", right: right ? `<div class="row zb1hr">${right}</div>` : "" });
 }
 /** le schede Zigbee della pagina Rete (una per rete) */
 export const zigbeeSchede = () => retiZigbee().map(schedaRete).join("");
@@ -202,6 +293,8 @@ function schedaCfg() {
       <small>${t(`Un dispositivo che non si fa sentire da più di queste ore è «non risponde». I sensori a pila parlano poco: con meno di 6 ore potresti avere falsi allarmi. Di partenza ${ZB_DEF.ore}.`, `A device not heard from for more than these hours is «not responding». Battery sensors talk rarely: under 6 hours you may get false alarms. Default ${ZB_DEF.ore}.`)}</small></label>
     <label class="fld1"><span>📶 ${t("Segnale debole sotto (LQI)", "Weak signal below (LQI)")}</span><input type="number" min="1" max="254" step="1" value="${Z.lqi}" data-chg="zbNum" data-k="lqi">
       <small>${t(`L'LQI va da 0 a 255: sotto questo numero la barra è rossa, fino a 60 sopra è arancione. Di partenza ${ZB_DEF.lqi}.`, `LQI goes from 0 to 255: below this number the bar is red, up to 60 above it's orange. Default ${ZB_DEF.lqi}.`)}</small></label>
+    ${retiZigbee().some(r => r.bridge) ? `<label class="fld1"><span>🕸️ ${t("Argomento MQTT di Zigbee2MQTT", "Zigbee2MQTT MQTT topic")}</span><input type="text" value="${esc(Z.base)}" data-chg="zbBase" autocomplete="off" spellcheck="false">
+      <small>${t("Serve per la mappa della rete: è il «base_topic» di Zigbee2MQTT (Impostazioni → MQTT). Di partenza «zigbee2mqtt».", "Needed for the network map: it's Zigbee2MQTT's «base_topic» (Settings → MQTT). Default «zigbee2mqtt».")}</small></label>` : ""}
     <label class="li rfc1" style="margin-top:12px"><input type="checkbox" data-chg="zbAvv" ${Z.avviso ? "checked" : ""}><div class="tx"><b>🔔 ${t("Avviso in Home", "Alert on Home")}</b><span>${t("Negli Avvisi della Home quando uno o più dispositivi Zigbee non rispondono.", "In Home's Alerts when one or more Zigbee devices aren't responding.")}${M ? " " + t(`Adesso: ${M}.`, `Now: ${M}.`) : ""}</span></div></label>`;
 }
 const salvaZ = (fn, msg) => cambia(l => { l.rete = JSON.parse(JSON.stringify(l.rete || {})); const z = { ...(l.rete.zigbee || {}) }; fn(z);
@@ -210,6 +303,11 @@ CHG.zbNum = el => {
   const k = el.dataset.k, [lo, hi] = ZB_LIM[k], v = Math.round(+String(el.value).replace(",", "."));
   if (el.value === "" || !(v >= lo && v <= hi)) { el.value = zbScelte()[k]; return toast(t(`Scrivi un numero da ${lo} a ${hi}`, `Enter a number from ${lo} to ${hi}`), true); }
   salvaZ(z => { z[k] = v === ZB_DEF[k] ? undefined : v; }, "🐝 " + t("Salvato", "Saved"));
+};
+CHG.zbBase = el => {
+  const v = String(el.value || "").trim().replace(/\/+$/, "");
+  if (v && !/^[A-Za-z0-9_\-/]{1,64}$/.test(v)) { el.value = zbScelte().base; return toast(t("Solo lettere, numeri, «_», «-» e «/»", "Only letters, digits, «_», «-» and «/»"), true); }
+  salvaZ(z => { z.base = !v || v === "zigbee2mqtt" ? undefined : v; }, "🕸️ " + t("Salvato", "Saved"));
 };
 CHG.zbAvv = el => salvaZ(z => { z.avviso = el.checked ? undefined : false; }, el.checked ? "🔔 " + t("Avviso in Home acceso", "Home alert on") : "🔕 " + t("Avviso in Home spento", "Home alert off"));
 Object.assign(ACT, {

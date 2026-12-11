@@ -364,3 +364,13 @@ body.light .zb1s.r .zb1t i.on,body.light .zb1b i.r{background:var(--red)}
 body.light .lv1o.in .lv1p{background:var(--green)!important;box-shadow:0 0 0 4px rgba(48,209,88,.2)}
 body.light .lv1hc .lv1o{background:none!important;border:0!important}
 body.light .lv1t .chip1.on,body.light .lv1g .chip1.on{background:rgba(10,132,255,.16)!important;border-color:rgba(10,132,255,.6)!important}
+/* 🕸️ mappa della rete (0.8.29): linee neutre e grigie scure nel tema chiaro */
+body.light .mp1i{--ln:rgba(28,28,30,.2)}
+body.light .mp1i:not([class*="mp1q-"]){--q:rgba(28,28,30,.45)}
+body.light .mp1q-ko,body.light .mp1g.mp1q-ko{--q:rgba(28,28,30,.3)}
+body.light .mp1q-nd,body.light .mp1g{--q:#0071a4}
+body.light .mp1q-g,body.light .mp1g.mp1q-g{--q:#1a7631}
+body.light .mp1q-o,body.light .mp1g.mp1q-o{--q:#8f5700}
+body.light .mp1q-r,body.light .mp1g.mp1q-r{--q:#ce0b00}
+body.light .mp1n.rad{background:rgba(10,132,255,.1)}
+body.light .mp1n.rip{background:rgba(0,113,164,.07)}

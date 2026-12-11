@@ -918,7 +918,10 @@ async function loadRegistry() {
   (fr || []).forEach(f => FLOORS[f.floor_id] = { name: f.name, level: f.level ?? 0, icon: f.icon });
   (ar || []).forEach(a => AREAS[a.area_id] = { name: LAYOUT.areaNames?.[a.area_id] || a.name, nameHA: a.name, floor: a.floor_id, icon: a.icon });
   /* entries: le voci delle integrazioni del dispositivo (0.8.13: il titolo della voce di Fuel Prices Italy, «Casa», «Lavoro»…) */
-  (dr || []).forEach(d => DEVICES[d.id] = { name: d.name_by_user || d.name, area: d.area_id, model: d.model, maker: d.manufacturer, disabled: !!d.disabled_by, via: d.via_device_id || null, entries: d.config_entries || [] });
+  (dr || []).forEach(d => DEVICES[d.id] = { name: d.name_by_user || d.name, area: d.area_id, model: d.model, maker: d.manufacturer, disabled: !!d.disabled_by, via: d.via_device_id || null, entries: d.config_entries || [],
+    /* 🕸️ mappa della rete (0.8.29): MAC (per gli access point di UniFi) e indirizzo Zigbee (Zigbee2MQTT: «zigbee2mqtt_0x…») */
+    mac: ((d.connections || []).find(c => c[0] === "mac") || [])[1]?.toLowerCase() || null,
+    zb: (d.identifiers || []).map(i => (String(i[1] || "").match(/0x[0-9a-f]{16}/i) || [])[0]).find(Boolean)?.toLowerCase() || null });
   /* areaOwn: l'area scelta proprio per l'entità (non quella del dispositivo): serve a «Unisci con…» delle stanze (0.8.5) */
   /* tk: la chiave di traduzione dell'entità, che non cambia se l'utente la rinomina (0.8.13: riconosco i sensori di Fuel Prices Italy) */
   (er?.entities || []).forEach(e => REG[e.ei] = { area: e.ai || (e.di && DEVICES[e.di]?.area) || null, areaOwn: e.ai || null, device: e.di || null, hidden: !!e.hb, cat: e.ec ?? null, platform: e.pl, labels: e.lb || [], tk: e.tk || null });

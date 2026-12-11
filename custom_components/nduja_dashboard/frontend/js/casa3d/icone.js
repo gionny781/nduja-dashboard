@@ -35,7 +35,7 @@ function partenza(s, i, n) {
     Una luce collegata a una lampada della libreria (parte 3) sta nella lampada: p è la lampada, h l'altezza del paralume, lampada = id del mobile. */
 export function luciPiano(P) {
   const out = [], usate = new Set(), lamp = new Map();
-  for (const m of mobiliDi(P)) { const Dm = def(m.k); if (Dm.lega === "luce" && m.ent && !lamp.has(m.ent)) { const x = misure(m); lamp.set(m.ent, { m, h: x.q + Dm.luce(x.w, x.d, x.h)[1] }); } }
+  for (const m of mobiliDi(P)) { const Dm = def(m.k); if (Dm.lega === "luce" && m.ent && !m.ent.startsWith("media_player.") && !lamp.has(m.ent)) { const x = misure(m); lamp.set(m.ent, { m, h: x.q + Dm.luce(x.w, x.d, x.h)[1] }); } }
   for (const s of stanzeValide(P)) {
     const a = areaDi(s); if (!a) continue;
     const L = luciContate(a).filter(id => S[id] && !usate.has(id));

@@ -1,7 +1,7 @@
 {
   "domain": "nduja_dashboard",
   "name": "'Nduja Dashboard",
-  "after_dependencies": ["recorder"],
+  "after_dependencies": ["mqtt", "recorder"],
   "codeowners": ["@gionny781"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/gionny781/nduja-dashboard/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.8.28.3"
+  "version": "0.8.29"
 }

@@ -13,6 +13,9 @@ export const MAT = () => ({
   bianco: [t("Bianco", "White"), "#eceae5", .45, 0], nero: [t("Nero", "Black"), "#2e3036", .5, 0], metallo: [t("Metallo", "Metal"), "#a9afb7", .32, .75],
   intonaco: [t("Intonaco", "Plaster"), "#e9e5de", .92, 0], cemento: [t("Cemento", "Concrete"), "#a9a69f", .95, 0], pietra: [t("Pietra", "Stone"), "#b7a58a", .98, 0], mattoni: [t("Mattoni", "Brick"), "#a65a3f", .95, 0],
   terracotta: [t("Terracotta", "Terracotta"), "#b46c4a", .85, 0],
+  /* 0.8.29: i colori pastello delle camerette, il rosso e l'acciaio (macchinetta del caffè) */
+  azzurro: [t("Azzurro", "Light blue"), "#a9cbe3", .7, 0], rosa: [t("Rosa", "Pink"), "#efc0cb", .7, 0], salvia: [t("Verde salvia", "Sage green"), "#b4c8ad", .7, 0],
+  giallo: [t("Giallo", "Yellow"), "#f2dc96", .7, 0], rosso: [t("Rosso", "Red"), "#b3312b", .38, 0], acciaio: [t("Acciaio", "Steel"), "#c4c9cf", .28, .8],
 });
 /** i colori fissi: [colore, ruvidità, metallo, trasparenza] */
 export const RUOLI = {
@@ -23,6 +26,10 @@ export const RUOLI = {
   rad: ["#f1f1ee", .38, .05], pel: ["#a8784f", 1, 0], leg: ["#c89a63", .7, 0], spe: ["#c4d3dc", .12, .15], pel2: ["#e2c8a4", 1, 0], acq: ["#5fb7e6", .05, 0, .35], lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
 };
 RUOLI.gua = ["#4a4d52", .8, .2];
+/* 0.8.29: neon e LED (si accendono), alone della luce (trasparente, solo quando è accesa), vapore e caffè (macchinetta), chicchi, cristalli,
+   lavagna, i quattro pastello fissi dei giochi, asfalto e prato del tappeto a pista */
+Object.assign(RUOLI, { neo: ["#eef2f4", .3, 0], alo: ["#fff4d8", .9, 0, .25], vap: ["#f4f6f8", 1, 0, .55], caf: ["#5b3420", .25, 0], chi: ["#4a2c1a", .7, 0], cri: ["#e6f3fb", .05, .15, .55],
+  lvg: ["#2f4a3c", .85, 0], pa1: ["#a9cbe3", .75, 0], pa2: ["#efc0cb", .75, 0], pa3: ["#b4c8ad", .75, 0], pa4: ["#f2dc96", .75, 0], asf: ["#5d6168", .9, 0], pst: ["#9cbf8f", .95, 0], pst2: ["#7fae72", .95, 0] });
 /* 0.8.28, giardino: i verdi di siepi e piante (due toni ciascuno), i fiori, i tronchi e i frutti */
 export const VERDI = { scuro: ["#2e5a32", "#3d6e3f"], medio: ["#467d3b", "#5b9248"], chiaro: ["#6e9e45", "#88b457"], oro: ["#8e9b38", "#aab24b"], rosso: ["#7a3b31", "#94503c"], argento: ["#7f9170", "#98a887"] };
 const FIORI = { rosa: "#e483ad", bianco: "#f4f1e8", giallo: "#ecc94b", lilla: "#a77fd6", rosso: "#d2453c", arancio: "#ee8a3a" };
@@ -743,6 +750,7 @@ export const CATALOGO = () => ({
     parti: (w, d, h) => { const r = Math.min(w, d) / 2, hv = Math.min(.42, h * .3), cx = w / 2, cz = d / 2, rf = Math.min(r * .78, (h - hv) * .28);
       return [C("vas", cx, cz, r * .62, 0, hv, r * .8), C("ter", cx, cz, r * .74, hv - .03, hv - .01), Sf("ver", cx, hv + rf * 1.1, cz, rf), Sf("ver2", cx - rf * .55, hv + rf * 2, cz + rf * .3, rf * .8),
         Sf("ver", cx + rf * .5, hv + rf * 2.5, cz - rf * .35, rf * .74), Sf("ver2", cx, Math.max(hv + rf * 2.7, h - rf * .62), cz, rf * .62)]; } },
+  ...nuovi029(),
 });
 /* ---------- 0.8.28: aiuti per siepi e piante ---------- */
 const OPZ_VERDE = () => [["scuro", t("Scuro", "Dark")], ["medio", t("Verde", "Green")], ["chiaro", t("Chiaro", "Light")], ["oro", t("Dorato", "Golden")], ["rosso", t("Rosso", "Red")]];
@@ -796,7 +804,7 @@ function letto(w, d, h) {
 /** le categorie del pannello: [chiave, icona, nome] */
 export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living room")], ["camera", "🛏️", t("Camera", "Bedroom")], ["tavoli", "🪑", t("Tavoli e studio", "Tables and study")],
   ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno", "Bathroom")], ["lavanderia", "🧺", t("Lavanderia", "Laundry")], ["ingresso", "🚪", t("Ingresso", "Hallway")],
-  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["esterno", "🌳", t("Esterno e giardino", "Outdoor and garden")], ["bimbi", "🧸", t("Cameretta", "Kids' room")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
+  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["esterno", "🌳", t("Esterno e giardino", "Outdoor and garden")], ["fuori", "🏮", t("Luci da fuori", "Outdoor lights")], ["bimbi", "🧸", t("Cameretta", "Kids' room")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */
@@ -823,3 +831,321 @@ function specchia(F, w) {
     if (g.th) g.th = [-(f.th[0] + f.th[1]), f.th[1]];
     return g; });
 }
+
+/* ================= 0.8.29: 💡 luci, 🏮 luci da fuori, 🧸 camerette, ☕ caffè, ▭ controsoffitto (richieste di Giovanni dell'11 dicembre) =================
+   Tutto disegnato qui con le stesse forme semplici. Le luci hanno lega "luce": il paralume e i bulbi («par»), i neon e i LED («neo») si accendono col colore
+   e la luminosità della luce collegata; l'alone («alo», trasparente) c'è solo quando è accesa. Il ventilatore ha anche un ventilatore (m.ent2) che fa girare
+   le pale; la giostrina gira con la luce accesa o con un media player che suona; la macchinetta del caffè (lega "elettro") ha la spia, il vapore e il caffè
+   che scende (vista3d.js → statiMobili). Il controsoffitto (velo) con i muri tagliati resta un'ombra trasparente, ma i neon accesi si vedono. */
+const nOpz = (x, k, a, b, d) => { const v = Math.round(+x?.[k]); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
+const OPZ_N = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [String(a + i), String(a + i)]);
+const PASTELLI = ["bianco", "azzurro", "rosa", "salvia", "giallo"];
+/** un pezzo orizzontale che va dal centro (cx, cz) verso l'angolo a (three.js: girata di a intorno all'asse verticale), lungo len, spesso s */
+const raggio = (r, cx, cz, l0, len, a, y0, y1, s, o) => B(r, cx + l0, cx + len, y0, y1, cz - s, cz + s, { ry: a, oy: [cx, cz], ...o });
+/** il punto alla distanza l dal centro nella direzione a (lo stesso verso di raggio()) */
+const punta = (cx, cz, l, a) => [cx + l * Math.cos(a), cz - l * Math.sin(a)];
+/** un anello orizzontale di n pezzi (raggio R, spessore s) all'altezza y0…y1 */
+const anelloO = (r, cx, cz, R, y0, y1, s, n = 28) => Array.from({ length: n }, (_, i) => { const L = 2 * Math.PI * R / n * 1.08; return B(r, cx - L / 2, cx + L / 2, y0, y1, cz - R - s, cz - R + s, { ry: i * 2 * Math.PI / n, oy: [cx, cz] }); });
+/** una tazzina sul piattino (cx, cz, base y) */
+const tazzina = (cx, y, cz) => [C("cer", cx, cz, .036, y, y + .006), C("cer", cx, cz, .024, y + .006, y + .058, .031), B("cer", cx + .028, cx + .042, y + .022, y + .046, cz - .004, cz + .004)];
+/** il filo di vapore sopra la tazzina (gruppo «vap», gira piano) */
+const vapore = (cx, y, cz) => [Sf("vap", cx + .008, y + .035, cz, .012, { sc: [1, 2.2, 1], g: "vap" }), Sf("vap", cx - .007, y + .08, cz + .004, .015, { sc: [1, 2, 1], g: "vap" }),
+  Sf("vap", cx + .011, y + .13, cz - .003, .018, { sc: [1, 1.8, 1], g: "vap" }), Sf("vap", cx - .004, y + .18, cz + .002, .016, { sc: [1, 1.6, 1], g: "vap" })];
+/** dove stanno la tazzina e il beccuccio nei tre modelli di macchinetta: [x, y del vassoio, z, y del beccuccio] */
+const posCaffe = (w, d, h, mod) => mod === "espresso" ? [w * .42, .028, d * .8, h * .4] : mod === "super" ? [w / 2, .022, d * .79, h * .42] : [w / 2, .022, d * .79, h * .5];
+
+function nuovi029() { return {
+  /* ---------- 💡 luci in casa ---------- */
+  faretto_incasso: { cat: "luci", n: t("Faretto da incasso", "Recessed downlight"), w: 10, d: 10, h: 3, q: 267, mat: "bianco", mats: ["bianco", "nero", "metallo"], sospeso: 1, alSoffitto: 1, tondo: 1, intero: 1, lega: "luce",
+    lim: { w: [5, 40], h: [1, 15] }, luce: (w, d, h) => [w / 2, 0, d / 2],
+    opz: () => [["forma", t("Forma", "Shape"), [["tondo", t("Tondo", "Round")], ["quadro", t("Quadrato", "Square")]]]],
+    parti: (w, d, h, x) => x?.forma === "quadro" ? [B("c", 0, w, h * .6, h, 0, d), B("c", w * .1, w * .9, .004, h * .6, w * .1, w * .9), B("par", w * .2, w * .8, 0, .006, w * .2, w * .8)]
+      : [C("c", w / 2, w / 2, w / 2, h * .6, h), C("c", w / 2, w / 2, w * .4, .004, h * .6, w * .44), C("par", w / 2, w / 2, w * .3, 0, .006)] },
+  binario_orientabili: { cat: "luci", n: t("Binario con faretti orientabili", "Track with adjustable spots"), w: 150, d: 10, h: 22, q: 248, mat: "nero", mats: ["nero", "bianco", "metallo"], sospeso: 1, alSoffitto: 1, intero: 1, lega: "luce",
+    lim: { w: [40, 600] }, luce: (w, d, h) => [w / 2, h * .2, d / 2],
+    opz: () => [["n", t("Faretti", "Spots"), OPZ_N(2, 6), "4"]],
+    parti: (w, d, h, x) => { const n = nOpz(x, "n", 2, 6, 4), c = d / 2, yj = Math.max(.1, h - .07), L = [B("c", 0, w, h - .035, h, c - .018, c + .018), B("c", -.004, .03, h - .042, h, c - .022, c + .022), B("c", w - .03, w + .004, h - .042, h, c - .022, c + .022)];
+      for (let i = 0; i < n; i++) { const xx = w * (i + .5) / n, tl = (i % 2 ? 1 : -1) * (.35 + .12 * (i % 3)), o = { rx: tl, ox: [yj, c] };
+        L.push(C("c", xx, c, .007, yj, h - .035), Sf("c", xx, yj, c, .014), B("c", xx - .03, xx + .03, yj - .13, yj - .012, c - .03, c + .03, o), B("par", xx - .025, xx + .025, yj - .136, yj - .13, c - .025, c + .025, o)); }
+      return L; } },
+  lampadario_bracci: { cat: "luci", n: t("Lampadario a bracci", "Arm chandelier"), w: 75, d: 75, h: 75, q: 190, mat: "metallo", mats: ["metallo", "nero", "legno", "bianco"], sospeso: 1, tondo: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .32, d / 2], opz: () => [["n", t("Bracci", "Arms"), OPZ_N(3, 8), "6"]],
+    parti: (w, d, h, x) => { const n = nOpz(x, "n", 3, 8, 6), c = w / 2, r = w / 2 - .045, ya = h * .2, L = [C("c", c, c, .05, h - .02, h, .06), C("c", c, c, .008, h * .4, h - .02), C("c", c, c, .045, h * .24, h * .4, .028), Sf("c", c, ya, c, .045)];
+      for (let i = 0; i < n; i++) { const a = (i + .5) / n * 2 * Math.PI, [ex, ez] = punta(c, c, r, a);
+        L.push(raggio("c", c, c, 0, r, a, ya - .009, ya + .009, .009), C("c", ex, ez, .012, ya, ya + .05), C("c", ex, ez, .03, ya + .05, ya + .064, .036), C("len2", ex, ez, .011, ya + .064, ya + .16), Sf("par", ex, ya + .185, ez, .016, { sc: [1, 1.6, 1] })); }
+      return L; } },
+  lampadario_cristallo: { cat: "luci", n: t("Lampadario di cristallo", "Crystal chandelier"), w: 60, d: 60, h: 70, q: 195, mat: "metallo", mats: ["metallo", "nero", "bianco"], sospeso: 1, tondo: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .45, d / 2],
+    parti: (w, d, h) => { const c = w / 2, L = [C("c", c, c, .05, h - .02, h, .06), C("c", c, c, .006, h * .7, h - .02), Sf("par", c, h * .45, c, Math.min(.06, w * .1)), C("c", c, c, .02, h * .1, h * .7)];
+      for (const [k, yy, rr, n] of [[0, .62, .44, 18], [1, .42, .36, 14], [2, .24, .22, 10]]) { L.push(...anelloO("c", c, c, w * rr, h * yy - .004, h * yy + .004, .004, 20));
+        for (let i = 0; i < n; i++) { const [px, pz] = punta(c, c, w * rr, (i + k * .5) / n * 2 * Math.PI); L.push(Sf("cri", px, h * yy - .05 - (i % 2) * .025, pz, .013, { sc: [1, 2.4, 1], lp: 1 })); } }
+      L.push(Sf("cri", c, h * .06, c, .025, { sc: [1, 2, 1] })); return L; } },
+  sospensione_multipla: { cat: "luci", n: t("Sospensione multipla", "Multi-pendant light"), w: 120, d: 25, h: 100, q: 170, mat: "nero", mats: ["nero", "bianco", "metallo", "legno"], sospeso: 1, alSoffitto: 1, intero: 1, lega: "luce",
+    lim: { w: [30, 400] }, luce: (w, d, h) => [w / 2, .1, d / 2],
+    opz: () => [["n", t("Lampade", "Lamps"), OPZ_N(2, 5), "3"], ["disp", t("Disposizione", "Layout"), [["fila", t("In fila su una barra", "In a row on a bar")], ["grappolo", t("A grappolo", "Cluster")]]]],
+    parti: (w, d, h, x) => { const n = nOpz(x, "n", 2, 5, 3), gr = x?.disp === "grappolo", L = [];
+      const P = gr ? Array.from({ length: n }, (_, i) => { const r = Math.min(w, d) / 2 * .55, a = i / n * 2 * Math.PI; return [w / 2 + (n > 1 ? r * Math.cos(a) : 0), d / 2 + (n > 1 ? r * Math.sin(a) * Math.min(1, d / w) : 0), .1 * (i % 3)]; })
+        : Array.from({ length: n }, (_, i) => [w * (i + .5) / n, d / 2, 0]);
+      const rr = Math.max(.05, Math.min(.12, (gr ? Math.min(w, d) * .3 : w / n * .38)));
+      L.push(gr ? C("c", w / 2, d / 2, Math.min(w, d) * .3, h - .02, h) : B("c", .02, w - .02, h - .025, h, d / 2 - .025, d / 2 + .025));
+      for (const [px, pz, dy] of P) L.push(C("ner", px, pz, .003, .17 + dy, h - .02), C("c", px, pz, rr, .02 + dy, .17 + dy, rr * .28), C("c", px, pz, rr * .3, .17 + dy, .19 + dy), Sf("par", px, .055 + dy, pz, rr * .38));
+      return L; } },
+  plafoniera_quadrata: { cat: "luci", n: t("Plafoniera quadrata", "Square ceiling light"), w: 50, d: 50, h: 8, q: 262, mat: "bianco", mats: ["bianco", "nero", "metallo", "legno"], sospeso: 1, alSoffitto: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, 0, d / 2], parti: (w, d, h) => [B("c", 0, w, h * .6, h, 0, d), B("par", .012, w - .012, 0, h * .6, .012, d - .012)] },
+  plafoniera_anello: { cat: "luci", n: t("Plafoniera ad anello LED", "LED ring ceiling light"), w: 70, d: 70, h: 25, q: 245, mat: "bianco", mats: ["bianco", "nero", "metallo"], sospeso: 1, alSoffitto: 1, tondo: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, .02, d / 2], opz: () => [["n", t("Anelli", "Rings"), OPZ_N(1, 3), "1"]],
+    parti: (w, d, h, x) => { const n = nOpz(x, "n", 1, 3, 1), c = w / 2, L = [C("c", c, c, .07, h - .015, h, .08)];
+      for (let i = 0; i < n; i++) { const R = (w / 2 - .02) * (1 - i * .3), y = .01 + i * .05; L.push(...anelloO("c", c, c, R, y + .012, y + .028, .012), ...anelloO("neo", c, c, R, y, y + .012, .01));
+        for (let k = 0; k < 3; k++) { const [px, pz] = punta(c, c, R, k * 2.094 + i); L.push(C("acc", px, pz, .0015, y + .028, h - .015)); } }
+      return L; } },
+  profilo_led: { cat: "luci", n: t("Profilo LED", "LED profile"), w: 200, d: 6, h: 4, q: 262, mat: "metallo", mats: ["metallo", "bianco", "nero"], sospeso: 1, alSoffitto: 1, intero: 1, lega: "luce",
+    lim: { w: [20, 1500], d: [2, 20], h: [1, 15] }, luce: (w, d, h) => [w / 2, 0, d / 2],
+    opz: () => [["posa", t("Posa", "Mounting"), [["soffitto", t("A soffitto (luce verso il basso)", "On the ceiling (light down)")], ["gola", t("In gola (luce verso il soffitto)", "In a cove (light up to the ceiling)")]]]],
+    parti: (w, d, h, x) => x?.posa === "gola" ? [B("c", 0, w, 0, h - .006, 0, d), B("neo", .004, w - .004, h - .006, h, d * .15, d * .85), B("alo", -.05, w + .05, h + .004, h + .006, -.35, d + .35)]
+      : [B("c", 0, w, .008, h, 0, d), B("neo", .004, w - .004, 0, .008, d * .12, d * .88)] },
+  applique_su_giu: { cat: "luci", n: t("Applique su e giù", "Up-down wall light"), w: 10, d: 11, h: 22, q: 170, mat: "nero", mats: ["nero", "bianco", "metallo"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h / 2, d * .6],
+    parti: (w, d, h) => [B("c", w * .3, w * .7, h * .3, h * .7, 0, .015), B("c", w * .12, w * .88, 0, h, .015, d), B("par", w * .2, w * .8, -.003, 0, .03, d - .01), B("par", w * .2, w * .8, h, h + .003, .03, d - .01),
+      C("alo", w / 2, d * .62, .03, h, h + .5, .2, { sc: [1, .45] }), C("alo", w / 2, d * .62, .2, -.5, 0, .03, { sc: [1, .45] })] },
+  lampada_muro_braccio: { asimm: 1, cat: "luci", n: t("Lampada da lettura a muro", "Wall reading lamp"), w: 16, d: 50, h: 28, q: 105, mat: "nero", mats: ["nero", "metallo", "bianco", "legno"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h - .17, d - .06],
+    parti: (w, d, h) => { const c = w / 2, ya = h - .03; return [B("c", c - .04, c + .04, h - .14, h, 0, .016), C("c", c, .04, .016, ya - .03, ya + .02), B("c", c - .008, c + .008, ya - .008, ya + .008, .016, d - .06), Sf("c", c, ya, d - .06, .016),
+      C("c", c, d - .06, .006, ya - .07, ya), C("c", c, d - .06, .05, h - .17, ya - .07, .022), C("par", c, d - .06, .045, h - .175, h - .17)]; } },
+  segnapasso_parete: { cat: "luci", n: t("Segnapasso a parete", "Wall step light"), w: 12, d: 4, h: 8, q: 30, mat: "bianco", mats: ["bianco", "nero", "metallo"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    lim: { q: [5, 120] }, luce: (w, d, h) => [w / 2, h * .3, d + .05],
+    parti: (w, d, h, x) => [B("c", 0, w, 0, h, 0, d), B("ner", w * .1, w * .9, h * .1, h * .5, d, d + .004), B("par", w * .14, w * .86, h * .14, h * .44, d + .002, d + .005),
+      C("alo", w / 2, d + .2, .22, -(x?.q ?? .3) + .004, -(x?.q ?? .3) + .007, .22, { sc: [1, .75] })] },
+  led_sottopensile: { cat: "luci", n: t("LED sotto il pensile", "Under-cabinet LED"), w: 60, d: 32, h: 1.5, q: 143, mat: "metallo", mats: ["metallo", "bianco", "nero"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    lim: { w: [20, 400] }, luce: (w, d, h) => [w / 2, 0, d - .02],
+    parti: (w, d, h) => [B("c", .01, w - .01, .005, h, d - .035, d - .005), B("neo", .015, w - .015, 0, .005, d - .03, d - .01)] },
+  lampada_scrivania: { asimm: 1, cat: "luci", n: t("Lampada da scrivania", "Desk lamp"), w: 18, d: 46, h: 45, q: 75, mat: "nero", mats: ["nero", "bianco", "metallo", "rosso"], sospeso: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .62, d * .86],
+    parti: (w, d, h) => { const c = w / 2, za = d * .17, yj = h * .88, zj = d * .4, l1 = Math.hypot(yj - .02, zj - za), a1 = Math.atan2(zj - za, yj - .02), zh = d * .86, yh = h * .72, l2 = Math.hypot(yh - yj, zh - zj), a2 = Math.atan2(zh - zj, yh - yj);
+      return [C("c", c, za, .075, 0, .02, .07), B("c", c - .008, c + .008, .02, .02 + l1, za - .008, za + .008, { rx: a1, ox: [.02, za] }), Sf("c", c, yj, zj, .016),
+        B("c", c - .008, c + .008, yj, yj + l2, zj - .008, zj + .008, { rx: a2, ox: [yj, zj] }), C("c", c, zh, .055, yh - .07, yh, .02), C("par", c, zh, .05, yh - .075, yh - .07)]; } },
+  abat_jour: { cat: "luci", n: t("Abat-jour da comodino", "Bedside lamp"), w: 30, d: 30, h: 46, q: 50, mat: "bianco", mats: ["bianco", "azzurro", "rosa", "salvia", "nero", "legno"], sospeso: 1, tondo: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .7, d / 2],
+    parti: (w, d, h) => { const c = w / 2; return [C("c", c, c, w * .2, 0, .015), Sf("c", c, h * .22, c, w * .26, { sc: [1, 1.15, 1] }), C("acc", c, c, .01, h * .45, h * .55), C("par", c, c, w / 2, h * .5, h, w * .3), Sf("acc", c, h + .012, c, .012)]; } },
+  piantana_indiretta: { cat: "luci", n: t("Piantana a luce indiretta", "Uplighter floor lamp"), w: 35, d: 35, h: 180, mat: "nero", mats: ["nero", "bianco", "metallo"], tondo: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h, d / 2],
+    parti: (w, d, h) => { const c = w / 2; return [C("c", c, c, w * .4, 0, .025, w * .38), C("c", c, c, .012, .025, h - .1), C("c", c, c, .05, h - .1, h - .02, w / 2), C("par", c, c, w / 2 - .015, h - .025, h - .02),
+      C("alo", c, c, w / 2 - .02, h, h + .55, w * 1.7)]; } },
+  ventilatore_luce: { cat: "luci", n: t("Ventilatore da soffitto con luce", "Ceiling fan with light"), w: 120, d: 120, h: 45, q: 225, mat: "legno", mats: ["legno", "bianco", "nero", "metallo"], sospeso: 1, alSoffitto: 1, tondo: 1, intero: 1, lega: "luce", ventola: 1,
+    lim: { w: [60, 180] }, luce: (w, d, h) => [w / 2, h * .1, d / 2], perno: { pale: (w, d, h) => [w / 2, h * .4, d / 2] },
+    opz: () => [["pale", t("Pale", "Blades"), OPZ_N(3, 5), "4"]],
+    parti: (w, d, h, x) => { const n = nOpz(x, "pale", 3, 5, 4), c = w / 2, yp = h * .4, L = [C("acc", c, c, .07, h - .03, h, .08), C("acc", c, c, .012, h * .55, h - .03), C("acc", c, c, .1, h * .32, h * .55, .11),
+      C("acc", c, c, .09, h * .16, h * .32, .1), Sf("par", c, h * .16, c, .09, { sc: [1, .55, 1] })];
+      for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; L.push(raggio("acc", c, c, .08, .18, a, yp - .006, yp + .006, .02, { g: "pale" }), raggio("c", c, c, .16, w / 2, a, yp - .005, yp + .005, .06, { g: "pale", vedi: 1 })); }
+      return L; } },
+  lampadina_nuda: { cat: "luci", n: t("Lampadina nuda con portalampada", "Bare bulb with lampholder"), w: 12, d: 12, h: 45, q: 225, mat: "nero", mats: ["nero", "bianco", "metallo"], sospeso: 1, alSoffitto: 1, tondo: 1, intero: 1, lega: "luce",
+    lim: { h: [15, 200] }, luce: (w, d, h) => [w / 2, .045, d / 2],
+    parti: (w, d, h) => { const c = w / 2; return [C("c", c, c, .035, h - .015, h), C("ner", c, c, .0025, .12, h - .015), C("c", c, c, .017, .085, .12, .014), Sf("par", c, .045, c, .03, { sc: [1, 1.35, 1] })]; } },
+  /* ▭ il controsoffitto in cartongesso (veletta) con dentro i neon: a vista sotto, LED in gola (alone sul soffitto) o faretti a incasso */
+  controsoffitto: { cat: "luci", n: t("Controsoffitto con luci", "Drop ceiling with lights"), w: 220, d: 90, h: 20, q: 250, mat: "bianco", mats: ["bianco", "intonaco"], sospeso: 1, alSoffitto: 1, velo: 1, lega: "luce",
+    lim: { w: [40, 1200], d: [20, 800], h: [5, 60] }, luce: (w, d, h) => [w / 2, -.15, d / 2],
+    opz: () => [["modo", t("Luci", "Lights"), [["neon", t("Neon a vista sotto", "Exposed tubes below")], ["gola", t("LED in gola", "Cove LED")], ["faretti", t("Faretti a incasso", "Recessed spots")]]]],
+    parti: (w, d, h, x) => { const L = [], m = x?.modo || "neon";
+      if (m === "gola") { const r = Math.min(.1, w * .08, d * .08), a = .32;
+        L.push(B("c", 0, w, 0, h - .06, 0, d), B("c", r, w - r, h - .06, h, r, d - r),
+          B("neo", .01, w - .01, h - .06, h - .05, .01, .03), B("neo", .01, w - .01, h - .06, h - .05, d - .03, d - .01), B("neo", .01, .03, h - .06, h - .05, .03, d - .03), B("neo", w - .03, w - .01, h - .06, h - .05, .03, d - .03),
+          B("alo", -a, w + a, h - .004, h - .001, -a, r), B("alo", -a, w + a, h - .004, h - .001, d - r, d + a), B("alo", -a, r, h - .004, h - .001, r, d - r), B("alo", w - r, w + a, h - .004, h - .001, r, d - r)); }
+      else if (m === "faretti") { L.push(B("c", 0, w, 0, h, 0, d)); const nx = Math.max(1, Math.round(w / .8)), nz = Math.max(1, Math.round(d / .9));
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const px = w * (i + .5) / nx, pz = d * (j + .5) / nz; L.push(C("acc", px, pz, .045, -.004, 0), C("par", px, pz, .032, -.007, -.004)); } }
+      else { L.push(B("c", 0, w, 0, h, 0, d)); const n = Math.max(1, Math.min(8, Math.round(d / .3)));
+        for (let j = 0; j < n; j++) { const z = d * (j + .5) / n; L.push(B("neo", .1, w - .1, -.034, -.01, z - .013, z + .013));
+          for (const px of [.12, w - .12]) L.push(B("acc", px - .015, px + .015, -.02, 0, z - .018, z + .018)); } }
+      return L; } },
+
+  /* ---------- 🏮 luci da fuori (si vedono accese anche nella «🏠 Completa») ---------- */
+  lampione: { cat: "fuori", n: t("Lampione da giardino", "Garden lamp post"), w: 40, d: 40, h: 300, mat: "nero", mats: ["nero", "metallo", "bianco"], tondo: 1, intero: 1, lega: "luce",
+    lim: { h: [150, 450] }, luce: (w, d, h) => [w / 2, h - .25, d / 2],
+    opz: () => [["stile", t("Lanterna", "Lantern"), [["classica", t("Classica", "Classic")], ["moderna", t("Moderna", "Modern")]]]],
+    parti: (w, d, h, x) => { const c = w / 2;
+      if (x?.stile === "moderna") return [C("c", c, c, w * .3, 0, .04), B("c", c - .045, c + .045, .04, h - .03, c - .045, c + .045), B("c", c - .11, c + .11, h - .06, h, c - .11, c + .11), B("par", c - .09, c + .09, h - .068, h - .06, c - .09, c + .09),
+        B("par", c - .046, c + .046, h - .5, h - .1, c + .045, c + .048)];
+      const L = [C("c", c, c, w * .26, 0, .25, w * .18), C("c", c, c, .035, .25, h - .5, .03), Sf("c", c, h - .5, c, .05), C("c", c, c, .09, h - .47, h - .43, .12), C("vet", c, c, .12, h - .43, h - .13, .15),
+        Sf("par", c, h - .27, c, .065, { sc: [1, 1.4, 1] }), C("c", c, c, .17, h - .13, h - .07, .02), C("c", c, c, .03, h - .07, h - .03, .01), Sf("c", c, h - .025, c, .025)];
+      for (let i = 0; i < 4; i++) { const [px, pz] = punta(c, c, .135, i * Math.PI / 2 + .785); L.push(C("c", px, pz, .008, h - .43, h - .13)); }
+      return L; } },
+  paletto: { cat: "fuori", n: t("Paletto luminoso", "Bollard light"), w: 16, d: 16, h: 60, mat: "nero", mats: ["nero", "metallo", "bianco"], tondo: 1, intero: 1, lega: "luce",
+    lim: { h: [30, 120] }, luce: (w, d, h) => [w / 2, h - .08, d / 2],
+    opz: () => [["stile", t("Forma", "Shape"), [["tondo", t("Tondo", "Round")], ["quadro", t("Quadrato", "Square")]]]],
+    parti: (w, d, h, x) => { const c = w / 2, r = w / 2;
+      return x?.stile === "quadro" ? [B("c", 0, w, 0, h - .13, 0, w), B("par", .008, w - .008, h - .13, h - .03, .008, w - .008), B("c", -.005, w + .005, h - .03, h, -.005, w + .005)]
+        : [C("c", c, c, r, 0, h - .13), C("par", c, c, r * .92, h - .13, h - .03), C("c", c, c, r + .006, h - .03, h)]; } },
+  segnapasso_terra: { cat: "fuori", n: t("Segnapasso a terra", "In-ground step light"), w: 12, d: 12, h: 2, mat: "metallo", mats: ["metallo", "nero"], tondo: 1, intero: 1, piatto: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h, d / 2], parti: (w, d, h) => [C("c", w / 2, w / 2, w / 2, 0, h), C("par", w / 2, w / 2, w * .34, h, h + .003)] },
+  faretto_terra: { cat: "fuori", n: t("Faretto da incasso a terra", "In-ground uplight"), w: 18, d: 18, h: 3, mat: "metallo", mats: ["metallo", "nero"], tondo: 1, intero: 1, piatto: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h + .3, d / 2],
+    opz: () => [["fascio", t("Fascio", "Beam"), [["alto", t("Alto (alberi)", "Tall (trees)")], ["basso", t("Basso (muri, cespugli)", "Low (walls, shrubs)")]]]],
+    parti: (w, d, h, x) => { const c = w / 2, H = x?.fascio === "basso" ? 1.1 : 2.6; return [C("c", c, c, w / 2, 0, h), C("ner", c, c, w * .36, h, h + .002), C("par", c, c, w * .28, h + .002, h + .005), C("alo", c, c, w * .28, h + .005, h + H, H * .22)]; } },
+  applique_esterno: { cat: "fuori", n: t("Applique da esterno", "Outdoor wall light"), w: 22, d: 22, h: 32, q: 180, mat: "nero", mats: ["nero", "metallo", "bianco"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .45, d * .6],
+    opz: () => [["stile", t("Modello", "Model"), [["lanterna", t("Lanterna", "Lantern")], ["cubo", t("Cubo su e giù", "Up-down cube")]]]],
+    parti: (w, d, h, x) => { const c = w / 2;
+      if (x?.stile === "cubo") { const s = Math.min(w, h) * .5, y0 = h / 2 - s / 2; return [B("c", c - s / 2, c + s / 2, y0, y0 + s, 0, s), B("par", c - s * .4, c + s * .4, y0 - .003, y0, .01, s - .01), B("par", c - s * .4, c + s * .4, y0 + s, y0 + s + .003, .01, s - .01),
+        C("alo", c, s * .55, .04, y0 + s, y0 + s + .45, .2, { sc: [1, .5] }), C("alo", c, s * .55, .2, y0 - .45, y0, .04, { sc: [1, .5] })]; }
+      const zc = d * .62, L = [B("c", c - .04, c + .04, h * .35, h * .75, 0, .015), B("c", c - .01, c + .01, h * .62, h * .66, .015, zc), C("c", c, zc, .02, h * .55, h * .66),
+        C("c", c, zc, .075, h * .52, h * .55, .085), C("vet", c, zc, .07, h * .2, h * .52, .055), Sf("par", c, h * .35, zc, .04, { sc: [1, 1.3, 1] }), C("c", c, zc, .055, h * .15, h * .2, .07)];
+      for (let i = 0; i < 4; i++) { const [px, pz] = punta(c, zc, .062, i * Math.PI / 2 + .785); L.push(C("c", px, pz, .005, h * .2, h * .52)); }
+      return L; } },
+  proiettore_led: { cat: "fuori", n: t("Proiettore LED con sensore", "LED floodlight with sensor"), w: 26, d: 20, h: 24, q: 250, mat: "nero", mats: ["nero", "bianco", "metallo"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .4, d * .8],
+    parti: (w, d, h) => { const c = w / 2, o = { rx: .5, ox: [h * .55, d * .3] }; const L = [B("c", c - .03, c + .03, h * .5, h * .7, 0, .02), B("c", c - .008, c + .008, h * .5, h * .6, .02, d * .3),
+      B("c", c - w * .45, c + w * .45, h * .2, h * .9, d * .3, d * .6, o), B("par", c - w * .4, c + w * .4, h * .25, h * .85, d * .6, d * .62, o)];
+      for (let i = 0; i < 5; i++) L.push(B("c", c - w * .4 + i * w * .2, c - w * .4 + i * w * .2 + .006, h * .25, h * .85, d * .22, d * .3, o));
+      L.push(C("c", c, d * .14, .02, h * .3, h * .5), Sf("ner", c, h * .3, d * .14, .028)); return L; } },
+  lampada_solare: { cat: "fuori", n: t("Lampada solare a picchetto", "Solar stake light"), w: 12, d: 12, h: 45, mat: "nero", mats: ["nero", "metallo", "bianco"], tondo: 1, intero: 1, lega: "luce",
+    lim: { h: [20, 100] }, luce: (w, d, h) => [w / 2, h - .07, d / 2],
+    parti: (w, d, h) => { const c = w / 2; return [C("c", c, c, .008, 0, h - .12), C("c", c, c, .02, h - .12, h - .11), Sf("par", c, h - .07, c, .042), C("c", c, c, .05, h - .03, h, .048), B("led", c - .032, c + .032, h, h + .003, c - .032, c + .032)]; } },
+  catenaria: { cat: "fuori", n: t("Catenaria di lucine", "String lights"), w: 600, d: 10, h: 40, q: 240, mat: "nero", mats: ["nero", "legno", "metallo"], sospeso: 1, intero: 1, lega: "luce",
+    lim: { w: [100, 3000], h: [8, 200], d: [5, 40] }, luce: (w, d, h) => [w / 2, .1, d / 2],
+    opz: () => [["pali", t("Pali alle estremità", "Posts at the ends"), [["no", t("No (tra due muri o alberi)", "No (between two walls or trees)")], ["si", t("Sì", "Yes")]]]],
+    parti: (w, d, h, x) => { const c = d / 2, sag = Math.max(.02, h - .06), n = Math.max(4, Math.min(80, Math.round(w / .5))), y = u => h - .02 - sag * 4 * u * (1 - u), L = [];
+      const M = Math.max(8, Math.min(60, n)); let pa = [0, y(0)];
+      for (let i = 1; i <= M; i++) { const p = [w * i / M, y(i / M)], m = [(pa[0] + p[0]) / 2, (pa[1] + p[1]) / 2], l = Math.hypot(p[0] - pa[0], p[1] - pa[1]) + .004;
+        L.push(B("ner", m[0] - l / 2, m[0] + l / 2, m[1] - .003, m[1] + .003, c - .003, c + .003, { rz: Math.atan2(p[1] - pa[1], p[0] - pa[0]), o: m })); pa = p; }
+      for (let i = 0; i < n; i++) { const u = (i + .5) / n, xx = w * u, yy = y(u); L.push(C("ner", xx, c, .007, yy - .04, yy), Sf("par", xx, yy - .065, c, .024, { sc: [1, 1.3, 1] })); }
+      if (x?.pali === "si") { const q = x?.q ?? 2.4; for (const px of [0, w]) L.push(B("c", px - .035, px + .035, -q, h + .05, c - .035, c + .035)); }
+      return L; } },
+  lucine_siepe: { cat: "fuori", n: t("Lucine per siepe", "Hedge net lights"), w: 200, d: 60, h: 30, q: 120, mat: "nero", sospeso: 1, intero: 1, sopra: 1, lega: "luce",
+    lim: { w: [30, 2000], d: [20, 200], h: [5, 150] }, luce: (w, d, h) => [w / 2, h, d / 2],
+    parti: (w, d, h) => { const L = [], p = Math.max(.15, Math.sqrt(w * d / 160)), nx = Math.max(2, Math.round(w / p)), nz = Math.max(2, Math.round(d / p));
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) L.push(Fi("par", w * i / nx, h + .005, d * j / nz, .012));
+      for (let i = 0; i <= nx; i++) for (const z of [-.01, d + .01]) for (let k = 1; k <= 2; k++) if (h * k / 2.5 > .03) L.push(Fi("par", w * i / nx, h - h * k / 2.5, z, .011));
+      return L; } },
+  lucine_albero: { cat: "fuori", n: t("Lucine per albero o cespuglio", "Tree and shrub lights"), w: 300, d: 300, h: 100, q: 175, mat: "nero", sospeso: 1, tondo: 1, intero: 1, sopra: 1, lega: "luce",
+    lim: { w: [30, 800], h: [20, 800] }, luce: (w, d, h) => [w / 2, h / 2, d / 2],
+    parti: (w, d, h) => { const c = w / 2, n = Math.max(30, Math.min(320, Math.round(w * h * 26))), L = [];
+      for (let i = 0; i < n; i++) { const u = (i + .5) / n, th = Math.acos(1 - 1.6 * u), ph = i * 2.39996;   /* la parte di sopra e i fianchi: sotto la chioma non si vedono */ L.push(Fi("par", c + Math.sin(th) * Math.cos(ph) * c * 1.02, h / 2 + Math.cos(th) * h / 2 * 1.02, c + Math.sin(th) * Math.sin(ph) * c * 1.02, .013)); }
+      return L; } },
+
+  /* ---------- 🧸 camerette ---------- */
+  letto_casetta: { cat: "bimbi", n: t("Letto a casetta (Montessori)", "House bed (Montessori)"), w: 98, d: 198, h: 185, mat: "legno", mats: ["legno", ...PASTELLI], muro: 1, intero: 1,
+    parti: (w, d, h) => { const s = .045, hw = Math.min(h - .25, h * .6), a = Math.atan2(h - s - hw, w / 2), lr = Math.hypot(w / 2, h - s - hw) + s * .6, L = [];
+      L.push(B("c", 0, w, .05, .18, 0, d), B("len", .04, w - .04, .18, .34, .04, d - .04), B("cop", .035, w - .035, .335, .35, d * .4, d - .035), B("len2", .12, w - .12, .34, .44, .07, .4));
+      for (const z of [0, d - s]) L.push(B("c", 0, s, 0, hw, z, z + s), B("c", w - s, w, 0, hw, z, z + s), B("c", 0, lr, hw - s, hw, z, z + s, { rz: a, o: [0, hw - s] }), B("c", w - lr, w, hw - s, hw, z, z + s, { rz: -a, o: [w, hw - s] }));
+      L.push(B("c", 0, s, hw - s, hw, 0, d), B("c", w - s, w, hw - s, hw, 0, d), B("c", w / 2 - s / 2, w / 2 + s / 2, h - s, h, 0, d), B("c", 0, s * .8, .34, .5, d * .08, d * .42), B("c", w - s * .8, w, .34, .5, d * .08, d * .42));
+      /* la ghirlanda di pompon appesa al colmo */
+      for (let i = 0; i < 7; i++) { const u = (i + .7) / 8, z = d * (.12 + .76 * u), y = h - s - .06 - .07 * Math.sin(u * Math.PI * 3) ** 2; L.push(C("len2", w / 2, z, .0025, y, h - s), Sf(["pa1", "pa2", "pa4", "pa3"][i % 4], w / 2, y, z, .028)); }
+      return L; } },
+  letto_soppalco: { asimm: 1, cat: "bimbi", n: t("Letto a soppalco con scrivania", "Loft bed with desk"), w: 97, d: 205, h: 185, mat: "bianco", mats: ["bianco", "legno", ...PASTELLI.slice(1)], muro: 1,
+    parti: (w, d, h) => { const s = .06, yb = h - .5, L = [];
+      for (const [x, z] of [[0, 0], [w - s, 0], [0, d - s], [w - s, d - s]]) L.push(B("c", x, x + s, 0, h, z, z + s));
+      L.push(B("c", .03, w - .03, yb, yb + .06, .03, d - .03), B("len", .05, w - .05, yb + .06, yb + .2, .05, d - .05), B("cop", .05, w - .05, yb + .195, yb + .215, d * .4, d - .05), B("len2", .12, w - .12, yb + .2, yb + .3, .08, .4));
+      L.push(B("c", 0, s * .6, yb + .2, h - .02, s, d - s), B("c", w - s * .6, w, yb + .2, h - .02, s, d * .6), B("c", s, w - s, yb + .2, h - .02, 0, s * .6), B("c", s, w - s, yb + .2, h - .02, d - s * .6, d));
+      for (let y = .3; y < yb; y += .28) L.push(B("c", w - .02, w + .03, y, y + .03, d * .64, d - .1));
+      L.push(B("c", w, w + .04, 0, yb + .2, d * .62, d * .66), B("c", w, w + .04, 0, yb + .2, d - .12, d - .08));
+      L.push(B("a", .02, w - .08, .72, .75, .08, d * .55), B("a", .02, w - .08, 0, .72, .08, .1), B("a", .02, w - .08, 0, .72, d * .55 - .02, d * .55),
+        B("c", .02, w - .08, 0, .72, d * .58, d * .8), ...cassetti(.02, w - .08, .02, .7, d * .8, 3), B("lib2", .1, .32, .75, .77, .2, .5), B("sch", .3, .55, .75, .76, .25, .45));
+      return L; } },
+  letto_sponde: { asimm: 1, cat: "bimbi", n: t("Letto singolo con le sponde", "Single bed with rails"), w: 95, d: 200, h: 75, mat: "bianco", mats: [...PASTELLI, "legno"], muro: 1,
+    parti: (w, d, h) => [...letto(w, d, h), B("c", -.005, .03, .5, .68, .1, d * .5), B("c", -.005, .03, .32, .5, .1, .14), B("c", -.005, .03, .32, .5, d * .5 - .04, d * .5), B("c", 0, w, .3, .55, d - .04, d)] },
+  fasciatoio: { cat: "bimbi", n: t("Fasciatoio con cassetti", "Changing table with drawers"), w: 80, d: 50, h: 92, mat: "bianco", mats: [...PASTELLI, "legno"], muro: 1,
+    parti: (w, d, h) => [B("ner", .02, w - .02, 0, .06, .02, d - .05), B("c", 0, w, .06, h - .05, 0, d), ...cassetti(.01, w - .01, .07, h - .06, d, 3), B("c", 0, w, h - .05, h - .03, 0, d),
+      B("pa1", .03, w - .03, h - .03, h, .03, d - .03), B("pa1", .03, w - .03, h, h + .05, .03, .07), B("pa1", .03, .07, h, h + .05, .07, d - .03), B("pa1", w - .07, w - .03, h, h + .05, .07, d - .03),
+      Sf("pel", w * .78, h + .05, d * .5, .045), B("len2", w * .12, w * .3, h, h + .06, d * .2, d * .7)] },
+  seggiolone: { cat: "bimbi", n: t("Seggiolone", "High chair"), w: 50, d: 60, h: 100, mat: "bianco", mats: [...PASTELLI, "legno"],
+    parti: (w, d, h) => { const ys = h * .55, L = [];
+      for (const [x, z, sx, sz] of [[.03, .05, 1, 1], [w - .06, .05, -1, 1], [.03, d - .08, 1, -1], [w - .06, d - .08, -1, -1]]) L.push(B("c", x, x + .03, 0, ys, z, z + .03, { rx: sz * .12, ox: [ys, z + .015], rz: 0 }));
+      L.push(B("c", .08, w - .08, ys * .35, ys * .35 + .025, d * .25, d * .75), B("a", .07, w - .07, ys, ys + .05, d * .2, d * .7), B("c", .07, w - .07, ys + .05, h, d * .16, d * .2, { rx: -.15, ox: [ys + .05, d * .18] }),
+        B("c", .06, .09, ys + .05, ys + .2, d * .2, d * .72), B("c", w - .09, w - .06, ys + .05, ys + .2, d * .2, d * .72), B("pa1", .04, w - .04, ys + .2, ys + .23, d * .62, d), Sf("pa4", w * .4, ys + .25, d * .82, .025));
+      return L; } },
+  box_recinto: { cat: "bimbi", n: t("Box (recinto)", "Playpen"), w: 100, d: 100, h: 70, mat: "bianco", mats: ["bianco", "legno", ...PASTELLI.slice(1)],
+    parti: (w, d, h) => { const s = .04, L = [B("pa3", .02, w - .02, 0, .05, .02, d - .02)];
+      for (const [x, z] of [[0, 0], [w - s, 0], [0, d - s], [w - s, d - s]]) L.push(B("c", x, x + s, 0, h, z, z + s));
+      for (const z of [0, d - s]) L.push(B("c", s, w - s, h - s, h, z, z + s), B("c", s, w - s, .06, .09, z, z + s));
+      for (const x of [0, w - s]) L.push(B("c", x, x + s, h - s, h, s, d - s), B("c", x, x + s, .06, .09, s, d - s));
+      for (let v = .1; v < w - .06; v += .075) for (const z of [.01, d - .03]) L.push(B("c", v, v + .02, .09, h - s, z, z + .02));
+      for (let v = .1; v < d - .06; v += .075) for (const x of [.01, w - .03]) L.push(B("c", x, x + .02, .09, h - s, v, v + .02));
+      L.push(Sf("lib1", w * .3, .13, d * .4, .08), Sf("pel", w * .65, .1, d * .6, .05), B("lib4", w * .55, w * .65, .05, .15, d * .25, d * .35));
+      return L; } },
+  scivolo: { asimm: 1, cat: "bimbi", n: t("Scivolo da interno", "Indoor slide"), w: 48, d: 160, h: 88, mat: "bianco", mats: ["bianco", ...PASTELLI.slice(1)],
+    parti: (w, d, h) => { const hp = h * .72, z0 = d * .28, l = Math.hypot(d - z0, hp - .03), a = Math.atan2(hp - .03, d - z0), o = { rx: a, ox: [hp, z0] }, L = [];
+      L.push(B("c", 0, .04, 0, h, 0, .04), B("c", w - .04, w, 0, h, 0, .04), B("c", 0, .04, 0, h, z0 - .04, z0), B("c", w - .04, w, 0, h, z0 - .04, z0), B("pa4", .04, w - .04, hp - .03, hp, 0, z0));
+      for (let y = .18; y < hp - .05; y += .18) L.push(B("pa3", .04, w - .04, y, y + .03, -.005, .03));
+      L.push(B("pa2", .04, w - .04, hp - .025, hp, z0, z0 + l, o), B("pa2", 0, .04, hp - .025, hp + .08, z0, z0 + l, o), B("pa2", w - .04, w, hp - .025, hp + .08, z0, z0 + l, o), B("c", 0, w, h - .03, h, 0, .03));
+      return L; } },
+  lavagna: { cat: "bimbi", n: t("Lavagna in piedi", "Standing easel board"), w: 60, d: 55, h: 115, mat: "legno", mats: ["legno", "bianco", ...PASTELLI.slice(1)],
+    parti: (w, d, h) => { const a = Math.atan2(d / 2 - .02, h), l = Math.hypot(h, d / 2 - .02), c = d / 2, of = { rx: -a, ox: [h, c] }, ob = { rx: a, ox: [h, c] };
+      const L = [B("c", 0, .035, h - l, h, c, c + .03, of), B("c", w - .035, w, h - l, h, c, c + .03, of), B("c", 0, .035, h - l, h, c - .03, c, ob), B("c", w - .035, w, h - l, h, c - .03, c, ob),
+        B("lvg", .035, w - .035, h - l * .9, h - .04, c + .005, c + .02, of), B("cer", .035, w - .035, h - l * .9, h - .04, c - .02, c - .005, ob),
+        B("c", 0, w, h - l * .92, h - l * .9, c + .02, c + .07, of), B("len2", w * .25, w * .35, h - l * .5, h - l * .5 + .01, c + .02, c + .023, of), B("lib3", w * .55, w * .7, h - l * .4, h - l * .3, c + .02, c + .023, of)];
+      return L; } },
+  libreria_frontale: { cat: "bimbi", n: t("Libreria frontale bassa", "Low front-facing bookcase"), w: 80, d: 30, h: 70, mat: "bianco", mats: [...PASTELLI, "legno"], muro: 1,
+    parti: (w, d, h) => { const L = [B("c", 0, .02, 0, h, 0, d), B("c", w - .02, w, 0, h, 0, d), B("c", .02, w - .02, 0, h, 0, .012)], n = 3, tr = (h - .04) / n;
+      for (let i = 0; i < n; i++) { const y = .02 + i * tr; L.push(B("c", .02, w - .02, y, y + .02, .012, d), B("c", .02, w - .02, y + .02, y + .07, d - .02, d));
+        const nb = Math.max(1, Math.floor((w - .04) / .19)); for (let k = 0; k < nb; k++) { const x0 = .03 + k * (w - .06) / nb; L.push(B("lib" + (1 + (i + k) % 4), x0 + .01, x0 + (w - .06) / nb - .01, y + .02, y + Math.min(tr - .02, .24), d - .06, d - .035)); } }
+      return L; } },
+  poltroncina_bimbi: { cat: "bimbi", n: t("Poltroncina per bambini", "Kids' armchair"), w: 55, d: 50, h: 52, mat: "azzurro", mats: [...PASTELLI.slice(1), "tessuto_chiaro", "tessuto_scuro"], parti: (w, d, h) => divano(w, d, h, 1) },
+  puff_bimbi: { cat: "bimbi", n: t("Puff per bambini", "Kids' pouf"), w: 45, d: 45, h: 32, mat: "rosa", mats: [...PASTELLI.slice(1), "tessuto_chiaro", "tessuto_scuro"], tondo: 1,
+    parti: (w, d, h) => [C("c", w / 2, w / 2, w / 2 * .9, 0, .03, w / 2 * .96), C("c", w / 2, w / 2, w / 2 * .96, .03, h - .03, w / 2 * .96), C("c", w / 2, w / 2, w / 2 * .96, h - .03, h, w / 2 * .86), Sf("a", w / 2, h, w / 2, .02, { sc: [1, .5, 1] })] },
+  armadio_bimbi: { cat: "bimbi", n: t("Armadio colorato", "Coloured wardrobe"), w: 100, d: 55, h: 180, mat: "azzurro", mats: PASTELLI, muro: 1,
+    parti: (w, d, h) => [B("ner", .02, w - .02, 0, .06, 0, d - .04), B("c", 0, w, .06, h, 0, d), ...ante(.01, w - .01, .07, h - .01, d, Math.max(1, Math.round(w / .5)), true), B("a", -.01, w + .01, h - .03, h, -.005, d + .01)] },
+  cassettiera_bimbi: { cat: "bimbi", n: t("Cassettiera colorata", "Coloured chest of drawers"), w: 80, d: 45, h: 80, mat: "salvia", mats: PASTELLI, muro: 1,
+    parti: (w, d, h) => [B("ner", .02, w - .02, 0, .06, 0, d - .04), B("c", 0, w, .06, h, 0, d), ...cassetti(.01, w - .01, .07, h - .01, d, Math.max(2, Math.round((h - .07) / .2)))] },
+  giostrina: { cat: "bimbi", n: t("Giostrina sopra la culla", "Cot mobile"), w: 40, d: 40, h: 75, q: 50, mat: "bianco", mats: ["bianco", "legno", ...PASTELLI.slice(1)], sospeso: 1, intero: 1, sopra: 1, lega: "luce", giostra: 1,
+    luce: (w, d, h) => [w / 2, h - .05, d / 2], perno: { gio: (w, d, h) => [w / 2, h - .1, d / 2] },
+    parti: (w, d, h) => { const c = w / 2, yr = h - .1, L = [B("c", 0, .04, 0, .08, 0, .03), C("c", .02, .02, .008, .05, h - .03), B("c", .012, c, h - .04, h - .025, .012, .028, { ry: -Math.atan2(c - .02, c - .02), oy: [.02, .02] }),
+      Sf("c", c, h - .035, c, .018), Sf("par", c, h - .06, c, .022), C("c", c, c, .004, yr, h - .05)];
+      L.push(raggio("c", c, c, -c * .8, c * .8, 0, yr - .004, yr + .004, .004, { g: "gio" }), raggio("c", c, c, -c * .8, c * .8, Math.PI / 2, yr - .004, yr + .004, .004, { g: "gio" }));
+      const F = [["pa4", [.7, 1, .3]], ["pa1", [1, 1, 1]], ["len2", [1.3, .9, .9]], ["pa2", [1, 1, .4]]];
+      for (let i = 0; i < 4; i++) { const [px, pz] = punta(c, c, c * .78, i * Math.PI / 2), yy = yr - .12 - (i % 2) * .05;
+        L.push(C("ner", px, pz, .0015, yy + .03, yr, .0015, { g: "gio" }), Sf(F[i][0], px, yy, pz, .03, { sc: F[i][1], g: "gio" })); }
+      return L; } },
+  luce_notturna: { cat: "bimbi", n: t("Luce notturna", "Night light"), w: 18, d: 8, h: 20, q: 50, mat: "bianco", mats: ["bianco", "legno", ...PASTELLI.slice(1)], sospeso: 1, intero: 1, lega: "luce",
+    luce: (w, d, h) => [w / 2, h * .55, d / 2],
+    opz: () => [["forma", t("Forma", "Shape"), [["luna", t("Luna", "Moon")], ["stella", t("Stella", "Star")]]]],
+    parti: (w, d, h, x) => { const c = w / 2, z = d / 2, cy = .025 + (h - .025) / 2, R = Math.min(w, h - .025) / 2 * .92, L = [B("c", c - w * .35, c + w * .35, 0, .025, z - d * .45, z + d * .45)];
+      if (x?.forma === "stella") { L.push(Sf("par", c, cy, z, R * .38, { sc: [1, 1, .6] }));
+        for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / 5; L.push(B("par", c, c + R * .62, cy - R * .2, cy + R * .2, z - d * .25, z + d * .25, { rz: a, o: [c, cy] }), B("par", c, c + R, cy - R * .09, cy + R * .09, z - d * .2, z + d * .2, { rz: a, o: [c, cy] })); }
+        L.push(C("c", c, z, .01, .025, cy - R * .3)); return L; }
+      for (let i = 0; i <= 10; i++) { const u = i / 10, a = Math.PI * (.32 + 1.36 * u), r = R * (.1 + .34 * Math.sin(Math.PI * u)); L.push(Sf("par", c + .15 * R + Math.cos(a) * R * .72, cy + Math.sin(a) * R * .8, z, r, { sc: [1, 1, .55] })); }
+      L.push(C("c", c, z, .01, .025, cy - R * .7)); return L; } },
+  baldacchino: { cat: "bimbi", n: t("Baldacchino sopra il letto", "Bed canopy"), w: 130, d: 65, h: 140, q: 120, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "bianco", ...PASTELLI.slice(1)], sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => { const c = w / 2, r = Math.min(w / 2, d); return [C("a", c, .002, .17, h - .08, h, .15, { th: [-Math.PI / 2, Math.PI] }), C("c", c, .002, r, 0, h - .08, .15, { th: [-Math.PI / 2, 1.15], ap: 1 }),
+      C("c", c, .002, r, 0, h - .08, .15, { th: [Math.PI / 2 - 1.15, 1.15], ap: 1 }), Sf("a", c, h + .01, .03, .025)]; } },
+  tappeto_pista: { cat: "bimbi", n: t("Tappeto a pista per macchinine", "Car track play rug"), w: 150, d: 100, h: 1, mat: "bianco", piatto: 1,
+    parti: (w, d, h) => { const R = Math.min(w, d) * .2, cx = w / 2, cz = d / 2, s = .1, L = [B("pst", 0, w, 0, h, 0, d)];
+      L.push(B("asf", 0, w, h, h + .001, cz - s / 2, cz + s / 2), B("asf", cx - s / 2, cx + s / 2, h, h + .001, 0, d), B("asf", w * .12 - s / 2, w * .12 + s / 2, h, h + .001, 0, cz));
+      L.push(...anelloO("asf", cx, cz, R, h + .001, h + .002, s / 2, 32), C("pst2", cx, cz, R - s / 2, h + .002, h + .003));
+      for (let x0 = .03; x0 < w - .05; x0 += .1) if (Math.abs(x0 + .02 - cx) > R + s / 2) L.push(B("len2", x0, x0 + .045, h + .001, h + .0025, cz - .004, cz + .004));
+      for (let z0 = .03; z0 < d - .05; z0 += .1) if (Math.abs(z0 + .02 - cz) > R + s / 2) L.push(B("len2", cx - .004, cx + .004, h + .001, h + .0025, z0, z0 + .045));
+      for (const [px, pz, r] of [[w * .3, d * .18, "lib1"], [w * .78, d * .2, "lib2"], [w * .3, d * .8, "lib3"], [w * .8, d * .82, "pa2"]]) L.push(B(r, px - .07, px + .07, h, h + .002, pz - .05, pz + .05));
+      for (const [px, pz] of [[w * .92, d * .12], [w * .62, d * .85], [w * .05, d * .75]]) L.push(C("ver", px, pz, .035, h, h + .0025));
+      return L; } },
+  mensole_nuvola: { cat: "bimbi", n: t("Mensola a nuvola", "Cloud shelf"), w: 60, d: 15, h: 30, q: 140, mat: "bianco", mats: PASTELLI, sospeso: 1, muro: 1,
+    parti: (w, d, h) => [B("c", w * .12, w * .88, .025, h * .45, 0, d * .5), Cz("c", w * .22, h * .4, h * .3, 0, d * .5), Cz("c", w * .43, h * .6, h * .38, 0, d * .5), Cz("c", w * .66, h * .55, h * .33, 0, d * .5), Cz("c", w * .84, h * .36, h * .22, 0, d * .5),
+      B("a", w * .08, w * .92, 0, .025, 0, d), B("lib2", w * .2, w * .24, .025, .2, d * .55, d * .9), B("lib3", w * .245, w * .28, .025, .18, d * .55, d * .9), Sf("pel", w * .7, .07, d * .7, .045)] },
+
+  /* ---------- ☕ caffè ---------- */
+  macchina_caffe: { cat: "cucina", n: t("Macchinetta del caffè", "Coffee machine"), w: 28, d: 38, h: 34, q: 90, mat: "nero", mats: ["nero", "bianco", "rosso", "acciaio"], sospeso: 1, muro: 1, intero: 1, lega: "elettro", caffe: 1, tipo: /caff[eè]|coffee|espresso/i,
+    perno: { vap: (w, d, h, x) => { const [cx, , cz] = posCaffe(w, d, h, x?.modello); return [cx, 0, cz]; } },
+    opz: () => [["modello", t("Modello", "Model"), [["capsule", t("A capsule", "Capsule")], ["espresso", t("Espresso col braccio", "Espresso with portafilter")], ["super", t("Superautomatica", "Bean-to-cup")]]]],
+    parti: (w, d, h, x) => { const mod = x?.modello || "capsule", [cx, ty, cz, ys] = posCaffe(w, d, h, mod), L = [];
+      if (mod === "espresso") {
+        L.push(B("c", 0, w, 0, h * .86, 0, d * .66), B("acc", .015, w - .015, h * .86, h * .88, .015, d * .64), B("acc", .02, w - .02, h * .88, h * .93, .015, .025), B("acc", .02, .03, h * .88, h * .93, .025, d * .64), B("acc", w - .03, w - .02, h * .88, h * .93, .025, d * .64),
+          ...tazzina(w * .3, h * .88, d * .35), B("acc", .02, w - .02, 0, ty, d * .66, d * .97), B("ner", .03, w - .03, ty, ty + .002, d * .68, d * .95),
+          B("c", cx - .05, cx + .05, h * .52, h * .64, d * .66, d * .86), C("acc", cx, cz, .036, h * .44, h * .52), C("ner", cx, cz, .03, ys, h * .44), B("ner", cx - .011, cx + .011, ys + .01, ys + .03, cz, d * .99),
+          B("acc", w * .86 - .004, w * .86 + .004, h * .25, h * .62, d * .7, d * .72, { rz: .22, o: [w * .86, h * .62] }), Cz("acc", w * .86, h * .66, .012, d * .66, d * .72),
+          Cz("cer", w * .76, h * .74, .024, d * .66, d * .67), B("ner", w * .76 - .001, w * .76 + .013, h * .74 - .001, h * .74 + .003, d * .67, d * .673), B("led", w * .1, w * .16, h * .74, h * .77, d * .66, d * .664));
+      } else if (mod === "super") {
+        L.push(B("c", 0, w, 0, h * .9, 0, d * .6), B("c", 0, w, h * .48, h * .9, d * .6, d * .95), B("c", 0, w * .12, 0, h * .48, d * .6, d * .95), B("c", w * .88, w, 0, h * .48, d * .6, d * .95),
+          B("acc", w * .12, w * .88, 0, ty, d * .6, d * .95), B("sch", w * .2, w * .8, h * .66, h * .86, d * .95, d * .952), B("led", w * .26, w * .74, h * .7, h * .82, d * .952, d * .955),
+          C("acc", cx - .012, cz, .007, h * .42, h * .48), C("acc", cx + .012, cz, .007, h * .42, h * .48), C("vet", w * .32, d * .3, .065, h * .9, h * .99, .075), C("chi", w * .32, d * .3, .06, h * .9, h * .95, .064), C("ner", w * .32, d * .3, .076, h * .99, h, .074),
+          Cz("acc", w * .78, h * .62, .012, d * .95, d * .965));
+      } else {
+        L.push(B("c", w * .1, w * .9, 0, h * .9, 0, d * .55), B("c", w * .12, w * .88, h * .56, h * .9, d * .55, d * .93), B("a", w * .18, w * .82, h * .9, h * .95, d * .25, d * .9),
+          B("acq", w * .14, w * .86, .04, h * .84, .005, d * .18), B("a", w * .2, w * .8, .03, h * .2, d * .55, d * .6), B("acc", w * .4, w * .6, h * .1, h * .13, d * .6, d * .62),
+          B("acc", w * .15, w * .85, 0, ty, d * .55, d * .97), B("ner", w * .17, w * .83, ty, ty + .002, d * .57, d * .95), C("acc", cx, cz, .012, ys, h * .56), B("led", w * .62, w * .74, h * .8, h * .83, d * .93, d * .934),
+          C("lib1", w * .3, d * .4, .019, h * .95, h * .95 + .012), C("lib2", w * .5, d * .4, .019, h * .95, h * .95 + .012), C("lib3", w * .7, d * .4, .019, h * .95, h * .95 + .012));
+      }
+      L.push(...tazzina(cx, ty, cz), C("caf", cx, cz, .028, ty + .05, ty + .054), B("caf", cx - .003, cx + .003, ty + .05, ys, cz - .003, cz + .003), ...vapore(cx, ty + .058, cz));
+      return L; } },
+  moka: { cat: "cucina", n: t("Moka", "Moka pot"), w: 17, d: 11, h: 22, q: 90, mat: "acciaio", mats: ["acciaio", "nero", "rosso", "bianco"], sospeso: 1, intero: 1,
+    parti: (w, d, h) => { const c = .055, z = d / 2; return [C("c", c, z, .048, 0, h * .42, .042), C("c", c, z, .036, h * .42, h * .48, .036), C("c", c, z, .038, h * .48, h * .88, .05), C("c", c, z, .052, h * .88, h * .92, .036), Sf("ner", c, h * .94, z, .012),
+      B("c", c - .065, c - .04, h * .8, h * .86, z - .006, z + .006, { rz: .4, o: [c - .045, h * .83] }), B("ner", c + .045, c + .065, h * .5, h * .86, z - .008, z + .008), B("ner", c + .04, c + .06, h * .84, h * .87, z - .008, z + .008), B("ner", c + .04, c + .06, h * .5, h * .53, z - .008, z + .008)]; } },
+  macinacaffe: { cat: "cucina", n: t("Macinacaffè", "Coffee grinder"), w: 16, d: 20, h: 38, q: 90, mat: "acciaio", mats: ["acciaio", "nero", "bianco", "rosso"], sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => { const c = w / 2, zc = d * .42; return [B("c", 0, w, 0, h * .55, 0, d * .85), B("vet", w * .15, w * .85, .03, h * .3, d * .85, d), B("caf", w * .2, w * .8, .03, h * .12, d * .86, d * .98), B("ner", w * .4, w * .6, h * .4, h * .45, d * .85, d * .87),
+      C("vet", c, zc, .042, h * .55, h * .94, .07), C("chi", c, zc, .04, h * .56, h * .78, .056), C("ner", c, zc, .072, h * .94, h, .065), Cz("ner", w * .5, h * .25, .012, d * .85, d * .87)]; } },
+}; }

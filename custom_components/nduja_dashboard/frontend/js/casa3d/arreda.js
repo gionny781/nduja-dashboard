@@ -92,6 +92,7 @@ export function controlla(P, cfg) {
     if ((A.D.passa && TAVOLI.has(B.m.k)) || (B.D.passa && TAVOLI.has(A.m.k))) continue;          // le sedie vanno sotto il tavolo
     if (A.D.strutt && B.D.strutt) continue;                                                      // la trave appoggiata sul pilastro
     if (A.D.siepe && B.D.siepe) continue;                                                        // 0.8.28: i pezzi di siepe si toccano negli angoli
+    if (A.D.sopra || B.D.sopra) continue;                                                        // 0.8.29: lucine e giostrina stanno sopra un altro mobile
     if (!separati(A.poly, B.poly)) { if (!out.has(A.m.id)) out.set(A.m.id, B.m.id); if (!out.has(B.m.id)) out.set(B.m.id, A.m.id); }
   }
   const { muri } = G.muri(P, cfg), R = muri.filter(w => G.dist(w.a, w.b) > .02).map(w => {
@@ -110,7 +111,7 @@ const hex = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0,
 function impronte(m) {
   const x = misure(m), hw = x.w / 2, hd = x.d / 2, out = [];
   for (const f of forme(m)) {
-    if (f.g || f.rz || (f.rx && !f.ry)) continue;   // il cestello della lavatrice: dall'alto non si vede
+    if ((f.g && !f.vedi) || f.rz || (f.rx && !f.ry) || LUCE_SOLO.has(f.r)) continue;   // il cestello della lavatrice: dall'alto non si vede (0.8.29: le pale del ventilatore sì; alone, vapore e caffè no)
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1;
     if (f.ry && f.t === "b") {   /* 0.8.28: girata intorno all'asse verticale (le foglie della palma), con rx accorciata in pianta */
       const k = f.rx ? Math.cos(f.rx) : 1, z0 = f.rx ? f.ox[1] + (f.z0 - f.ox[1]) * k : f.z0, z1 = f.rx ? f.ox[1] + (f.z1 - f.ox[1]) * k : f.z1, c = Math.cos(f.ry), s = Math.sin(f.ry);
@@ -130,6 +131,7 @@ function impronte(m) {
   return out.sort((a, b) => a.y - b.y);
 }
 const IMP = new Map();
+const LUCE_SOLO = new Set(["alo", "vap", "caf"]);
 function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat, JSON.stringify(opzioni(def(m.k), m))].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
 /**
  * Il mobile visto dall'alto in SVG. X(p) = punto della pianta → [x, y] sullo schermo; k = pixel per metro.
@@ -138,8 +140,9 @@ function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2,
 export function pianta(m, X, k, cls = "", acceso = false) {
   const D = def(m.k); if (!D) return "";
   const F = improntePresto(m), x = misure(m), pt = p => { const q = X(inPianta(m, p[0], p[1])); return q[0].toFixed(1) + " " + q[1].toFixed(1); };
+  const velo = D.velo ? .3 : 1;   // 0.8.29: il controsoffitto in pianta è velato (si vede cosa c'è sotto)
   const corpo = F.map(f => {
-    const st = `fill="${f.col}"${f.alfa < 1 ? ` fill-opacity="${Math.max(.25, f.alfa).toFixed(2)}"` : ""} stroke="${hex(f.col, -.38)}"`;
+    const a = f.alfa * velo, st = `fill="${f.col}"${a < 1 ? ` fill-opacity="${Math.max(velo < 1 ? .2 : .25, a).toFixed(2)}"` : ""} stroke="${hex(f.col, -.38)}"`;
     if (f.tipo === "cerchio") { const c = X(inPianta(m, f.c[0], f.c[1])); return `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${Math.max(.6, f.r * k).toFixed(1)}" ${st}/>`; }
     return `<path d="M${f.pts.map(pt).join("L")}Z" ${st}/>`;
   }).join("");
@@ -162,8 +165,19 @@ export function anteprima(k, mat) {
   const m = { k, x: 0, y: 0, a: 0, ...(mat ? { mat } : {}) }, x = misure(m), facce = [];
   const giro = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2));
   for (const f of forme(m)) {
-    if (f.rz || f.rx || f.ry) continue;
+    if (LUCE_SOLO.has(f.r)) continue;
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1, key = (fx, fy, fz) => fx + fz + fy * .9;
+    if (f.t === "b" && (f.rz || f.rx || f.ry)) {   /* 0.8.29: le scatole girate (bracci, pale, tetti dei letti): il contorno degli otto spigoli */
+      const P = [];
+      for (const xx of [f.x0, f.x1]) for (const yy of [f.y0, f.y1]) for (const zz of [f.z0, f.z1]) { let p = [xx, yy, zz];
+        if (f.rz) { const [ox, oy] = f.o, a = f.rz, u = p[0] - ox, v = p[1] - oy; p = [ox + u * Math.cos(a) - v * Math.sin(a), oy + u * Math.sin(a) + v * Math.cos(a), p[2]]; }
+        if (f.rx) { const [oy, oz] = f.ox, a = f.rx, u = p[1] - oy, v = p[2] - oz; p = [p[0], oy + u * Math.cos(a) - v * Math.sin(a), oz + u * Math.sin(a) + v * Math.cos(a)]; }
+        if (f.ry) { const [ox, oz] = f.oy, a = f.ry, u = p[0] - ox, v = p[2] - oz; p = [ox + u * Math.cos(a) + v * Math.sin(a), p[1], oz - u * Math.sin(a) + v * Math.cos(a)]; }
+        P.push(p); }
+      const cx = P.reduce((s, p) => s + p[0], 0) / 8, cy = P.reduce((s, p) => s + p[1], 0) / 8, cz = P.reduce((s, p) => s + p[2], 0) / 8;
+      facce.push({ k: key(cx, cy, cz), parti: [{ q: inviluppo(P.map(p => iso(...p))), l: 0 }], col, alfa }); continue;
+    }
+    if (f.rz || f.rx || f.ry) continue;
     if (f.t === "b") {
       const { x0, x1, y0, y1, z0, z1 } = f;
       facce.push({ k: key((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), parti: [[[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]].map((q, i) => ({ q: q.map(p => iso(...p)), l: [.1, 0, -.2][i] })), col, alfa });

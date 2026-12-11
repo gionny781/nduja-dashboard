@@ -35,6 +35,7 @@ from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_setup_jellyfin
 from .lavoro import SEZ as SEZ_LAVORO, async_remove_lavoro, async_setup_lavoro
 from .mealie import async_setup_mealie
+from .zigbeemappa import async_setup_zigbeemappa, async_unload_zigbeemappa
 from .telecamere import async_setup_telecamere
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
@@ -137,6 +138,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_garage(hass, _casa_leggi, _casa_scrivi)   # 🅿 garage controllato con la telecamera: foto, IA ed esito (garage.py, 0.8.23)
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
     async_setup_mealie(hass)   # 🍳 Cucina: voci di Mealie e foto delle ricette firmate (mealie.py, 0.8.21)
+    await async_setup_zigbeemappa(hass)   # 🕸️ mappa della rete Zigbee2MQTT via MQTT (zigbeemappa.py, 0.8.29)
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
     await async_setup_energia(hass)   # ⚡ Energia: mesi passati, resoconto del mese, bolletta letta dall'IA (energia.py, 0.8.25)
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
@@ -199,6 +201,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_garage(hass)
     await async_remove_chat(hass)
     async_remove_codice(hass)
+    async_unload_zigbeemappa(hass)
     await async_cancella_codice(hass)
     await async_remove_copie(hass)
     await async_remove_casa3d(hass)

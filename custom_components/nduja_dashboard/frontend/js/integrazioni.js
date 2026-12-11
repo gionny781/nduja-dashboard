@@ -110,6 +110,13 @@ export const INTEG = [
   { id: "doorbird", nome: "DoorBird", icona: "🔔", tipo: "ufficiale", dominio: "doorbird", guida: DOC("doorbird"),
     aCosaServe: () => [t("🔔 Citofono: il videocitofono DoorBird con diretta, apertura (relè) e squilli", "🔔 Intercom: the DoorBird video intercom with live view, opening (relay) and rings")] },
   /* 🐝 Rete Zigbee (0.8.24) e 📬 resoconto del mese per mail, ⚡ Energy Report (0.8.25): «come averla» (0.8.25) */
+  { id: "fritz", nome: "FRITZ!Box Tools", icona: "📶", tipo: "ufficiale", dominio: "fritz", guida: DOC("fritz"), dalla: "0.8.29",
+    aCosaServe: () => [t("🕸️ Rete · mappa del Wi-Fi: chi è collegato al FRITZ!Box e a quale ripetitore, via cavo o senza fili", "🕸️ Network · Wi-Fi map: who's connected to the FRITZ!Box and to which repeater, wired or wireless"), t("🌐 Internet: stato della linea e velocità in tempo reale", "🌐 Internet: line status and live speed")],
+    passo: () => t("Nella configurazione dell'integrazione accendi «Tieni traccia dei dispositivi» (di solito è già acceso).", "In the integration options turn on device tracking (it's usually on already).") },
+  { id: "unifi", nome: "UniFi Network", icona: "📶", tipo: "ufficiale", dominio: "unifi", guida: DOC("unifi"), dalla: "0.8.29",
+    aCosaServe: () => [t("🕸️ Rete · mappa del Wi-Fi: a quale access point è collegato ogni dispositivo e su che banda (2,4 / 5 / 6 GHz)", "🕸️ Network · Wi-Fi map: which access point each device is on and which band (2.4 / 5 / 6 GHz)")] },
+  { id: "tplink_omada", nome: "TP-Link Omada", icona: "📶", tipo: "ufficiale", dominio: "tplink_omada", guida: DOC("tplink_omada"), dalla: "0.8.29",
+    aCosaServe: () => [t("🕸️ Rete · mappa del Wi-Fi: i dispositivi collegati alla rete Omada", "🕸️ Network · Wi-Fi map: the devices on the Omada network")] },
   { id: "zha", nome: "ZHA (Zigbee Home Automation)", cerca: "Zigbee Home Automation", icona: "🐝", tipo: "ufficiale", dominio: "zha", guida: DOC("zha"),
     aCosaServe: () => [t("🐝 Rete · Zigbee: i dispositivi Zigbee con il segnale, chi non risponde e le batterie", "🐝 Network · Zigbee: your Zigbee devices with their signal, who isn't responding and the batteries")],
     passo: () => t("Serve una chiavetta Zigbee (il coordinatore: Home Assistant Connect ZBT, Sonoff, ConBee…) collegata al computer di Home Assistant: di solito ZHA la trova da solo.", "You need a Zigbee stick (the coordinator: Home Assistant Connect ZBT, Sonoff, ConBee…) plugged into the Home Assistant computer: ZHA usually finds it by itself.") },

@@ -25,7 +25,7 @@ import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nasco
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, scalda, climaModo, robotPulisce, flussoClima } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima } from "./arredaui.js";
 import { misure, def } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
@@ -163,7 +163,7 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   }
   /* nella «Completa» la casa si guarda da fuori: i mobili non si vedono (e non bucano il tetto se sono più alti del soffitto inclinato) */
   /* nella casa vista da fuori: solo quello che sta fuori (0.8.24.3: pergole, tende da sole, gazebo, ombrelloni…) */
-  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => def(m.k)?.cat === "esterno") } : P, V.MM, { taglio, ombre: alta, semplice: !alta });
+  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => ["esterno", "fuori"].includes(def(m.k)?.cat)) } : P, V.MM, { taglio, ombre: alta, semplice: !alta });
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo); if (scaT) g.add(scaT.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
@@ -825,8 +825,20 @@ function statiMobili() {
       const st = e && ok(e) ? S[e].state : null, on = !!st && !SPENTI.includes(st), play = st === "playing";
       for (const m of it.acc.sch || []) { m.color.set(on ? 0x0c1220 : 0x16181d); m.emissive.setRGB(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0); m.emissiveIntensity = on ? (play ? .95 : .62) : 0; }
     } else if (Dm.lega === "luce") {
-      const b = e && ok(e) ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
+      /* 0.8.29: anche i neon e i LED («neo») e l'alone trasparente (solo da accesa); la giostrina può avere un media player al posto della luce */
+      const mp = !!e?.startsWith("media_player."), b = e && ok(e) && !mp ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
       for (const m of it.acc.par || []) { m.emissive.copy(col); m.emissiveIntensity = b ? .55 + 1.2 * b : 0; }
+      for (const m of it.acc.neo || []) { m.emissive.copy(col); m.emissiveIntensity = b ? .9 + 1.6 * b : 0; }
+      for (const m of it.acc.alo || []) { m.visible = b > 0; if (b) { m.color.copy(col); m.opacity = .04 + .12 * b; } }
+      /* ventilatore: le pale girano col ventilatore collegato (m.ent2), più veloci con la percentuale alta */
+      if (Dm.ventola && it.giri?.pale) { const fe = it.m.ent2; if (fe && ok(fe) && isOn(fe)) { const pc = +attr(fe, "percentage"); giri.push({ ces: it.giri.pale, ax: "y", v: 2.5 + 7 * (Number.isFinite(pc) ? cl(pc / 100, 0, 1) : .5) }); } }
+      if (Dm.giostra && it.giri?.gio && (mp ? S[e]?.state === "playing" : b > 0)) giri.push({ ces: it.giri.gio, ax: "y", v: .8 });
+    } else if (Dm.lega === "elettro" && Dm.caffe) {   /* ☕ 0.8.29: accesa = spia e filo di vapore; mentre fa il caffè (in funzione) il caffè scende nella tazzina */
+      const st = elettroStato(e);
+      for (const m of it.acc.led || []) { m.emissive.setRGB(st.acceso ? .35 : 0, st.acceso ? 1 : 0, st.acceso ? .5 : 0); m.emissiveIntensity = st.acceso ? 1.5 : 0; }
+      for (const m of it.acc.vap || []) { m.visible = st.acceso; m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = .45; }
+      for (const m of it.acc.caf || []) m.visible = st.eroga;
+      if (st.acceso && it.giri?.vap) giri.push({ ces: it.giri.vap, ax: "y", v: 1.3 });
     } else if (Dm.lega === "elettro") {
       const on = elettroAcceso(e);
       for (const m of it.acc.forno || []) { m.emissive.setRGB(on ? 1 : 0, on ? .42 : 0, on ? .1 : 0); m.emissiveIntensity = on ? 1.4 : 0; }
@@ -948,7 +960,7 @@ function giraCestelli() {
     giroT = 0;
     if (!V.renderer || !V.giri?.length || document.hidden || !V.el?.isConnected || menoMoto()) return;
     const ora = performance.now(), dt = Math.min(.25, (ora - giroPrima) / 1000); giroPrima = ora;
-    for (const x of V.giri) x.ces.rotation.z -= dt * 2.4;
+    for (const x of V.giri) x.ces.rotation[x.ax || "z"] -= dt * (x.v || 2.4);
     const vede = V.giri.some(siVede); if (vede) chiedi();
     giroT = setTimeout(passo, vede ? 83 : 400);
   };

@@ -1442,13 +1442,14 @@ export const PAGINE = [
   {
     id: "rete", scatto: { p: "rete" },
     it: {
-      sotto: "Internet, modem, server, rete Zigbee e Wi-Fi ospiti.",
+      sotto: "Internet, modem, server, mappa della rete Zigbee e Wi-Fi.",
       serve: "Internet c'è o no, download e upload in tempo reale, Speedtest con il grafico; la **🐝 rete Zigbee** (ZHA e Zigbee2MQTT: coordinatore, router e terminali, segnale, chi non risponde); schede per modem, mini PC, NAS, Proxmox, Raspberry e stampanti (acceso, CPU, RAM, disco, temperatura); dispositivi online e **nuovi visti oggi**; Wi-Fi ospiti con il QR; gruppo di continuità.",
       tocchi: [
         "**Tocco sull'IP pubblico**: lo mostra (di base è nascosto).",
         "**▶ Prova adesso**: Speedtest.",
         "**Riavvia · Spegni · Accendi**: con doppia conferma.",
         "**🐝 Zigbee**: «Solo problemi» lascia chi non risponde o ha il segnale debole; tocca un dispositivo per segnale, ultima volta visto, batteria ed entità. ⚙️ sceglie dopo quante ore è «non risponde» (24), il segnale debole e l'avviso in Home.",
+        "**🕸️ Mappa** (Zigbee e Wi-Fi): l'albero router → ripetitori → dispositivi, con LAN, 2,4 / 5 GHz, velocità o LQI sulle linee; − e + chiudono un ramo.",
       ],
       sola: "Compare solo se trova qualcosa: ZHA, Zigbee2MQTT, FRITZ!Box, UniFi, Omada, Deco, Mikrotik, OpenWrt, Netgear, Asus, Vodafone Station, UPnP…",
       consigli: [
@@ -1456,13 +1457,14 @@ export const PAGINE = [
       ],
     },
     en: {
-      sotto: "Internet, modem, servers, Zigbee network and guest Wi-Fi.",
+      sotto: "Internet, modem, servers, Zigbee and Wi-Fi network map.",
       serve: "Whether Internet is up, live download and upload, Speedtest with a chart; the **🐝 Zigbee network** (ZHA and Zigbee2MQTT: coordinator, routers and end devices, signal, who isn't responding); cards for modem, mini PC, NAS, Proxmox, Raspberry and printers (on, CPU, RAM, disk, temperature); devices online and **new ones seen today**; guest Wi-Fi with a QR code; UPS.",
       tocchi: [
         "**Tap the public IP**: shows it (hidden by default).",
         "**▶ Test now**: Speedtest.",
         "**Restart · Shut down · Power on**: with double confirmation.",
         "**🐝 Zigbee**: «Problems only» keeps those not responding or with a weak signal; tap a device for signal, last seen, battery and entities. ⚙️ sets after how many hours it's «not responding» (24), the weak signal and the Home alert.",
+        "**🕸️ Map** (Zigbee and Wi-Fi): the tree router → repeaters → devices, with LAN, 2.4 / 5 GHz, speed or LQI on the lines; − and + fold a branch.",
       ],
       sola: "It appears only if it finds something: ZHA, Zigbee2MQTT, FRITZ!Box, UniFi, Omada, Deco, Mikrotik, OpenWrt, Netgear, Asus, Vodafone Station, UPnP…",
       consigli: [

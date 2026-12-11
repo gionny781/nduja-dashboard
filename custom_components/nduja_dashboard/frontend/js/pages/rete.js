@@ -4,7 +4,21 @@
    disegnato da ../qr.js e gruppo di continuità (NUT, APC UPS Daemon).
    Tutto si trova da solo; con ✏️ (solo admin) si aggiunge, toglie, rinomina e si scelgono i sensori: LAYOUT.rete
    { nomi, tipi, sens: { dispositivo: { ruolo: id | "none" } }, inet, ospiti, extra, tolti, avvisa: { dispositivo: true|false }, soglie: { o, r } }.
-   In Home la scheda «Rete» (HOME_EXTRA). La pagina compare solo se trova qualcosa. */
+   In Home la scheda «Rete» (HOME_EXTRA). La pagina compare solo se trova qualcosa.
+
+   🕸️ Mappa del Wi-Fi (0.8.29, #44: disegno in ../mappa.js). Cosa dicono le integrazioni dei router sui dispositivi collegati (device_tracker):
+   - FRITZ!Box Tools (fritz): ip, mac, host_name, last_time_reachable, connected_to (nome del FRITZ!Box o del ripetitore/nodo mesh a cui è collegato),
+     connection_type (LAN / WLAN), ssid. Niente banda né velocità né segnale per dispositivo. Il ripetitore stesso di solito è un device_tracker con
+     lo stesso host_name: da lì il collegamento ripetitore → router (LAN o WLAN). Verificato su una casa vera (dicembre 2026).
+   - UniFi Network (unifi): ap_mac (l'access point), essid, radio (ng = 2,4 GHz, na = 5 GHz, 6e = 6 GHz), radio_proto, is_wired, ip, vlan…;
+     niente velocità negli attributi. L'access point si trova dal MAC (il dispositivo di Home Assistant con quella «connection»). Alcuni sensori
+     per client (segnale, velocità) ci sono ma disattivati: se li attivi, la mappa li usa.
+   - TP-Link Omada, OpenWrt (luci / ubus), ASUSWRT, Netgear, Huawei LTE, Vodafone Station, Keenetic, Freebox…: ip, mac, host_name, a volte
+     l'ultima volta visto; nessuno dice a quale access point è collegato: un solo livello router → dispositivi, linee senza numeri.
+   - Mikrotik: ssid, interface, signal_strength, tx_rate / rx_rate (dalla tabella delle registrazioni Wi-Fi): sulle linee segnale e velocità.
+   Regola generica: connected_to / access_point / ap_name / ap_mac = il nodo; connection_type / is_wired = cavo o senza fili; radio / band / frequency
+   (o «5G», «5 GHz» scritto chiaro nel nome della rete) = la banda; tx_rate / link_rate / speed = la velocità; signal / signal_strength / rssi = il segnale;
+   oppure sensori del dispositivo con device_class data_rate o signal_strength. Con ✏️ si sposta a mano un dispositivo sotto un ripetitore o lo si nasconde. */
 import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, LOC, esc, fnum, nm, nmHA, ok, val, attr, unit, card, empty, page, svc, ws, cached,
   toast, openSheet, closeSheet, render, isAdmin, sicuro, deviceClass, domain, ago, durata, sGet, sSet, myHA, linkIntegrazione, manca, linkBtn, comeFare, VERS, idsDi } from "../core.js";
 import { cambia, scegli } from "../edit.js";
@@ -12,6 +26,7 @@ import { statistiche, linea } from "../grafici.js";
 import { qrSvg, wifiQR } from "../qr.js";
 import { pulsante, funzione, rigaFunzione } from "../integrazioni.js";
 import { zigbeeSchede, haZigbee, zigbeeRigaHome, zigbeeMuti, zbScelte } from "../zigbee.js";
+import { albero, interruttore, vistaMappa, retiWifi, notaWifi, NODI_WIFI } from "../mappa.js";
 
 /* ---------- integrazioni ---------- */
 const ROUTER = /^(fritz|unifi|tplink_omada|omada|tplink_deco|tplink_router|mikrotik|luci|openwrt|ubus|netgear|asuswrt|huawei_lte|vodafone_station|sfr_box|keenetic_ndms2|sky_hub|skyhub|bt_smarthub|freebox|upnp|eero|google_wifi|linksys_smart_wifi|zyxel|starlink|airos|ruckus_unleashed|aruba|ddwrt|opnsense|pfsense|zte_router|technicolor|tim_hub)$/;
@@ -333,9 +348,26 @@ function cardSpeedtest(I) {
       <div class="seg">${[7, 30].map(g => `<button class="${spGiorni === g ? "act" : ""}" data-act="rtSpG" data-v="${g}">${t(`${g} giorni`, `${g} days`)}</button>`).join("")}</div>
       <button class="btn sm pri" data-act="rtSpeed" ${inCorso ? "disabled" : ""}>${inCorso ? "⏳ " + t("Prova in corso…", "Testing…") : "▶ " + t("Prova adesso", "Test now")}</button></div>`, { cls: "rt1st" });
 }
+/* 🕸️ mappa del Wi-Fi: nome del router di un'integrazione (il modem trovato dalla pagina, altrimenti il nome dell'integrazione) */
+const NOME_PL = { fritz: "FRITZ!Box", unifi: "UniFi", tplink_omada: "Omada", omada: "Omada", tplink_deco: "Deco", mikrotik: "MikroTik", luci: "OpenWrt", ubus: "OpenWrt", asuswrt: "ASUS", netgear: "Netgear" };
+const routerDi = pl => { const r = dispositivi().find(d => d.tipo === "router" && d.pl === pl); return r ? r.nome : NOME_PL[pl] || null; };
+const reti = () => retiWifi(trackers(), routerDi);
+NODI_WIFI.v = id => { const R = reti(), r = id ? R.find(x => x.T.includes(id)) : null; return [...new Set((r ? [r] : R).flatMap(x => x.nodi || []))]; };
+function mappaWifi() {
+  const R = reti();
+  return R.map(r => {
+    const tit = R.length > 1 ? `<div class="fl1">📶 ${esc(routerDi(r.pl) || r.pl)}</div>` : "";
+    if (!r.radice) return tit + `<div class="small muted">ℹ️ ${t("Questa integrazione non dice come sono collegati i dispositivi.", "This integration doesn't say how devices are connected.")}</div>`;
+    const N = notaWifi(r);
+    return tit + albero(r.radice, r.k, { extra: isAdmin() ? `<button class="btn sm" data-act="mpCfg" aria-label="${t("Scelte della mappa", "Map settings")}">⚙️</button>` : "" })
+      + (N.length ? `<div class="small muted zb1n">ℹ️ ${N.map(esc).join("<br>")}</div>` : "");
+  }).join("");
+}
 function cardCollegati(I) {
   const T = trackers(), on = T.filter(x => S[x].state === "home"), N = nuoviOggi();
-  if (!T.length && !N?.length) return "";
+  if (!T.length && !N?.length) { const r = rigaFunzione("mappaWifi"); return r ? `<section class="card in1sz">${r}</section>` : ""; }
+  if (T.length && vistaMappa("wifi")) return card(`🕸️ ${t("Rete Wi-Fi", "Wi-Fi network")} <span class="tag">${on.length} ${t("online", "online")}</span>`, `<div class="zb1mp">${mappaWifi()}</div>`,
+    { cls: "span3 rt1map", right: interruttore("wifi") });
   const riga = n => `<div class="li rt1nw ${n.on ? "on" : ""}" ${S[n.id] ? `data-act="more" data-id="${n.id}" role="button"` : ""}><span class="ic">${n.spento ? "💤" : "🆕"}</span><div class="tx"><b>${esc(n.nome)}</b>
     <span>${t("visto per la prima volta alle", "first seen at")} ${esc(new Date(n.quando).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }))}${n.ip ? " · " + esc(n.ip) : ""}${n.spento ? " · " + t("disattivato in Home Assistant", "disabled in Home Assistant") : ""}</span></div>
     <span class="rt1dot ${n.on ? "on" : ""}"></span></div>`;
@@ -343,7 +375,7 @@ function cardCollegati(I) {
     <div class="rt1cn"><b>${on.length}</b><span>${t("online adesso", "online now")}<small>${t("su", "of")} ${T.length} ${t("che il router conosce", "known to the router")}</small></span></div>
     <div class="fl1">🆕 ${t("Nuovi visti oggi", "New today")}${N?.length ? ` <span class="tag warn">${N.length}</span>` : ""}</div>
     ${N == null ? `<div class="small muted">${t("Controllo…", "Checking…")}</div>` : N.length ? `<div class="stack">${N.slice(0, 8).map(riga).join("")}</div>${N.length > 8 ? `<div class="small muted" style="margin-top:6px">+ ${N.length - 8}</div>` : ""}`
-      : `<div class="small muted">✅ ${t("Nessun dispositivo nuovo oggi.", "No new devices today.")}</div>`}`);
+      : `<div class="small muted">✅ ${t("Nessun dispositivo nuovo oggi.", "No new devices today.")}</div>`}`, { right: T.length ? interruttore("wifi") : "" });
 }
 function cardOspiti(I) {
   const o = I.ospiti; if (!o) return "";
@@ -408,7 +440,7 @@ function pagina() {
       <div class="ch"><h2>✏️ ${t("Scelte della rete", "Network settings")}</h2></div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="add1" data-act="rtAggiungi"><span>＋</span>${t("Aggiungi un dispositivo", "Add a device")}</button>
         <button class="btn" data-act="rtInet">🌐 ${t("Sensori di internet e speedtest", "Internet and speedtest sensors")}</button><button class="btn" data-act="rtOsp">📶 ${t("Wi-Fi ospiti", "Guest Wi-Fi")}</button>
-        <button class="btn" data-act="rtSoglie">📊 ${t("Soglie e avvisi", "Thresholds and alerts")}</button>${haZigbee() ? `<button class="btn" data-act="zbCfg">🐝 Zigbee</button>` : ""}</div>
+        <button class="btn" data-act="rtSoglie">📊 ${t("Soglie e avvisi", "Thresholds and alerts")}</button>${haZigbee() ? `<button class="btn" data-act="zbCfg">🐝 Zigbee</button>` : ""}${trackers().length ? `<button class="btn" data-act="mpCfg">🕸️ ${t("Mappa del Wi-Fi", "Wi-Fi map")}</button>` : ""}</div>
       ${nascosti.length ? `<div class="fl1">👁 ${t("Tolti dalla pagina", "Removed from the page")} (${nascosti.length})</div><div class="stack">${nascosti.map(k => `<div class="li"><span class="ic">🙈</span><div class="tx"><b>${esc(c0(k))}</b><span>${esc(DEVICES[k]?.model || k)}</span></div><button class="btn sm" data-act="rtRimetti" data-k="${esc(k)}">👁 ${t("Rimetti", "Restore")}</button></div>`).join("")}</div>` : ""}
     </section>` : "";
   const zb = zigbeeSchede();
@@ -433,6 +465,14 @@ funzione("reteZigbee", { pagina: "rete", paginaNome: () => t("Rete e server", "N
   testo: () => t("🐝 Rete Zigbee: segnale, chi non risponde e batterie dei dispositivi Zigbee. Serve una chiavetta Zigbee (il coordinatore) collegata a Home Assistant.", "🐝 Zigbee network: signal, who isn't responding and batteries of your Zigbee devices. You need a Zigbee stick (the coordinator) plugged into Home Assistant."),
   passi: () => [t("Quando c'è, la scheda Zigbee compare da sola in questa pagina; in ✏️ Modifica → 🐝 Zigbee scegli dopo quante ore un dispositivo «non risponde», il segnale debole e l'avviso nella Home.", "Once it's there, the Zigbee card shows up by itself on this page; in ✏️ Edit → 🐝 Zigbee choose after how many hours a device «isn't responding», the weak signal and the alert on Home.")],
   manca: () => !haZigbee() });
+
+/* 🕸️ come avere la mappa del Wi-Fi (0.8.29): un'integrazione del router che tiene traccia dei dispositivi */
+funzione("mappaWifi", { pagina: "rete", paginaNome: () => t("Rete e server", "Network and servers"), icona: "🕸️", ord: 85.2, integ: ["fritz", "unifi", "tplink_omada"],
+  titolo: () => t("Mappa del Wi-Fi", "Wi-Fi map"),
+  cosa: () => t("Chi è collegato al router e ai ripetitori, via cavo o senza fili, disegnato come un albero.", "Who's connected to the router and the repeaters, wired or wireless, drawn as a tree."),
+  testo: () => t("🕸️ Mappa del Wi-Fi: chi è collegato al router e ai ripetitori. Serve l'integrazione del tuo router (FRITZ!Box Tools, UniFi Network, TP-Link Omada… sono ufficiali) con il tracciamento dei dispositivi acceso.", "🕸️ Wi-Fi map: who's connected to the router and the repeaters. You need your router's integration (FRITZ!Box Tools, UniFi Network, TP-Link Omada… are official) with device tracking on."),
+  passi: () => [t("Quando c'è, la scheda «Dispositivi collegati» compare da sola in questa pagina: tocca «🕸️ Mappa».", "Once it's there, the «Connected devices» card shows up by itself on this page: tap «🕸️ Map».")],
+  manca: () => !trackers().length });
 
 /* ---------- ✏️ schede di modifica ---------- */
 const salvaR = (fn, msg) => cambia(l => { const R = l.rete = JSON.parse(JSON.stringify(l.rete || {})); fn(R); for (const k of ["nomi", "tipi", "sens", "inet", "ospiti", "avvisa", "soglie"]) if (R[k] && !Object.keys(R[k]).length) delete R[k]; }, msg);

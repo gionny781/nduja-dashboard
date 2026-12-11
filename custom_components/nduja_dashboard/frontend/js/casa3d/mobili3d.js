@@ -10,7 +10,9 @@ import { def, misure, forme, colore } from "./catalogo.js";
 import { mobiliDi, rad } from "./arreda.js";
 import { matPav } from "./modello.js";
 
-const ACCENDE = new Set(["sch", "par", "forno", "led", "rad"]);
+const ACCENDE = new Set(["sch", "par", "forno", "led", "rad", "neo", "alo", "vap", "caf"]);
+/* 0.8.29: l'alone delle luci, il vapore e il caffè che scende non si prendono col dito (sono luce, non mobile) */
+const NON_PRENDE = new Set(["alo", "vap", "caf"]);
 /** i materiali dei mobili: uno per colore, condivisi; quelli che si accendono, uno per mobile (libera() li butta tutti) */
 export function materialiMobili() {
   const C = new Map();
@@ -18,6 +20,10 @@ export function materialiMobili() {
   return {
     get(ruolo, mat) { const c = colore(ruolo, mat), k = c.join("|"); if (!C.has(k)) C.set(k, fai(c)); return C.get(k); },
     fai: (ruolo, mat) => fai(colore(ruolo, mat)),
+    /* 0.8.29: l'alone di una luce (fascio, luce sul soffitto o a terra): si somma a quello che c'è dietro, nascosto finché la luce è spenta */
+    alone: () => new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, visible: false }),
+    /* 0.8.29: i teli aperti (baldacchino) si vedono da tutte e due le parti */
+    doppio(ruolo, mat) { const c = colore(ruolo, mat), k = "2|" + c.join("|"); if (!C.has(k)) { const m = fai(c); m.side = THREE.DoubleSide; C.set(k, m); } return C.get(k); },
     fantasma: () => C.get("_f") || C.set("_f", new THREE.MeshStandardMaterial({ color: 0x9fb6cc, roughness: .6, transparent: true, opacity: .22, depthWrite: false })).get("_f"),
     /* lo schermo acceso: una luce blu sfumata, disegnata qui (si accende con emissive in vista3d.js) */
     schermo() {
@@ -46,7 +52,7 @@ function geometria(f, taglio) {
     const y1 = Math.min(f.y1, T); if (y1 - f.y0 < .002) return null;
     const rt = f.ra + (f.rt - f.ra) * (y1 - f.y0) / Math.max(.001, f.y1 - f.y0), seg = Math.max(f.ra, f.rt) > .2 ? 32 : 18;
     /* th = [inizio, ampiezza] (uno spicchio: la vasca angolare), sc = [sx, sz] (ovale) */
-    const g = f.th ? new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, 24, 1, false, f.th[0], f.th[1]) : new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, seg);
+    const g = f.th ? new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, 24, 1, !!f.ap, f.th[0], f.th[1]) : new THREE.CylinderGeometry(rt, f.ra, y1 - f.y0, seg);
     if (f.sc) g.scale(f.sc[0], 1, f.sc[1]); g.translate(f.x, (f.y0 + y1) / 2, f.z);
     return { g, cap: f.y1 > T + .001 && !f.th && !f.sc ? { t: "c", x: f.x, z: f.z, r: rt + .002 } : null };
   }
@@ -99,16 +105,16 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
   const T = taglio == null || D.intero ? null : taglio - x.q, fantasma = T != null && T <= .02;
   const acc = {}, perRuolo = new Map(), gruppi = new Map();   // chiave: "ces|…" o "" + materiale
   const mat = r => {
-    if (fantasma) return MM.fantasma();
-    if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = MM.fai(r, x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
+    if (fantasma && !(D.velo && ACCENDE.has(r))) return MM.fantasma();   // 0.8.29: il controsoffitto tagliato resta un'ombra, ma i neon si vedono
+    if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = r === "alo" ? MM.alone() : MM.fai(r, x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
     return MM.get(r, x.mat);
   };
   const perni = {};   // per ogni gruppo che gira (ces, ces2): il centro dell'oblò
   for (const f of F) {
     const r = geometria(f, fantasma ? null : T); if (!r) continue;
-    const k = f.g || "", M = mat(f.r);
-    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = D.perno?.[k] ? D.perno[k](x.w, x.d, x.h) : c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
-    const key = k + "|" + M.uuid; if (!gruppi.has(key)) gruppi.set(key, { k, M, L: [] }); gruppi.get(key).L.push(r.g);
+    const k = f.g || "", M = f.ap && !fantasma ? MM.doppio(f.r, x.mat) : mat(f.r);
+    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = D.perno?.[k] ? D.perno[k](x.w, x.d, x.h, x) : c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
+    const key = k + "|" + M.uuid; if (!gruppi.has(key)) gruppi.set(key, { k, M, L: [], r: f.r }); gruppi.get(key).L.push(r.g);
     if (r.cap) {   /* la sezione scura in cima al pezzo tagliato */
       const c = r.cap, cg = c.t === "b" ? new THREE.BoxGeometry(c.x1 - c.x0, .006, c.z1 - c.z0) : new THREE.CylinderGeometry(c.r, c.r, .006, 24);
       cg.translate(c.t === "b" ? (c.x0 + c.x1) / 2 : c.x, T - .002, c.t === "b" ? (c.z0 + c.z1) / 2 : c.z);
@@ -126,9 +132,9 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
     const ms = new THREE.Mesh(sk, MM.get("c", "cemento")); ms.userData.mobile = m.id; dentro.add(ms);
   }
   const giri = {};
-  for (const { k, M, L } of gruppi.values()) {
+  for (const { k, M, L, r } of gruppi.values()) {
     const geo = unisci(L); geos.push(geo);
-    const mesh = new THREE.Mesh(geo, M); mesh.userData.mobile = m.id;
+    const mesh = new THREE.Mesh(geo, M); mesh.userData.mobile = m.id; if (NON_PRENDE.has(r)) mesh.raycast = () => {};
     mesh.castShadow = ombre && !D.piatto && !fantasma && !M.transparent; mesh.receiveShadow = ombre && !fantasma;
     if (k) { const p = perni[k], pz = p[2] || 0; if (!giri[k]) { giri[k] = new THREE.Group(); giri[k].position.set(p[0], p[1], pz); if (D.giro?.[k]) giri[k].rotation.x = D.giro[k]; dentro.add(giri[k]); } geo.translate(-p[0], -p[1], -pz); giri[k].add(mesh); }
     else dentro.add(mesh);

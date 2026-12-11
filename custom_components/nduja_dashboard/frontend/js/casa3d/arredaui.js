@@ -45,11 +45,13 @@ export function adattaTetto(m, f) {
 /** gli elettrodomestici di 'Nduja (pagina Elettrodomestici): [{ id, nome, on }] */
 export const elettro = () => { try { return VISTE.elettroCasa3d?.() || []; } catch { return []; } };
 export const elettroAcceso = id => !!id && !!elettro().find(x => x.id === id)?.on;
+/** ☕ 0.8.29: acceso (spia, presa accesa o consumo) e in funzione (sopra la soglia della pagina Elettrodomestici: per la macchinetta, il caffè che scende) */
+export const elettroStato = id => { const a = id ? elettro().find(x => x.id === id) : null; return { acceso: !!(a && (a.acceso ?? a.on)), eroga: !!a?.on }; };
 /** il dispositivo collegato è acceso? (per la pianta 2D) */
 export function acceso(m) {
   const Dm = def(m.k), e = m.ent; if (!Dm?.lega || (!e && !m.ent2)) return false;
   if (Dm.lega === "elettro2") return elettroAcceso(e) || elettroAcceso(m.ent2);
-  if (Dm.lega === "elettro") return elettroAcceso(e);
+  if (Dm.lega === "elettro") return Dm.caffe ? elettroStato(e).acceso : elettroAcceso(e);
   if (Dm.lega === "caldo") return scalda(e);
   if (Dm.lega === "clima") return !!climaModo(e);
   if (Dm.lega === "robot") return robotPulisce(e);
@@ -92,6 +94,8 @@ const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne).fl
 export function proposta(m, P, due = false) {
   const Dm = def(m.k); if (!Dm?.lega) return null;
   const U = usati(P, m.id), re = due ? Dm.tipo2 : Dm.tipo;
+  /* 0.8.29: il ventilatore del ventilatore con luce (m.ent2): quello della stanza non ancora collegato */
+  if (due && Dm.ventola) { const ar = stanzaIn(P, [m.x, m.y])?.area, L = (ar ? inArea(ar, "fan") : []).filter(id => !U.has(id)); return L[0] || null; }
   if (Dm.lega === "elettro2" && !due && m.ent2) U.add(m.ent2);
   if (Dm.lega === "elettro2" && due && m.ent) U.add(m.ent);
   if (Dm.lega === "elettro" || Dm.lega === "elettro2") return re ? elettro().find(x => !U.has(x.id) && re.test(x.id + " " + x.nome))?.id || null : null;
@@ -107,6 +111,16 @@ export function proposta(m, P, due = false) {
   if (Dm.lega === "media") { const L = inArea(area, "media_player").filter(id => !U.has(id)); return L.find(id => deviceClass(id) === "tv") || L.find(id => /\btv\b|televis/i.test(id + " " + nm(id))) || null; }
   const L = luciContate(area).filter(id => id.startsWith("light.") && !U.has(id)), ha = re => L.find(id => re.test(id + " " + nm(id)));
   /* 0.8.20.9: ogni tipo di luce cerca la sua (il lampadario anche la prima luce della stanza: di solito è quella del soffitto) */
+  /* 0.8.29: le luci nuove */
+  if (["lampadario_bracci", "lampadario_cristallo", "plafoniera_quadrata", "plafoniera_anello", "ventilatore_luce", "sospensione_multipla"].includes(m.k)) return ha(/lampadar|soffitt|ceiling|plafon|sospens|pendant|centrale|main|ventil|fan/i) || (m.k.startsWith("lampadario") || m.k.startsWith("plafoniera") ? L[0] || null : null);
+  if (["faretto_incasso", "binario_orientabili", "controsoffitto"].includes(m.k)) return ha(/faret|spot|incass|neon|controsoff|veletta|binari|track/i) || null;
+  if (["profilo_led", "led_sottopensile"].includes(m.k)) return ha(/\bled\b|strip|striscia|profil|sottopensil|pensil|gola/i) || null;
+  if (["applique_su_giu", "lampada_muro_braccio", "applique_esterno", "proiettore_led"].includes(m.k)) return ha(/applique|parete|wall|esterno|outdoor|proiett|flood/i) || null;
+  if (["segnapasso_parete", "segnapasso_terra"].includes(m.k)) return ha(/segnapass|step|scal|gradin|marcapass/i) || null;
+  if (["lampione", "paletto", "faretto_terra", "lampada_solare"].includes(m.k)) return ha(/lampion|vialett|giardin|garden|palo|paletto|post|bollard|faret|spot|solar/i) || null;
+  if (["catenaria", "lucine_siepe", "lucine_albero"].includes(m.k)) return ha(/lucin|string|fairy|catenar|festone|natal|xmas|siepe|albero/i) || null;
+  if (["luce_notturna", "giostrina"].includes(m.k)) return ha(/nott|night|bimb|camerett|kids|baby/i) || null;
+  if (m.k === "lampadina_nuda") return ha(/lampadin|bulb|cantin|garage|soffitta|sottotett/i) || L[0] || null;
   if (["lampadario", "plafoniera", "sospensione", "faretti"].includes(m.k)) return ha(/lampadar|soffitt|ceiling|plafon|sospens|pendant|faret|spot|centrale|main/i) || (m.k === "lampadario" || m.k === "plafoniera" ? L[0] || null : null);
   if (m.k === "striscia_led") return ha(/\bled\b|strip|striscia/i) || null;
   if (m.k === "applique") return ha(/applique|parete|wall/i) || null;
@@ -168,12 +182,19 @@ function legame(m, Dm, P) {
     robot: t("Mentre pulisce, nel 3D gira da solo per la stanza in cui l'hai messo; quando finisce torna qui, alla sua base.", "While cleaning it roams the room you put it in, in 3D; when it's done it comes back here, to its dock."),
     clima: t("Quando raffresca la spia e l'aria sono azzurre, quando scalda arancioni; spento resta bianco.", "When cooling the light and the air are blue, when heating orange; off it stays white."),
     tenda: t("Collegata a una tenda di Home Assistant, nel 3D si apre e si chiude come quella vera. Senza, resta come scegli qui sopra.", "Linked to a Home Assistant awning, in 3D it opens and closes like the real one. Without, it stays as you choose above."),
-    elettro: Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega];
+    elettro: Dm.caffe ? t("Accesa: nel 3D si accende la spia e dalla tazzina sale un filo di vapore; mentre fa il caffè (consumo sopra la soglia della pagina Elettrodomestici) il caffè scende nella tazzina.", "On: in 3D the light comes on and a wisp of steam rises from the cup; while brewing (power above the Appliances page threshold) the coffee pours into the cup.")
+      : Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega]
+    + (Dm.giostra ? " " + t("Gira quando la luce è accesa; se colleghi un media player (la ninna nanna), gira mentre suona.", "It turns when the light is on; if you link a media player (the lullaby), it turns while it plays.") : "")
+    + (Dm.lega === "luce" && Dm.cat === "fuori" ? " " + t("Si vede accesa anche nella «🏠 Completa», di sera dal giardino. Per la luce vera nel 3D mettila dentro una zona all'aperto disegnata (giardino, terrazzo…).", "It also shows lit in «🏠 Whole home», seen from the garden at night. For real light in 3D put it inside a drawn outdoor area (garden, terrace…).") : "");
   let corpo;
   if (Dm.lega === "elettro") corpo = chipElettro(m, Dm, P, false);
   else {
     const e = m.ent && S[m.ent] ? m.ent : null, pr = !e ? proposta(m, P) : null;
     corpo = `<button class="btn sm c3sens" data-act="c3mobLega">${e ? `${acceso(m) ? "🟢" : "⚪"} ${esc(nm(e))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${pr ? `<button class="btn sm c3pro" data-act="c3mobProp" data-id="${esc(pr)}">✨ ${t("Collega a", "Link to")} «${esc(nm(pr))}»</button>` : ""}`;
+    /* 0.8.29: il ventilatore con luce ha anche il suo ventilatore (facoltativo: senza, è solo luce) */
+    if (Dm.ventola) { const f2 = m.ent2 && S[m.ent2] ? m.ent2 : null, p2 = !f2 ? proposta(m, P, true) : null;
+      corpo += `<div class="c3lbl">🌀 ${t("Ventilatore collegato", "Linked fan")}</div><button class="btn sm c3sens" data-act="c3mobLega2">${f2 ? `${isOn(f2) ? "🟢" : "⚪"} ${esc(nm(f2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${p2 ? `<button class="btn sm c3pro" data-act="c3mobProp" data-slot="2" data-id="${esc(p2)}">✨ ${t("Collega a", "Link to")} «${esc(nm(p2))}»</button>` : ""}
+        <p class="small muted">${t("Con un ventilatore di Home Assistant le pale girano quando è acceso (più veloci con la velocità alta); senza, è solo una luce.", "With a Home Assistant fan the blades turn when it's on (faster at high speed); without, it's just a light.")}</p>`; }
   }
   return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>`;
 }
@@ -203,7 +224,10 @@ ACT.c3mobGira = el => mod(m => { m.a = normAng((+m.a || 0) + +el.dataset.v); });
 /* cambiando le misure, un mobile appoggiato al muro (o in un angolo) ci resta appoggiato */
 function misura(m, P, d, fn) {
   const c = { ...CFG0, ...(d.cfg || {}) }, r0 = aggancia(m, P, c), prima = r0.muro && Math.abs(r0.x - m.x) + Math.abs(r0.y - m.y) < .02 && Math.abs(r0.a - normAng(+m.a || 0)) < .5;
-  fn(); if (def(m.k).tondo) delete m.d;
+  const Dm = def(m.k), x0 = Dm.alSoffitto && Dm.sospeso ? misure(m) : null;
+  fn(); if (Dm.tondo) delete m.d;
+  /* 0.8.29: travi e controsoffitti restano attaccati al soffitto: cambiando l'altezza si abbassa il fondo, non la cima */
+  if (x0) { const x1 = misure(m); if (Math.abs(x1.h - x0.h) > 1e-4) m.q = Math.round(Math.max(0, x0.q + x0.h - x1.h) * 100) / 100; }
   if (prima) { const r = aggancia(m, P, c); if (r.muro) { m.x = r.x; m.y = r.y; m.a = r.a; } }
 }
 /* 0.8.28: alcuni mobili hanno limiti propri (siepi fino a 20 m, alberi fino a 15 m…) */
@@ -219,14 +243,21 @@ ACT.c3mobMat = el => mod(m => { m.mat = el.dataset.v; });
 ACT.c3mobOpz = el => mod(m => { const k = el.dataset.k; if (!/^[a-z]{1,8}$/.test(k) || ["x", "y", "w", "d", "h", "q", "a", "k", "id", "mat", "ent"].includes(k) || m[k] === el.dataset.v) return false; m[k] = el.dataset.v; });
 ACT.c3mobAp = el => mod(m => { if ((m.ap || "aperta") === el.dataset.v) return false; m.ap = el.dataset.v; });
 ACT.c3mobAdatta = () => { const f = A.f; if (mod(m => { const r = adattaTetto(m, f); if (!r) return false; m.h = r.h; m.h2 = r.h2; })) toast("📐 " + t("Adattato alla falda", "Fitted to the slope")); };
-ACT.c3mobProp = el => mod(m => { m.ent = el.dataset.id; });
+ACT.c3mobProp = el => mod(m => { m[el.dataset.slot === "2" ? "ent2" : "ent"] = el.dataset.id; });
+/* 0.8.29: il ventilatore del ventilatore con luce */
+ACT.c3mobLega2 = () => {
+  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.ventola) return;
+  const sel = A.sel;
+  scegli({ titolo: "🌀 " + t("Ventilatore collegato", "Linked fan"), sotto: t("Quando è acceso, nel 3D le pale girano.", "When it's on, the blades turn in 3D."), auto: false, nessuno: true, attuale: m.ent2 || "",
+    filtro: id => id.startsWith("fan.") || id.startsWith("switch.") || id.startsWith("input_boolean."), onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent2; else o.ent2 = id; }); } });
+};
 ACT.c3mobElettro = el => mod(m => { const k = el.dataset.slot === "2" ? "ent2" : "ent"; if (el.dataset.id) m[k] = el.dataset.id; else delete m[k]; });
 ACT.c3mobLega = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
   const media = Dm.lega === "media", caldo = Dm.lega === "caldo", clima = Dm.lega === "clima", robot = Dm.lega === "robot", tenda = Dm.lega === "tenda", sel = A.sel;
   scegli({ titolo: tenda ? "🏖 " + t("Tenda motorizzata", "Motorised awning") : media ? "📺 " + t("TV collegata", "Linked TV") : robot ? "🤖 " + t("Robot collegato", "Linked robot") : clima ? "❄️ " + t("Clima collegato", "Linked climate") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
     sotto: tenda ? t("Nel 3D si apre e si chiude come quella vera.", "In 3D it opens and closes like the real one.") : media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : robot ? t("Mentre pulisce si muove per la stanza.", "While cleaning it moves around the room.") : clima ? t("Azzurro quando raffresca, arancione quando scalda.", "Blue when cooling, orange when heating.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
-    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => tenda ? id.startsWith("cover.") : media ? id.startsWith("media_player.") : robot ? id.startsWith("vacuum.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : id.startsWith("light."),
+    auto: false, nessuno: true, attuale: m.ent || "", filtro: id => tenda ? id.startsWith("cover.") : media ? id.startsWith("media_player.") : robot ? id.startsWith("vacuum.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : Dm.giostra ? /^(light|media_player)\./.test(id) : id.startsWith("light."),
     onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } });
 };
 ACT.c3mobDup = () => {
