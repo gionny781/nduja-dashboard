@@ -157,7 +157,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.28.3 ✅ | ven 11 dic | 🚗 porta del garage (sezionale, serranda, basculante) · 🚧 cancello carraio e cancelletto che si aprono al tocco · 🧱 muretti di recinzione · 🛤️ vialetto d'ingresso |
 | 0.8.27 ✅ | gio 10 dic | 👔 Ore di lavoro e presenze (#41) · 🐞 titolo in «Segnala un problema» (#40) |
 | 0.8.28 ✅ | ven 11 dic | 🏠 Casa 3D: 🌳 giardino più vero, 🌬️ flusso d'aria del condizionatore (#43), ☀️ sole e luna nel cielo (#44) |
-| 0.8.29 | sab 12 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) · 💡 Casa 3D: faretti, applique, lampadari e tutte le luci, luci da giardino, camerette dei bambini |
+| 0.8.29 | sab 12 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) · 💡 Casa 3D: faretti, applique, lampadari e tutte le luci, luci da giardino, camerette dei bambini · ☕ macchinetta del caffè |
 | 0.8.30 | dom 13 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
 | 0.8.31 | lun 14 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
 | 0.8.32 | mar 15 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
