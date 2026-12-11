@@ -12,6 +12,8 @@ export const SOLAIO0 = .3;
 /** casa rialzata da terra (0.8.25): di quanto il piano terra sta sopra il terreno, in metri (0 = a terra) */
 export const rialzo = () => { const r = +cfg().rialzo; return r > 0 && r <= 2 ? Math.round(r * 100) / 100 : 0; };
 /** un piano fatto solo di stanze «fuori: giardino» (il giardino come piano a sé): sta sul terreno */
+/* un piano «di fuori»: almeno una stanza giardino e nessuna scala (0.8.29.2: il giardino col garage o la casetta) */
+export const fuoriCasa = f => { const P = piano(f), S = P.stanze || []; return S.some(s => s.fuori === "giardino") && !(P.scale || []).length; };
 export const soloGiardino = f => { const S = piano(f).stanze || []; return S.length > 0 && S.every(s => s.fuori === "giardino"); };
 /** i piani in ordine, dal basso */
 export function elenco() {
@@ -43,9 +45,12 @@ export function quote() {
   const qg = []; qg[b] = 0;
   for (let i = b + 1; i < G.length; i++) qg[i] = qg[i - 1] + alto(G[i - 1]);
   for (let i = b - 1; i >= 0; i--) qg[i] = qg[i + 1] - alto(G[i]);
-  /* casa rialzata (0.8.25): allo stesso livello del piano terra, un piano fatto solo di giardino sta giù, sul terreno */
+  /* casa rialzata (0.8.25): allo stesso livello del piano terra, un piano fatto solo di giardino sta giù, sul terreno.
+     0.8.29.2: anche un piano di fuori con dentro un garage o una casetta (stanze al chiuso ma niente scale): resta rialzata solo la casa,
+     cioè il piano di quel livello con le scale e più stanze (migliore); prima il garage nel giardino faceva perdere il rialzo alla casa */
   const r = rialzo();
-  G.forEach((g, i) => g.forEach(f => q.set(f, qg[i] - (i === b && r && g.length > 1 && soloGiardino(f) ? r : 0))));
+  G.forEach((g, i) => { const casa = i === b && r && g.length > 1 ? migliore(g.filter(f => !pianoVuoto(f))) : null;
+    g.forEach(f => q.set(f, qg[i] - (casa && f !== casa && !pianoVuoto(f) && (soloGiardino(f) || fuoriCasa(f)) ? r : 0))); });
   for (const f of elenco()) if (!q.has(f)) q.set(f, 0);
   return q;
 }

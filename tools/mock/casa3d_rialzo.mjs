@@ -91,6 +91,13 @@ const sc = await V(async () => { const d = await import("./js/casa3d/dati.js"); 
 ok(sc && sc.n == null && sc.alz == null, "il disegno dei gradini non cambia (il numero si calcola solo per il 3D)");
 await V(async () => { const m = await import("./js/casa3d/vista3d.js"); m.V.camera.position.set(-9, 5.5, 21); m.V.controls.target.set(5, 0, 4); m.V.controls.update(); }); await pausa(1500);
 await foto("03-rialzo-50-mattoni", f.locator(".c33tela"));
+/* 0.8.29.2: nel giardino un garage (stanza al chiuso, senza scale): la casa resta rialzata, il giardino col garage sta giù */
+await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(dd => { const z = dd.piani.esterno.stanze[0].pts, x0 = z[0][0], y0 = z[0][1];
+  dd.piani.esterno.stanze.push({ id: "gar", nome: "Garage", pav: "pietra", pts: [[x0, y0 - 6], [x0 + 5, y0 - 6], [x0 + 5, y0 - 1], [x0, y0 - 1]] }); }); }); await pausa(2600);
+s = await scena(); q = await V(async () => { const P = await import("./js/casa3d/piani.js"); return { t: P.quota("terra"), e: P.quota("esterno") }; });
+ok(q.t === 0 && q.e === -.5, `col garage nel giardino: la casa resta a 0 e il giardino a ${q.e} m`);
+ok(s.scale.grT && Math.abs(s.scale.grT[0] + .5) < .01 && Math.abs(s.scale.grT[1]) < .01, `col garage nel giardino i gradini partono ancora da terra (${JSON.stringify(s.scale.grT)})`);
+await V(async () => { const d = await import("./js/casa3d/dati.js"); d.muta(dd => { dd.piani.esterno.stanze = dd.piani.esterno.stanze.filter(o => o.id !== "gar"); }); }); await pausa(2000);
 /* pietra e intonaco */
 for (const z of ["pietra", "intonaco"]) {
   await V(async z => { const d = await import("./js/casa3d/dati.js"); d.muta(dd => { dd.cfg = { ...dd.cfg, zoccolo: z }; }); }, z); await pausa(2600);

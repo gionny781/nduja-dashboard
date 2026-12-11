@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.29.2
+- 🇮🇹 🐞 **Casa 3D, casa rialzata**: con un garage o una casetta disegnati nel piano del giardino, la casa perdeva il rialzo e i gradini d'ingresso sparivano sotto il pavimento. Ora resta rialzata solo la casa (il piano con le scale) e il giardino col garage sta giù, sul terreno.
+- 🇬🇧 🐞 **3D home, raised house**: with a garage or a shed drawn on the garden floor, the house lost its raise and the entrance steps disappeared under the floor. Now only the house (the floor with the stairs) stays raised and the garden with the garage sits down on the ground.
+
 ## 0.8.29.1
 - 🇮🇹 💡 **Casa 3D, seconda luce** (richiesta di Giovanni): lampadari, faretti, binari, plafoniere, controsoffitti e tutte le luci (tranne il ventilatore e la giostrina) hanno, sotto la luce collegata, **«💡 Seconda luce»** (facoltativa). Per i punti luce con **due accensioni**: le lampadine si dividono a turno tra le due (un braccio del lampadario sì e uno no, un faretto sì e uno no, un neon sì e uno no) e ognuna si accende col colore e la luminosità della sua luce; tutte e due fanno luce vera nel 3D. Con una lampadina sola (una plafoniera) la accende la più forte delle due.
 - 🇮🇹 ▭ **Controsoffitto con due tipi di luce**: con la seconda luce collegata compare **«Luci della seconda luce»**: per esempio **faretti a incasso** sulla prima e **LED in gola** sulla seconda, oppure neon e faretti insieme (neon al centro, faretti in due file lungo i bordi); «Metà e metà» divide le luci dello stesso tipo.
