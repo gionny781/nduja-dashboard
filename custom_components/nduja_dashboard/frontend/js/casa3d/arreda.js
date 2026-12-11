@@ -131,8 +131,8 @@ function impronte(m) {
   return out.sort((a, b) => a.y - b.y);
 }
 const IMP = new Map();
-const LUCE_SOLO = new Set(["alo", "vap", "caf"]);
-function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat, JSON.stringify(opzioni(def(m.k), m))].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
+const LUCE_SOLO = new Set(["alo", "alo2", "vap", "caf"]);
+function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat, JSON.stringify(opzioni(def(m.k), m)), x.ent2 ? 2 : 1].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
 /**
  * Il mobile visto dall'alto in SVG. X(p) = punto della pianta → [x, y] sullo schermo; k = pixel per metro.
  * cls: classi in più (sel, sovrap, fantasma…); acceso = il dispositivo collegato è acceso (si illumina).

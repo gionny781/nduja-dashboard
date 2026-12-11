@@ -6,13 +6,23 @@
    - Schermi, paralumi, forno e spia della lavastoviglie hanno il loro materiale: vista3d.js li accende quando il dispositivo collegato è acceso;
      il cestello di lavatrice e asciugatrice è un gruppo a parte che gira mentre l'elettrodomestico lavora. */
 import * as THREE from "../vendor/three/three.module.min.js";
-import { def, misure, forme, colore } from "./catalogo.js";
+import { def, misure, forme, colore, doppiaLuce } from "./catalogo.js";
 import { mobiliDi, rad } from "./arreda.js";
 import { matPav } from "./modello.js";
 
-const ACCENDE = new Set(["sch", "par", "forno", "led", "rad", "neo", "alo", "vap", "caf"]);
+const ACCENDE = new Set(["sch", "par", "forno", "led", "rad", "neo", "alo", "vap", "caf", "par2", "neo2", "alo2"]);
 /* 0.8.29: l'alone delle luci, il vapore e il caffè che scende non si prendono col dito (sono luce, non mobile) */
-const NON_PRENDE = new Set(["alo", "vap", "caf"]);
+const NON_PRENDE = new Set(["alo", "vap", "caf", "alo2"]);
+/* 0.8.29.1: la seconda luce (m.ent2). Se il mobile non ha già parti «…2» (il controsoffitto con un secondo tipo di luce), le parti luminose dello stesso
+   tipo si dividono a turno tra le due luci: un braccio sì e uno no del lampadario, un faretto sì e uno no, un neon sì e uno no. Con una parte sola resta
+   una (vista3d.js la accende con la più forte delle due). */
+const LUMINOSE = ["par", "neo", "alo"];
+function divisa(F) {
+  if (F.some(f => /^(par|neo|alo)2$/.test(f.r))) return F;
+  const n = {}; for (const f of F) if (LUMINOSE.includes(f.r)) n[f.r] = (n[f.r] || 0) + 1;
+  const i = {};
+  return F.map(f => { if (!LUMINOSE.includes(f.r) || n[f.r] < 2) return f; const k = i[f.r] = (i[f.r] || 0) + 1; return k % 2 === 0 ? { ...f, r: f.r + "2" } : f; });
+}
 /** i materiali dei mobili: uno per colore, condivisi; quelli che si accendono, uno per mobile (libera() li butta tutti) */
 export function materialiMobili() {
   const C = new Map();
@@ -99,14 +109,14 @@ function unisci(L) {
  * taglio = altezza del taglio dei muri (null = muri interi); MM = materialiMobili().
  */
 export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice = false } = {}) {
-  const D = def(m.k), x = misure(m), F = forme(m, semplice ? { semplice: true } : undefined), geos = [], propri = [];
+  const D = def(m.k), x = misure(m), F0 = forme(m, semplice ? { semplice: true } : undefined), F = doppiaLuce(D) && m.ent2 ? divisa(F0) : F0, geos = [], propri = [];
   const g = new THREE.Group(), dentro = new THREE.Group(); g.add(dentro); dentro.position.set(-x.w / 2, 0, -x.d / 2);
   g.position.set(m.x, x.q, m.y); g.rotation.y = -rad(+m.a || 0); g.userData.mobile = m.id;
   const T = taglio == null || D.intero ? null : taglio - x.q, fantasma = T != null && T <= .02;
   const acc = {}, perRuolo = new Map(), gruppi = new Map();   // chiave: "ces|…" o "" + materiale
   const mat = r => {
     if (fantasma && !(D.velo && ACCENDE.has(r))) return MM.fantasma();   // 0.8.29: il controsoffitto tagliato resta un'ombra, ma i neon si vedono
-    if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = r === "alo" ? MM.alone() : MM.fai(r, x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
+    if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = r === "alo" || r === "alo2" ? MM.alone() : MM.fai(r.replace(/(par|neo)2$/, "$1"), x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
     return MM.get(r, x.mat);
   };
   const perni = {};   // per ogni gruppo che gira (ces, ces2): il centro dell'oblò

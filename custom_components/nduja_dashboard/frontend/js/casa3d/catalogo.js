@@ -39,12 +39,14 @@ Object.assign(RUOLI, { tro: ["#6a4b33", .95, 0], tro_p: ["#8a7458", .95, 0], tro
 RUOLI.teg = ["#a9532f", .75, 0]; RUOLI.ard = ["#3f4247", .7, .05]; RUOLI.pol = ["#dde8ee", .15, 0, .45]; RUOLI.mur = ["#ece8e1", .9, 0];   // tegole, ardesia, policarbonato, muratura (0.8.24.4)   // guaina e lamiera della copertura (0.8.24.3)
 const mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, "0")).join(""); };
 /** il colore di un ruolo per un mobile col materiale mat: [colore, ruvidità, metallo, trasparenza] */
+/** 0.8.29.1: le luci (non il ventilatore né la giostrina, che usano già ent2 per altro) possono avere una seconda luce collegata (m.ent2) */
+export const doppiaLuce = D => D?.lega === "luce" && !D.ventola && !D.giostra;
 export function colore(r, mat) {
   if (r === "c" || r === "a") {
     const M = MAT()[mat] || MAT().legno, chiaro = parseInt(M[1].slice(1, 3), 16) > 150;
     return r === "c" ? [M[1], M[2], M[3]] : [mix(M[1], chiaro ? -.14 : .2), M[2], M[3]];
   }
-  return RUOLI[r] || RUOLI.ner;
+  return RUOLI[r] || RUOLI[String(r).replace(/2$/, "")] || RUOLI.ner;   // «par2», «neo2», «alo2»: le parti della seconda luce, stesso colore
 }
 
 /* ---------- le forme ---------- */
@@ -818,7 +820,8 @@ export function misure(m) {
   const D = def(m.k) || { w: 50, d: 50, h: 50 }, lim = k => (D.lim?.[k]?.[1] ?? (k === "h" ? 300 : 600)) / 100, w = num(m.w, .1, lim("w"), D.w / 100);
   const h = num(m.h, .01, lim("h"), D.h / 100);
   return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
-    ...opzioni(D, m), mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}) };
+    ...opzioni(D, m), mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}),
+    ...(doppiaLuce(D) && m.ent2 ? { ent2: m.ent2 } : {}) };   // 0.8.29.1: con la seconda luce alcune forme cambiano (il controsoffitto con due tipi di luce)
 }
 /** le forme del mobile con le sue misure */
 export function forme(m, extra) { const D = def(m.k); if (!D) return []; const x = { ...misure(m), ...extra }; try { const F = D.parti(x.w, x.d, x.h, x); return m.sx && D.asimm ? specchia(F, x.w) : F; } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }
@@ -943,16 +946,21 @@ function nuovi029() { return {
   /* ▭ il controsoffitto in cartongesso (veletta) con dentro i neon: a vista sotto, LED in gola (alone sul soffitto) o faretti a incasso */
   controsoffitto: { cat: "luci", n: t("Controsoffitto con luci", "Drop ceiling with lights"), w: 220, d: 90, h: 20, q: 250, mat: "bianco", mats: ["bianco", "intonaco"], sospeso: 1, alSoffitto: 1, velo: 1, lega: "luce",
     lim: { w: [40, 1200], d: [20, 800], h: [5, 60] }, luce: (w, d, h) => [w / 2, -.15, d / 2],
-    opz: () => [["modo", t("Luci", "Lights"), [["neon", t("Neon a vista sotto", "Exposed tubes below")], ["gola", t("LED in gola", "Cove LED")], ["faretti", t("Faretti a incasso", "Recessed spots")]]]],
-    parti: (w, d, h, x) => { const L = [], m = x?.modo || "neon";
-      if (m === "gola") { const r = Math.min(.1, w * .08, d * .08), a = .32;
+    opz: () => { const M = [["neon", t("Neon a vista sotto", "Exposed tubes below")], ["gola", t("LED in gola", "Cove LED")], ["faretti", t("Faretti a incasso", "Recessed spots")]];
+      return [["modo", t("Luci", "Lights"), M], ["modo2", t("Luci della seconda luce", "Second light's lights"), [["", t("Metà e metà", "Half and half")], ...M], "", { se: m => !!m?.ent2 }]]; },
+    /* 0.8.29.1: con la seconda luce collegata (m.ent2) «modo2» sceglie cosa accende: un altro tipo (faretti + LED in gola, neon + faretti…) con le parti «…2»,
+       oppure «metà e metà» (vuoto o uguale al primo): le luci dello stesso tipo si dividono tra le due (mobili3d.js) */
+    parti: (w, d, h, x) => { const L = [], m = x?.modo || "neon", m2 = x?.ent2 && x?.modo2 && x.modo2 !== m ? x.modo2 : null, ha = k => m === k || m2 === k, sf = k => m2 === k ? "2" : "";
+      const dueSotto = ha("neon") && ha("faretti");   // neon e faretti insieme: i neon al centro, i faretti in due file vicino ai bordi lunghi
+      if (ha("gola")) { const r = Math.min(.1, w * .08, d * .08), a = .32, n = "neo" + sf("gola"), al = "alo" + sf("gola");
         L.push(B("c", 0, w, 0, h - .06, 0, d), B("c", r, w - r, h - .06, h, r, d - r),
-          B("neo", .01, w - .01, h - .06, h - .05, .01, .03), B("neo", .01, w - .01, h - .06, h - .05, d - .03, d - .01), B("neo", .01, .03, h - .06, h - .05, .03, d - .03), B("neo", w - .03, w - .01, h - .06, h - .05, .03, d - .03),
-          B("alo", -a, w + a, h - .004, h - .001, -a, r), B("alo", -a, w + a, h - .004, h - .001, d - r, d + a), B("alo", -a, r, h - .004, h - .001, r, d - r), B("alo", w - r, w + a, h - .004, h - .001, r, d - r)); }
-      else if (m === "faretti") { L.push(B("c", 0, w, 0, h, 0, d)); const nx = Math.max(1, Math.round(w / .8)), nz = Math.max(1, Math.round(d / .9));
-        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const px = w * (i + .5) / nx, pz = d * (j + .5) / nz; L.push(C("acc", px, pz, .045, -.004, 0), C("par", px, pz, .032, -.007, -.004)); } }
-      else { L.push(B("c", 0, w, 0, h, 0, d)); const n = Math.max(1, Math.min(8, Math.round(d / .3)));
-        for (let j = 0; j < n; j++) { const z = d * (j + .5) / n; L.push(B("neo", .1, w - .1, -.034, -.01, z - .013, z + .013));
+          B(n, .01, w - .01, h - .06, h - .05, .01, .03), B(n, .01, w - .01, h - .06, h - .05, d - .03, d - .01), B(n, .01, .03, h - .06, h - .05, .03, d - .03), B(n, w - .03, w - .01, h - .06, h - .05, .03, d - .03),
+          B(al, -a, w + a, h - .004, h - .001, -a, r), B(al, -a, w + a, h - .004, h - .001, d - r, d + a), B(al, -a, r, h - .004, h - .001, r, d - r), B(al, w - r, w + a, h - .004, h - .001, r, d - r)); }
+      else L.push(B("c", 0, w, 0, h, 0, d));
+      if (ha("faretti")) { const nx = Math.max(1, Math.round(w / .8)), Z = dueSotto ? (d >= .45 ? [d * .14, d * .86] : [d / 2]) : Array.from({ length: Math.max(1, Math.round(d / .9)) }, (_, j, A) => d * (j + .5) / Math.max(1, Math.round(d / .9))), p = "par" + sf("faretti");
+        for (let i = 0; i < nx; i++) for (const pz of Z) { const px = w * (i + .5) / nx; if (dueSotto && Z.length === 1 && i % 2 === 0) continue; L.push(C("acc", px, pz, .045, -.004, 0), C(p, px, pz, .032, -.007, -.004)); } }
+      if (ha("neon")) { const z0 = dueSotto && d >= .45 ? d * .28 : 0, z1 = dueSotto && d >= .45 ? d * .72 : d, n = Math.max(1, Math.min(8, Math.round((z1 - z0) / .3))), q = "neo" + sf("neon");
+        for (let j = 0; j < n; j++) { const z = z0 + (z1 - z0) * (j + .5) / n; L.push(B(q, .1, w - .1, -.034, -.01, z - .013, z + .013));
           for (const px of [.12, w - .12]) L.push(B("acc", px - .015, px + .015, -.02, 0, z - .018, z + .018)); } }
       return L; } },
 

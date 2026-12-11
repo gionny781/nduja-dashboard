@@ -26,7 +26,7 @@ import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcce
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
 import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima } from "./arredaui.js";
-import { misure, def } from "./catalogo.js";
+import { misure, def, doppiaLuce } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
@@ -826,10 +826,15 @@ function statiMobili() {
       for (const m of it.acc.sch || []) { m.color.set(on ? 0x0c1220 : 0x16181d); m.emissive.setRGB(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0); m.emissiveIntensity = on ? (play ? .95 : .62) : 0; }
     } else if (Dm.lega === "luce") {
       /* 0.8.29: anche i neon e i LED («neo») e l'alone trasparente (solo da accesa); la giostrina può avere un media player al posto della luce */
-      const mp = !!e?.startsWith("media_player."), b = e && ok(e) && !mp ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
-      for (const m of it.acc.par || []) { m.emissive.copy(col); m.emissiveIntensity = b ? .55 + 1.2 * b : 0; }
-      for (const m of it.acc.neo || []) { m.emissive.copy(col); m.emissiveIntensity = b ? .9 + 1.6 * b : 0; }
-      for (const m of it.acc.alo || []) { m.visible = b > 0; if (b) { m.color.copy(col); m.opacity = .04 + .12 * b; } }
+      const mp = !!e?.startsWith("media_player."); let b = e && ok(e) && !mp ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
+      /* 0.8.29.1: la seconda luce (m.ent2) accende le parti «…2»; se il mobile ha una parte luminosa sola, la accende la più forte delle due */
+      const e2 = doppiaLuce(Dm) ? it.m.ent2 : null, b2 = e2 && ok(e2) ? lum(e2) : 0, col2 = b2 ? coloreLuce(e2) : new THREE.Color(0);
+      if (e2 && !it.acc.par2 && !it.acc.neo2 && !it.acc.alo2 && b2 > b) { b = b2; col = col2; }
+      const accendi = (R, bb, cc) => {
+        for (const m of it.acc[R[0]] || []) { m.emissive.copy(cc); m.emissiveIntensity = bb ? .55 + 1.2 * bb : 0; }
+        for (const m of it.acc[R[1]] || []) { m.emissive.copy(cc); m.emissiveIntensity = bb ? .9 + 1.6 * bb : 0; }
+        for (const m of it.acc[R[2]] || []) { m.visible = bb > 0; if (bb) { m.color.copy(cc); m.opacity = .04 + .12 * bb; } } };
+      accendi(["par", "neo", "alo"], b, col); accendi(["par2", "neo2", "alo2"], b2, col2);
       /* ventilatore: le pale girano col ventilatore collegato (m.ent2), più veloci con la percentuale alta */
       if (Dm.ventola && it.giri?.pale) { const fe = it.m.ent2; if (fe && ok(fe) && isOn(fe)) { const pc = +attr(fe, "percentage"); giri.push({ ces: it.giri.pale, ax: "y", v: 2.5 + 7 * (Number.isFinite(pc) ? cl(pc / 100, 0, 1) : .5) }); } }
       if (Dm.giostra && it.giri?.gio && (mp ? S[e]?.state === "playing" : b > 0)) giri.push({ ces: it.giri.gio, ax: "y", v: .8 });

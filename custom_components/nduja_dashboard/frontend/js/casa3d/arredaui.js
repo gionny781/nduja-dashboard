@@ -8,7 +8,7 @@
 import { ACT, CHG, S, VISTE, attr, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto } from "../core.js";
 import { scegli } from "../edit.js";
 import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
-import { CATEGORIE, MAT, def, tipi, misure } from "./catalogo.js";
+import { CATEGORIE, MAT, def, tipi, misure, doppiaLuce } from "./catalogo.js";
 import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn, ingombro, cima } from "./arreda.js";
 import { soffitto } from "./falde.js";
 import * as G from "./geometria.js";
@@ -56,6 +56,7 @@ export function acceso(m) {
   if (Dm.lega === "clima") return !!climaModo(e);
   if (Dm.lega === "robot") return robotPulisce(e);
   if (Dm.lega === "tenda") return !!S[e] && ["open", "opening"].includes(S[e].state);
+  if (doppiaLuce(Dm) && m.ent2 && S[m.ent2] && ok(m.ent2) && isOn(m.ent2)) return true;   // 0.8.29.1: basta la seconda luce
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
 }
 /** un termostato, una valvola o una presa sta scaldando? (per i termosifoni: climate con hvac_action «heating», o acceso) */
@@ -158,7 +159,7 @@ function ispettore(m, P) {
     ${Dm.h2 && soffitto(A.f) ? `<button class="btn sm c3mobr" data-act="c3mobAdatta">📐 ${t("Adatta al tetto", "Fit under the roof")}</button>` : ""}
     ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
     ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
-    ${(Dm.opz?.() || []).map(([k, n, V]) => `<div class="c3lbl">${esc(n)}</div><div class="seg c3seg2">${V.map(([v, nv]) => `<button class="${x[k] === v ? "act" : ""}" data-act="c3mobOpz" data-k="${k}" data-v="${esc(v)}" aria-pressed="${x[k] === v}">${esc(nv)}</button>`).join("")}</div>`).join("")}
+    ${(Dm.opz?.() || []).filter(o => !o[4]?.se || o[4].se(m)).map(([k, n, V]) => `<div class="c3lbl">${esc(n)}</div><div class="seg c3seg2">${V.map(([v, nv]) => `<button class="${x[k] === v ? "act" : ""}" data-act="c3mobOpz" data-k="${k}" data-v="${esc(v)}" aria-pressed="${x[k] === v}">${esc(nv)}</button>`).join("")}</div>`).join("")}
     ${Dm.siepe ? `<button class="btn sm c3mobr" data-act="c3mobSiepeBordo">🌳 ${t("Lungo tutto il bordo della zona", "Along the whole edge of the area")}</button>
       <p class="small muted">${t("La siepe segue i lati della zona in cui sta (giardino, terrazzo…), tranne quelli contro la casa; ogni lato è un pezzo che puoi spostare, accorciare o togliere (per il cancello). Per una linea spezzata: ⧉ Duplica e gira i pezzi.", "The hedge follows the sides of the area it's in (garden, terrace…), except those against the house; each side is a piece you can move, shorten or remove (for the gate). For a broken line: ⧉ Duplicate and turn the pieces.")}</p>` : ""}
     ${Dm.lega === "tenda" && !(m.ent && S[m.ent]) ? `<div class="c3lbl">${t("Tenda", "Awning")}</div><div class="seg c3seg2">${[["aperta", t("Aperta", "Open")], ["chiusa", t("Chiusa", "Closed")]].map(([v, nv]) => `<button class="${(m.ap || "aperta") === v ? "act" : ""}" data-act="c3mobAp" data-v="${v}">${nv}</button>`).join("")}</div>` : ""}
@@ -195,6 +196,11 @@ function legame(m, Dm, P) {
     if (Dm.ventola) { const f2 = m.ent2 && S[m.ent2] ? m.ent2 : null, p2 = !f2 ? proposta(m, P, true) : null;
       corpo += `<div class="c3lbl">🌀 ${t("Ventilatore collegato", "Linked fan")}</div><button class="btn sm c3sens" data-act="c3mobLega2">${f2 ? `${isOn(f2) ? "🟢" : "⚪"} ${esc(nm(f2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${p2 ? `<button class="btn sm c3pro" data-act="c3mobProp" data-slot="2" data-id="${esc(p2)}">✨ ${t("Collega a", "Link to")} «${esc(nm(p2))}»</button>` : ""}
         <p class="small muted">${t("Con un ventilatore di Home Assistant le pale girano quando è acceso (più veloci con la velocità alta); senza, è solo una luce.", "With a Home Assistant fan the blades turn when it's on (faster at high speed); without, it's just a light.")}</p>`; }
+    /* 0.8.29.1: la seconda luce (lampadario a due accensioni, controsoffitto con faretti e LED in gola…) */
+    if (doppiaLuce(Dm) && (e || m.ent2)) { const l2 = m.ent2 && S[m.ent2] ? m.ent2 : null;
+      corpo += `<div class="c3lbl">💡 ${t("Seconda luce", "Second light")}</div><button class="btn sm c3sens" data-act="c3mobLega2">${l2 ? `${isOn(l2) ? "🟢" : "⚪"} ${esc(nm(l2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>
+        <p class="small muted">${Dm.opz?.().some(o => o[0] === "modo2") ? t("Per i punti luce con due accensioni: scegli sopra «Luci della seconda luce» (per esempio faretti + LED in gola), oppure «Metà e metà».", "For fittings with two switches: choose «Second light's lights» above (e.g. spots + cove LED), or «Half and half».")
+          : t("Per i lampadari e i punti luce con due accensioni: le lampadine si dividono a metà, una sì e una no, e ognuna si accende col colore della sua luce.", "For chandeliers and fittings with two switches: the bulbs are split in half, every other one, and each lights up with its own light's colour.")}</p>`; }
   }
   return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>`;
 }
@@ -246,8 +252,10 @@ ACT.c3mobAdatta = () => { const f = A.f; if (mod(m => { const r = adattaTetto(m,
 ACT.c3mobProp = el => mod(m => { m[el.dataset.slot === "2" ? "ent2" : "ent"] = el.dataset.id; });
 /* 0.8.29: il ventilatore del ventilatore con luce */
 ACT.c3mobLega2 = () => {
-  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.ventola) return;
+  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.ventola && !doppiaLuce(Dm)) return;
   const sel = A.sel;
+  if (!Dm.ventola) return scegli({ titolo: "💡 " + t("Seconda luce", "Second light"), sotto: t("Accende l'altra metà del punto luce, col suo colore.", "It lights the other half of the fitting, in its own colour."), auto: false, nessuno: true,
+    attuale: m.ent2 || "", filtro: id => id.startsWith("light.") && id !== m.ent, onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent2; else o.ent2 = id; }); } });
   scegli({ titolo: "🌀 " + t("Ventilatore collegato", "Linked fan"), sotto: t("Quando è acceso, nel 3D le pale girano.", "When it's on, the blades turn in 3D."), auto: false, nessuno: true, attuale: m.ent2 || "",
     filtro: id => id.startsWith("fan.") || id.startsWith("switch.") || id.startsWith("input_boolean."), onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent2; else o.ent2 = id; }); } });
 };

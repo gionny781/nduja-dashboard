@@ -6,7 +6,7 @@
    - Le porte e le finestre con un sensore (in arancione quando sono aperte) e le tapparelle collegate alle finestre. */
 import { S, AREAS, VISTE, t, ok, attr, deviceClass, inArea, allEnts, areaOf, luciContate, roomTemp, roomHum, roomPresence, climaLavora, val, fnum, unit, isOn, nm } from "../core.js";
 import * as G from "./geometria.js";
-import { def, misure } from "./catalogo.js";
+import { def, misure, doppiaLuce } from "./catalogo.js";
 import { mobiliDi } from "./arreda.js";
 
 /** i tipi di icona di una stanza: [chiave, icona, nome] */
@@ -35,7 +35,9 @@ function partenza(s, i, n) {
     Una luce collegata a una lampada della libreria (parte 3) sta nella lampada: p è la lampada, h l'altezza del paralume, lampada = id del mobile. */
 export function luciPiano(P) {
   const out = [], usate = new Set(), lamp = new Map();
-  for (const m of mobiliDi(P)) { const Dm = def(m.k); if (Dm.lega === "luce" && m.ent && !m.ent.startsWith("media_player.") && !lamp.has(m.ent)) { const x = misure(m); lamp.set(m.ent, { m, h: x.q + Dm.luce(x.w, x.d, x.h)[1] }); } }
+  for (const m of mobiliDi(P)) { const Dm = def(m.k); if (Dm?.lega !== "luce") continue;
+    /* 0.8.29.1: anche la seconda luce (m.ent2) parte dalla lampada */
+    for (const e of [m.ent, doppiaLuce(Dm) ? m.ent2 : null]) if (e && !e.startsWith("media_player.") && !lamp.has(e)) { const x = misure(m); lamp.set(e, { m, h: x.q + Dm.luce(x.w, x.d, x.h)[1] }); } }
   for (const s of stanzeValide(P)) {
     const a = areaDi(s); if (!a) continue;
     const L = luciContate(a).filter(id => S[id] && !usate.has(id));
