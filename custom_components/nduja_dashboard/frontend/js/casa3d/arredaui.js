@@ -5,10 +5,10 @@
    - Scheda del mobile scelto: misure in cm, materiale, rotazione a scatti di 15°, collegamento a un dispositivo (TV ↔ media_player,
      lampada ↔ luce, lavatrice e simili ↔ elettrodomestico di 'Nduja), duplica, elimina. Ogni modifica è un passo di ↶ Annulla.
    Chi mostra il pannello (editor.js o vista3d.js) si registra in POSA (dove si può posare un mobile) e mette in A.ridisegna come ridisegnarlo. */
-import { ACT, CHG, S, VISTE, attr, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto } from "../core.js";
+import { ACT, CHG, S, VISTE, LAYOUT, attr, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto, W, val, unit } from "../core.js";
 import { scegli } from "../edit.js";
 import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
-import { CATEGORIE, MAT, def, tipi, misure, doppiaLuce } from "./catalogo.js";
+import { CATEGORIE, MAT, def, tipi, misure, doppiaLuce, opzioni } from "./catalogo.js";
 import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn, ingombro, cima } from "./arreda.js";
 import { soffitto } from "./falde.js";
 import * as G from "./geometria.js";
@@ -56,6 +56,9 @@ export function acceso(m) {
   if (Dm.lega === "clima") return !!climaModo(e);
   if (Dm.lega === "robot") return robotPulisce(e);
   if (Dm.lega === "tenda") return !!S[e] && ["open", "opening"].includes(S[e].state);
+  if (Dm.lega === "fv") return (fvW(e) || 0) > 20;
+  if (Dm.lega === "batteria") return Math.abs(batW(e) || 0) > 20;
+  if (Dm.lega === "wallbox") return wbStato(e).k === "carica";
   if (doppiaLuce(Dm) && m.ent2 && S[m.ent2] && ok(m.ent2) && isOn(m.ent2)) return true;   // 0.8.29.1: basta la seconda luce
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
 }
@@ -66,6 +69,34 @@ export function scalda(e) {
   return isOn(e);
 }
 /** il robot aspirapolvere sta pulendo (o tornando alla base)? */
+/* ⚡ 0.8.29.3: energia. Le potenze come la pagina Energia (VISTE.energiaCasa3d = letture(): batteria + = scarica, già col segno scelto in ⚙️) */
+const energia = () => { try { return VISTE.energiaCasa3d?.() || null; } catch { return null; } };
+/** i W prodotti dal fotovoltaico collegato (se è il sensore della pagina Energia, con le altre stringhe dello stesso inverter) */
+export function fvW(e) { if (!e || !S[e] || !ok(e)) return null; const L = energia(); if (L?.s?.pv === e && L.pv != null) return L.pv; const w = W(e); return w == null ? null : Math.max(0, w); }
+/** i W della batteria collegata: + scarica, − carica (col «segno invertito» della pagina Energia se è il suo sensore) */
+export function batW(e) { if (!e || !S[e] || !ok(e)) return null; const w = W(e); if (w == null) return null; return LAYOUT.energy?.batInv && energia()?.s?.battery === e ? -w : w; }
+/** la carica in % della batteria (m.ent2) */
+export const batSoc = e => { if (!e || !S[e] || !ok(e)) return null; const v = val(e); return v == null ? null : cl(v, 0, 100); };
+/** lo stato della wallbox collegata: { k: pronta | carica | attesa | errore | spenta, w } (wallbox.js sa leggere le colonnine di tante integrazioni) */
+export function wbStato(e) {
+  if (!e || !S[e]) return { k: "spenta", w: null };
+  if (!ok(e)) return { k: "spenta", w: null };
+  const s = VISTE.wallboxStato3d?.(e), k0 = s ? s.k : e.startsWith("switch.") || e.startsWith("input_boolean.") ? (isOn(e) ? "libera" : "spenta")
+    : e.startsWith("binary_sensor.") ? (isOn(e) ? "carica" : "libera") : VISTE.wallboxClassifica ? VISTE.wallboxClassifica(S[e].state) : "?";
+  const w = s?.w ?? (/^(m|k)?w$/i.test(unit(e)) ? W(e) : null);
+  const k = k0 === "carica" ? "carica" : k0 === "collegata" || k0 === "pausa" ? "attesa" : k0 === "errore" ? "errore" : k0 === "libera" || k0 === "finita" ? "pronta" : "spenta";
+  return { k, w };
+}
+/** lo stato dell'inverter dal sensore di stato (m.ent2): ok | attesa | errore | null (non so) */
+export function invStato(e) {
+  if (!e || !S[e]) return null; if (!ok(e)) return "errore";
+  const s = String(S[e].state).toLowerCase();
+  if (e.startsWith("binary_sensor.")) return deviceClass(e) === "problem" ? (isOn(e) ? "errore" : "ok") : isOn(e) ? "ok" : "attesa";
+  if (/fault|error|errore|guast|alarm|allarm|fail|off.?grid/.test(s)) return "errore";
+  if (/wait|attesa|standby|idle|sleep|check|init|start|night|notte|off|stop/.test(s)) return "attesa";
+  if (/normal|run|on.?grid|ok|produc|generat|mppt|working|grid|on$/.test(s)) return "ok";
+  return null;
+}
 export const robotPulisce = e => !!e && !!S[e] && ok(e) && ["cleaning", "returning"].includes(S[e].state);
 /** cosa sta facendo un clima: "freddo" | "caldo" | "aria" | null (spento o fermo) — per il condizionatore */
 export function climaModo(e) {
@@ -99,6 +130,10 @@ export function proposta(m, P, due = false) {
   if (due && Dm.ventola) { const ar = stanzaIn(P, [m.x, m.y])?.area, L = (ar ? inArea(ar, "fan") : []).filter(id => !U.has(id)); return L[0] || null; }
   if (Dm.lega === "elettro2" && !due && m.ent2) U.add(m.ent2);
   if (Dm.lega === "elettro2" && due && m.ent) U.add(m.ent);
+  /* ⚡ 0.8.29.3: i sensori della pagina Energia (produzione; potenza e carica della batteria); per la wallbox quella libera, se ce n'è una sola */
+  if (Dm.lega === "fv") { const L = energia()?.s; return due ? (Dm.inv ? statoInverter(U) : null) : L?.pv && S[L.pv] ? L.pv : null; }
+  if (Dm.lega === "batteria") { const L = energia()?.s; const id = due ? L?.soc : L?.battery; return id && S[id] ? id : null; }
+  if (Dm.lega === "wallbox") { if (due) return null; const L = (VISTE.wallboxCasa3d?.() || []).filter(x => !U.has(x.id)); return L.length === 1 ? L[0].id : null; }
   if (Dm.lega === "elettro" || Dm.lega === "elettro2") return re ? elettro().find(x => !U.has(x.id) && re.test(x.id + " " + x.nome))?.id || null : null;
   if (due) return null;
   /* il robot: quello della stanza, altrimenti il primo robot della casa (di solito non hanno un'area) */
@@ -129,6 +164,12 @@ export function proposta(m, P, due = false) {
   return ha(/lampad|lamp\b|piantan|abat|floor|lettura|reading/i) || null;
 }
 
+/** il sensore di stato dell'inverter: uno solo, senza unità, col nome da inverter e da stato */
+function statoInverter(U) {
+  const L = Object.keys(S).filter(id => /^(sensor|binary_sensor)\./.test(id) && !U.has(id) && !unit(id) && /inverter/i.test(id + " " + nm(id)) && /stat|state|mode|modalit|run|work|fault|guast|error/i.test(id + " " + nm(id)));
+  return L.length === 1 ? L[0] : null;
+}
+
 /* ================= il pannello ================= */
 export function pannello(f) {
   A.f = f;
@@ -155,7 +196,7 @@ function ispettore(m, P) {
   return `<div class="c3h"><span class="c3mobi" aria-hidden="true">${anteprima(m.k, x.mat)}</span>${esc(Dm.n)}<button class="x" data-act="c3mobDesel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     ${cz ? `<p class="small c3warn">⚠️ ${cz === "tetto" ? t("Passa il soffitto inclinato: abbassalo o spostalo verso il centro.", "It goes through the sloping ceiling: lower it or move it towards the middle.") : cz === "muro" ? t("Entra in un muro: spostalo o rimpiccioliscilo.", "It goes into a wall: move it or make it smaller.") : t(`Si sovrappone a «${esc(def(altro?.k)?.n || "")}».`, `It overlaps «${esc(def(altro?.k)?.n || "")}».`)}</p>` : ""}
     <div class="c3lbl">${t("Misure", "Size")}</div>
-    ${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : Dm.siepe ? t("Lunghezza", "Length") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, Dm.siepe ? t("Spessore", "Thickness") : t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}
+    ${x.vc ? `${riga("d", x.lar, t("Larghezza del vialetto", "Path width"))}${riga("h", x.h, t("Altezza", "Height"))}<p class="small muted">${t("Riquadro", "Footprint")} ${fnum(x.w * 100, 0)} × ${fnum(x.d * 100, 0)} cm · ${t("la curva si sceglie qui sotto", "the curve is chosen below")}</p>` : Dm.dimOpz && !Dm.vialetto ? `<p class="small muted">${fnum(x.w * 100, 0)} × ${fnum(x.d * 100, 0)} × ${fnum(x.h * 100, 0)} cm · ${t("le misure vengono dalle scelte qui sotto", "the size comes from the choices below")}</p>` : `${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : Dm.siepe ? t("Lunghezza", "Length") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, Dm.siepe ? t("Spessore", "Thickness") : t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}`}
     ${Dm.h2 && soffitto(A.f) ? `<button class="btn sm c3mobr" data-act="c3mobAdatta">📐 ${t("Adatta al tetto", "Fit under the roof")}</button>` : ""}
     ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
     ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
@@ -173,6 +214,7 @@ function ispettore(m, P) {
 }
 function legame(m, Dm, P) {
   if (!Dm.lega) return "";
+  if (["fv", "batteria", "wallbox"].includes(Dm.lega)) return legameEnergia(m, Dm, P);
   if (Dm.lega === "elettro2") return `<div class="c3lbl">🫧 ${t("Lavatrice collegata", "Linked washer")}</div>${chipElettro(m, Dm, P, false)}
     <div class="c3lbl">🌀 ${t("Asciugatrice collegata", "Linked dryer")}</div>${chipElettro(m, Dm, P, true)}
     <p class="small muted">${t("Mentre lavorano, nel 3D i cestelli girano piano (ognuno il suo).", "While they run, the drums turn slowly in 3D (each its own).")}</p>`;
@@ -204,6 +246,31 @@ function legame(m, Dm, P) {
   }
   return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>`;
 }
+
+/* ⚡ 0.8.29.3: pannelli, inverter, batteria e wallbox: due sensori al massimo (m.ent, m.ent2), con la proposta ✨ */
+function legameEnergia(m, Dm, P) {
+  const bt = (slot, tit, cosa) => { const k = slot === "2" ? "ent2" : "ent", e = m[k] && S[m[k]] ? m[k] : null, pr = !e ? proposta(m, P, slot === "2") : null, ds = slot === "2" ? ` data-slot="2"` : "";
+    return `<div class="c3lbl">${tit}</div><button class="btn sm c3sens" data-act="c3mobLegaE"${ds}>${e ? `${esc(nm(e))} · ${esc(S[e].state)}${unit(e) ? " " + esc(unit(e)) : ""}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${pr ? `<button class="btn sm c3pro" data-act="c3mobProp"${ds} data-id="${esc(pr)}">✨ ${t("Collega a", "Link to")} «${esc(nm(pr))}»</button>` : ""}${cosa ? `<p class="small muted">${cosa}</p>` : ""}`; };
+  const L = energia()?.s, manca = (Dm.lega === "fv" && !L?.pv) || (Dm.lega === "batteria" && !L?.battery && !L?.soc);
+  const come = manca ? `<p class="small muted">💡 ${t("Non ho trovato i sensori nella pagina Energia: sceglili lì (Energia → ✏️ → ⚙️ Sensori) o nella configurazione Energia di Home Assistant, poi qui si collegano da soli.", "I couldn't find the sensors in the Energy page: pick them there (Energy → ✏️ → ⚙️ Sensors) or in Home Assistant's Energy configuration, then they link here by themselves.")}</p><a class="btn sm" href="#energia">⚡ ${t("Pagina Energia", "Energy page")}</a>` : "";
+  if (Dm.lega === "fv") return bt("1", "☀️ " + t("Produzione del fotovoltaico", "Solar production"), Dm.inv ? t("Il display mostra i W prodotti.", "The display shows the watts produced.") : t("Più producono, più le celle brillano; di notte restano scure. Il chip sopra dice i W.", "The more they produce, the more the cells shine; at night they stay dark. The chip above shows the watts."))
+    + (Dm.inv ? bt("2", "🚦 " + t("Stato dell'inverter (facoltativo)", "Inverter status (optional)"), t("Spia verde in funzione, gialla in attesa, rossa con un errore.", "Green light running, yellow waiting, red on error.")) : "")
+    + (Dm.fv && opzioni(Dm, m).mont === "tetto" ? `<p class="small muted">🏠 ${t("Sul tetto: si appoggiano sulla falda nella vista «🏠 Completa» (mettili sull'ultimo piano, sopra le stanze).", "On the roof: they rest on the slope in the «🏠 Whole home» view (put them on the top floor, over the rooms).")}</p>` : "") + come;
+  if (Dm.lega === "batteria") return bt("1", "🔋 " + t("Potenza della batteria", "Battery power"), t("Freccia ↑ in carica, ↓ in scarica (segno come nella pagina Energia).", "Arrow ↑ charging, ↓ discharging (sign as in the Energy page)."))
+    + bt("2", "🔋 " + t("Carica in %", "Charge in %"), t("La barra sul fronte sale e scende con la carica.", "The bar on the front goes up and down with the charge.")) + come;
+  const wb = VISTE.wallboxCasa3d?.() || [];
+  return bt("1", "🔌 " + t("Wallbox collegata", "Linked wallbox"), t("Spia blu pronta, verde che pulsa in carica (con i kW), gialla con l'auto collegata in attesa, rossa con un errore; senza collegamento resta spenta.", "Blue light ready, pulsing green while charging (with the kW), yellow with the car plugged in and waiting, red on error; unlinked it stays off."))
+    + (wb.length ? `<div class="c3chips">${wb.map(x => `<button class="${x.id === m.ent ? "pro" : ""}" data-act="c3mobProp" data-id="${esc(x.id)}" aria-pressed="${x.id === m.ent}">${esc(x.nome)}</button>`).join("")}</div>` : `<p class="small muted">${t("Le wallbox si trovano da sole nella pagina Auto (o ＋ Aggiungi una wallbox). Puoi anche collegare a mano un sensore di stato o l'interruttore della colonnina.", "Wallboxes are found automatically in the Cars page (or ＋ Add a wallbox). You can also link a status sensor or the charger's switch by hand.")}</p>`);
+}
+ACT.c3mobLegaE = el => {
+  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
+  const due = el.dataset.slot === "2", k = due ? "ent2" : "ent", sel = A.sel, num = id => id.startsWith("sensor.") && !isNaN(+S[id]?.state);
+  const pot = id => num(id) && (deviceClass(id) === "power" || /^(m|k)?w$/i.test(unit(id)));
+  const filtro = Dm.lega === "fv" ? (due ? id => /^(sensor|binary_sensor)\./.test(id) && !pot(id) : pot) : Dm.lega === "batteria" ? (due ? id => num(id) && (deviceClass(id) === "battery" || unit(id) === "%") : pot)
+    : id => /^(sensor|binary_sensor|switch|input_boolean|select)\./.test(id);
+  scegli({ titolo: Dm.lega === "wallbox" ? "🔌 " + t("Wallbox", "Wallbox") : Dm.lega === "batteria" ? "🔋 " + (due ? t("Carica della batteria", "Battery charge") : t("Potenza della batteria", "Battery power")) : due ? "🚦 " + t("Stato dell'inverter", "Inverter status") : "☀️ " + t("Produzione", "Production"),
+    sotto: "", auto: false, nessuno: true, attuale: m[k] || "", filtro, onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o[k]; else o[k] = id; }); } });
+};
 
 /** i chip degli elettrodomestici di 'Nduja da collegare (due = la seconda macchina del mobile, in m.ent2) */
 function chipElettro(m, Dm, P, due) {
@@ -238,7 +305,7 @@ function misura(m, P, d, fn) {
 }
 /* 0.8.28: alcuni mobili hanno limiti propri (siepi fino a 20 m, alberi fino a 15 m…) */
 const limite = (m, k) => def(m?.k)?.lim?.[k] || LIM[k];
-ACT.c3mobPiu = el => mod((m, P, d) => misura(m, P, d, () => { const k = el.dataset.k, x = misure(m), [a, b] = limite(m, k); m[k] = Math.round(cl(x[k] + +el.dataset.d, a / 100, b / 100) * 100) / 100; }));
+ACT.c3mobPiu = el => mod((m, P, d) => misura(m, P, d, () => { const k = el.dataset.k, x = misure(m), [a, b] = limite(m, k), v = k === "d" && x.lar != null ? x.lar : x[k]; m[k] = Math.round(cl(v + +el.dataset.d, a / 100, b / 100) * 100) / 100; }));   // 0.8.29.3: il vialetto in curva: «d» è la larghezza
 CHG.c3mobNum = el => {
   const k = el.dataset.k, v = parseFloat(String(el.value).replace(",", ".")), [a, b] = limite(mobiliDi(piano(A.f)).find(x => x.id === A.sel), k);
   if (!Number.isFinite(v) || v < a || v > b) { toast(t(`Scrivi un numero tra ${a} e ${b} cm`, `Type a number between ${a} and ${b} cm`), true); return ridisegna(); }
@@ -327,11 +394,11 @@ export function posa(k, p, f) {
     if (Dm.sospeso) m.q = r(Math.max(0, H - Dm.h / 100)); else m.h = r(H);
   }
   const pr = proposta(m, P); if (pr) m.ent = pr;
-  const pr2 = Dm.lega === "elettro2" ? proposta(m, P, true) : null; if (pr2) m.ent2 = pr2;
+  const pr2 = Dm.lega === "elettro2" || Dm.lega === "batteria" || Dm.inv ? proposta(m, P, true) : null; if (pr2) m.ent2 = pr2;
   const fatto = muta(d => { d.piani = d.piani || {}; const Q = d.piani[f] = d.piani[f] || {}; for (const L of ["stanze", "muri", "aperture"]) Q[L] = Q[L] || []; Q.mobili = [...(Array.isArray(Q.mobili) ? Q.mobili : []), m]; });
   if (!fatto) return null;
   A.sel = m.id; A.f = f;
-  const nomeE = pr || pr2 ? (Dm.lega === "elettro2" ? [pr, pr2].filter(Boolean).map(id => elettro().find(a => a.id === id)?.nome || "").join(" + ") : Dm.lega === "elettro" ? elettro().find(a => a.id === pr)?.nome : nm(pr)) || "" : null, uguale = nomeE != null && nomeE.trim().toLowerCase() === Dm.n.toLowerCase();
+  const nomeE = pr || pr2 ? (Dm.lega === "elettro2" ? [pr, pr2].filter(Boolean).map(id => elettro().find(a => a.id === id)?.nome || "").join(" + ") : Dm.lega === "elettro" ? elettro().find(a => a.id === pr)?.nome : nm(pr || pr2)) || "" : null, uguale = nomeE != null && nomeE.trim().toLowerCase() === Dm.n.toLowerCase();
   toast(`🛋️ ${Dm.n}${nomeE != null ? " · " + (uguale ? t("collegato", "linked") : t("collegato a ", "linked to ") + nomeE) : ""}`, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
   return m;
 }

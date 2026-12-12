@@ -1114,3 +1114,5 @@ ACT.pwDs = () => {
   let n = 0; const cerca = () => { const el = document.querySelector(".ds1"); if (el) return el.scrollIntoView({ behavior: menoMoto() ? "auto" : "smooth", block: "start" }); if (++n < 20) setTimeout(cerca, 150); };
   setTimeout(cerca, 120);
 };
+/* ⚡ Casa 3D (0.8.29.3): pannelli, inverter e batterie disegnati leggono le stesse potenze di questa pagina (segni come Home Assistant: batteria + = scarica) */
+VISTE.energiaCasa3d = () => letture();

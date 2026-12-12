@@ -10,7 +10,7 @@
    0.8.21.1: i pezzi (e le falde una per una sopra il piano più alto) li calcola falde.js (pezziTetto), qui si disegnano. */
 import * as THREE from "../vendor/three/three.module.min.js";
 import { tettoDi } from "./dati.js";
-import { pezziTetto } from "./falde.js";
+import { pezziTetto, quotaIn } from "./falde.js";
 
 /* ---------- le tegole, disegnate da noi ---------- */
 const TEX = new Map();
@@ -75,7 +75,10 @@ function geo(pos, uv) {
 export function costruisciTetto(parti, cfg, { ombre = false } = {}) {
   const tetto = tettoDi(cfg), out = { sopra: [], sotto: [], muro: [], bordo: [], muretto: [], top: -Infinity };
   /* i pezzi di tetto di ogni piano (falde.js: sopra il piano più alto anche le falde una per una, 0.8.21.1) */
-  for (const { g, base } of pezziTetto(parti, cfg)) falde(g, base, out);
+  const pezzi = pezziTetto(parti, cfg);
+  for (const { g, base } of pezzi) falde(g, base, out);
+  /* 0.8.29.3: la quota delle tegole nel punto p (la più alta dei pezzi che lo coprono; null fuori dal tetto): i pannelli solari ci si appoggiano */
+  const quota = p => { let h = null; for (const { g } of pezzi) { const q = quotaIn(g, p); if (q != null && (h == null || q > h)) h = q; } return h; };
   const gruppo = new THREE.Group(), geos = [], mats = [];
   const metti = (pos, mat, uv, cast) => { if (!pos.length) return; const g = geo(pos, uv); geos.push(g); mats.push(mat); const m = new THREE.Mesh(g, mat); m.castShadow = cast && ombre; m.receiveShadow = ombre; m.userData.tetto = true; gruppo.add(m); };
   const piano = tetto.tipo === "piano";
@@ -84,5 +87,5 @@ export function costruisciTetto(parti, cfg, { ombre = false } = {}) {
   metti(out.muro, new THREE.MeshStandardMaterial({ color: 0xe9e5de, roughness: .9, side: THREE.DoubleSide }), false, true);
   metti(out.bordo, new THREE.MeshStandardMaterial({ color: tetto.col === "ardesia" ? 0x3a3f47 : 0x6e4630, roughness: .7, side: THREE.DoubleSide }), false, false);
   metti(out.muretto, new THREE.MeshStandardMaterial({ color: 0xe4dfd6, roughness: .9, side: THREE.DoubleSide }), false, true);
-  return { gruppo, top: out.top, libera: () => { geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose()); } };
+  return { gruppo, top: out.top, quota, libera: () => { geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose()); } };
 }

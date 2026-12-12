@@ -16,6 +16,8 @@ export const MODI = ["tagliata", "intera", "pavimenti"];
 /** quanto sono alti i muri nei tre modi */
 export const altezzaMuri = (modo, alt) => modo === "intera" ? alt : modo === "pavimenti" ? .04 : Math.min(alt * .5, 1.35);
 const SP_PAV = .12, TELAIO = .045;
+/** il cordolo delle zone all'aperto (0.8.29.3): largo e alto (metri) */
+export const CORDOLO = { w: .08, h: .08 };
 /** l'altezza di partenza dei vani, se non è scritta (per l'arco è l'altezza in chiave) */
 const H_AP = { porta: 2.1, scorrevole: 2.1, arco: 2.3, portafinestra: 2.3, finestra: 1.4, garage: 2.2, cancello: 1.6, pedonale: 1.6 };
 /* 0.8.28.3: i varchi verso fuori: porta del garage (sezionale, serranda, basculante), cancello carraio (a battente o scorrevole), cancelletto pedonale */
@@ -60,6 +62,8 @@ const MOTIVI = {
         g.fillStyle = tinte[i % tinte.length]; g.beginPath(); g.ellipse(x + dx, y + dy, w, h, a, 0, 7); g.fill();
         g.fillStyle = "rgba(255,255,255,.22)"; g.beginPath(); g.ellipse(x + dx - w * .3, y + dy - h * .35, w * .35, h * .3, a, 0, 7); g.fill(); } } }],
   vialetto: [2, (g, n) => lastre(g, n, caso(61))],
+  /* 0.8.29.3: cemento stampato a pietre irregolari (opus incertum): pietre poligonali di 20–50 cm, beige-grigio, fughe più scure, qualche pietra più calda */
+  stampato: [2.4, (g, n) => stampato(g, n, caso(97))],
   /* 0.8.28.3: porfido (cubetti da 10 cm a file un po' storte, rossicci e grigi) e cemento (lastre da 1 m con i giunti e la grana) */
   porfido: [.8, (g, n) => { const r = caso(83), q = n / 8, tinte = ["#8a5a4e", "#7a6a62", "#956b5c", "#6e5d57", "#a07866", "#7f5248"];
     g.fillStyle = "#4b403b"; g.fillRect(0, 0, n, n);
@@ -100,7 +104,30 @@ function lastre(g, n, r) {
   }
   g.putImageData(im, 0, 0);
 }
-export const PAV_FUORI = ["cotto", "pietra", "prato", "ghiaia", "vialetto", "autobloccanti", "terra", "porfido", "cemento"];
+export const PAV_FUORI = ["cotto", "pietra", "prato", "ghiaia", "vialetto", "autobloccanti", "terra", "porfido", "cemento", "stampato"];
+/* il cemento stampato: celle di Voronoi (ripetibili, come le lastre) con i punti più fitti dove capita, così le pietre vengono di misure diverse;
+   la fuga è un solco scuro con un filo d'ombra, ogni pietra ha il suo tono e una grana a puntini (lo stampo) */
+function stampato(g, n, r) {
+  const k = 7, c = n / k, P = [];
+  for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const caldo = r() < .16; P.push([(i + .1 + r() * .8) * c, (j + .1 + r() * .8) * c, (r() - .5) * 22, caldo ? 1 : 0]);
+    if (r() < .35) P.push([(i + .1 + r() * .8) * c, (j + .1 + r() * .8) * c, (r() - .5) * 22, r() < .16 ? 1 : 0]); }
+  const NC = P.length, griglia = Array.from({ length: k * k }, () => []);
+  for (const p of P) griglia[Math.min(k - 1, Math.floor(p[0] / c)) * k + Math.min(k - 1, Math.floor(p[1] / c))].push(p);
+  const VC = []; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const L = []; for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) { const a = i + di, b = j + dj, aa = (a + k) % k, bb = (b + k) % k;
+    for (const p of griglia[aa * k + bb]) L.push([p[0] + (a - aa) * c, p[1] + (b - bb) * c, p[2], p[3]]); } VC[i * k + j] = L; }
+  void NC;
+  const im = g.createImageData(n, n), d = im.data, fuga = n * .0055, base = [192, 183, 166], caldo = [204, 172, 136], solco = [108, 100, 90];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let a = 1e9, b = 1e9, q = null; for (const p of VC[Math.min(k - 1, Math.floor(x / c)) * k + Math.min(k - 1, Math.floor(y / c))]) { const dd = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (dd < a) { b = a; a = dd; q = p; } else if (dd < b) b = dd; }
+    const bordo = (Math.sqrt(b) - Math.sqrt(a)) / 2, o = (y * n + x) * 4, z = (((x * 13 + y * 7) ^ (x * y)) % 9) - 4;
+    if (bordo < fuga) { const v = z * 2; d[o] = solco[0] + v; d[o + 1] = solco[1] + v; d[o + 2] = solco[2] + v; }
+    else { const B = q[3] ? caldo : base, sc = bordo < fuga * 2.4 ? -16 : bordo < fuga * 3.4 ? 8 : 0, s0 = q[2] + z + sc;
+      d[o] = B[0] + s0; d[o + 1] = B[1] + s0; d[o + 2] = B[2] + s0 * .9; }
+    d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(${r() < .5 ? "255,250,240" : "70,64,56"},${.05 + r() * .08})`; g.fillRect(r() * n, r() * n, 1.6, 1.6); }
+}
 function assi(g, n, base, seme) {
   const r = caso(seme), h = n / 12, L = n / 2;   // 2,4 m: 12 file da 20 cm, assi da 1,2 m
   for (let j = 0; j < 12; j++) {
@@ -146,7 +173,7 @@ export function materiali() {
 export function liberaMateriali(M) {
   for (const [k, m] of Object.entries(M)) { if (k === "pav") Object.values(m).forEach(x => x.dispose()); else m.dispose?.(); }
 }
-export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" || K === "prato" || K === "terra" ? 1 : K === "ghiaia" || K === "vialetto" ? .95 : K === "cotto" || K === "pietra" || K === "autobloccanti" ? .85 : .72, metalness: 0 })); }
+export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" || K === "prato" || K === "terra" ? 1 : K === "ghiaia" || K === "vialetto" || K === "stampato" ? .95 : K === "cotto" || K === "pietra" || K === "autobloccanti" ? .85 : .72, metalness: 0 })); }
 
 /* ================= scatole: geometria fatta a mano (niente librerie in più) ================= */
 const V3 = (p, y) => [p[0], y, p[1]];   // [x, y] del disegno + altezza → punto 3D
@@ -262,8 +289,15 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
 
   /* ---------- pavimenti (con il buco dove arriva una scala dal piano di sotto, se cade tutto dentro la stanza) ---------- */
   const fori = [];
+  /* 0.8.29.3: le zone all'aperto col loro contorno vero (lati curvi) e le zone dentro altre zone (l'aiuola nel piazzale): quella grande ha il buco */
+  const PC = new Map(R.map(s => [s.id, G.puntiCurvi(s)])), Rf = R.filter(s => G.fuoriDi(s)), ZD = G.zoneDentro(R);
+  const dentroZona = (o, s) => o !== s && G.area(PC.get(o.id)) < G.area(PC.get(s.id)) - 1e-6 && PC.get(o.id).every(p => G.dentro(p, PC.get(s.id)) && G.spazioIntorno(p, PC.get(s.id)) > .005);
+  const sopraZona = (o, s) => o !== s && G.area(PC.get(o.id)) < G.area(PC.get(s.id)) - 1e-6 && G.dentro(G.puntoEtichetta(PC.get(o.id)), PC.get(s.id));
   for (const s of R) {
-    const sh = new THREE.Shape(s.pts.map(p => new THREE.Vector2(p[0], -p[1])));
+    const pc = PC.get(s.id), sh = new THREE.Shape(pc.map(p => new THREE.Vector2(p[0], -p[1])));
+    for (const h of ZD.get(s.id) || []) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], -p[1]))));
+    /* dentro un'altra ma toccando il bordo (niente buco): 5 mm più su, così non sfarfalla */
+    const su = G.fuoriDi(s) && Rf.some(o => sopraZona(s, o) && !dentroZona(s, o)) ? .005 : 0;
     for (const b of buchi) {
       let f = b.every(p => G.dentro(p, s.pts)) && !s.pts.some(p => G.dentro(p, b)) ? b : null;
       /* 0.8.23.2: una scala che arriva in parte fuori dalla stanza (sotto una falda o oltre un muro arretrato): il buco è la parte che sta
@@ -273,11 +307,22 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     }
     const giardino = s.fuori === "giardino", sotto = rialzo > 0 && !giardino ? Math.max(solaio, rialzo + .05) : solaio, giu = rialzo > 0 && giardino ? rialzo : 0;
     const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: sotto, bevelEnabled: false, curveSegments: 1 }));
-    g.rotateX(-Math.PI / 2); g.translate(0, -sotto - giu, 0);
+    g.rotateX(-Math.PI / 2); g.translate(0, -sotto - giu + su, 0);
     const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), Mz && !giardino ? Mz : giuMuri && !G.fuoriDi(s) ? M.muro : M.bordo]); m.receiveShadow = ombre; m.castShadow = ombre && !!Mz && !giardino; m.userData = { stanza: s.id };
     gruppo.add(m);
-    const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2); if (giu) geo.translate(0, -giu, 0);
-    stanze.set(s.id, { s, centro: G.puntoEtichetta(s.pts), B: G.riquadro(s.pts), geo, mesh: m });
+    const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2); if (giu || su) geo.translate(0, -giu + su, 0);
+    stanze.set(s.id, { s, centro: G.puntoEtichetta(pc), B: G.riquadro(pc), geo, mesh: m });
+    /* 🌴 0.8.29.3: il cordolo intorno alla zona (aiuole, piazzali): alto 8 cm, largo 8, in cemento, dentro il bordo; niente contro la casa */
+    if (G.fuoriDi(s) && s.cordolo && modo !== "pavimenti") {
+      const cz = new Pezzi(), sg = G.areaSegno(pc) > 0 ? 1 : -1, y0 = -giu + su;
+      for (const [a, b] of G.lati(pc)) {
+        const L = G.dist(a, b); if (L < .01) continue;
+        const u = G.mul(G.sub(b, a), 1 / L), nin = G.mul(G.perp(u), sg), mz = G.lerp(a, b, .5);
+        if (dentroStanza(G.add(mz, G.mul(nin, -.12)))) continue;
+        const d = G.mul(nin, CORDOLO.w / 2); cz.scatola(G.sub(G.add(a, d), G.mul(u, .004)), G.add(G.add(b, d), G.mul(u, .004)), CORDOLO.w, y0 - .02, y0 + CORDOLO.h);
+      }
+      if (!cz.vuoto()) { const mc = new THREE.Mesh(tieni(cz.geometria()), [M.cordolo || (M.cordolo = new THREE.MeshStandardMaterial({ color: 0xbcb8b0, roughness: .92 })), M.cordolo]); mc.castShadow = ombre; mc.receiveShadow = ombre; gruppo.add(mc); }
+    }
   }
 
   /* ---------- muri con i buchi ---------- */
@@ -510,7 +555,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
   }
 
   /* ---------- il terreno intorno alla casa (facoltativo, solo al piano terra): prato o cortile, un po' più grande della casa ---------- */
-  const tutti = [...R.flatMap(s => s.pts), ...P.muri.flatMap(m => [m.a, m.b])];
+  const tutti = [...R.flatMap(s => PC.get(s.id)), ...P.muri.flatMap(m => [m.a, m.b])];
   const B = tutti.length ? G.riquadro(tutti) : { x0: 0, y0: 0, x1: 8, y1: 6 };
   if (terreno && tutti.length) {
     const mg = 3.5, x0 = B.x0 - mg, x1 = B.x1 + mg, y0 = B.y0 - mg, y1 = B.y1 + mg, rr = 1.2, sh = new THREE.Shape();

@@ -5,7 +5,7 @@
    - controlla(): i mobili che si sovrappongono tra loro o entrano in un muro (solo un avviso: il mobile resta dove l'utente lo mette);
    - pianta(): il mobile visto dall'alto per la pianta SVG; anteprima(): il disegnino in assonometria per il pannello. */
 import * as G from "./geometria.js";
-import { def, misure, forme, colore, opzioni } from "./catalogo.js";
+import { def, misure, forme, colore, opzioni, capiVialetto } from "./catalogo.js";
 
 export const rad = a => a * Math.PI / 180;
 export const normAng = a => { const v = ((a % 360) + 360) % 360; return Math.round(v * 10) / 10 % 360; };
@@ -41,7 +41,9 @@ export function cima(m) {
  * libero = anche se è girato in un altro modo (quando lo si posa la prima volta); altrimenti solo se è già quasi parallelo al muro (35°).
  */
 export function aggancia(m, P, cfg, { libero = false, muri = null } = {}) {
-  const x = misure(m), D = def(m.k), M = muri || G.muri(P, cfg).muri, c = [m.x, m.y], tol = D?.muro ? .32 : .12;
+  const x = misure(m), D = def(m.k);
+  if (D?.vialetto) { const r = attaccaVialetto(m, P, x); if (r) return r; }   // 0.8.29.3: un vialetto vicino alla fine di un altro ci si attacca
+  const M = muri || G.muri(P, cfg).muri, c = [m.x, m.y], tol = D?.muro ? .32 : .12;
   const a = rad(+m.a || 0), retro = [Math.sin(a), -Math.cos(a)];
   let best = null;
   for (const w of M) {
@@ -81,10 +83,12 @@ function separati(A, B) {
   }
   return false;
 }
+/* 0.8.29.3: i pannelli solari «sul tetto» stanno sopra la casa: non urtano muri né mobili */
+const sulTetto = m => !!def(m.k)?.fv && opzioni(def(m.k), m).mont === "tetto";
 const TAVOLI = new Set(["tavolo_rett", "tavolo_tondo", "scrivania", "isola", "penisola"]);
 /** Map(id del mobile → "muro" | id dell'altro mobile): quelli che entrano in un muro o in un altro mobile (alla stessa altezza) */
 export function controlla(P, cfg) {
-  const out = new Map(), L = mobiliDi(P).filter(m => !def(m.k).piatto).map(m => ({ m, D: def(m.k), x: misure(m), poly: ingombro(m, undefined, -.012) }));
+  const out = new Map(), L = mobiliDi(P).filter(m => !def(m.k).piatto && !sulTetto(m)).map(m => ({ m, D: def(m.k), x: misure(m), poly: ingombro(m, undefined, -.012) }));
   for (const o of L) { o.y0 = o.x.q; o.y1 = cima(o.m); }
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
     const A = L[i], B = L[j];
@@ -104,6 +108,24 @@ export function controlla(P, cfg) {
 }
 /** la stanza in cui cade il punto (la più piccola), o null */
 export function stanzaIn(P, p) { return (P.stanze || []).filter(s => Array.isArray(s.pts) && s.pts.length >= 3 && G.dentro(p, s.pts)).sort((a, b) => G.area(a.pts) - G.area(b.pts))[0] || null; }
+
+/* 〰️ 0.8.29.3: i vialetti si attaccano tra loro. Se l'inizio del vialetto m arriva entro 30 cm dalla fine di un altro (o la sua fine
+   dall'inizio di un altro), si sposta e si gira così che i due capi combacino e la direzione di marcia continui. */
+export const ATTACCO = .3;
+const capiMondo = (o, xo = misure(o)) => { const C = capiVialetto(xo), a = rad(+o.a || 0), c = Math.cos(a), s = Math.sin(a), gira = d => [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+  return { inizio: { p: inPianta(o, ...C.inizio.p), dir: gira(C.inizio.dir) }, fine: { p: inPianta(o, ...C.fine.p), dir: gira(C.fine.dir) } }; };
+export function attaccaVialetto(m, P, x = misure(m)) {
+  const mio = capiMondo(m, x), C = capiVialetto(x); let best = null;
+  for (const o of mobiliDi(P)) {
+    if (o.id === m.id || !def(o.k)?.vialetto) continue;
+    const lui = capiMondo(o);
+    for (const [mioK, suoK] of [["inizio", "fine"], ["fine", "inizio"]]) { const d = G.dist(mio[mioK].p, lui[suoK].p); if (d < ATTACCO && (!best || d < best.d)) best = { d, mioK, T: lui[suoK] }; }
+  }
+  if (!best) return null;
+  const L = C[best.mioK], a = Math.atan2(best.T.dir[1], best.T.dir[0]) - Math.atan2(L.dir[1], L.dir[0]), c = Math.cos(a), s = Math.sin(a);
+  const pos = G.sub(best.T.p, [L.p[0] * c - L.p[1] * s, L.p[0] * s + L.p[1] * c]);
+  return { x: Math.round(pos[0] * 1000) / 1000, y: Math.round(pos[1] * 1000) / 1000, a: normAng(Math.round(a * 180 / Math.PI * 100) / 100), muro: false, attacco: true };
+}
 
 /* ================= disegni ================= */
 const hex = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
@@ -140,7 +162,7 @@ function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2,
 export function pianta(m, X, k, cls = "", acceso = false) {
   const D = def(m.k); if (!D) return "";
   const F = improntePresto(m), x = misure(m), pt = p => { const q = X(inPianta(m, p[0], p[1])); return q[0].toFixed(1) + " " + q[1].toFixed(1); };
-  const velo = D.velo ? .3 : 1;   // 0.8.29: il controsoffitto in pianta è velato (si vede cosa c'è sotto)
+  const velo = D.velo || sulTetto(m) ? .3 : 1;   // 0.8.29.3: anche i pannelli sul tetto (stanno sopra le stanze)   // 0.8.29: il controsoffitto in pianta è velato (si vede cosa c'è sotto)
   const corpo = F.map(f => {
     const a = f.alfa * velo, st = `fill="${f.col}"${a < 1 ? ` fill-opacity="${Math.max(velo < 1 ? .2 : .25, a).toFixed(2)}"` : ""} stroke="${hex(f.col, -.38)}"`;
     if (f.tipo === "cerchio") { const c = X(inPianta(m, f.c[0], f.c[1])); return `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${Math.max(.6, f.r * k).toFixed(1)}" ${st}/>`; }

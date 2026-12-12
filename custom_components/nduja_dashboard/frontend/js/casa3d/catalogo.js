@@ -613,12 +613,19 @@ export const CATALOGO = () => ({
     parti: (w, d, h, x) => siepe(w, d, h, x) },
   /* 0.8.28.3: il vialetto d'ingresso, una striscia lunga e larga quanto vuoi, col pavimento scelto (mobili3d.js lo disegna con il motivo dei pavimenti)
      e, se vuoi, il cordolo ai due lati; per le curve si mettono più pezzi girati */
-  vialetto_ingresso: { cat: "esterno", n: t("Vialetto d'ingresso", "Entrance path"), w: 400, d: 120, h: 3, intero: 1, piatto: 1, pavim: 1, mat: "cemento", mats: ["cemento", "pietra", "bianco"],
+  vialetto_ingresso: { cat: "esterno", n: t("Vialetto d'ingresso", "Entrance path"), w: 400, d: 120, h: 3, intero: 1, piatto: 1, pavim: 1, vialetto: 1, mat: "cemento", mats: ["cemento", "pietra", "bianco"],
     lim: { w: [50, 3000], d: [50, 400], h: [1, 20] },
     opz: () => [["pav", t("Pavimento", "Paving"), [["porfido", t("Porfido", "Porphyry setts")], ["autobloccanti", t("Autobloccanti", "Concrete pavers")], ["vialetto", t("Lastre di pietra", "Stone slabs")],
-      ["pietra", t("Pietra", "Stone")], ["cemento", t("Cemento", "Concrete")], ["ghiaia", t("Ghiaia", "Gravel")], ["cotto", t("Cotto", "Terracotta")]], "porfido"],
-      ["bordo", t("Cordolo", "Kerb"), [["si", t("Sì, ai due lati", "Yes, both sides")], ["no", t("No", "No")]], "si"]],
-    parti: (w, d, h, x) => x?.bordo === "no" ? [] : [B("c", 0, w, 0, h + .03, 0, .08), B("c", 0, w, 0, h + .03, d - .08, d)] },
+      ["pietra", t("Pietra", "Stone")], ["cemento", t("Cemento", "Concrete")], ["stampato", t("Cemento stampato", "Stamped concrete")], ["ghiaia", t("Ghiaia", "Gravel")], ["cotto", t("Cotto", "Terracotta")]], "porfido"],
+      ["bordo", t("Cordolo", "Kerb"), [["si", t("Sì, ai due lati", "Yes, both sides")], ["no", t("No", "No")]], "si"],
+      /* 〰️ 0.8.29.3: dritto o in curva (angolo, verso, raggio interno) */
+      ["forma", t("Forma", "Shape"), [["dritto", t("Dritto", "Straight")], ["curva", t("Curva", "Curve")]], "dritto"],
+      ["verso", t("Gira", "Turns"), [["destra", t("A destra", "Right")], ["sinistra", t("A sinistra", "Left")]], "destra", { se: m => m.forma === "curva" }],
+      ["angolo", t("Angolo", "Angle"), ["15", "30", "45", "60", "90", "120", "150", "180"].map(v => [v, v + "°"]), "90", { se: m => m.forma === "curva" }],
+      ["raggio", t("Raggio interno", "Inner radius"), ["0.5", "1", "1.5", "2", "3", "4", "5", "6", "8", "10"].map(v => [v, v.replace(".", t(",", ".")) + " m"]), "2", { se: m => m.forma === "curva" }]],
+    /* in curva le misure (w × d) sono il riquadro dell'arco, la larghezza del vialetto è in lar (= la «d» scritta dall'utente) */
+    dimOpz: x => x.forma === "curva" ? curvaVialetto(x) : null,
+    parti: (w, d, h, x) => x?.vc ? partiCurva(h, x) : x?.bordo === "no" ? [] : [B("c", 0, w, 0, h + .03, 0, .08), B("c", 0, w, 0, h + .03, d - .08, d)] },
   cespuglio: { cat: "esterno", n: t("Cespuglio tondo", "Round shrub"), w: 90, d: 90, h: 75, tondo: 1, intero: 1, lim: { w: [20, 400], h: [20, 300] },
     opz: () => [["verde", t("Verde", "Green"), OPZ_VERDE(), "medio"]],
     parti: (w, d, h, x) => chioma(w / 2, 0, w / 2, w / 2, h, verde(x), x?.semplice, 5) },
@@ -753,6 +760,8 @@ export const CATALOGO = () => ({
       return [C("vas", cx, cz, r * .62, 0, hv, r * .8), C("ter", cx, cz, r * .74, hv - .03, hv - .01), Sf("ver", cx, hv + rf * 1.1, cz, rf), Sf("ver2", cx - rf * .55, hv + rf * 2, cz + rf * .3, rf * .8),
         Sf("ver", cx + rf * .5, hv + rf * 2.5, cz - rf * .35, rf * .74), Sf("ver2", cx, Math.max(hv + rf * 2.7, h - rf * .62), cz, rf * .62)]; } },
   ...nuovi029(),
+  ...nuovi02993(),
+  ...rosone02993(),
 });
 /* ---------- 0.8.28: aiuti per siepi e piante ---------- */
 const OPZ_VERDE = () => [["scuro", t("Scuro", "Dark")], ["medio", t("Verde", "Green")], ["chiaro", t("Chiaro", "Light")], ["oro", t("Dorato", "Golden")], ["rosso", t("Rosso", "Red")]];
@@ -806,7 +815,7 @@ function letto(w, d, h) {
 /** le categorie del pannello: [chiave, icona, nome] */
 export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living room")], ["camera", "🛏️", t("Camera", "Bedroom")], ["tavoli", "🪑", t("Tavoli e studio", "Tables and study")],
   ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno", "Bathroom")], ["lavanderia", "🧺", t("Lavanderia", "Laundry")], ["ingresso", "🚪", t("Ingresso", "Hallway")],
-  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["esterno", "🌳", t("Esterno e giardino", "Outdoor and garden")], ["fuori", "🏮", t("Luci da fuori", "Outdoor lights")], ["bimbi", "🧸", t("Cameretta", "Kids' room")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
+  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["esterno", "🌳", t("Esterno e giardino", "Outdoor and garden")], ["fuori", "🏮", t("Luci da fuori", "Outdoor lights")], ["bimbi", "🧸", t("Cameretta", "Kids' room")], ["energia", "⚡", t("Energia", "Energy")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */
@@ -816,13 +825,15 @@ const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) :
 /** le scelte di un mobile (0.8.24.3: D.opz() = [[chiave, nome, [[valore, nome], …], valore di partenza]]) */
 export function opzioni(D, m) { const o = {}; for (const [k, , V, d0] of D?.opz?.() || []) o[k] = V.some(v => v[0] === m?.[k]) ? m[k] : d0 ?? V[0][0]; return o; }
 /** le misure di un mobile in metri (quelle scelte, altrimenti quelle della libreria) e il materiale */
-export function misure(m) {
+function misureBase(m) {
   const D = def(m.k) || { w: 50, d: 50, h: 50 }, lim = k => (D.lim?.[k]?.[1] ?? (k === "h" ? 300 : 600)) / 100, w = num(m.w, .1, lim("w"), D.w / 100);
   const h = num(m.h, .01, lim("h"), D.h / 100);
   return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
     ...opzioni(D, m), mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}),
     ...(doppiaLuce(D) && m.ent2 ? { ent2: m.ent2 } : {}) };   // 0.8.29.1: con la seconda luce alcune forme cambiano (il controsoffitto con due tipi di luce)
 }
+/* 0.8.29.3: alcuni mobili (i pannelli solari) hanno le misure date dalle scelte (file × colonne…): D.dimOpz(x) → { w, d, h } */
+export function misure(m) { const x = misureBase(m), D = def(m.k); return D?.dimOpz ? { ...x, ...D.dimOpz(x) } : x; }
 /** le forme del mobile con le sue misure */
 export function forme(m, extra) { const D = def(m.k); if (!D) return []; const x = { ...misure(m), ...extra }; try { const F = D.parti(x.w, x.d, x.h, x); return m.sx && D.asimm ? specchia(F, x.w) : F; } catch (e) { console.warn("casa3d mobile", m.k, e); return []; } }
 /** il mobile specchiato da sinistra a destra (0.8.21: il divano ad angolo con la penisola dall'altra parte); three.js: x = r sin θ, quindi θ → −θ */
@@ -1157,3 +1168,138 @@ function nuovi029() { return {
     parti: (w, d, h) => { const c = w / 2, zc = d * .42; return [B("c", 0, w, 0, h * .55, 0, d * .85), B("vet", w * .15, w * .85, .03, h * .3, d * .85, d), B("caf", w * .2, w * .8, .03, h * .12, d * .86, d * .98), B("ner", w * .4, w * .6, h * .4, h * .45, d * .85, d * .87),
       C("vet", c, zc, .042, h * .55, h * .94, .07), C("chi", c, zc, .04, h * .56, h * .78, .056), C("ner", c, zc, .072, h * .94, h, .065), Cz("ner", w * .5, h * .25, .012, d * .85, d * .87)]; } },
 }; }
+
+/* ================= 0.8.29.3: ⚡ energia — pannelli solari, inverter, batterie di casa, wallbox (richiesta di Giovanni dell'11 dicembre) =================
+   Disegni nostri, niente marchi. lega "fv": la produzione del fotovoltaico (le celle brillano, chip con i W; l'inverter ha il display e la spia
+   di stato, m.ent2); lega "batteria": potenza (m.ent, + = scarica come Home Assistant) e carica in % (m.ent2: la barra sul fronte sale e scende,
+   gruppo «liv»), freccia ↑ in carica e ↓ in scarica; lega "wallbox": lo stato della colonnina (wallbox.js) con la spia blu, verde, gialla o rossa.
+   I pannelli «sul tetto» si appoggiano sulla falda nella «🏠 Completa» (vista3d.js → pannelliSulTetto). Ruoli che si accendono: «led» (celle, spie),
+   «sch» (display), «neo» (barra della batteria), «par» e «par2» (le frecce). */
+export const PANNELLO = { w: 1.13, l: 1.72, gap: .02, sp: .04 };
+/** quanti gradi è inclinato il campo: a terra la scelta, sulla pensilina 5°, sul tetto 0 (lo inclina la falda) */
+const inclFv = x => x?.mont === "terra" ? nOpz(x, "incl", 0, 40, 25) : x?.mont === "pensilina" ? 5 : 0;
+/** le misure del campo fotovoltaico dalle scelte: w (largo), d (in pianta), h, L (lungo la pendenza), pw e pl (il pannello) */
+export function campoFv(x) {
+  const vert = x?.verso !== "orizzontale", pw = vert ? PANNELLO.w : PANNELLO.l, pl = vert ? PANNELLO.l : PANNELLO.w;
+  const nf = nOpz(x, "file", 1, 10, 2), nc = nOpz(x, "col", 1, 20, 4), a = inclFv(x) * Math.PI / 180, L = nf * pl + (nf - 1) * PANNELLO.gap, w = nc * pw + (nc - 1) * PANNELLO.gap;
+  const hp = x?.mont === "pensilina" ? nOpz(x, "alt", 180, 400, 250) / 100 : 0, y0 = x?.mont === "terra" ? .35 : x?.mont === "pensilina" ? hp : .06;
+  return { w, d: L * Math.cos(a), h: y0 + L * Math.sin(a) + PANNELLO.sp + .02, L, pw, pl, nf, nc, a, y0 };
+}
+function pannelliFv(w, d, h, x) {
+  const c = campoFv(x), L = [], { a, y0, pw, pl } = c, rot = a > 1e-4 ? { rx: a, ox: [y0, c.d], ry: 1e-6, oy: [0, 0] } : null, sp = PANNELLO.sp;
+  /* i pannelli: si posano piatti dietro il bordo basso (z = d) e si girano intorno a lui; la cornice (materiale scelto), le celle («led»), due righe chiare */
+  for (let i = 0; i < c.nf; i++) for (let j = 0; j < c.nc; j++) {
+    const x0 = j * (pw + PANNELLO.gap), z1 = c.d - i * (pl + PANNELLO.gap), z0 = z1 - pl, o = rot || {};
+    L.push(B("c", x0, x0 + pw, y0, y0 + sp, z0, z1, o), B("led", x0 + .025, x0 + pw - .025, y0 + sp, y0 + sp + .004, z0 + .025, z1 - .025, o));
+    if (!x?.semplice) for (const k of [1, 2]) { const xx = x0 + pw * k / 3; L.push(B("pan", xx - .003, xx + .003, y0 + sp + .004, y0 + sp + .006, z0 + .03, z1 - .03, o)); }
+  }
+  /* sotto: le guide e i sostegni */
+  const zb = c.d - c.L * Math.cos(a), yb = y0 + c.L * Math.sin(a), ny = Math.max(2, Math.ceil(w / 2.2) + 1);
+  if (x?.mont === "terra" || x?.mont === "pensilina") for (let k = 0; k < ny; k++) {
+    const xx = Math.min(w - .05, k * (w - .05) / (ny - 1)), alto = x?.mont === "pensilina" ? y0 : null;
+    L.push(B("acc", xx, xx + .05, 0, (alto ?? y0) + .01, c.d - .12, c.d - .07));                   // gamba davanti
+    L.push(B("acc", xx, xx + .05, 0, (alto ?? yb) - .02, Math.max(0, zb) + .05, Math.max(0, zb) + .1));   // gamba dietro
+    L.push(B("acc", xx, xx + .05, y0 - .04, y0, 0, c.d, rot || {}));                                     // trave sotto i pannelli
+  }
+  else for (const zz of [c.d - c.L * .22, c.d - c.L * .78]) L.push(B("acc", 0, w, .01, y0, zz - .02, zz + .02));   // sul tetto: due guide
+  if (x?.mont === "pensilina") L.push(B("c", -.04, w + .04, y0 - .12, y0 - .04, -.04, c.d + .04));            // la trave della pensilina
+  return L;
+}
+/** la freccia sul fronte (verso l'alto o il basso), alta s, nel ruolo r: l'asta e le due alette della punta */
+function freccia(r, cx, cy, s, z, su) {
+  const k = su ? 1 : -1, tip = cy + k * s * .5, th = .006, ali = s * .32;
+  return [B(r, cx - th, cx + th, Math.min(cy - k * s * .5, tip), Math.max(cy - k * s * .5, tip), z, z + .004),
+    ...[-.785, -2.356].map(a => B(r, cx, cx + ali, tip - th, tip + th, z, z + .005, { rz: su ? a : -a, o: [cx, tip] }))];
+}
+function nuovi02993() { return {
+  pannelli_fv: { cat: "energia", n: t("Pannelli solari", "Solar panels"), w: 452, d: 344, h: 10, mat: "nero", mats: ["nero", "metallo"], intero: 1, lega: "fv", fv: 1, lim: { w: [100, 4000], d: [100, 2000], h: [5, 600] },
+    opz: () => [["mont", t("Dove", "Where"), [["tetto", t("Sul tetto", "On the roof")], ["terra", t("A terra (telaio)", "Ground frame")], ["pensilina", t("Pensilina o pergola", "Carport or pergola")]], "tetto"],
+      ["file", t("File", "Rows"), OPZ_N(1, 10), "2"], ["col", t("Colonne", "Columns"), OPZ_N(1, 20), "4"],
+      ["verso", t("Pannelli", "Panels"), [["verticale", t("In verticale", "Portrait")], ["orizzontale", t("In orizzontale", "Landscape")]], "verticale"],
+      ["incl", t("Inclinazione", "Tilt"), [0, 5, 10, 15, 20, 25, 30, 35, 40].map(v => [String(v), v + "°"]), "25", { se: m => m.mont === "terra" }],
+      ["alt", t("Altezza della pensilina", "Carport height"), [200, 220, 250, 280, 300, 350].map(v => [String(v), v + " cm"]), "250", { se: m => m.mont === "pensilina" }]],
+    dimOpz: x => { const c = campoFv(x); return { w: c.w, d: c.d, h: c.h }; },
+    parti: (w, d, h, x) => pannelliFv(w, d, h, x) },
+  inverter: { cat: "energia", n: t("Inverter", "Inverter"), w: 45, d: 18, h: 58, q: 120, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, sospeso: 1, intero: 1, lega: "fv", inv: 1,
+    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d - .01), B("a", .01, w - .01, .01, h - .01, d - .01, d), B("ner", w * .2, w * .8, h * .55, h * .78, d, d + .003), B("sch", w * .23, w * .77, h * .58, h * .75, d + .003, d + .005),
+      Cz("led", w * .5, h * .42, .012, d, d + .008), ...[.2, .4, .6, .8].map(k => B("ner", w * k - .012, w * k + .012, -.03, 0, d * .3, d * .7)),
+      ...[0, 1, 2, 3].map(i => B("ner", .015, .025, h * (.2 + i * .1), h * (.2 + i * .1) + .03, .02, d - .03))] },
+  batteria_casa: { cat: "energia", n: t("Batteria di casa", "Home battery"), w: 60, d: 22, h: 100, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, intero: 1, lega: "batteria",
+    opz: () => [["n", t("Moduli", "Modules"), OPZ_N(1, 8), "4"], ["posa", t("Posa", "Mounting"), [["terra", t("A terra", "On the floor")], ["parete", t("A parete", "On the wall")]], "terra"]],
+    dimOpz: x => ({ h: (x.posa === "parete" ? .3 : .08) + nOpz(x, "n", 1, 8, 4) * .22 + .06 }),
+    perno: { liv: (w, d, h, x) => [w * .86, (x?.posa === "parete" ? .3 : .08) + .04, d] },
+    parti: (w, d, h, x) => { const y0 = x?.posa === "parete" ? .3 : .08, n = nOpz(x, "n", 1, 8, 4), L = [], yt = y0 + n * .22, sl = .05;
+      if (x?.posa === "parete") L.push(B("acc", w * .2, w * .8, y0 - .04, yt, 0, .02)); else L.push(B("ner", .03, w - .03, 0, y0, .02, d - .02));
+      for (let i = 0; i < n; i++) { const a = y0 + i * .22; L.push(B("c", 0, w, a + .004, a + .218, 0, d), B("a", .01, w - .01, a + .02, a + .2, d, d + .004), B("ner", .02, w * .7, a + .005, a + .012, d, d + .006)); }
+      L.push(B("c", -.005, w + .005, yt, yt + .06, -.005, d + .005));
+      /* la barra della carica: lo sfondo scuro e la luce che sale (gruppo «liv», scala in altezza) */
+      L.push(B("ner", w * .86 - sl / 2, w * .86 + sl / 2, y0 + .03, yt - .03, d + .004, d + .007), B("neo", w * .86 - sl / 2 + .006, w * .86 + sl / 2 - .006, y0 + .04, yt - .04, d + .007, d + .01, { g: "liv", vedi: 1 }));
+      const cy = Math.min(yt - .12, y0 + .11 + (n - 1) * .22 * .5); L.push(...freccia("par", w * .4, cy + .06, .1, d + .006, true), ...freccia("par2", w * .4, cy - .06, .1, d + .006, false));
+      return L; } },
+  wallbox: { cat: "energia", n: t("Wallbox (ricarica dell'auto)", "Wallbox (EV charger)"), w: 26, d: 16, h: 140, mat: "bianco", mats: ["bianco", "nero", "metallo"], muro: 1, intero: 1, lega: "wallbox",
+    opz: () => [["mont", t("Montaggio", "Mounting"), [["parete", t("A parete", "On the wall")], ["colonna", t("Su piedistallo", "On a pedestal")]], "parete"]],
+    parti: (w, d, h, x) => { const y0 = h - .4, L = [];
+      if (x?.mont === "colonna") L.push(B("a", w * .3, w * .7, 0, y0, .01, d * .7), B("ner", w * .15, w * .85, 0, .03, -.02, d));
+      L.push(B("c", 0, w, y0, h, 0, d - .01), B("a", .012, w - .012, y0 + .012, h - .012, d - .01, d), An("led", w / 2, h - .12, d + .002, .045, .008), Cz("ner", w / 2, h - .12, .03, d, d + .004),
+        B("ner", w * .35, w * .65, y0 + .04, y0 + .1, d, d + .04));
+      /* il cavo arrotolato sul fianco */
+      for (let i = 0; i < 3; i++) L.push(An("ner", w + .1, y0 + .1 - i * .015, d * .5, .085 - i * .012, .011));
+      L.push(B("ner", w, w + .1, y0 + .16, y0 + .2, d * .4, d * .6));
+      return L; } },
+}; }
+
+/* ================= 0.8.29.3: 🧱 il rosone nel pavimento (piazzali in cemento stampato) =================
+   Una lastra sottile sopra il pavimento con il disegno fatto su un <canvas> (mobili3d.js → texRosone): stella a 8 punte dentro il rombo,
+   rosa dei venti o cerchi; tondo o quadrato da 60 a 300 cm. In pianta e nell'anteprima si vedono le linee principali (forme «solo2d»). */
+export const ROSONE_COL = { scuro: ["#4b453d", "#7a7064"], terracotta: ["#a4532f", "#c98256"], antracite: ["#383b40", "#60646b"] };
+Object.assign(RUOLI, { ros: ["#cdbfa6", .9, 0] });
+for (const [k, [a, b]] of Object.entries(ROSONE_COL)) { RUOLI["ros_" + k] = [a, .85, 0]; RUOLI["ros2_" + k] = [b, .85, 0]; }
+function rosone02993() { return {
+  rosone: { cat: "esterno", n: t("Rosone nel pavimento", "Floor rosette"), w: 150, d: 150, h: 1, intero: 1, piatto: 1, tondo: 1, rosone: 1, lim: { w: [60, 300], h: [.5, 3] },
+    opz: () => [["forma", t("Forma", "Shape"), [["quadrato", t("Quadrato", "Square")], ["tondo", t("Tondo", "Round")]], "quadrato"],
+      ["disegno", t("Disegno", "Pattern"), [["stella", t("Stella a 8 punte nel rombo", "8-point star in a diamond")], ["venti", t("Rosa dei venti", "Compass rose")], ["cerchi", t("Cerchi", "Rings")]], "stella"],
+      ["colore", t("Colore", "Colour"), [["scuro", t("Fuga scura", "Dark joints")], ["terracotta", t("Terracotta", "Terracotta")], ["antracite", t("Grigio antracite", "Anthracite")]], "scuro"]],
+    parti: (w, d, h, x) => {
+      const c = w / 2, R = w / 2, col = ROSONE_COL[x?.colore] ? x.colore : "scuro", L1 = "ros_" + col, L2 = "ros2_" + col, y = h + .0005, s = Math.max(.012, w * .012);
+      const L = [x?.forma === "tondo" ? C("ros", c, c, R, 0, h) : B("ros", 0, w, 0, h, 0, w)];
+      /* le linee per la pianta: una «stecca» lunga l che passa per il centro, girata di a */
+      const stecca = (r, l, a, sp = s) => B(r, c - l / 2, c + l / 2, h, y, c - sp / 2, c + sp / 2, { ry: a, oy: [c, c], solo2d: 1 });
+      if (x?.disegno === "cerchi") for (const k of [.92, .66, .4]) L.push(C(k === .66 ? L2 : L1, c, c, R * k, h, y + .0001 * k, R * k, { solo2d: 1 }));
+      else if (x?.disegno === "venti") { for (let i = 0; i < 8; i++) L.push(stecca(i % 2 ? L2 : L1, w * (i % 2 ? .62 : .94), i * Math.PI / 4, s * (i % 2 ? 2 : 3))); L.push(C(L1, c, c, R * .12, h, y + .001, R * .12, { solo2d: 1 })); }
+      else { const q = R * Math.SQRT2 * .92; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, o = [c + Math.cos(a) * R * .46, c - Math.sin(a) * R * .46];
+          L.push(B(L1, o[0] - q / 2, o[0] + q / 2, h, y, o[1] - s / 2, o[1] + s / 2, { ry: a + Math.PI / 2, oy: o, solo2d: 1 })); }
+        for (let i = 0; i < 4; i++) L.push(stecca(i % 2 ? L2 : L1, w * .8, i * Math.PI / 4, s * 2.2)); }
+      return L; } },
+}; }
+
+/* ================= 0.8.29.3: 〰️ il vialetto in curva =================
+   Nel sistema del mobile (x lungo, z largo) il vialetto parte dal lato x = 0 (largo lar, da z = 0 a z = lar) andando verso +x e gira a destra
+   (verso +z) o a sinistra intorno al centro, con raggio interno r e angolo th. Il riquadro del mobile è quello dell'arco (ox, oz: lo spostamento). */
+export function curvaVialetto(x) {
+  const lar = Math.max(.3, +x.d || 1.2), r = Math.max(.5, Math.min(10, +x.raggio || 2)), th = Math.max(15, Math.min(180, +x.angolo || 90)) * Math.PI / 180, s = x.verso === "sinistra" ? -1 : 1;
+  const P0 = (R, f) => [R * Math.sin(f), s > 0 ? lar + r - R * Math.cos(f) : R * Math.cos(f) - r];
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i <= 36; i++) for (const R of [r, r + lar]) { const [a, b] = P0(R, th * i / 36); x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); }
+  const vc = { r, lar, th, s, ox: -x0, oz: -z0 };
+  return { w: Math.max(.1, x1 - x0), d: Math.max(.1, z1 - z0), lar, vc };
+}
+/** un punto dell'arco (raggio R dal centro, angolo f dall'inizio) nel sistema del mobile */
+export const puntoCurva = (vc, R, f) => [R * Math.sin(f) + vc.ox, (vc.s > 0 ? vc.lar + vc.r - R * Math.cos(f) : R * Math.cos(f) - vc.r) + vc.oz];
+/** la direzione di marcia all'angolo f */
+export const dirCurva = (vc, f) => [Math.cos(f), vc.s * Math.sin(f)];
+/** i cordoli lungo i due bordi (pezzi girati) e, solo per la pianta, la lastra a spicchi */
+function partiCurva(h, x) {
+  const vc = x.vc, L = [], seg = (r, p, q, w, y0, y1, o) => { const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); return B(r, p[0], p[0] + l + .015, y0, y1, p[1] - w / 2, p[1] + w / 2, { ry: Math.atan2(-dz, dx), oy: [p[0], p[1]], ...o }); };
+  const N = Math.max(6, Math.ceil(vc.th * (vc.r + vc.lar) / .25)), Rc = vc.r + vc.lar / 2;
+  for (let i = 0; i < N; i++) L.push(seg("viap", puntoCurva(vc, Rc, vc.th * i / N), puntoCurva(vc, Rc, vc.th * (i + 1) / N), vc.lar, 0, h, { solo2d: 1 }));
+  if (x.bordo !== "no") for (const R of [vc.r + .04, vc.r + vc.lar - .04]) for (let i = 0; i < N; i++) L.push(seg("c", puntoCurva(vc, R, vc.th * i / N), puntoCurva(vc, R, vc.th * (i + 1) / N), .08, 0, h + .03));
+  return L;
+}
+RUOLI.viap = ["#b9b2a5", .9, 0];
+/** i due capi del vialetto (dritto o in curva) nel sistema del mobile centrato: { inizio: { p, dir }, fine: { p, dir } } (dir = verso di marcia) */
+export function capiVialetto(x) {
+  const hw = x.w / 2, hd = x.d / 2;
+  if (!x.vc) return { inizio: { p: [-hw, 0], dir: [1, 0] }, fine: { p: [hw, 0], dir: [1, 0] } };
+  const vc = x.vc, Rc = vc.r + vc.lar / 2, a = puntoCurva(vc, Rc, 0), b = puntoCurva(vc, Rc, vc.th);
+  return { inizio: { p: [a[0] - hw, a[1] - hd], dir: [1, 0] }, fine: { p: [b[0] - hw, b[1] - hd], dir: dirCurva(vc, vc.th) } };
+}

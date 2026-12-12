@@ -83,13 +83,15 @@ export function baricentro(P) {
 }
 /** dove scrivere il nome: un punto ben dentro la stanza (almeno l'85% dello spazio migliore), il più vicino al centro
     (così in un corridoio lungo il nome sta a metà e non in fondo, e in una stanza a L non cade nel vuoto) */
-export function puntoEtichetta(P) {
+export function puntoEtichetta(P, buchi = null) {
   if (P.length < 3) return P[0] || [0, 0];
-  const B = riquadro(P), dd = p => spazioIntorno(p, P), C = baricentro(P);
+  if (!buchi?.length && BUCHI.has(P)) buchi = BUCHI.get(P);
+  /* 0.8.29.3: con le zone dentro (l'aiuola nel piazzale) il nome va dove il piazzale c'è davvero, fuori dai buchi */
+  const B = riquadro(P), dd = buchi?.length ? p => Math.min(spazioIntorno(p, P), ...buchi.map(h => dentro(p, h) ? -1 : spazioIntorno(p, h))) : p => spazioIntorno(p, P), C = baricentro(P);
   let top = 0; const cand = [];
   for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) {
     const p = [B.x0 + (B.x1 - B.x0) * i / 40, B.y0 + (B.y1 - B.y0) * j / 40]; if (!dentro(p, P)) continue;
-    const d = dd(p); cand.push([p, d]); if (d > top) top = d;
+    const d = dd(p); if (d < 0) continue; cand.push([p, d]); if (d > top) top = d;
   }
   if (!cand.length) return C;
   let best = null, bd = Infinity;
@@ -109,6 +111,67 @@ export const FUORI = ["terrazzo", "giardino"];
 export const fuoriDi = s => FUORI.includes(s?.fuori) ? s.fuori : null;
 /** la stanza è una veranda (0.8.20.10)? Chiusa e coperta (fa parte della casa e del tetto), ma i lati liberi sono vetrate */
 export const verandaDi = s => !!s?.vetrata && !fuoriDi(s);
+/* ---------- 0.8.29.3: 〰️ lati curvi delle zone all'aperto ----------
+   stanza.curve = { "<indice del lato>": freccia in metri }: quanto il centro del lato si stacca dalla corda (positivo verso fuori, negativo
+   verso dentro, al massimo metà del lato). Il lato diventa un arco di cerchio, campionato ogni ~15 cm (al massimo 48 punti per lato).
+   Solo per le zone all'aperto; le stanze al chiuso restano a lati dritti. */
+export const CURVA_MAX = 48;
+/** la freccia del lato k (metri, 0 = dritto), già nei limiti */
+export function curvaDi(s, k) {
+  if (!fuoriDi(s) || !s.curve || typeof s.curve !== "object" || !Array.isArray(s.pts)) return 0;
+  const v = +s.curve[k], n = s.pts.length; if (!Number.isFinite(v) || Math.abs(v) < .005 || k >= n) return 0;
+  const L = dist(s.pts[k], s.pts[(k + 1) % n]); return Math.max(-L / 2, Math.min(L / 2, v));
+}
+/** i punti dell'arco dal vertice a al vertice b (b escluso) con freccia f verso «fuori» (normale esterna nf) */
+export function arco(a, b, f, nf) {
+  const L = dist(a, b); if (Math.abs(f) < .005 || L < .02) return [a];
+  const h = Math.abs(f), d = mul(nf, Math.sign(f)), u = mul(sub(b, a), 1 / L), m = lerp(a, b, .5), R = (L * L / 4 + h * h) / (2 * h), c = sub(m, mul(d, R - h));
+  const al = Math.asin(Math.min(1, L / 2 / R)), giro = h > L / 2 - 1e-9 ? Math.PI / 2 : al, arcoL = 2 * giro * R;
+  const N = Math.max(2, Math.min(CURVA_MAX, Math.ceil(arcoL / .15))), out = [a];
+  for (let i = 1; i < N; i++) { const th = -giro + 2 * giro * i / N; out.push(add(c, add(mul(d, R * Math.cos(th)), mul(u, R * Math.sin(th))))); }
+  return out;
+}
+/** la normale verso fuori del lato a→b di un poligono girato col segno sg (areaSegno > 0 → 1) */
+const fuoriLato = (a, b, sg) => mul(perp(norm(sub(b, a))), -sg);
+const CURVI = new WeakMap();
+/** il poligono «vero» della stanza, con gli archi al posto dei lati curvi (le stanze senza curve: i loro punti) */
+export function puntiCurvi(s) {
+  const P = s?.pts; if (!Array.isArray(P) || P.length < 3 || !fuoriDi(s) || !s.curve || !Object.keys(s.curve).length) return P || [];
+  const c = CURVI.get(s), chiave = JSON.stringify([P, s.curve]); if (c?.k === chiave) return c.P;
+  const sg = areaSegno(P) > 0 ? 1 : -1, out = [];
+  for (const [a, b, k] of lati(P)) out.push(...arco(a, b, curvaDi(s, k), fuoriLato(a, b, sg)));
+  CURVI.set(s, { k: chiave, P: out }); return out;
+}
+/** i pezzi dritti del lato k (uno solo se è dritto, tanti sull'arco): [[a, b]…] */
+export function pezziLato(s, k) {
+  const P = s.pts, n = P.length, a = P[k], b = P[(k + 1) % n], f = curvaDi(s, k); if (!f) return [[a, b]];
+  const Q = [...arco(a, b, f, fuoriLato(a, b, areaSegno(P) > 0 ? 1 : -1)), b]; return Q.slice(0, -1).map((p, i) => [p, Q[i + 1]]);
+}
+/** il punto a metà dell'arco del lato k (dove sta il pallino 〰️ dell'editor) */
+export function mezzoLato(s, k) {
+  const P = s.pts, n = P.length, a = P[k], b = P[(k + 1) % n], f = curvaDi(s, k), m = lerp(a, b, .5);
+  return f ? add(m, mul(fuoriLato(a, b, areaSegno(P) > 0 ? 1 : -1), f)) : m;
+}
+/** la freccia (metri, con segno) che fa passare l'arco del lato k per il punto p (la distanza di p dalla corda, verso fuori positiva) */
+export function frecciaPer(s, k, p) {
+  const P = s.pts, n = P.length, a = P[k], b = P[(k + 1) % n], L = dist(a, b), nf = fuoriLato(a, b, areaSegno(P) > 0 ? 1 : -1);
+  return Math.max(-L / 2, Math.min(L / 2, dot(sub(p, lerp(a, b, .5)), nf)));
+}
+
+/* ---------- 0.8.29.3: 🌴 zone dentro zone ----------
+   Una zona all'aperto disegnata tutta dentro un'altra (l'aiuola nel piazzale, il piazzale nel prato) «vince»: nel 3D la grande ha il buco,
+   in pianta si disegna sopra, un tocco sceglie la più piccola. zoneDentro(stanze) = Map(id della zona grande → [contorni delle zone dirette dentro]).
+   BUCHI ricorda per ogni contorno (quello di puntiCurvi) i buchi, così il nome della zona va fuori dall'aiuola anche dove si conosce solo la stanza. */
+export const BUCHI = new WeakMap();
+export function zoneDentro(stanze) {
+  const R = (stanze || []).filter(s => fuoriDi(s) && Array.isArray(s.pts) && s.pts.length >= 3), PC = new Map(R.map(s => [s, puntiCurvi(s)])), A = new Map(R.map(s => [s, area(PC.get(s))]));
+  const sta = (o, s) => o !== s && A.get(o) < A.get(s) - 1e-6 && PC.get(o).every(p => dentro(p, PC.get(s)) && spazioIntorno(p, PC.get(s)) > .005);
+  const out = new Map();
+  for (const s of R) { const L = R.filter(o => sta(o, s)), dir = L.filter(o => !L.some(q => q !== o && sta(o, q))).map(o => PC.get(o));
+    if (dir.length) { out.set(s.id, dir); BUCHI.set(PC.get(s), dir); } else BUCHI.delete(PC.get(s)); }
+  return out;
+}
+
 /** il parapetto di un lato di un terrazzo (0.8.24.3: si sceglie anche lato per lato, stanza.pl[k]; misto = muretti ai lati e ringhiera
     in mezzo, zoccolo = muretto basso con la ringhiera sopra) */
 export const PAR_TIPI = ["ringhiera", "muretto", "misto", "zoccolo", "vetro", "no"], PAR_COL = ["nero", "grigio", "bianco", "legno"];
@@ -131,12 +194,13 @@ export const altMano = (s, k) => s?.hm && typeof s.hm === "object" ? hOk(s.hm[k]
 export function spRimappa(o, vecchi) {
   if (!Array.isArray(vecchi)) return;
   const prima = lati(vecchi);
-  for (const K of ["sp", "hm", "pl"]) {   /* sp = spessore, hm = altezza del muro (0.8.20.12) */
+  for (const K of ["sp", "hm", "pl", "curve"]) {   /* sp = spessore, hm = altezza del muro (0.8.20.12), curve = lati curvi (0.8.29.3) */
     if (!o?.[K] || typeof o[K] !== "object") continue;
     const nuovo = {};
     for (const [a, b, k] of lati(o.pts)) {
       const m = lerp(a, b, .5); let best = null;
-      for (const [c, d, j] of prima) { if (o[K][j] == null) continue; const r = suSegmento(m, c, d); if (r.d < .02 && (!best || r.d < best.d)) best = { d: r.d, j }; }
+      for (const [c, d, j] of prima) { if (o[K][j] == null) continue; const r = suSegmento(m, c, d); if (K === "curve" && Math.abs(dist(a, b) - dist(c, d)) > .02) continue;   /* un lato curvo diviso in due torna dritto */
+        if (r.d < .02 && (!best || r.d < best.d)) best = { d: r.d, j }; }
       if (best) nuovo[k] = o[K][best.j];
     }
     if (Object.keys(nuovo).length) o[K] = nuovo; else delete o[K];
@@ -160,6 +224,12 @@ export function muri(piano, cfg) {
           if (hi - lo > .01) { sopra.push([lo, hi, j, kk]); tagli.push(lo, hi); }
         }
       });
+      /* 0.8.29.3: un lato curvo di una zona all'aperto (non contro la casa): niente muri, il parapetto del terrazzo segue l'arco a pezzi */
+      if (fi && curvaDi(s, k) && !sopra.some(([, , j]) => !fuoriDi(R[j]))) {
+        const par = fi === "terrazzo" && parDi(s, k) !== "no";
+        if (par) pezziLato(s, k).forEach(([p, q], c) => out.push({ a: p, b: q, sp: PARAPETTO.sp, est: true, man: false, id: `s${s.id}:${k}:c${c}`, st: s.id, par: parDi(s, k), ph: parH(s), pc: PAR_COL.includes(s.parC) ? s.parC : "nero" }));
+        sp.push(par ? PARAPETTO.sp / 2 : 0); continue;
+      }
       const T = [...new Set(tagli.map(x => Math.round(x * 1e4) / 1e4))].sort((x, y) => x - y);
       let somma = 0;
       for (let q = 0; q + 1 < T.length; q++) {

@@ -51,7 +51,7 @@ await pausa(1500);
 const pav = await V(async () => { const m = await import("./js/casa3d/modello.js"); return ["ghiaia", "vialetto", "autobloccanti", "terra"].map(k => { const tx = m.texPavimento(k); return [k, tx.image.width]; }); });
 ok(pav.every(([, w]) => w === 512), "pavimenti all'aperto disegnati: " + pav.map(x => x[0]).join(", "));
 const nPav = await V(async () => (await import("./js/casa3d/editor.js")).PAV().length);
-ok(nPav === 14, `nella scheda della stanza ${nPav} pavimenti (con porfido e cemento, 0.8.28.3)`);
+ok(nPav === 15, `nella scheda della stanza ${nPav} pavimenti (con porfido e cemento, 0.8.28.3, e il cemento stampato, 0.8.29.3)`);
 
 /* ---------- siepe lungo il bordo del giardino (non sul lato della casa), piante ---------- */
 const sp = await V(async f0 => { const u = await import("./js/casa3d/arredaui.js"), d = await import("./js/casa3d/dati.js"), a = await import("./js/casa3d/arreda.js");

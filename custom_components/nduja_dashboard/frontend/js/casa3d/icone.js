@@ -18,7 +18,7 @@ const stanzeValide = P => P.stanze.filter(s => Array.isArray(s.pts) && s.pts.len
 const areaDi = s => s.area && AREAS[s.area] ? s.area : null;
 
 /** dove stanno di partenza le icone della stanza: il punto per il nome (il più lontano dai muri) */
-export function centroStanza(s) { return G.puntoEtichetta(s.pts); }
+export function centroStanza(s) { return G.puntoEtichetta(G.puntiCurvi(s)); }   // 0.8.29.3: col contorno curvo e fuori dalle zone dentro
 export function posIcone(s) { const p = s.ico?.p; return Array.isArray(p) && p.every(Number.isFinite) ? p : centroStanza(s); }
 
 /** le luci di partenza: in righe da quattro sopra il nome della stanza (verso il fondo della pianta). Nella 3D le icone delle luci stanno in alto

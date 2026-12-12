@@ -6,7 +6,7 @@
    - Schermi, paralumi, forno e spia della lavastoviglie hanno il loro materiale: vista3d.js li accende quando il dispositivo collegato è acceso;
      il cestello di lavatrice e asciugatrice è un gruppo a parte che gira mentre l'elettrodomestico lavora. */
 import * as THREE from "../vendor/three/three.module.min.js";
-import { def, misure, forme, colore, doppiaLuce } from "./catalogo.js";
+import { def, misure, forme, colore, doppiaLuce, ROSONE_COL, puntoCurva } from "./catalogo.js";
 import { mobiliDi, rad } from "./arreda.js";
 import { matPav } from "./modello.js";
 
@@ -121,6 +121,7 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
   };
   const perni = {};   // per ogni gruppo che gira (ces, ces2): il centro dell'oblò
   for (const f of F) {
+    if (f.solo2d) continue;   // 0.8.29.3: le linee del rosone per la pianta (nel 3D c'è il disegno vero)
     const r = geometria(f, fantasma ? null : T); if (!r) continue;
     const k = f.g || "", M = f.ap && !fantasma ? MM.doppio(f.r, x.mat) : mat(f.r);
     if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = D.perno?.[k] ? D.perno[k](x.w, x.d, x.h, x) : c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
@@ -132,7 +133,13 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
     }
   }
   /* 0.8.28.3, vialetto: una lastra col motivo del pavimento scelto, coordinate in metri (come i pavimenti delle stanze) */
-  if (D.pavim && !fantasma) {
+  if (D.pavim && !fantasma && x.vc) {   /* 〰️ 0.8.29.3: il vialetto in curva: una lastra a corona (estrusa), il motivo in metri sopra, il fianco in cemento */
+    const y = Math.max(.005, x.h), vc = x.vc, N = Math.max(8, Math.ceil(vc.th * (vc.r + vc.lar) / .15)), sh = new THREE.Shape();
+    for (let i = 0; i <= N; i++) { const q = puntoCurva(vc, vc.r + vc.lar, vc.th * i / N); if (i) sh.lineTo(q[0], q[1]); else sh.moveTo(q[0], q[1]); }
+    for (let i = N; i >= 0; i--) { const q = puntoCurva(vc, vc.r, vc.th * i / N); sh.lineTo(q[0], q[1]); }
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: y, bevelEnabled: false, curveSegments: 1 }); geo.rotateX(Math.PI / 2); geo.translate(0, y, 0); geos.push(geo);
+    MM.pavC = MM.pavC || { pav: {} }; const mp = new THREE.Mesh(geo, [matPav(MM.pavC, x.pav || "porfido"), MM.get("c", "cemento")]); mp.receiveShadow = ombre; mp.userData.mobile = m.id; dentro.add(mp);
+  } else if (D.pavim && !fantasma) {
     const y = Math.max(.005, x.h), geo = new THREE.BufferGeometry(), w = x.w, d = x.d;
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, y, 0, 0, y, d, w, y, d, w, y, 0]), 3));
     geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
@@ -140,6 +147,12 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
     MM.pavC = MM.pavC || { pav: {} }; const mp = new THREE.Mesh(geo, matPav(MM.pavC, x.pav || "porfido")); mp.receiveShadow = ombre; mp.userData.mobile = m.id; dentro.add(mp);
     const sk = new THREE.BoxGeometry(w, y, d); sk.translate(w / 2, y / 2 - .002, d / 2); geos.push(sk);
     const ms = new THREE.Mesh(sk, MM.get("c", "cemento")); ms.userData.mobile = m.id; dentro.add(ms);
+  }
+  /* 🧱 0.8.29.3, rosone: il disegno sul canvas, appena sopra la lastra (tondo: il fuori trasparente) */
+  if (D.rosone && !fantasma) {
+    const y = Math.max(.003, x.h) + .0015, geo = new THREE.PlaneGeometry(x.w, x.d); geo.rotateX(-Math.PI / 2); geo.translate(x.w / 2, y, x.d / 2); geos.push(geo);
+    const mm = new THREE.MeshStandardMaterial({ map: texRosone(x), roughness: .88, metalness: 0, ...(x.forma === "tondo" ? { transparent: true, alphaTest: .5 } : {}), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    propri.push(mm); const mr = new THREE.Mesh(geo, mm); mr.receiveShadow = ombre; mr.userData.mobile = m.id; dentro.add(mr);
   }
   const giri = {};
   for (const { k, M, L, r } of gruppi.values()) {
@@ -164,4 +177,42 @@ export function costruisciArredo(P, MM, opz = {}) {
     catch (e) { console.warn("casa3d mobile 3D", m.k, e); }
   }
   return { gruppo, items, libera: () => items.forEach(x => x.libera()) };
+}
+
+/* ================= 0.8.29.3: 🧱 il disegno del rosone (fatto qui, su un canvas da 512 px; uno per forma, disegno e colore) ================= */
+const ROS = new Map();
+export function texRosone(x) {
+  const forma = x.forma === "tondo" ? "tondo" : "quadrato", dis = ["venti", "cerchi"].includes(x.disegno) ? x.disegno : "stella", col = ROSONE_COL[x.colore] ? x.colore : "scuro", k = forma + dis + col;
+  if (ROS.has(k)) return ROS.get(k);
+  const n = 512, cv = document.createElement("canvas"); cv.width = cv.height = n; const g = cv.getContext("2d"), c = n / 2, [scuro, chiaro] = ROSONE_COL[col];
+  /* il fondo: pietra chiara con la grana, come il cemento stampato intorno */
+  g.fillStyle = "#cdbfa6"; if (forma === "tondo") { g.beginPath(); g.arc(c, c, c - 1, 0, 7); g.fill(); g.save(); g.clip(); } else g.fillRect(0, 0, n, n);
+  let sm = 7; const r = () => (sm = (sm * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${r() < .5 ? "255,250,240" : "80,70,60"},${.05 + r() * .07})`; g.fillRect(r() * n, r() * n, 2, 2); }
+  const linea = (w, s = scuro) => { g.strokeStyle = s; g.lineWidth = w; g.lineJoin = "round"; };
+  const poli = (P, f) => { g.beginPath(); P.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.closePath(); if (f) { g.fillStyle = f; g.fill(); } g.stroke(); };
+  const pt = (a, rr) => [c + Math.cos(a) * rr, c - Math.sin(a) * rr];
+  if (forma === "quadrato") { linea(10); g.strokeRect(9, 9, n - 18, n - 18); linea(3); g.strokeRect(24, 24, n - 48, n - 48); }
+  else { linea(10); g.beginPath(); g.arc(c, c, c - 9, 0, 7); g.stroke(); linea(3); g.beginPath(); g.arc(c, c, c - 24, 0, 7); g.stroke(); }
+  if (dis === "stella") {
+    const Rr = forma === "quadrato" ? c - 30 : c - 30;
+    linea(6); poli([0, 1, 2, 3].map(i => pt(i * Math.PI / 2, Rr)), "#d8cbb2");   // il rombo
+    /* la stella a 8 punte: due quadrati, uno girato di 45°, con le punte a spicchi chiari e scuri */
+    const Rs = Rr * .78, ri = Rs * .42;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, p = pt(a, Rs), l = pt(a - Math.PI / 8, ri), q = pt(a + Math.PI / 8, ri), o = [c, c];
+      linea(2.5); poli([o, l, p], i % 2 ? chiaro : scuro); poli([o, p, q], i % 2 ? scuro : chiaro); }
+    linea(4); g.beginPath(); g.arc(c, c, ri * .48, 0, 7); g.fillStyle = "#d8cbb2"; g.fill(); g.stroke();
+  } else if (dis === "venti") {
+    const Rr = c - 34; linea(4); g.beginPath(); g.arc(c, c, Rr * .78, 0, 7); g.stroke();
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = i % 4 === 0 ? Rr : i % 2 === 0 ? Rr * .72 : Rr * .5, w = Math.PI / (i % 4 === 0 ? 14 : 18), p = pt(a, rr), l = pt(a - w * 2.2, rr * .16), q = pt(a + w * 2.2, rr * .16);
+      linea(2); poli([[c, c], l, p], i % 2 ? "#d8cbb2" : chiaro); poli([[c, c], p, q], i % 2 ? chiaro : scuro); }
+    linea(3); g.beginPath(); g.arc(c, c, Rr * .1, 0, 7); g.fillStyle = scuro; g.fill(); g.stroke();
+  } else {
+    const Rr = c - 34;
+    for (const [k2, f] of [[1, chiaro], [.8, "#d8cbb2"], [.6, scuro], [.42, "#d8cbb2"], [.24, chiaro]]) { linea(4); g.beginPath(); g.arc(c, c, Rr * k2, 0, 7); g.fillStyle = f; g.fill(); g.stroke(); }
+    linea(3); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, p = pt(a, Rr * .8), q = pt(a, Rr); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); }
+    linea(3); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8, p = pt(a, Rr * .42), q = pt(a, Rr * .6); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); }
+  }
+  if (forma === "tondo") g.restore();
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; ROS.set(k, tx); return tx;
 }

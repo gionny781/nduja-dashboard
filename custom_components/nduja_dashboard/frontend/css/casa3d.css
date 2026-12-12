@@ -519,3 +519,12 @@ body.light .c3szm .st{fill:rgba(0,0,0,.04);stroke:rgba(0,0,0,.3)}
 
 /* 0.8.28.3: i colori di garage e cancelli */
 .c3col i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px}
+/* ⚡ 0.8.29.3: i chip dell'energia sopra pannelli, batterie e wallbox */
+.c33e{font-size:13px;height:30px;padding:0 10px}
+.c33e.ko{background:rgba(214,58,46,.92);box-shadow:0 0 0 4px rgba(214,58,46,.25)}
+/* 0.8.29.3: 〰️ lati curvi, 🧱 cordolo e cemento stampato */
+.c3cord{fill:none;stroke:#d4cfc5;stroke-opacity:.95;stroke-linejoin:round;pointer-events:none}
+.c3mcu circle{fill:#fff;stroke:#0a84ff;stroke-width:1.6}.c3mcu text{font-size:11px;font-weight:700;fill:#0a84ff;pointer-events:none}
+.c3mcu.on circle{fill:#0a84ff;stroke:#fff}.c3mcu.on text{fill:#fff}
+.pv-st{fill:#bfb6a5}.pv-sg{fill:none;stroke:#6c6459;stroke-width:1.6;stroke-linejoin:round}
+.c3sw.p-stampato{background:linear-gradient(118deg,transparent 38%,#6c6459 38% 42%,transparent 42%),linear-gradient(28deg,transparent 58%,#6c6459 58% 62%,transparent 62%),linear-gradient(160deg,transparent 70%,#6c6459 70% 73%,transparent 73%),#c3b9a6}

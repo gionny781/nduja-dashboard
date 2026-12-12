@@ -25,14 +25,14 @@ import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nasco
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima } from "./arredaui.js";
-import { misure, def, doppiaLuce } from "./catalogo.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima, fvW, batW, batSoc, wbStato, invStato } from "./arredaui.js";
+import { misure, def, doppiaLuce, opzioni, campoFv } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
 import { daTerraScala, nManoGradini } from "./scale.js";
 import { costruisciTetto } from "./tetto.js";
-import { soffitto } from "./falde.js";
+import { soffitto, pianoTetto } from "./falde.js";
 import { apertura as aperturaLuc } from "./lucernari.js";
 import { costruisciLucernari, costruisciSoffitto } from "./sottotetto3d.js";
 import { misureAccese, altezzeMuri, testoAltezza, lineeSoffitto, puntoScritta, suMisure, m2 } from "./misure.js";
@@ -163,7 +163,9 @@ function parte(f, y, modo, alta, c, base, spesso = false) {
   }
   /* nella «Completa» la casa si guarda da fuori: i mobili non si vedono (e non bucano il tetto se sono più alti del soffitto inclinato) */
   /* nella casa vista da fuori: solo quello che sta fuori (0.8.24.3: pergole, tende da sole, gazebo, ombrelloni…) */
-  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => ["esterno", "fuori"].includes(def(m.k)?.cat)) } : P, V.MM, { taglio, ombre: alta, semplice: !alta });
+  /* 0.8.29.3: nella «Completa» anche l'energia (pannelli, wallbox…); i pannelli sul tetto dell'ultimo piano si vedono solo lì, sopra le tegole */
+  const sulTetto = m => def(m.k)?.fv && opzioni(def(m.k), m).mont === "tetto" && f === pianoTetto();
+  const arr = costruisciArredo(V.completa ? { ...P, mobili: (P.mobili || []).filter(m => ["esterno", "fuori", "energia"].includes(def(m.k)?.cat)) } : { ...P, mobili: (P.mobili || []).filter(m => !sulTetto(m)) }, V.MM, { taglio, ombre: alta, semplice: !alta });
   const g = new THREE.Group(); g.position.y = y; g.add(mod.gruppo, sca.gruppo, rin.gruppo, arr.gruppo); if (vano) g.add(vano.gruppo); if (scaT) g.add(scaT.gruppo);
   /* sottotetto: i lucernari sulla falda e, guardandolo da solo con i muri interi, il soffitto inclinato appena accennato */
   const luc = sof && modo !== "pavimenti" ? costruisciLucernari(P, sof, V.M, { ombre: alta }) : null; if (luc) g.add(luc.gruppo);
@@ -192,6 +194,7 @@ function ricostruisci() {
   const linee = esp ? collegamenti(parti) : null; if (linee) gruppo.add(linee);
   /* 🏠 la casa completa: il tetto sopra (tetto.js) */
   const tetto = completa ? costruisciTetto(parti.map(x => ({ P: x.P, y: x.y, alt: x.sof ? x.sof.min : x.alt, f: x.f })), c, { ombre: alta }) : null; if (tetto) gruppo.add(tetto.gruppo);
+  if (tetto) pannelliSulTetto(parti, tetto);
   const stanze = new Map(); parti.forEach(x => x.mod.stanze.forEach((v, k) => stanze.set(k, v)));
   const Bs = parti.map(x => x.mod.B), B = { x0: Math.min(...Bs.map(b => b.x0)), y0: Math.min(...Bs.map(b => b.y0)), x1: Math.max(...Bs.map(b => b.x1)), y1: Math.max(...Bs.map(b => b.y1)) };
   V.mod = { gruppo, stanze, B, muri: parti.flatMap(x => x.mod.muri), mobili: parti.flatMap(x => x.mod.mobili), tapp: parti.flatMap(x => x.mod.tapp), luc: parti.flatMap(x => x.luc?.items || []), sensori: parti.flatMap(x => x.mod.sensori),
@@ -247,6 +250,20 @@ function collegamenti(parti) {
   if (!pos.length) return null;
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   const L = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color: 0x8fb3e0, dashSize: .12, gapSize: .09, transparent: true, opacity: .8 })); L.computeLineDistances(); return L;
+}
+/* ☀️ 0.8.29.3: i pannelli «sul tetto» si appoggiano sulla falda: l'altezza del tetto sotto il centro e sotto i bordi dà la quota e le due pendenze */
+function pannelliSulTetto(parti, tetto) {
+  if (!tetto.quota) return;
+  for (const pz of parti) for (const it of pz.arr.items.values()) {
+    if (!it.D?.fv || opzioni(it.D, it.m).mont !== "tetto") continue;
+    const x = misure(it.m), a = rad(+it.m.a || 0), u = [Math.cos(a), Math.sin(a)], v = [-Math.sin(a), Math.cos(a)], c = [it.m.x, it.m.y];
+    const q = (du, dv) => tetto.quota([c[0] + u[0] * du + v[0] * dv, c[1] + u[1] * du + v[1] * dv]);
+    const h0 = q(0, 0); if (h0 == null) continue;
+    const hb = q(0, -x.d / 2 + .05) ?? h0, hf = q(0, x.d / 2 - .05) ?? h0, hl = q(-x.w / 2 + .05, 0) ?? h0, hr = q(x.w / 2 - .05, 0) ?? h0;
+    const tx = Math.atan2(hb - hf, x.d - .1), tz = Math.atan2(hr - hl, x.w - .1);
+    it.g.rotation.order = "YXZ"; it.g.rotation.x = tx; it.g.rotation.z = tz; it.g.position.y = h0 - pz.y + .03 - .01;
+    it.tetto = true;
+  }
 }
 function togliModello() { togliMisure(); V.arr?.libera(); if (V.mod) { V.scene?.remove(V.mod.gruppo); V.mod.libera(); V.mod = null; } V.arr = null; V.giri = []; V.parti = []; }
 
@@ -433,6 +450,22 @@ function pulsantiVarchi(ANC, out) {
   }
 }
 
+/* ⚡ 0.8.29.3: i chip sopra pannelli, inverter, batterie e wallbox collegati: i W prodotti, la carica e i W, i kW della ricarica */
+const kW = w => Math.abs(w) >= 1000 ? fnum(w / 1000, 1) + " kW" : Math.round(w) + " W";
+function chipEnergia(ANC, out) {
+  if (!V.arr || V.arreda || !chipAccesi()) return;
+  for (const pz of V.parti || []) for (const it of pz.arr.items.values()) {
+    const Dm = it.D, e = it.m.ent; if (!["fv", "batteria", "wallbox"].includes(Dm?.lega)) continue;
+    let txt = null, cls = "";
+    if (Dm.lega === "fv") { const w = fvW(e); if (w == null) continue; txt = "☀️ " + kW(w); cls = w > 20 ? "on" : ""; }
+    else if (Dm.lega === "batteria") { const w = batW(e), soc = batSoc(it.m.ent2); if (w == null && soc == null) continue;
+      txt = "🔋 " + (soc != null ? Math.round(soc) + "%" : "") + (w != null && Math.abs(w) > 20 ? (soc != null ? " · " : "") + (w < 0 ? "↑ " : "↓ ") + kW(Math.abs(w)) : ""); cls = w != null && w < -20 ? "on" : ""; }
+    else { const st = wbStato(e); if (!e || !S[e]) continue; txt = "🔌 " + (st.k === "carica" ? (st.w != null ? kW(st.w) : t("In carica", "Charging")) : st.k === "attesa" ? t("Auto collegata", "Car plugged in") : st.k === "errore" ? t("Errore", "Error") : st.k === "pronta" ? t("Pronta", "Ready") : t("Spenta", "Off")); cls = st.k === "carica" ? "on" : st.k === "errore" ? "ko" : ""; }
+    const x = misure(it.m), y = it.tetto ? it.g.position.y + x.h + .5 : x.q + x.h + .3;
+    ANC.push({ v: v3(it.m.x, (pz.y || 0) + y, it.m.y), y: pz.y || 0 });
+    out.push(`<button class="c33a c33v c33e ${cls}" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${esc(e)}" data-c3lp="${esc(e)}" title="${esc(nm(e))}" aria-label="${esc(nm(e))}: ${esc(txt)}">${esc(txt)}</button>`);
+  }
+}
 function porte() {
   const muovi = !menoMoto();
   for (const mo of V.mod.mobili) {
@@ -464,7 +497,7 @@ function icone() {
   const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
   tastiEtichette();
   /* la casa completa si guarda da fuori: niente icone sopra il tetto */
-  if (V.completa) { pulsantiVarchi(ANC, out); V.ancore = ANC; OCC.key = ""; patch(ov, out.join("")); return; }   // da fuori solo garage e cancelli (0.8.28.3)
+  if (V.completa) { pulsantiVarchi(ANC, out); chipEnergia(ANC, out); V.ancore = ANC; OCC.key = ""; patch(ov, out.join("")); return; }   // da fuori solo garage e cancelli (0.8.28.3)
   scritteMisure(ANC, out);   // per prime: le icone stanno sopra
   for (const l of V.luci) {
     if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
@@ -500,7 +533,7 @@ function icone() {
     ANC.push({ v: v3(x.c[0], (x.y || 0) + Math.min(x.H ?? V.mod.H, 1.2) + .4, x.c[1]), y: x.y || 0 });
     out.push(`<button class="c33a" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${e}" data-c3lp="${e}" title="${esc(nm(e))}" aria-label="${esc(nm(e))}: ${t("aperta", "open")}">${x.porta ? "🚪" : "🪟"}</button>`);
   }
-  pulsantiVarchi(ANC, out);
+  pulsantiVarchi(ANC, out); chipEnergia(ANC, out);
   V.ancore = ANC; OCC.key = ""; patch(ov, out.join(""));
   /* quanto è grande ogni gruppo di icone a ogni livello di dettaglio (posiziona() poi fa solo conti); si rimisura solo se il testo è cambiato */
   const prima = V.dimensioni || new Map(); V.dimensioni = new Map();
@@ -818,7 +851,7 @@ function tendaAperta(e, m) {
 }
 function statiMobili() {
   if (!V.arr) return;
-  const giri = [], robot = [], arie = [];
+  const giri = [], robot = [], arie = [], pulsanti = [];
   for (const it of V.arr.items.values()) {
     const e = it.m.ent, Dm = it.D;
     if (Dm.lega === "media") {
@@ -863,12 +896,30 @@ function statiMobili() {
     } else if (Dm.lega === "tenda") {   /* 🏖 tende da sole (0.8.24.3): aperte quanto quella vera (cover: posizione o aperta/chiusa); senza, come scelto nella scheda */
       const f = tendaAperta(e, it.m), gr = it.giri?.tel, ax = Dm.anima?.tel || "z";
       if (gr) { const v = Math.max(.04, f); if (Math.abs(gr.scale[ax] - v) > .001) { gr.scale[ax] = v; chiedi(); } }
+    } else if (Dm.lega === "fv") {   /* ☀️ 0.8.29.3: più producono più le celle brillano (dal blu scuro all'azzurro chiaro); l'inverter accende il display e la spia */
+      const w = fvW(e) || 0, x = misure(it.m), picco = Dm.inv ? 6000 : Math.max(300, campoFv(x).nf * campoFv(x).nc * 420), p = cl(w / picco, 0, 1);
+      if (Dm.inv) {
+        const st = invStato(it.m.ent2) ?? (w > 20 ? "ok" : e && S[e] ? "attesa" : null), c = st === "ok" ? [.2, 1, .4] : st === "attesa" ? [1, .78, .1] : st === "errore" ? [1, .2, .15] : [0, 0, 0];
+        for (const m of it.acc.led || []) { m.emissive.setRGB(...c); m.emissiveIntensity = st ? 1.6 : 0; }
+        for (const m of it.acc.sch || []) { const on = w > 0 || st === "ok"; m.color.set(on ? 0x0c1220 : 0x16181d); m.emissive.setRGB(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0); m.emissiveIntensity = on ? .7 : 0; }
+      } else for (const m of it.acc.led || []) { m.emissive.setRGB(.05 + .25 * p, .15 + .35 * p, .4 + .45 * p); m.emissiveIntensity = w > 5 ? .05 + .3 * p : 0; m.roughness = .38; m.metalness = 0; }
+    } else if (Dm.lega === "batteria") {   /* 🔋 la barra sale con la carica (verde, gialla sotto il 40 %, rossa sotto il 15 %); ↑ in carica, ↓ in scarica */
+      const w = batW(e), soc = batSoc(it.m.ent2), c = soc == null ? [.4, .7, 1] : soc < 15 ? [1, .25, .15] : soc < 40 ? [1, .78, .15] : [.25, 1, .45];
+      if (it.giri?.liv) { it.giri.liv.scale.y = soc == null ? 1 : Math.max(.03, soc / 100); }
+      for (const m of it.acc.neo || []) { m.emissive.setRGB(...c); m.emissiveIntensity = soc != null || w != null ? 1.4 : 0; }
+      const carica = w != null && w < -20, scarica = w != null && w > 20;
+      for (const m of it.acc.par || []) { m.visible = carica; m.emissive.setRGB(.25, 1, .45); m.emissiveIntensity = 1.6; }
+      for (const m of it.acc.par2 || []) { m.visible = scarica; m.emissive.setRGB(1, .6, .15); m.emissiveIntensity = 1.6; }
+    } else if (Dm.lega === "wallbox") {   /* 🔌 spia blu pronta, verde che pulsa in carica, gialla in attesa, rossa con errore; spenta senza collegamento */
+      const st = wbStato(e).k, c = { pronta: [.15, .45, 1], carica: [.2, 1, .4], attesa: [1, .8, .1], errore: [1, .2, .15] }[st] || [0, 0, 0];
+      for (const m of it.acc.led || []) { m.emissive.setRGB(...c); m.emissiveIntensity = st === "spenta" ? 0 : 1.7; if (st === "carica") pulsanti.push(m); }
     } else if (Dm.lega === "elettro2") {   /* lavatrice e asciugatrice nello stesso mobile: ognuna il suo cestello */
       if (it.ces && elettroAcceso(e)) giri.push({ ces: it.ces });
       if (it.ces2 && elettroAcceso(it.m.ent2)) giri.push({ ces: it.ces2 });
     }
   }
-  V.giri = giri; V.robot = robot; V.arie = arie;
+  V.giri = giri; V.robot = robot; V.arie = arie; V.pulsa = pulsanti;
+  if (pulsanti.length && !menoMoto()) pulsa();
   for (const it of arie) passoAria(it.aria, fermo() ? 1.35 : performance.now() / 1000);
   if (arie.length && !fermo()) soffia();
   if (giri.length && !menoMoto()) giraCestelli();
@@ -958,6 +1009,18 @@ function muoviRobot() {
 let giroT = 0, giroPrima = 0;
 const PG = new THREE.Vector3();
 const siVede = g => { g.ces.getWorldPosition(PG); const [x, y, z] = aSchermo(PG); return z < 1 && x > -30 && y > -30 && x < V.W + 30 && y < V.H + 30; };
+/* 🔌 0.8.29.3: la spia della wallbox in carica pulsa piano (10 passi al secondo, solo se si vede; con «Riduci movimento» resta accesa fissa) */
+let pulsaT = 0;
+function pulsa() {
+  if (pulsaT) return;
+  const passo = () => {
+    pulsaT = 0;
+    if (!V.renderer || !V.pulsa?.length || document.hidden || !V.el?.isConnected || menoMoto()) return;
+    const k = .9 + .9 * (.5 + .5 * Math.sin(performance.now() / 1000 * 3.2)); for (const m of V.pulsa) m.emissiveIntensity = k;
+    chiedi(); pulsaT = setTimeout(passo, 100);
+  };
+  pulsaT = setTimeout(passo, 100);
+}
 function giraCestelli() {
   if (giroT) return;
   giroPrima = performance.now();

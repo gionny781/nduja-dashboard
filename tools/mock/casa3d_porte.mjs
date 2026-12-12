@@ -63,7 +63,7 @@ await foto("02-arco-pianta", f.locator(".c3tela"));
 /* ---------- 🛋️ i mobili nuovi nel catalogo ---------- */
 await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(600);
 const cats = await f.locator(".c3cats button").count();
-ok(cats === 15, `catalogo: ${cats} categorie`);
+ok(cats === 16, `catalogo: ${cats} categorie (0.8.29.3: ⚡ Energia)`);
 const nel = async cat => { await f.locator(`.c3cats button[data-v="${cat}"]`).click(); await pausa(300); return f.locator(".c3mobt").evaluateAll(l => l.map(e => e.dataset.c3mob)); };
 const luci = await nel("luci"), caldo = await nel("caldo"), camera = await nel("camera");
 ok(["lampadario", "plafoniera", "sospensione", "applique", "faretti", "striscia_led", "lampada_terra", "lampada_tavolo"].every(k => luci.includes(k)), "💡 Luci: " + luci.join(", "));

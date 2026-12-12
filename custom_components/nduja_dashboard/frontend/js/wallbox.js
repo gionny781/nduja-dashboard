@@ -578,3 +578,10 @@ VISTE.wallboxScena = () => {
 VISTE.wallboxPrese = () => wallbox().map(k => ruoli(k).cmd).filter(x => x && x.startsWith("switch."));
 VISTE.wallboxMisura = id => { const k = wallbox().find(k => ruoli(k).cmd === id); return k ? ruoli(k).potenza : null; };
 VISTE.wallboxNome = id => { const k = wallbox().find(k => ruoli(k).cmd === id); return k ? "🔌 " + nome(k) : null; };
+/* ⚡ Casa 3D (0.8.29.3): la colonnina disegnata si collega a un pezzo della wallbox (stato, potenza o interruttore); da lì lo stato di 'Nduja */
+const pezzo3d = k => { const r = ruoli(k); return r.stato || r.potenza || r.cmd || null; };
+/** le wallbox da collegare nella Casa 3D: [{ id (l'entità che le rappresenta), k, nome }] */
+VISTE.wallboxCasa3d = () => wallbox().map(k => ({ id: pezzo3d(k), k, nome: nome(k) })).filter(x => x.id && S[x.id]);
+/** lo stato della wallbox di un'entità (uno qualsiasi dei suoi pezzi): { k: libera | collegata | pausa | carica | finita | errore | spenta | offline | ?, w } o null */
+VISTE.wallboxClassifica = classifica;
+VISTE.wallboxStato3d = id => { const k = id && wallbox().find(k => Object.values(ruoli(k)).includes(id)); if (!k) return null; const s = stato(k); return { k: s.k, w: s.w }; };
