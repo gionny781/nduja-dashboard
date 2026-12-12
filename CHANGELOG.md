@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.30.2
+- 🇮🇹 📻 Radio, «Dove suona»: la cassa del package si riconosce anche dall'entity_id, quando il dispositivo è stato rinominato (es. «Cucina Echo Show 8»).
+- 🇬🇧 📻 Radio, «Where it plays»: the package's speaker is also recognised by its entity_id when the device was renamed (e.g. «Kitchen Echo Show 8»).
+
 ## 0.8.30.1
 - 🇮🇹 📻 **Radio, «Dove suona» con i package Alexa/Google WebRadio**: la cassa ora si riconosce anche quando in Home Assistant ha un nome diverso da quello del package (nome del dispositivo, spazi doppi, stanza davanti). Prima il tasto della cassa la aggiungeva sempre e non la toglieva mai.
 - 🇬🇧 📻 **Radio, «Where it plays» with the Alexa/Google WebRadio packages**: the speaker is now recognised even when its Home Assistant name differs from the package's (device name, double spaces, room in front). Before, the speaker button always added it and never removed it.

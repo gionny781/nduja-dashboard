@@ -79,10 +79,10 @@ const loghiFile = () => cached("rd:loghi", 10 * 60000, () => ws({ type: "nduja_d
 const logoPkg = (p, nome) => RC().loghiPkg?.[p.k + "|" + nome] || loghiFile()[p.k]?.[nome] || loghi()[p.k + "|" + nome] || "";
 /** la cassa di un nome del package (le opzioni della lista sono i nomi delle casse) */
 /* 0.8.30.1: il nome si confronta anche con quello del dispositivo e senza spazi doppi, maiuscole o accenti: con Alexa Media
-   il nome visibile può essere «dispositivo + entità» («Echo Show  di Giovanni Echo Show di Giovanni») o avere davanti la stanza,
+   il nome visibile può essere «dispositivo + entità» («Echo Show  di Giovanni Echo Show di Giovanni») o avere davanti la stanza (si guarda anche l'entity_id: «Echo Show 8 di Giovanni» → media_player.echo_show_8_di_giovanni),
    e prima la cassa non veniva trovata, così il tasto la aggiungeva sempre e non la toglieva mai */
 const cassaDalNome = n => { const w = nomeNorm(n); if (!w) return null;
-  const nomi = id => [nmHA(id), DEVICES[REG[id]?.device]?.name].filter(Boolean).map(nomeNorm);
+  const nomi = id => [nmHA(id), DEVICES[REG[id]?.device]?.name, id.split(".")[1].replace(/_/g, " ")].filter(Boolean).map(nomeNorm);
   return allEnts("media_player", id => nomi(id).includes(w))[0]
     || allEnts("media_player", id => nomi(id).some(x => x.endsWith(" " + w) || x.startsWith(w + " ")))[0] || null; };
 
