@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.30.1
+- 🇮🇹 📻 **Radio, «Dove suona» con i package Alexa/Google WebRadio**: la cassa ora si riconosce anche quando in Home Assistant ha un nome diverso da quello del package (nome del dispositivo, spazi doppi, stanza davanti). Prima il tasto della cassa la aggiungeva sempre e non la toglieva mai.
+- 🇬🇧 📻 **Radio, «Where it plays» with the Alexa/Google WebRadio packages**: the speaker is now recognised even when its Home Assistant name differs from the package's (device name, double spaces, room in front). Before, the speaker button always added it and never removed it.
+
 ## 0.8.30
 - 🇮🇹 🔥 **Caldaia anche senza caldaia collegata** (#25, #24): se Home Assistant non ha la caldaia ma ha un **termostato che scalda**, la pagina Caldaia compare lo stesso **«dal termostato»**. La caldaia disegnata accende la fiamma e fa scorrere l'acqua quando il termostato chiede calore (`hvac_action` «heating»; se non lo dice, quando la temperatura è sotto quella voluta in modalità caldo), altrimenti resta ferma; sul display la temperatura di casa. Con più termostati basta che uno chieda calore («2/3»). Sotto, i **termostati** con − e +, le **ore di accensione** di oggi e degli ultimi 7 giorni dalla cronologia (solo se il termostato dice cosa fa) e, se c'è il contatore, i consumi del gas.
 - 🇮🇹 ▦ **Impianto a pavimento**: in ✏️ si sceglie **Radiatori** o **A pavimento**: la serpentina disegnata sotto un pavimento che si scalda di colore, con l'acqua che scorre e il calore che sale. Vale anche per chi ha la caldaia collegata.

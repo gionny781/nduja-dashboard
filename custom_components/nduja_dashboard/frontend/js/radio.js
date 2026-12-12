@@ -8,7 +8,7 @@
    - un package per le web radio già installato (input_select.stazioni_radio_alexa / _gh con i loro input_boolean.web_radio_*,
      input_number.volume_radio_*, la sveglia input_boolean.sveglia_* e input_datetime.ora_sveglia_*): 'Nduja mostra le SUE stazioni e le
      comanda attraverso il package, sveglia compresa (senza crearne una seconda). In ✏️ un interruttore passa alle preferite di 'Nduja. */
-import { S, REG, ACT, CHG, LAYOUT, t, LOC, esc, nm, nmHA, ok, attr, ents, allEnts, card, empty, svc, ws, sGet, sSet, sDel, toast, render, cached, VISTE,
+import { S, REG, DEVICES, nomeNorm, ACT, CHG, LAYOUT, t, LOC, esc, nm, nmHA, ok, attr, ents, allEnts, card, empty, svc, ws, sGet, sSet, sDel, toast, render, cached, VISTE,
   isAdmin, openSheet, closeSheet, isTV, AREAS, areaOf, hhmm } from "./core.js";
 import { cambia } from "./edit.js";
 import { casa, casaCambia, casaErrore } from "./casa.js";
@@ -78,7 +78,13 @@ const loghiFile = () => cached("rd:loghi", 10 * 60000, () => ws({ type: "nduja_d
 /** il logo di una stazione del package: quello scelto in ✏️, quello del file del package, quello visto suonare su questo dispositivo */
 const logoPkg = (p, nome) => RC().loghiPkg?.[p.k + "|" + nome] || loghiFile()[p.k]?.[nome] || loghi()[p.k + "|" + nome] || "";
 /** la cassa di un nome del package (le opzioni della lista sono i nomi delle casse) */
-const cassaDalNome = n => allEnts("media_player", id => nmHA(id).toLowerCase() === String(n).trim().toLowerCase())[0] || null;
+/* 0.8.30.1: il nome si confronta anche con quello del dispositivo e senza spazi doppi, maiuscole o accenti: con Alexa Media
+   il nome visibile può essere «dispositivo + entità» («Echo Show  di Giovanni Echo Show di Giovanni») o avere davanti la stanza,
+   e prima la cassa non veniva trovata, così il tasto la aggiungeva sempre e non la toglieva mai */
+const cassaDalNome = n => { const w = nomeNorm(n); if (!w) return null;
+  const nomi = id => [nmHA(id), DEVICES[REG[id]?.device]?.name].filter(Boolean).map(nomeNorm);
+  return allEnts("media_player", id => nomi(id).includes(w))[0]
+    || allEnts("media_player", id => nomi(id).some(x => x.endsWith(" " + w) || x.startsWith(w + " ")))[0] || null; };
 
 /* ================= disegni ================= */
 /* il riquadro senza logo: le iniziali su un colore che dipende dal nome (sempre lo stesso per la stessa stazione) */
