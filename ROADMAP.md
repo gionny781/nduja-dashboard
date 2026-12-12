@@ -159,7 +159,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.28 ✅ | ven 11 dic | 🏠 Casa 3D: 🌳 giardino più vero, 🌬️ flusso d'aria del condizionatore (#43), ☀️ sole e luna nel cielo (#44) |
 | 0.8.29 ✅ | ven 11 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) · 💡 Casa 3D: faretti, applique, lampadari e tutte le luci, luci da giardino, camerette dei bambini · ☕ macchinetta del caffè · ▭ controsoffitto in cartongesso con i neon |
 | 0.8.29.3 ✅ | ven 11 dic (sera) | 🌳 giardino com'è davvero: bordi curvi, aiuole dentro, cemento stampato e rosone, vialetto curvo · ☀️ pannelli, inverter, batterie e wallbox nella Casa 3D |
-| 0.8.30 | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
+| 0.8.30 ✅ | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
 | 0.8.31 | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
 | 0.8.32 | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
 | 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
@@ -174,15 +174,15 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#1, #25 · Movimento con l'allarme «fuori casa»** (facoltativo): notifica sul telefono, o avviso in cima alla Home, con la foto e la descrizione dell'IA, e i tasti «Tieni» / «Butta» (la foto sparisce del tutto). → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
 - **#25 · «Si avvicina» con la distanza scelta** nella scheda persona (oggi lo dice anche a 22 km; per esempio 5 km, regolabile). → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
-- **#25 · Caldaia animata dal termostato** quando scalda, anche per chi non ha la caldaia collegata; disegno a scelta (radiatori o riscaldamento a pavimento). → **0.8.30** ([scheda](docs/sviluppo/0.8.30.md))
-- **#25 · Automazioni: alba e tramonto nella stessa automazione** (oggi se ne fanno due). → **0.8.30** ([scheda](docs/sviluppo/0.8.30.md))
+- ✅ **#25 · Caldaia animata dal termostato** quando scalda, anche per chi non ha la caldaia collegata; disegno a scelta (radiatori o riscaldamento a pavimento): fatto nella 0.8.30.
+- ✅ **#25 · Automazioni: alba e tramonto nella stessa automazione**: fatto nella 0.8.30, ognuno col suo anticipo e la sua azione.
 - **#25 · Mappa del robot più grande** (o a tutto schermo). → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
 - **#25 · Pacchi Amazon** negli Avvisi, se c'è un'integrazione che li legge (da verificare). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#25 · Resoconto quando uscite tutti** (facoltativo): quando tutte le persone sono oltre una distanza scelta (es. 5 km), notifica con allarme inserito o no, luci accese, apparecchi in funzione e temperatura del termostato. → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
 - **#24 · Cancellare la chat dalla Home**: un tasto per togliere i messaggi della chat dalla scheda della Home quando non servono più. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#24 · Schede vuote che spariscono dalla Home** (facoltativo): Agenda, Faccende, Scadenze e simili non compaiono quando non hanno niente da mostrare. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop. → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
-- **#24 · Cronotermostato dentro la scheda Caldaia**: per chi non ha la caldaia collegata, il cronotermostato nella scheda Caldaia invece che nel Clima (insieme alla «Caldaia animata dal termostato» di #25). → **0.8.30** ([scheda](docs/sviluppo/0.8.30.md))
+- ✅ **#24 · Cronotermostato dentro la scheda Caldaia**: per chi non ha la caldaia collegata, il cronotermostato nella scheda Caldaia invece che nel Clima (insieme alla «Caldaia animata dal termostato» di #25): fatto nella 0.8.30, con la scelta Caldaia / Clima / tutti e due.
 - **#40 · Sanificazione annunciata da Alexa**: il promemoria «fai un lavaggio di sanificazione» di lavatrice e lavastoviglie anche su Alexa (oggi solo negli Avvisi della Home). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - ✅ **#40 · Titolo in «Segnala un problema»**: un campo breve per il titolo, invece dei primi 70 caratteri del messaggio: fatto nella 0.8.27.
 - ✅ **#41 · Ore di lavoro e presenze** (idea, da fare presto: Giovanni 8 dic, «sembra un’ottima idea»): entrata e uscita dalla zona «Lavoro» col tracker (dopo X minuti dentro o fuori), turno per ogni persona (orario fisso o a turni), giorni lavorativi abituali, straordinari, giorni di assenza segnati da soli con la scelta ferie/malattia/altro, e il resoconto delle ore. fatto nella 0.8.27 (le notifiche di fine turno e il riepilogo del venerdì restano da fare).

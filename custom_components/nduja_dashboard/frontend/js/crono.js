@@ -211,8 +211,10 @@ export function statoProgramma(id) {
   return ora + (nx ? ` · ${quando(nx.quando)} ${ICO[nx.l]} ${gr(id, c.liv[nx.l])}` : "");
 }
 /** riga «📅» nella scheda del clima (core.js, climateCard): programma Netatmo o di 'Nduja; per l'amministratore, nella pagina Clima, anche vuota */
+/** nella pagina Clima il programma si nasconde se l'amministratore lo vuole nella Caldaia (pages/caldaia.js, 0.8.30) */
+const soloInCaldaia = id => UI.page === "clima" && !!VISTE.cronoNascostoInClima?.(id);
 VISTE.climaProg = id => {
-  if (!S[id]) return "";
+  if (!S[id] || soloInCaldaia(id)) return "";
   const c = cfg(id), nt = netatmo(id) ? programmiNetatmo(id) : null, pm = attr(id, "preset_mode");
   let tx = "", sub = "", vuoto = false;
   if (c.on && programmabile(id)) { tx = statoProgramma(id); sub = "'Nduja"; }
@@ -221,6 +223,18 @@ VISTE.climaProg = id => {
   else return "";
   return `<button class="cr1b ${vuoto ? "vuoto" : ""}" data-act="crApri" data-id="${esc(id)}"><span>${esc(tx)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}<i aria-hidden="true">›</i></button>`;
 };
+
+/** una riga per termostato fuori dalla pagina Clima (pages/caldaia.js, 0.8.30): nome, programma di adesso, › per aprirlo */
+export function rigaProgramma(id) {
+  if (!S[id]) return "";
+  const c = cfg(id), nt = netatmo(id) ? programmiNetatmo(id) : null, prg = programmabile(id), mio = c.on && prg;
+  if (!mio && !nt?.attivo && !(isAdmin() && prg)) return "";
+  const tx = mio ? statoProgramma(id) : nt?.attivo ? "📅 " + nt.attivo : t("Nessun programma: tocca per crearne uno", "No schedule: tap to create one");
+  const oggi = mio ? c.g[(new Date().getDay() + 6) % 7] : "", adesso = (new Date().getHours() * 60 + new Date().getMinutes()) / 1440 * 100;
+  return `<button class="li cr1li ${mio || nt?.attivo ? "" : "vuoto"}" data-act="crApri" data-id="${esc(id)}"><span class="ic">${mio || nt?.attivo ? "📅" : "🗓️"}</span>
+    <div class="tx"><b>${esc(nm(id))}</b><span>${esc(tx)}${mio ? " · 'Nduja" : nt?.attivo ? " · Netatmo" : ""}</span>
+      ${oggi ? `<div class="cr1bar cr1mini" aria-hidden="true">${[...oggi].map(l => `<i class="l-${l}"></i>`).join("")}<b class="cr1now" style="left:${adesso.toFixed(2)}%"></b></div>` : ""}</div><span class="st">›</span></button>`;
+}
 
 /* ================= sezione nella scheda del termostato (clima.js, extra) e nel foglio ================= */
 const btnP = (act, id, v, txt, ic, on, off) => `<button class="${on ? "act" : ""}" data-act="${act}" data-id="${esc(id)}" data-v="${esc(v)}" ${off ? "disabled" : ""} aria-pressed="${!!on}"><i>${ic}</i>${esc(txt)}</button>`;
@@ -253,7 +267,7 @@ export function sezioneTermostato(id, pieno) {
 /** il pezzo nella scheda grande del termostato: programmi e modalità, più il pulsante del programma settimanale */
 export function extraScheda(id) {
   const s = sezioneTermostato(id, false), st = statoProgramma(id);
-  const btn = programmabile(id) && (isAdmin() || cfg(id).on) ? `<button class="cr1b cr1bx" data-act="crApri" data-id="${esc(id)}" data-da="og"><span>${esc(st || "🗓️ " + t("Programma settimanale di 'Nduja", "'Nduja weekly schedule"))}</span>${st ? "<small>'Nduja</small>" : ""}<i aria-hidden="true">›</i></button>` : "";
+  const btn = programmabile(id) && (isAdmin() || cfg(id).on) && !soloInCaldaia(id) ? `<button class="cr1b cr1bx" data-act="crApri" data-id="${esc(id)}" data-da="og"><span>${esc(st || "🗓️ " + t("Programma settimanale di 'Nduja", "'Nduja weekly schedule"))}</span>${st ? "<small>'Nduja</small>" : ""}<i aria-hidden="true">›</i></button>` : "";
   const netPieno = netatmo(id) ? `<button class="cr1b cr1bx" data-act="crApri" data-id="${esc(id)}" data-da="og"><span>⏱️ ${t("Fuori casa o antigelo fino a…", "Away or frost guard until…")}</span><i aria-hidden="true">›</i></button>` : "";
   return s || btn ? `<div class="cr1x">${s}${btn || netPieno}</div>` : "";
 }

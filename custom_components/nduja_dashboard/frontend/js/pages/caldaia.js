@@ -6,11 +6,15 @@
    Tutto si trova da solo (Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd,
    OpenTherm Gateway, Plugwise, Netatmo…); con ✏️ (solo admin) si scelgono dispositivi e sensori: LAYOUT.caldaia.
    I circuiti della caldaia (clima che non sono il termostato di una stanza) escono dalla pagina Clima finché questa pagina
-   è accesa; i termostati veri restano dove sono. In Home la scheda «Caldaia» (HOME_EXTRA). */
-import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, DEFAULT_OFF, VISTE, t, IT, LOC, esc, fnum, nm, nmHA, ok, val, attr, unit, card, page, svc, ws, cached,
-  toast, openSheet, closeSheet, render, isAdmin, deviceClass, domain, utenteCfg, sGet, sSet, myHA, VERS } from "../core.js";
+   è accesa; i termostati veri restano dove sono. In Home la scheda «Caldaia» (HOME_EXTRA).
+   0.8.30 (#25, #24): senza caldaia collegata ma con un termostato che scalda, la pagina c'è lo stesso «dal termostato»: la caldaia
+   disegnata si accende quando il termostato chiede calore (hvac_action, o la temperatura sotto quella voluta), impianto a radiatori o a
+   pavimento, ore di accensione dalla cronologia e il cronotermostato (crono.js) qui invece che nel Clima (✏️: Caldaia / Clima / tutti e due). */
+import { S, REG, DEVICES, AREAS, ACT, CHG, UI, LAYOUT, HOME_EXTRA, DEFAULT_OFF, VISTE, t, IT, LOC, esc, fnum, nm, nmHA, ok, val, attr, unit, card, page, svc, ws, cached,
+  toast, openSheet, closeSheet, render, isAdmin, deviceClass, domain, utenteCfg, sGet, sSet, myHA, VERS, idsDi, areaOf } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { statistiche, barre } from "../grafici.js";
+import { rigaProgramma } from "../crono.js";
 
 /* ---------- integrazioni e nomi ---------- */
 const PIATT = /^(ariston|aristonnet|ariston_net|aristonremotethermo|mypyllant|myvaillant|vaillant|multimatic|vaillant_vsmart|vicare|viessmann|bosch|bosch_thermostat|nefit|nefiteasy|easycontrol|buderus|remeha_home|remeha|bdr_thermea|baxi|dedietrich|de_dietrich|immergas|dominus|beretta|riello|ebusd|opentherm_gw|opentherm|otgw|ems_esp|emsesp|wolflink|intergas|atag|elco|ferroli|chaffoteaux|saunier_duval|plugwise|netatmo)$/;
@@ -287,7 +291,17 @@ const qta = (v, u) => v == null ? "—" : fnum(v, v < 10 ? 2 : v < 100 ? 1 : 0) 
 /* ---------- disegno: caldaia, termosifone e rubinetto (viewBox 320×200) ---------- */
 /** forma di una fiamma con la base in (x, y) e alta h */
 const lingua = (x, y, h, w) => `M${x} ${y}c${-w} ${(-h * .2).toFixed(1)} ${(-w * 1.1).toFixed(1)} ${(-h * .55).toFixed(1)} 0 ${-h}c${(w * 1.1).toFixed(1)} ${(h * .45).toFixed(1)} ${w} ${(h * .8).toFixed(1)} 0 ${h}z`;
-/** svg della caldaia: s = stato(); o = { cls: "xs" (piccola, solo la caldaia), mandata, ritorno (testi), lcd (testo del display) } */
+/** pavimento riscaldato visto dall'alto: la serpentina va dalla mandata (58,152) al ritorno (22,152) (0.8.30) */
+function pavimento(onda) {
+  const X = [58, 50.8, 43.6, 36.4, 29.2, 22];
+  let d = "M58 152V106";
+  for (let i = 1; i < X.length; i++) { const su = i % 2 === 1; d += `A3.6 3.6 0 0 ${su ? 0 : 1} ${X[i]} ${su ? 106 : 146}` + (i === X.length - 1 ? "V152" : su ? "V146" : "V106"); }
+  return `<g class="pav"><rect class="pv" x="12" y="98" width="56" height="52" rx="5"/><rect class="pvc" x="12" y="98" width="56" height="52" rx="5"/>
+    <path class="pt" d="M26 98V150M40 98V150M54 98V150M12 115.3H68M12 132.6H68"/>
+    <path class="sp" d="${d}"/><path class="spx" d="${d}"/>
+    <g class="ond">${onda(24, 92)}${onda(40, 90)}${onda(56, 92)}</g></g>`;
+}
+/** svg della caldaia: s = stato(); o = { cls: "xs" (piccola, solo la caldaia), mandata, ritorno (testi), lcd (testo del display), pav (impianto a pavimento), noAcs (senza rubinetto) } */
 export function scena(s, o = {}) {
   const xs = o.cls === "xs", m = s.fiamma ? s.mod / 100 : 0;
   const err = s.err.length > 0, pk = s.P.k === "bassa" || s.P.k === "alta";
@@ -299,14 +313,14 @@ export function scena(s, o = {}) {
   return `<svg class="${cls}" style="--mod:${m.toFixed(2)}" viewBox="${xs ? "100 0 120 150" : "0 0 320 200"}" role="img" aria-label="${esc(t("Caldaia", "Boiler"))}">
     ${xs ? "" : `<g class="tb">
       <path class="tu m" d="M130 138V166H58V152"/><path class="tu r" d="M22 152V186H146V138"/>
-      <path class="tu g" d="M162 138V196"/><path class="tu a" d="M180 138V164H262V125"/>
-      <path class="fx m" d="M130 138V166H58V152"/><path class="fx r" d="M22 152V186H146V138"/><path class="fx a" d="M180 138V164H262V125"/>
+      <path class="tu g" d="M162 138V196"/>${o.noAcs ? "" : `<path class="tu a" d="M180 138V164H262V125"/>`}
+      <path class="fx m" d="M130 138V166H58V152"/><path class="fx r" d="M22 152V186H146V138"/>${o.noAcs ? "" : `<path class="fx a" d="M180 138V164H262V125"/>`}
       <rect class="vg" x="157" y="176" width="10" height="5" rx="1.5"/>
     </g>
-    <g class="rad"><rect class="k2" x="12" y="104" width="52" height="3" rx="1.5"/><rect class="k2" x="12" y="141" width="52" height="3" rx="1.5"/>${termosifone}
-      <g class="ond">${onda(24, 92)}${onda(38, 90)}${onda(52, 92)}</g></g>
-    <g class="rub"><path class="mx" d="M262 112V106M255.5 105H268.5"/><rect class="cr" x="253" y="111" width="18" height="14" rx="5"/><path class="mx" d="M271 117.5H279a5 5 0 0 1 5 5V128"/>
-      <g class="gcc"><circle cx="284" cy="135" r="1.8"/><circle cx="284" cy="143" r="1.6"/><circle cx="284" cy="151" r="1.4"/><circle cx="284" cy="159" r="1.2"/></g></g>
+    ${o.pav ? pavimento(onda) : `<g class="rad"><rect class="k2" x="12" y="104" width="52" height="3" rx="1.5"/><rect class="k2" x="12" y="141" width="52" height="3" rx="1.5"/>${termosifone}
+      <g class="ond">${onda(24, 92)}${onda(38, 90)}${onda(52, 92)}</g></g>`}
+    ${o.noAcs ? "" : `<g class="rub"><path class="mx" d="M262 112V106M255.5 105H268.5"/><rect class="cr" x="253" y="111" width="18" height="14" rx="5"/><path class="mx" d="M271 117.5H279a5 5 0 0 1 5 5V128"/>
+      <g class="gcc"><circle cx="284" cy="135" r="1.8"/><circle cx="284" cy="143" r="1.6"/><circle cx="284" cy="151" r="1.4"/><circle cx="284" cy="159" r="1.2"/></g></g>`}
     ${o.acs ? `<text class="et a" x="222" y="158" text-anchor="middle">${esc(o.acs)}</text>` : ""}
     ${o.mandata ? `<text class="et m" x="94" y="161" text-anchor="middle">${esc(o.mandata)}</text>` : ""}${o.ritorno ? `<text class="et r" x="84" y="198" text-anchor="middle">${esc(o.ritorno)}</text>` : ""}
     <text class="et g" x="170" y="196">gas</text>
@@ -359,7 +373,7 @@ function cardScena() {
     : s.pdc && s.acs ? "🚿 " + t("La pompa di calore sta scaldando l'acqua calda", "The heat pump is heating hot water")
     : s.pdc ? "♻️ " + t("La pompa di calore sta scaldando i termosifoni, la caldaia riposa", "The heat pump is heating the radiators, the boiler is resting")
     : s.fiamma && s.acs ? "🚿 " + t("Sta scaldando l'acqua calda", "Heating hot water")
-    : s.fiamma ? "♨️ " + t("Sta scaldando i termosifoni", "Heating the radiators")
+    : s.fiamma ? "♨️ " + (pavimentoSi() ? t("Sta scaldando il pavimento", "Heating the floor") : t("Sta scaldando i termosifoni", "Heating the radiators"))
     : s.acs ? "🚿 " + t("Acqua calda in uso", "Hot water in use")
     : s.ch ? "♨️ " + t("Riscaldamento acceso, fiamma in pausa", "Heating on, flame resting")
     : s.fiamma === null ? "ℹ️ " + t("Non so se la fiamma è accesa", "I don't know if the flame is on")
@@ -368,7 +382,7 @@ function cardScena() {
   return `<section class="card span2 cd1h ${s.err.length || !s.raggiungibile ? "ko" : ""}">
     <div class="ch"><h2>🔥 ${esc(nomeCaldaia())} <span class="tag ${tag[0]}">${tag[1]}</span></h2>${ed ? `<button class="btn sm" data-act="cdSens">✏️ ${t("Sensori", "Sensors")}</button>` : ""}</div>
     <div class="cd1in">
-      <div class="cd1sc">${scena(s, { mandata: gradi(R.mandata), ritorno: gradi(R.ritorno), acs: tempAcs(R) != null ? fnum(tempAcs(R), 0) + "°" : null, lcd: lcd(R, s), pdc: s.ibrida ? etichettaPdc(R, s) : null })}</div>
+      <div class="cd1sc">${scena(s, { mandata: gradi(R.mandata), ritorno: gradi(R.ritorno), acs: tempAcs(R) != null ? fnum(tempAcs(R), 0) + "°" : null, lcd: lcd(R, s), pdc: s.ibrida ? etichettaPdc(R, s) : null, pav: pavimentoSi() })}</div>
       <div class="cd1st">
         <div class="cd1f">${frase}</div>
         <div class="cd1ks">
@@ -593,6 +607,7 @@ ACT.cdStor = el => { VS = el.dataset.v; sSet("cdStor", VS); render(); };
 
 function pagina() {
   const { D, nascosti } = trovaTutto(), ed = UI.edit && isAdmin();
+  if (!D.length && modoTermo()) return paginaTermo();
   if (!D.length) return `<div class="g g3">${card("🔥 " + t("Caldaia", "Boiler"), `<p class="small muted" style="line-height:1.5">${t("Non trovo la caldaia in Home Assistant.", "I can't find the boiler in Home Assistant.")}${isAdmin() ? " " + t("Con ✏️ Modifica puoi aggiungerla scegliendo una sua entità qualsiasi.", "With ✏️ Edit you can add it by picking any of its entities.") : ""}</p>${ed ? `<button class="add1" data-act="cdAggiungi" style="margin-top:10px"><span>＋</span>${t("Aggiungi la caldaia", "Add the boiler")}</button>` : ""}`, { cls: "span3" })}</div>`;
   const modifica = ed ? `<section class="card span3 cd1e">
       <div class="ch"><h2>✏️ ${t("Scelte della caldaia", "Boiler settings")}</h2></div>
@@ -603,9 +618,155 @@ function pagina() {
         <button class="add1" data-act="cdAggiungi" data-pdc="1"><span>♻️</span>${t("Aggiungi la pompa di calore collegata", "Add the connected heat pump")}</button></div>
       ${nascosti.length ? `<div class="fl1">👁 ${t("Tolti dalla pagina", "Removed from the page")} (${nascosti.length})</div><div class="stack">${nascosti.map(k => `<div class="li"><span class="ic">🙈</span><div class="tx"><b>${esc(nomeDev(k))}</b><span>${esc(DEVICES[k]?.model || k)}</span></div><button class="btn sm" data-act="cdRimetti" data-k="${esc(k)}">👁 ${t("Rimetti", "Restore")}</button></div>`).join("")}</div>` : ""}
       <p class="small muted" style="margin-top:12px">${t("I circuiti della caldaia escono dalla pagina Clima; i termostati delle stanze restano lì.", "The boiler circuits leave the Climate page; room thermostats stay there.")}</p>
+      ${scelteComuni()}
     </section>` : "";
-  return `<div class="g g3 cd1">${cardScena()}${cardImpianto()}${cardRiscaldamento()}${cardAcqua()}${cardErrori()}${cardIbrida()}${cardGas()}${modifica}</div>`;
+  const crono = cronoQui() ? cardCrono(termoCandidati()) : "";
+  return `<div class="g g3 cd1">${cardScena()}${cardImpianto()}${cardRiscaldamento()}${cardAcqua()}${cardErrori()}${crono}${cardIbrida()}${cardGas()}${modifica}</div>`;
 }
+
+/* ---------- 🔥 caldaia «dal termostato» (0.8.30, #25 #24) ----------
+   Per chi non ha la caldaia collegata a Home Assistant ma ha un termostato che scalda. Scelte in LAYOUT.caldaia:
+   daTermo (false = pagina spenta), termo (termostati scelti; senza = quelli trovati da soli), impianto ("rad" | "pav"),
+   cronoDove ("caldaia" | "clima" | "tutti"; senza = Caldaia se è «dal termostato», altrimenti Clima come prima). */
+const pavimentoSi = () => conf().impianto === "pav";
+const stufeClima = () => VISTE.stufeClima?.() || new Set();
+/** termostati che possono scaldare (modalità «heat»), escluse le stufe a pellet che hanno la loro scheda */
+const scaldanti = () => { const ST = stufeClima(); return idsDi("climate").filter(id => S[id] && !REG[id]?.hidden && !ST.has(id) && (attr(id, "hvac_modes") || []).includes("heat")); };
+/** trovati da soli: scaldano soltanto (niente freddo, deumidifica o ventola: quelli sono condizionatori), misurano una stanza, non sono pompe di calore */
+export function termoCandidati() {
+  return scaldanti().filter(id => { const M = attr(id, "hvac_modes") || []; return !M.some(m => ["cool", "dry", "fan_only", "heat_cool"].includes(m)) && termostatoVero(id) && !isPdcPiatt(id); });
+}
+const termoScelti = () => Array.isArray(conf().termo) ? conf().termo.filter(id => S[id]) : termoCandidati();
+/** la pagina è «dal termostato»: niente caldaia collegata, almeno un termostato, non spenta in ✏️ */
+const modoTermo = () => { try { return !haCaldaia() && conf().daTermo !== false && termoScelti().length > 0; } catch { return false; } };
+/** il termostato chiede calore? hvac_action se c'è, altrimenti temperatura sotto quella voluta in modalità caldo */
+const SCALDA = ["heating", "preheating"];
+const scaldaRiga = (st, a) => !a ? false : a.hvac_action != null ? SCALDA.includes(a.hvac_action) : ["heat", "auto"].includes(st) && a.current_temperature != null && a.temperature != null && +a.current_temperature < +a.temperature;
+const scalda = id => ok(id) && scaldaRiga(S[id].state, S[id].attributes);
+function statoTermo(L = termoScelti()) {
+  const vivi = L.filter(ok), fiamma = vivi.length ? vivi.some(scalda) : null;
+  return { fiamma, mod: fiamma ? 60 : 0, conMod: false, acs: false, ch: !!fiamma, pompa: !!fiamma, err: [], P: { p: null, s: soglie(), k: "nd" }, raggiungibile: vivi.length > 0, ibrida: false, pdc: null, termo: true };
+}
+/** dove si vede il cronotermostato */
+const cronoDove = () => ["caldaia", "clima", "tutti"].includes(conf().cronoDove) ? conf().cronoDove : modoTermo() ? "caldaia" : "clima";
+const cronoQui = () => cronoDove() !== "clima";
+const listaCrono = () => modoTermo() ? termoScelti() : termoCandidati();
+/* nel Clima (crono.js) la riga del programma sparisce per i termostati che la mostrano qui */
+VISTE.cronoNascostoInClima = id => { try { return cronoDove() === "caldaia" && accesa() && (haCaldaia() || modoTermo()) && listaCrono().includes(id); } catch { return false; } };
+
+/* ore di accensione: dalla cronologia di hvac_action degli ultimi 7 giorni (la caldaia è accesa se almeno un termostato chiede calore) */
+function oreTermo(L) {
+  if (!L.some(id => attr(id, "hvac_action") != null)) return null;
+  const da = new Date(oggi0().getTime() - 6 * giorno);
+  const r = cached("cdTermoH:" + L.join(",") + ":" + dataISO(oggi0()), 10 * 60e3, () => ws({ type: "history/history_during_period", start_time: da.toISOString(), entity_ids: L,
+    minimal_response: false, no_attributes: false, significant_changes_only: false }).catch(() => ({})));
+  if (r === undefined) return undefined;
+  const I = [], ora = Date.now();
+  for (const id of L) {
+    let att = null, ini = null;
+    for (const x of (r?.[id] || [])) {
+      const ts = (x.lu ?? x.lc) * 1000; if (!ts) continue; if (x.a) att = x.a;
+      const on = scaldaRiga(x.s, att);
+      if (on && ini == null) ini = ts; else if (!on && ini != null) { I.push([ini, ts]); ini = null; }
+    }
+    if (ini != null) I.push([ini, scalda(id) ? ora : Math.max(ini, Date.parse(S[id]?.last_updated) || ora)]);
+  }
+  I.sort((a, b) => a[0] - b[0]);
+  const U = []; for (const [a, b] of I) { const l = U[U.length - 1]; if (l && a <= l[1]) l[1] = Math.max(l[1], b); else U.push([a, b]); }
+  const giorni = Array.from({ length: 7 }, (_, i) => { const x = da.getTime() + i * giorno, y = x + giorno;
+    return { x, v: U.reduce((t0, [a, b]) => t0 + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0) / 36e5 }; });
+  return { giorni, oggi: giorni[6].v, sett: giorni.reduce((a, g) => a + g.v, 0) };
+}
+const oreTesto = h => { if (h == null) return "—"; const m = Math.round(h * 60); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
+const gr1 = v => v == null || isNaN(+v) ? "—" : fnum(+v, Math.abs(+v % 1) > .01 ? 1 : 0) + "°";
+
+function cardScenaTermo() {
+  const L = termoScelti(), s = statoTermo(L), ed = UI.edit && isAdmin(), O = oreTermo(L);
+  const caldi = L.filter(scalda), primo = caldi[0] || L.find(ok) || L[0], A = S[primo]?.attributes || {};
+  const tutti = L.filter(ok).every(id => S[id].state === "off") && L.some(ok);
+  const tag = !s.raggiungibile ? ["bad", t("non raggiungibile", "unavailable")] : s.fiamma ? ["warn", t("fiamma accesa", "flame on")] : tutti ? ["", t("spenta", "off")] : ["", t("a riposo", "resting")];
+  const dove = pavimentoSi() ? t("il pavimento", "the floor") : t("i termosifoni", "the radiators");
+  const frase = !s.raggiungibile ? t("Il termostato non risponde a Home Assistant.", "The thermostat isn't responding to Home Assistant.")
+    : s.fiamma ? "♨️ " + (caldi.length > 1 ? t(`${caldi.length} termostati chiedono calore: la caldaia scalda ${dove}`, `${caldi.length} thermostats are calling for heat: the boiler is heating ${dove}`) : t(`Il termostato chiede calore: la caldaia scalda ${dove}`, `The thermostat is calling for heat: the boiler is heating ${dove}`))
+    : tutti ? "⏻ " + t("Termostati spenti: la caldaia non parte", "Thermostats off: the boiler won't start") : "💤 " + t("Casa in temperatura: la caldaia riposa", "Home is warm enough: the boiler is resting");
+  return `<section class="card span2 cd1h ${s.raggiungibile ? "" : "ko"}">
+    <div class="ch"><h2>🔥 ${esc(conf().nome || t("Caldaia", "Boiler"))} <span class="tag ${tag[0]}">${tag[1]}</span></h2><span class="small muted">🌡️ ${t("dal termostato", "from the thermostat")}</span></div>
+    <div class="cd1in">
+      <div class="cd1sc">${scena(s, { lcd: !s.raggiungibile ? "- - -" : A.current_temperature != null ? gr1(A.current_temperature) : s.fiamma ? "ON" : "– –", pav: pavimentoSi(), noAcs: true })}</div>
+      <div class="cd1st">
+        <div class="cd1f">${frase}</div>
+        <div class="cd1ks">
+          ${A.current_temperature != null ? tile("🌡️ " + t("In casa", "Indoors"), gr1(A.current_temperature), primo) : ""}
+          ${A.temperature != null ? tile("🎯 " + t("Voluta", "Target"), gr1(A.temperature), primo) : ""}
+          ${L.length > 1 ? tile("🔥 " + t("Chiedono calore", "Calling for heat"), `${caldi.length}/${L.length}`, null, caldi.length ? "on" : "") : ""}
+          ${O ? tile("⏱ " + t("Accesa oggi", "On today"), oreTesto(O.oggi), null, s.fiamma ? "on" : "") : ""}
+        </div>
+        ${ed ? "" : `<p class="small muted" style="margin:10px 0 0;line-height:1.45">${t("Non ho la caldaia collegata: la disegno accesa quando il termostato chiede calore.", "The boiler isn't connected: I show it on when the thermostat calls for heat.")}</p>`}
+      </div>
+    </div></section>`;
+}
+function cardTermostati() {
+  const L = termoScelti();
+  return card("🌡️ " + t("Termostati", "Thermostats"), `<div class="stack">${L.map(id => { const a = S[id]?.attributes || {}, on = scalda(id), un = !ok(id), p = passoDi(id);
+    const st = un ? t("non raggiungibile", "unavailable") : S[id].state === "off" ? t("spento", "off") : on ? t("chiede calore", "calling for heat") : t("a riposo", "idle");
+    return `<div class="li cd1tm ${on ? "on" : ""}"><button class="cd1tmn" data-act="more" data-id="${id}"><span class="ic">${on ? "🔥" : "🌡️"}</span><span class="tx"><b>${esc(nm(id))}</b><span>${gr1(a.current_temperature)}${a.temperature != null ? " → " + gr1(a.temperature) : ""} · ${st}</span></span></button>
+      ${a.temperature != null && !un && S[id].state !== "off" ? `<div class="cd1rg"><button class="step" data-act="cstep" data-id="${id}" data-d="-1" aria-label="−">−</button><span class="tgt">${gr1(a.temperature)}</span><button class="step" data-act="cstep" data-id="${id}" data-d="1" aria-label="+">+</button></div>` : ""}</div>`; }).join("")}</div>
+    ${isAdmin() && !UI.edit ? `<p class="small muted" style="margin-top:10px">${t("Quali termostati accendono la caldaia si sceglie con ✏️ Modifica.", "Which thermostats start the boiler is chosen with ✏️ Edit.")}</p>` : ""}`);
+}
+function cardOre() {
+  const O = oreTermo(termoScelti());
+  if (O === null) return "";
+  return card("⏱ " + t("Ore di riscaldamento", "Heating hours"), O === undefined ? `<div class="small muted">${t("Carico…", "Loading…")}</div>` : `
+    <div class="cd1gs cd1or"><div class="cd1g"><small>${t("Oggi", "Today")}</small><b>${oreTesto(O.oggi)}</b></div><div class="cd1g"><small>${t("Ultimi 7 giorni", "Last 7 days")}</small><b>${oreTesto(O.sett)}</b></div></div>
+    ${barre([{ nome: t("Caldaia accesa", "Boiler on"), colore: "#ff9f0a", valori: O.giorni.map(g => ({ x: g.x, v: Math.round(g.v * 100) / 100 })) }], { u: "h", periodo: "day", tocca: "cdOre" })}
+    <p class="small muted" style="margin:8px 0 0;line-height:1.45">${t("Dalla cronologia di Home Assistant: conta il tempo in cui almeno un termostato chiedeva calore.", "From Home Assistant's history: it counts the time when at least one thermostat was calling for heat.")}</p>`, { cls: "cd1orc" });
+}
+/** il cronotermostato (crono.js) nella pagina della caldaia: stessi programmi, stesse automazioni */
+function cardCrono(L) {
+  const righe = L.map(rigaProgramma).filter(Boolean);
+  if (!righe.length) return "";
+  return card("📅 " + t("Cronotermostato", "Programmable thermostat"), `<div class="stack">${righe.join("")}</div>
+    <p class="small muted" style="margin-top:10px;line-height:1.45">${t("Programmi per giorni e ore: Comfort, Eco e Notte. Tocca un termostato per cambiarli.", "Schedules by day and hour: Comfort, Eco and Night. Tap a thermostat to change them.")}${isAdmin() && cronoDove() === "caldaia" ? " " + t("Si vedono qui invece che nel Clima: lo cambi in ✏️.", "They show here instead of in Climate: change it in ✏️.") : ""}</p>`, { cls: "cd1crc" });
+}
+/** scelte che valgono per le due versioni della pagina: impianto e dove mostrare il cronotermostato */
+function scelteComuni() {
+  const imp = pavimentoSi() ? "pav" : "rad", dv = cronoDove();
+  return `<div class="fl1">♨️ ${t("Impianto", "Heating system")}</div>
+    <div class="seg">${[["rad", "▥ " + t("Radiatori", "Radiators")], ["pav", "▦ " + t("A pavimento", "Underfloor")]].map(([k, n]) => `<button class="${imp === k ? "act" : ""}" data-act="cdImp" data-v="${k}" aria-pressed="${imp === k}">${n}</button>`).join("")}</div>
+    <p class="small muted" style="margin:6px 0 0">${t("Cambia il disegno e le frasi della pagina.", "It changes the drawing and the page's wording.")}</p>
+    <div class="fl1">📅 ${t("Dove mostrare il cronotermostato", "Where to show the programmable thermostat")}</div>
+    <div class="seg">${[["caldaia", "🔥 " + t("Caldaia", "Boiler")], ["clima", "🌡️ " + t("Clima", "Climate")], ["tutti", t("Tutti e due", "Both")]].map(([k, n]) => `<button class="${dv === k ? "act" : ""}" data-act="cdCrDove" data-v="${k}" aria-pressed="${dv === k}">${n}</button>`).join("")}</div>
+    <p class="small muted" style="margin:6px 0 0">${t("Stessi programmi e stesse automazioni: cambia solo dove li vedi.", "Same schedules and same automations: only where you see them changes.")}</p>`;
+}
+function paginaTermo() {
+  const ed = UI.edit && isAdmin(), L = termoScelti(), sc = new Set(L), g = gas();
+  const modifica = ed ? `<section class="card span3 cd1e">
+      <div class="ch"><h2>✏️ ${t("Scelte della caldaia", "Boiler settings")}</h2></div>
+      <label class="li"><input type="checkbox" data-chg="cdTermoOn" checked><div class="tx"><b>🔥 ${t("Caldaia dal termostato", "Boiler from the thermostat")}</b><span>${t("La caldaia non è collegata a Home Assistant: la disegno accesa quando un termostato chiede calore. Togli la spunta per nascondere la pagina (la rimetti da Clima → ✏️ Modifica).", "The boiler isn't connected to Home Assistant: I show it on when a thermostat calls for heat. Untick to hide the page (bring it back from Climate → ✏️ Edit).")}</span></div></label>
+      <div class="fl1">🌡️ ${t("Termostati che accendono la caldaia", "Thermostats that start the boiler")}</div>
+      <div class="stack">${scaldanti().map(id => `<label class="li"><input type="checkbox" data-chg="cdTermo" data-id="${id}" ${sc.has(id) ? "checked" : ""}><div class="tx"><b>${esc(nm(id))}</b><span>${esc(AREAS[areaOf(id)]?.name || "")}${termoCandidati().includes(id) ? (AREAS[areaOf(id)] ? " · " : "") + "✨ " + t("trovato da solo", "found automatically") : ""}</span></div></label>`).join("")}</div>
+      ${scelteComuni()}
+      <button class="add1" data-act="cdAggiungi" style="margin-top:14px"><span>＋</span>${t("La mia caldaia è collegata a Home Assistant: aggiungila", "My boiler is connected to Home Assistant: add it")}</button>
+    </section>` : "";
+  return `<div class="g g3 cd1">${cardScenaTermo()}${cardTermostati()}${cardOre()}${cronoQui() ? cardCrono(L) : ""}${g.ids.length ? cardGas() : ""}${modifica}</div>`;
+}
+const salvaScelta = (fn, msg) => salvaC(fn, msg);
+Object.assign(ACT, {
+  cdImp: el => salvaScelta(C => { if (el.dataset.v === "pav") C.impianto = "pav"; else delete C.impianto; }, el.dataset.v === "pav" ? "▦ " + t("Impianto a pavimento", "Underfloor heating") : "▥ " + t("Radiatori", "Radiators")),
+  cdCrDove: el => { const v = el.dataset.v, def = modoTermo() ? "caldaia" : "clima";
+    salvaScelta(C => { if (v === def) delete C.cronoDove; else C.cronoDove = v; }, "📅 " + ({ caldaia: t("Cronotermostato nella Caldaia", "Programmable thermostat on Boiler"), clima: t("Cronotermostato nel Clima", "Programmable thermostat on Climate"), tutti: t("Cronotermostato in tutte e due", "Programmable thermostat on both") })[v]); },
+});
+CHG.cdTermoOn = el => { const on = el.checked;
+  salvaC(C => { if (on) delete C.daTermo; else C.daTermo = false; }, on ? "🔥 " + t("Caldaia dal termostato", "Boiler from the thermostat") : "🙈 " + t("Pagina Caldaia nascosta: la rimetti da Clima → ✏️", "Boiler page hidden: bring it back from Climate → ✏️")); };
+CHG.cdTermo = el => {
+  const id = el.dataset.id, L = new Set(termoScelti()); if (el.checked) L.add(id); else L.delete(id);
+  if (!L.size) { el.checked = true; return toast(t("Serve almeno un termostato", "At least one thermostat is needed"), true); }
+  const auto = termoCandidati(), uguale = L.size === auto.length && auto.every(x => L.has(x));
+  salvaC(C => { if (uguale) delete C.termo; else C.termo = scaldanti().filter(x => L.has(x)); });
+};
+/* nel Clima (✏️) un pulsante per riaccendere la pagina «dal termostato» */
+VISTE.caldaiaTermoSpenta = () => { try { return isAdmin() && !haCaldaia() && conf().daTermo === false && termoScelti().length > 0; } catch { return false; } };
+ACT.cdTermoRimetti = () => salvaC(C => { delete C.daTermo; }, "🔥 " + t("Caldaia dal termostato", "Boiler from the thermostat"));
 
 /* ---------- ✏️ sensori e comandi ---------- */
 const salvaC = (fn, msg) => cambia(l => { const C = l.caldaia = JSON.parse(JSON.stringify(l.caldaia || {})); fn(C); for (const k of ["sens", "manut"]) if (C[k] && !Object.keys(C[k]).length) delete C[k]; if (!Object.keys(C).length) delete l.caldaia; }, msg);
@@ -812,4 +973,4 @@ const RICHIEDE = {
   serve: t("La caldaia collegata a Home Assistant: integrazione della marca (Ariston, Vaillant, Viessmann, Bosch…), OpenTherm o ebusd, oppure uno scaldabagno.", "Your boiler connected to Home Assistant: its brand's integration (Ariston, Vaillant, Viessmann, Bosch…), OpenTherm or ebusd, or a water heater."),
   passi: [t("Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione: cerca la marca o il sistema del dispositivo e segui i passi.", "Settings → Devices & services → ＋ Add integration: search for the device's brand or system and follow the steps.")], link: [[t("Aggiungi un'integrazione", "Add an integration"), myHA("integrations")]], scegli: ["cdAggiungi", t("Ce l'ho già: scegli la caldaia", "I have one: pick the boiler")] };
 page("caldaia", { richiede: RICHIEDE, title: t("Caldaia", "Boiler"), short: t("Caldaia", "Boiler"), icon: "🔥", order: 21, editable: true,
-  show: () => haCaldaia() || (conf().extra || []).length > 0, badge: () => { try { const p = problemi(); return p.err.length > 0 || p.press || p.scaduta; } catch { return false; } }, render: pagina });
+  show: () => haCaldaia() || (conf().extra || []).length > 0 || modoTermo(), badge: () => { try { const p = problemi(); return p.err.length > 0 || p.press || p.scaduta; } catch { return false; } }, render: pagina });

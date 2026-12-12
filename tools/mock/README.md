@@ -675,3 +675,12 @@ LS='{"mockLavoro":"1"}' node tools/mock/shot.mjs home 390 844 lavoro.png '.ps2[d
 node tools/mock/lavoro.mjs /tmp        # aggiunge voci a mano, CSV, assenze
 /tmp/hav/bin/python tools/mock/lavoro_ha.py
 ```
+
+**0.8.30 · caldaia dal termostato (#25, #24) e alba + tramonto (#25)**: con `mockNoCaldaia` la pagina Caldaia è «dal termostato» con `climate.termostato_corridoio` (scalda),
+`climate.radiatore_lavanderia` (a riposo) e `climate.smarther_cucina` (scalda, Netatmo); la cronologia di `hvac_action` degli ultimi 7 giorni è inventata (mattina e sera a cicli).
+A riposo: `mockEnt` con `"hvac_action":"idle"`; senza hvac_action: `"hvac_action":null`. Le scelte stanno in `caldaia` dentro `mockLayout`: `impianto` (`"pav"`), `cronoDove`
+(`caldaia|clima|tutti`), `termo` (elenco), `daTermo` (`false` = pagina spenta). Alba e tramonto insieme: `node tools/mock/automazioni.mjs` (configurazioni con `id` e `choose`, rilettura).
+```bash
+node tools/mock/caldaia_termo.mjs /tmp/caldaia     # 21 prove: dal termostato, a riposo, senza hvac_action, pavimento, cronotermostato Caldaia/Clima, termostati scelti, pagina spenta e rimessa, caldaia collegata come prima
+LS='{"mockNoCaldaia":"1"}' LAYOUT='{"configured":true,"caldaia":{"impianto":"pav"}}' node tools/mock/shot.mjs caldaia 1280 1100 pav.png
+```

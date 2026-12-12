@@ -5061,3 +5061,18 @@ body.lite .cb1ps .cg{animation:none!important}
 .lv1hw{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--tx2)}.lv1hw b{color:var(--tx)}
 @media (max-width:520px){.lv1e{grid-template-columns:22px 1fr 122px auto}.lv1en{grid-column:2/4;grid-row:2}.lv1tr{grid-template-columns:1fr 84px 84px;}.lv1tr input[type=number]{grid-column:1}.lv1d3{flex-wrap:wrap}.lv1d3>.fld1{min-width:40%}}
 .lv1t .chip1.on,.lv1g .chip1.on{background:rgba(10,132,255,.22);border-color:rgba(10,132,255,.65)}
+/* 0.8.30 · caldaia dal termostato (#25 #24): pavimento riscaldato, termostati, ore di accensione, cronotermostato */
+.cd1s .pv{fill:var(--cdb);stroke:var(--cds);stroke-width:1.2}
+.cd1s .pvc{fill:#ff7a45;opacity:0;transition:opacity 2s}.cd1s.ch .pvc{opacity:.24}
+.cd1s .pt{fill:none;stroke:var(--cds);stroke-width:.6;opacity:.35}
+.cd1s .sp{fill:none;stroke:var(--cdt);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .8s}.cd1s.ch .sp{stroke:rgba(255,122,69,.5)}
+.cd1s .spx{fill:none;stroke:#ff9a62;stroke-width:1.5;stroke-linecap:round;stroke-dasharray:3 7;opacity:0;transition:opacity .6s}.cd1s.fl.ch .spx{opacity:1}
+@media (prefers-reduced-motion:no-preference){.cd1s.fl.ch .spx{animation:cdScorre 1.6s linear infinite}}
+body.lite .cd1s .spx{animation:none!important}
+.cd1tm{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 4px}.cd1tm.on{border-color:rgba(255,159,10,.45);background:rgba(255,159,10,.08)}
+.cd1tmn{flex:1 1 auto;display:flex;align-items:center;gap:10px;min-width:0;background:none;border:0;padding:4px;text-align:left;color:inherit}
+.cd1tmn .tx{min-width:0}.cd1tmn .tx b{display:block;line-height:1.25}.cd1tmn .tx span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cd1tmn .tx span{font-size:12.5px;color:var(--tx2)}
+.cd1tm .cd1rg{flex:0 0 auto;gap:6px}.cd1tm .cd1rg .tgt{font-size:18px;min-width:46px}.cd1tm .cd1rg .step{width:32px;height:32px;font-size:18px}
+.cd1gs.cd1or{grid-template-columns:1fr 1fr;margin-bottom:10px}
+.cr1li{display:flex;align-items:center;gap:10px;width:100%;text-align:left}.cr1li .tx{flex:1 1 auto;min-width:0}.cr1li.vuoto .tx span{color:var(--tx3)}
+.cr1mini{height:8px;border-radius:5px;margin-top:7px}.cr1mini i{box-shadow:none!important}.cr1mini .cr1now{top:-2px;bottom:-2px}

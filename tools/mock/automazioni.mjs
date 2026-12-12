@@ -79,6 +79,27 @@ const esito = await f.evaluate(async () => {
   prova("A notifica", A([{ tipo: "notifica", servizio: "mobile_app_iphone_di_anna", messaggio: "Ciao", apri: true }]), "actions", [{ action: "notify.mobile_app_iphone_di_anna", data: { message: "Ciao", title: "🌶️ Prova", data: { url: "/nduja", clickAction: "/nduja", actions: [{ action: "URI", title: core.t("Apri 'Nduja", "Open 'Nduja"), uri: "/nduja" }] } } }]);
   prova("A Alexa", A([{ tipo: "alexa", entita: ["media_player.echo_cucina"], messaggio: "La lavatrice ha finito", modo: "announce" }]), "actions", [{ action: "notify.alexa_media", data: { message: "La lavatrice ha finito", target: ["media_player.echo_cucina"], data: { type: "announce" } } }]);
   prova("A aspetta", A([{ tipo: "attendi", minuti: 10 }, { tipo: "off", entita: [L] }]), "actions", [{ delay: { minutes: 10 } }, { action: "light.turn_off", target: { entity_id: [L] } }]);
+  /* ---------- alba e tramonto nella stessa automazione (0.8.30, #25) ---------- */
+  const TAP = "cover.tapparella_soggiorno";
+  prova("Q alba e tramonto", mod([{ tipo: "sole", evento: "entrambi", offAlba: 10, offTram: -20 }]), "triggers",
+    [{ trigger: "sun", event: "sunrise", offset: "00:10:00", id: "alba" }, { trigger: "sun", event: "sunset", offset: "-00:20:00", id: "tramonto" }]);
+  prova("A alba e tramonto stessa azione (niente choose)", mod([{ tipo: "sole", evento: "entrambi", offAlba: 0, offTram: 0 }]), "actions", [{ action: "light.turn_on", target: { entity_id: [L] } }]);
+  const diverse = { ...mod([{ tipo: "sole", evento: "entrambi", offAlba: 0, offTram: 15, diverse: true }], [], [{ tipo: "on", entita: [TAP] }]), azioniTram: [{ tipo: "off", entita: [TAP] }, { tipo: "off", entita: [L] }] };
+  prova("A alba apre, tramonto chiude (choose)", diverse, "actions", [{ choose: [
+    { conditions: [{ condition: "trigger", id: "alba" }], sequence: [{ action: "cover.open_cover", target: { entity_id: [TAP] } }] },
+    { conditions: [{ condition: "trigger", id: "tramonto" }], sequence: [{ action: "cover.close_cover", target: { entity_id: [TAP] } }, { action: "light.turn_off", target: { entity_id: [L] } }] }] }]);
+  { const r = M.daHA(JSON.parse(JSON.stringify(M.inHA(diverse, "d1")))), q = r.modello.quando[0];
+    if (r.modificabile && q.evento === "entrambi" && q.diverse && q.offTram === 15 && r.modello.azioniTram?.[0]?.entita?.length === 2 && r.modello.azioni[0].tipo === "on") out.ok++; else out.ko.push({ nome: "rilettura alba/tramonto", r }); }
+  /* scritta a mano in Home Assistant, con le forme brevi: si rilegge lo stesso */
+  { const cfg = { id: "h1", alias: "A mano", trigger: [{ platform: "sun", event: "sunrise", id: "alba" }, { platform: "sun", event: "sunset", offset: "-00:30:00", id: "tramonto" }],
+      action: [{ choose: [{ conditions: { condition: "trigger", id: ["alba"] }, sequence: { service: "cover.open_cover", entity_id: TAP } }, { conditions: [{ condition: "trigger", id: "tramonto" }], sequence: [{ service: "cover.close_cover", target: { entity_id: TAP } }] }] }] };
+    const r = M.daHA(cfg); if (r.modificabile && r.modello.quando[0].offTram === -30 && r.modello.azioniTram[0].tipo === "off") out.ok++; else out.ko.push({ nome: "alba/tramonto scritta a mano", motivo: r.motivo, r }); }
+  /* le automazioni di prima con un solo evento restano come sono */
+  { const cfg = { id: "h2", alias: "Prima", triggers: [{ trigger: "sun", event: "sunset", offset: "00:00:00" }], actions: [{ action: "light.turn_on", target: { entity_id: [L] } }], mode: "single" };
+    const r = M.daHA(cfg); if (r.modificabile && r.modello.quando[0].evento === "sunset" && M.uguali(M.inHA(r.modello, "h2"), cfg)) out.ok++; else out.ko.push({ nome: "tramonto di prima", r }); }
+  /* due «Quando» con azioni diverse: non si salva */
+  if (M.controlla({ ...diverse, quando: [...diverse.quando, { tipo: "ora", ora: "07:00" }] })) out.ok++; else out.ko.push({ nome: "diverse con due quando" });
+  out.frasi.push("alba/tramonto diverse → " + M.fraseTesto(diverse));
   /* ---------- vecchio modello (0.7.22): stessa configurazione di prima ---------- */
   const vecchio = { nome: "Vecchia", quando: { tipo: "ora", ora: "07:00", giorni: ["mon", "fri"] }, soloSe: { dalle: "06:00", alle: "09:00", casa: "" }, azioni: [{ tipo: "on", entita: [L], lum: "50" }] };
   const cv = M.inHA(vecchio, "v1");

@@ -546,9 +546,10 @@ export const PAGINE = [
         "**🔧 Manutenzione**: «✅ Fatta oggi» e ogni quanti mesi ricordarla.",
         "**✏️** (amministratori): sensori, comandi, soglie della pressione, prezzo del gas.",
       ],
-      sola: "Compare solo se trova la caldaia: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo e altre, o dai suoi sensori.",
+      sola: "Compare se trova la caldaia: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo e altre, o dai suoi sensori. Senza caldaia collegata ma con un termostato che scalda, compare **dal termostato**.",
       consigli: [
         "Non la trova? Pagina Clima → ✏️ → «aggiungila a mano».",
+        "**🌡️ Dal termostato**: la fiamma si accende quando il termostato chiede calore; termostati, ore di accensione di oggi e della settimana e il **📅 cronotermostato**. In ✏️: quali termostati, impianto a radiatori o **a pavimento**, dove mostrare il cronotermostato (Caldaia, Clima o tutti e due).",
         "**♻️ Pompa di calore collegata** (impianti ibridi): chi scalda adesso, «Chi scalda» (auto, solo caldaia, solo pompa), elettricità e gas usati e quale conviene adesso.",
       ],
     },
@@ -560,9 +561,10 @@ export const PAGINE = [
         "**🔧 Maintenance**: «✅ Done today» and how many months between services.",
         "**✏️** (admins): sensors, controls, pressure limits, gas price.",
       ],
-      sola: "It appears only if it finds the boiler: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo and more, or from its sensors.",
+      sola: "It appears if it finds the boiler: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo and more, or from its sensors. With no connected boiler but a thermostat that heats, it appears **from the thermostat**.",
       consigli: [
         "Not found? Climate page → ✏️ → «add it by hand».",
+        "**🌡️ From the thermostat**: the flame lights up when the thermostat calls for heat; thermostats, hours on today and this week and the **📅 programmable thermostat**. In ✏️: which thermostats, radiators or **underfloor** heating, where to show the programmable thermostat (Boiler, Climate or both).",
         "**♻️ Connected heat pump** (hybrid systems): who is heating now, «Who heats» (auto, boiler only, heat pump only), electricity and gas used and which is cheaper right now.",
       ],
     },
@@ -1417,7 +1419,7 @@ export const PAGINE = [
       serve: "Ogni automazione ha un **interruttore** e «ultima volta: 2 h fa», divise per stanza o etichetta. Toccandone una leggi **in italiano cosa fa** e le ultime 5 volte che è partita. Il costruttore **Quando → Solo se → Allora** e le **ricette pronte** ne creano di nuove senza YAML.",
       tocchi: [
         "**Nome**: la frase, la cronologia, la **pausa** (1 ora, 4 ore, fino a domattina, a scelta), Esegui, Modifica, Duplica. **Spegni tutte** di un gruppo chiede un secondo tocco.",
-        "**＋ Nuova automazione**: soglie, porte aperte da N minuti, movimento, pulsanti, elettrodomestico finito, allarme, calendario, pioggia; luci col colore, «per N minuti», tapparelle, clima, Alexa. **Prova ora** fa subito le azioni.",
+        "**＋ Nuova automazione**: soglie, porte aperte da N minuti, movimento, pulsanti, elettrodomestico finito, allarme, calendario, pioggia; luci col colore, «per N minuti», tapparelle, clima, Alexa. **🌅 Alba o tramonto** anche **tutti e due**, ognuno col suo anticipo e, se vuoi, la sua azione (all'alba apri, al tramonto chiudi). **Prova ora** fa subito le azioni.",
         "**📚 Ricette pronte**: solo per i dispositivi che hai; salva o ritocca.",
       ],
       sola: "Quelle fatte in Home Assistant si modificano qui solo se il costruttore le riscrive identiche; prima di cambiarne una tiene la versione di prima («Rimetti com'era prima»).",
@@ -1430,7 +1432,7 @@ export const PAGINE = [
       serve: "Every automation has a **switch** and «last ran: 2 h ago», grouped by room or label. Tap one to read **in plain words what it does** and its latest 5 runs. The **When → Only if → Then** builder and the **ready-made recipes** create new ones without YAML.",
       tocchi: [
         "**Name**: the sentence, the history, the **pause** (1 hour, 4 hours, until morning, your choice), Run, Edit, Duplicate. **Turn all off** for a group needs a second tap.",
-        "**＋ New automation**: thresholds, doors open for N minutes, motion, buttons, appliance done, alarm, calendar, rain; lights with colour, «for N minutes», covers, climate, Alexa. **Try now** runs the actions right away.",
+        "**＋ New automation**: thresholds, doors open for N minutes, motion, buttons, appliance done, alarm, calendar, rain; lights with colour, «for N minutes», covers, climate, Alexa. **🌅 Sunrise or sunset** also **both**, each with its own offset and, if you like, its own action (open at sunrise, close at sunset). **Try now** runs the actions right away.",
         "**📚 Ready-made recipes**: only for the devices you have; save or fine-tune.",
       ],
       sola: "Automations made in Home Assistant are edited here only if the builder rewrites them identically; before changing one it keeps the previous version («Put back as it was»).",

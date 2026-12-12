@@ -2827,6 +2827,14 @@ export function casaFinta(O = {}) {
               const R = [{ s: "off", lu: t0 }]; for (const [x, y] of L) { if (x >= da && x <= fine) R.push({ s: "on", lu: x / 1000 }); if (y >= da && y <= fine && y <= Date.now()) R.push({ s: "off", lu: y / 1000 }); } out[id] = R; } }
           /* clima (0.7.55): gli ultimi 30 minuti con la temperatura della stanza che scende (soggiorno) o sale (cucina) */
           if (m.no_attributes === false) { const ora = Date.now() / 1000, C = { "climate.soggiorno": [27, 25], "climate.cucina": [18.3, 19.5] };
+            /* caldaia dal termostato (0.8.30): una settimana di hvac_action dei termostati che scaldano (mattina e sera a cicli, la notte a riposo) */
+            const TERMO = { "climate.termostato_corridoio": 0, "climate.radiatore_lavanderia": 7, "climate.smarther_cucina": 13 };
+            if (t0 * 1000 < Date.now() - 20 * 3600e3) for (const id of m.entity_ids || []) { const e = ENT[id], k = TERMO[id]; if (!e || k == null) continue;
+              const R = [], fine = Date.now(); let on = false;
+              for (let x = Math.ceil(t0 / 300) * 300 * 1000; x <= fine; x += 300e3) { const d = new Date(x), h = d.getHours() + d.getMinutes() / 60, g = Math.floor(x / 864e5);
+                const fascia = (h >= 6 && h < 8.5) || (h >= 17 + (g + k) % 3 * .5 && h < 22.5), ciclo = Math.floor((x / 6e4 + k * 3) / 25) % 2 === 0, v = fascia && ciclo && (g + k) % 7 !== 3;
+                if (v !== on || !R.length) { R.push({ s: e.s, a: { ...e.a, hvac_action: v ? "heating" : "idle" }, lu: x / 1000 }); on = v; } }
+              out[id] = R; }
             for (const id of m.entity_ids || []) { const e = ENT[id], c = C[id]; if (!e || !c) continue;
               out[id] = Array.from({ length: 7 }, (_, i) => ({ s: e.s, a: { ...e.a, current_temperature: Math.round((c[0] + (c[1] - c[0]) * i / 6) * 10) / 10 }, lu: ora - (6 - i) * 300 })); }
             return out; }

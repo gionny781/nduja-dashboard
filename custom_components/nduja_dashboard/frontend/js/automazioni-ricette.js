@@ -39,6 +39,16 @@ export const RICETTE = () => [
       { k: "offset", tipo: "num", titolo: t("Minuti prima (−) o dopo (+) il tramonto", "Minutes before (−) or after (+) sunset"), auto: () => 0 }],
     crea: v => ({ nome: t("Luci al tramonto", "Lights at sunset"), quando: [{ tipo: "sole", evento: "sunset", offset: +v.offset || 0 }], soloSe: { modo: "e", cond: [{ tipo: "casa", chi: "qualcuno" }] }, azioni: [{ tipo: "on", entita: v.luci }] }) },
 
+  /* 0.8.30 (#25): una sola automazione per l'alba e il tramonto, con azioni diverse */
+  { k: "solea", ic: "🌅", nome: () => t("Tapparelle col sole: su all'alba, giù al tramonto", "Covers with the sun: up at sunrise, down at sunset"),
+    cosa: () => t("Una sola automazione: all'alba alza le tapparelle scelte, al tramonto le abbassa.", "One automation: at sunrise it raises the chosen covers, at sunset it lowers them."),
+    serve: () => tapparelle().length > 0,
+    campi: () => [{ k: "tapp", tipo: "ent", titolo: t("Quali tapparelle", "Which covers"), filtro: id => id.startsWith("cover.") && !varco(id), multi: true, auto: tapparelle },
+      { k: "alba", tipo: "num", titolo: t("Minuti prima (−) o dopo (+) l'alba", "Minutes before (−) or after (+) sunrise"), auto: () => 0 },
+      { k: "tram", tipo: "num", titolo: t("Minuti prima (−) o dopo (+) il tramonto", "Minutes before (−) or after (+) sunset"), auto: () => 15 }],
+    crea: v => ({ nome: t("Tapparelle col sole", "Covers with the sun"), quando: [{ tipo: "sole", evento: "entrambi", offAlba: +v.alba || 0, offTram: +v.tram || 0, diverse: true }], soloSe: { modo: "e", cond: [] },
+      azioni: [{ tipo: "on", entita: v.tapp }], azioniTram: [{ tipo: "off", entita: v.tapp }] }) },
+
   { k: "ultimo", ic: "🚪", nome: () => t("Spegni tutto quando esce l'ultimo", "Turn everything off when the last person leaves"),
     cosa: () => t("Quando in casa non resta nessuno spegne luci e dispositivi scelti.", "When nobody is left at home it turns off the chosen lights and devices."),
     serve: () => persone().length > 0 && luciContate().length > 0,

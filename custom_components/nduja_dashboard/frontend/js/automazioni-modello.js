@@ -2,7 +2,7 @@
    la traduzione nella configurazione di Home Assistant (inHA), la lettura inversa (daHA) e la frase in italiano (frase).
    Modello (v: 2):
      { v: 2, nome, descrizione?, modo? (mode di Home Assistant), quando: [Q…], soloSe: { modo: "e" | "o", cond: [C…] }, azioni: [A…], firma? }
-   Q.tipo: ora, stato, sole, persona, soglia, apertura, movimento, pulsante, elettro, allarme, calendario, pioggia, casa
+   Q.tipo: ora, stato, sole (evento sunrise | sunset | entrambi: offAlba, offTram, diverse → azioni all'alba, azioniTram al tramonto; 0.8.30), persona, soglia, apertura, movimento, pulsante, elettro, allarme, calendario, pioggia, casa
    C.tipo: casa, orario, sole, stato, valore
    A.tipo: on, off, toggle, pertempo, tapparella, clima, scena, automazione, allarme, notifica, alexa, attendi
    Regola d'oro: un'automazione fatta fuori da 'Nduja si modifica qui SOLO se daHA → inHA dà esattamente la stessa configurazione
@@ -64,6 +64,7 @@ export function normalizza(m0) {
     m.quando = arr(m.quando).length ? arr(m.quando) : [{ tipo: "ora", ora: "07:00" }];
     m.soloSe = { modo: m.soloSe?.modo === "o" ? "o" : "e", cond: arr(m.soloSe?.cond) };
     m.azioni = arr(m.azioni); if (!m.azioni.length) m.azioni.push({ tipo: "on", entita: [] });
+    if (soleDiverse(m)) { m.azioniTram = arr(m.azioniTram); if (!m.azioniTram.length) m.azioniTram.push({ tipo: "on", entita: [] }); } else delete m.azioniTram;
     m.nome = m.nome || ""; return m;
   }
   const q = { ...(m.quando || { tipo: "ora", ora: "07:00" }) }, ss = m.soloSe || {}, cond = [];
@@ -76,10 +77,19 @@ export function normalizza(m0) {
   return { v: 2, nome: m.nome || "", quando: [q], soloSe: { modo: "e", cond }, azioni: az.length ? az : [{ tipo: "on", entita: [] }] };
 }
 
+/* ================= alba e tramonto nella stessa automazione (0.8.30, #25) =================
+   «Tutti e due»: due trigger con il loro id («alba», «tramonto») e il loro anticipo/ritardo. Se le azioni sono diverse, un solo
+   «choose» sull'id del trigger; se sono le stesse, niente «choose». Vale solo quando quello è l'unico «Quando». */
+export const ID_ALBA = "alba", ID_TRAM = "tramonto";
+/** il «Quando» alba + tramonto con azioni diverse, o null */
+export const soleDiverse = m => m?.quando?.length === 1 && m.quando[0]?.tipo === "sole" && m.quando[0].evento === "entrambi" && m.quando[0].diverse ? m.quando[0] : null;
+const offAlba = q => q.offAlba ?? q.offset ?? 0, offTram = q => q.offTram ?? q.offset ?? 0;
+
 /* ================= modello → Home Assistant ================= */
 const NON = { _non: true };   // un pezzo che il costruttore non sa scrivere: la configurazione non tornerà uguale
 function trigHA(q) {
   const L = E(q.entita);
+  if (q.tipo === "sole" && q.evento === "entrambi") return [{ trigger: "sun", event: "sunrise", offset: hms(offAlba(q)), id: ID_ALBA }, { trigger: "sun", event: "sunset", offset: hms(offTram(q)), id: ID_TRAM }];
   switch (q.tipo) {
     case "ora": { const h = hhmm(q.ora) || "07:00"; return { trigger: "time", at: h.length === 5 ? h + ":00" : h }; }
     case "stato": { const tr = { trigger: "state", entity_id: L }; if ((q.a || "on") !== "*") tr.to = q.a || "on"; if (+q.per) tr.for = { minutes: +q.per }; return tr; }
@@ -171,7 +181,13 @@ export function azioniHA(m) {
 export function inHA(m0, id) {
   const m = normalizza(m0);
   return { id, alias: m.nome, description: m.descrizione != null ? m.descrizione : t("Creata con 'Nduja Dashboard", "Created with 'Nduja Dashboard"),
-    triggers: m.quando.map(trigHA), conditions: condizioniHA(m), actions: azioniHA(m), mode: m.modo || "single" };
+    triggers: m.quando.flatMap(q => { const x = trigHA(q); return Array.isArray(x) ? x : [x]; }), conditions: condizioniHA(m), actions: azioniSole(m), mode: m.modo || "single" };
+}
+/** le azioni, con il «choose» sull'id del trigger se all'alba e al tramonto si fanno cose diverse */
+function azioniSole(m) {
+  if (!soleDiverse(m)) return azioniHA(m);
+  const ramo = (id, azioni) => ({ conditions: [{ condition: "trigger", id }], sequence: azioniHA({ ...m, azioni }) });
+  return [{ choose: [ramo(ID_ALBA, m.azioni), ramo(ID_TRAM, m.azioniTram || [])] }];
 }
 /** che cosa manca per salvare (testo da mostrare) o null se è tutto a posto */
 export function controlla(m0) {
@@ -190,8 +206,13 @@ export function controlla(m0) {
     if (["stato", "valore"].includes(c.tipo) && !E(c.entita).length) return t("Completa il «Solo se»: scegli il dispositivo", "Complete the «Only if»: choose the device");
     if (c.tipo === "valore" && num(c.valore) == null) return t("Completa il «Solo se»: scrivi il valore", "Complete the «Only if»: write the value");
   }
-  if (!cfg.actions.length) return t("Aggiungi almeno un'azione con i dispositivi", "Add at least one action with devices");
-  for (const a of m.azioni) {
+  if (m.quando.some(q => q.tipo === "sole" && q.evento === "entrambi" && q.diverse) && m.quando.length > 1)
+    return t("Con azioni diverse all'alba e al tramonto il «Quando» deve essere uno solo", "With different actions at sunrise and sunset there must be only one «When»");
+  const sd = soleDiverse(m);
+  if (sd) { if (!azioniHA(m).length) return t("Aggiungi almeno un'azione per l'alba", "Add at least one action for sunrise");
+    if (!azioniHA({ ...m, azioni: m.azioniTram }).length) return t("Aggiungi almeno un'azione per il tramonto", "Add at least one action for sunset"); }
+  else if (!cfg.actions.length) return t("Aggiungi almeno un'azione con i dispositivi", "Add at least one action with devices");
+  for (const a of [...m.azioni, ...(sd ? m.azioniTram : [])]) {
     if (["on", "off", "toggle", "pertempo", "tapparella", "clima", "scena", "automazione", "allarme", "alexa"].includes(a.tipo) && !E(a.entita).length) return t("Ogni azione ha bisogno dei suoi dispositivi", "Every action needs its devices");
     if (a.tipo === "clima" && num(a.temp) == null && !a.modo) return t("Clima: scegli la modalità o la temperatura", "Climate: choose the mode or the temperature");
     if (a.tipo === "alexa" && !String(a.messaggio || "").trim()) return t("Scrivi cosa deve dire Alexa", "Write what Alexa should say");
@@ -224,6 +245,7 @@ function nCond(c0) {
   if ("entity_id" in c) c.entity_id = arr(c.entity_id);
   if ("state" in c) c.state = unoSolo(c.state);
   if ("weekday" in c) c.weekday = arr(c.weekday);
+  if (c.condition === "trigger" && "id" in c) c.id = unoSolo(c.id);
   if (c.condition === "time") for (const k of ["after", "before"]) if (k in c) c[k] = orario(c[k]);
   for (const k of ["above", "below"]) if (k in c) c[k] = numero(c[k]);
   if ("for" in c) c.for = { s: secondi(c.for) };
@@ -234,6 +256,7 @@ function nAz(a0) {
   const a = { ...a0 };
   if (a.service && !a.action) a.action = a.service; delete a.service;
   if ("delay" in a) { a.delay = { s: secondi(a.delay) }; return a; }
+  if ("choose" in a) { a.choose = arr(a.choose).map(o => ({ ...o, conditions: arr(o?.conditions).map(nCond), sequence: arr(o?.sequence).map(nAz) })); if ("default" in a) a.default = arr(a.default).map(nAz); return a; }
   if ("entity_id" in a) { a.target = { ...(a.target || {}), entity_id: a.entity_id }; delete a.entity_id; }
   if (a.data?.entity_id) { a.target = { ...(a.target || {}), entity_id: a.data.entity_id }; a.data = { ...a.data }; delete a.data.entity_id; }
   if (a.target) { a.target = { ...a.target }; for (const k of Object.keys(a.target)) a.target[k] = arr(a.target[k]); }
@@ -380,9 +403,28 @@ function daAzioni(L0) {
   return fin.map(x => { if (!x) return x; const y = { ...x }; delete y._dom; delete y._doms; return y; });
 }
 /** legge una configurazione di Home Assistant: { modello, avanzati (pezzi che non so dire), modificabile, motivo } */
+/** alba e tramonto (i due trigger con id scritti dalla plancia, 0.8.30): { tipo: "sole", evento: "entrambi", … } o null */
+function daSole(x0, y0) {
+  const x = nTrig(x0), y = nTrig(y0), ok = (z, ev, id) => z?.trigger === "sun" && z.event === ev && z.id === id && soloChiavi(z, ["trigger", "event", "offset", "id"]) && (z.offset ?? 0) % 60 === 0;
+  return ok(x, "sunrise", ID_ALBA) && ok(y, "sunset", ID_TRAM) ? { tipo: "sole", evento: "entrambi", offAlba: (x.offset ?? 0) / 60, offTram: (y.offset ?? 0) / 60 } : null;
+}
+/** il «choose» alba / tramonto: [azioni dell'alba, azioni del tramonto] (configurazioni di Home Assistant) o null */
+function daChoose(A) {
+  if (A.length !== 1) return null;
+  const a = nAz(A[0]); if (!a || !Array.isArray(a.choose) || a.choose.length !== 2 || !soloChiavi(a, ["choose"])) return null;
+  const raw = arr(A[0].choose);
+  const ramo = (i, id) => { const o = a.choose[i]; return o && soloChiavi(o, ["conditions", "sequence"]) && o.conditions.length === 1 && o.conditions[0]?.condition === "trigger" && o.conditions[0].id === id && soloChiavi(o.conditions[0], ["condition", "id"]) ? arr(raw[i].sequence) : null; };
+  const al = ramo(0, ID_ALBA), tr = ramo(1, ID_TRAM);
+  return al && tr ? [al, tr] : null;
+}
 export function daHA(cfg) {
-  const T = lista(cfg, "triggers", "trigger"), C = lista(cfg, "conditions", "condition"), A = lista(cfg, "actions", "action");
-  const quando = T.map(daTrig);
+  const T = lista(cfg, "triggers", "trigger"), C = lista(cfg, "conditions", "condition"), A0 = lista(cfg, "actions", "action");
+  const quando = [];
+  for (let i = 0; i < T.length; i++) { const s = i + 1 < T.length ? daSole(T[i], T[i + 1]) : null; if (s) { quando.push(s); i++; } else quando.push(daTrig(T[i])); }
+  /* azioni diverse all'alba e al tramonto: un «choose» sull'id del trigger */
+  const ch = quando.length === 1 && quando[0]?.evento === "entrambi" ? daChoose(A0) : null;
+  const A = ch ? ch[0] : A0;
+  if (ch) quando[0].diverse = true;
   /* condizioni: il filtro della pressione di un pulsante, poi una «o» intera oppure un elenco «e» */
   let Cr = [...C], pressione = null;
   const ev = quando.length === 1 && quando[0]?.tipo === "pulsante" && !quando[0].device ? arr(quando[0].entita)[0] : null;
@@ -392,16 +434,16 @@ export function daHA(cfg) {
   const n0 = Cr.length === 1 ? nCond(Cr[0]) : null;
   if (n0?.condition === "or" && soloChiavi(n0, ["condition", "conditions"]) && !daCond(Cr[0])) { modo = "o"; cond = n0.conditions.map(daCond); }
   else cond = Cr.map(daCond);
-  const azioni = daAzioni(A);
+  const azioni = daAzioni(A), azioniTram = ch ? daAzioni(ch[1]) : null;
   if (pressione) quando[0].pressione = pressione;
   const modello = { v: 2, nome: cfg.alias || "", descrizione: cfg.description ?? "", modo: cfg.mode || "single",
-    quando: quando.filter(Boolean), soloSe: { modo, cond: cond.filter(Boolean) }, azioni: azioni.filter(Boolean) };
-  const avanzati = quando.filter(x => !x).length + cond.filter(x => !x).length + azioni.filter(x => !x).length;
+    quando: quando.filter(Boolean), soloSe: { modo, cond: cond.filter(Boolean) }, azioni: azioni.filter(Boolean), ...(azioniTram ? { azioniTram: azioniTram.filter(Boolean) } : {}) };
+  const avanzati = quando.filter(x => !x).length + cond.filter(x => !x).length + azioni.filter(x => !x).length + (azioniTram || []).filter(x => !x).length;
   let modificabile = false, motivo = "";
   if (avanzati) motivo = "avanzati";
   else if (!T.length || !A.length) motivo = "vuota";
   else { try { modificabile = uguali(inHA(modello, cfg.id), cfg); } catch { modificabile = false; } if (!modificabile) motivo = "diversa"; }
-  return { modello, avanzati, modificabile, motivo, quando, cond, azioni };
+  return { modello, avanzati, modificabile, motivo, quando, cond, azioni, ...(azioniTram ? { azioniTram } : {}) };
 }
 
 /* ================= la frase ================= */
@@ -473,10 +515,9 @@ export function fraseQ(q) {
   switch (q.tipo) {
     case "ora": return t(`alle ${esc(q.ora || "07:00")}`, `at ${esc(q.ora || "07:00")}`);
     case "stato": return `${t("quando", "when")} ${nomi(L)} ${verbo(q.a || "on", L)}${per}`;
-    case "sole": { const o = +q.offset || 0, ev = q.evento === "sunrise", n = Math.abs(o);
-      if (!o) return ev ? t("quando sorge il sole", "when the sun rises") : t("quando il sole tramonta", "when the sun sets");
-      const qq = n % 60 ? min(n) : n === 60 ? t("1 ora", "1 hour") : `${n / 60} ${t("ore", "hours")}`;
-      return o < 0 ? t(`${qq} prima ${ev ? "dell'alba" : "del tramonto"}`, `${qq} before ${ev ? "sunrise" : "sunset"}`) : t(`${qq} dopo ${ev ? "l'alba" : "il tramonto"}`, `${qq} after ${ev ? "sunrise" : "sunset"}`); }
+    case "sole": if (q.evento === "entrambi") { const a = fraseSole(true, offAlba(q)), b = fraseSole(false, offTram(q));
+        return !(+offAlba(q)) && !(+offTram(q)) ? t("all'alba e al tramonto", "at sunrise and at sunset") : a + t(" e ", " and ") + b; }
+      return fraseSole(q.evento === "sunrise", q.offset);
     case "persona": { const pl = E(q.persona).length > 1; return `${t("quando", "when")} ${nomi(q.persona)} ${q.evento === "esce" ? (pl ? t("escono di casa", "leave home") : t("esce di casa", "leaves home")) : (pl ? t("arrivano a casa", "arrive home") : t("arriva a casa", "arrives home"))}`; }
     case "soglia": return `${t("quando", "when")} ${nomi(L)} ${q.verso === "sotto" ? t("scende sotto", "drops below") : t("supera", "goes above")} ${esc(q.valore ?? "")}${u(L)}${per}`;
     case "apertura": return `${t("quando", "when")} ${nomi(L)} ${E(L).length > 1 ? t("restano aperte", "stay open") : t("resta aperta", "stays open")} ${t("per", "for")} ${min(+q.min || 5)}`;
@@ -491,6 +532,13 @@ export function fraseQ(q) {
     case "casa": return q.evento === "primo" ? t("quando arriva il primo a casa", "when the first person gets home") : t("quando esce l'ultimo di casa", "when the last person leaves home");
   }
   return null;
+}
+/** «quando sorge il sole», «30 minuti dopo il tramonto» */
+function fraseSole(ev, off) {
+  const o = +off || 0, n = Math.abs(o);
+  if (!o) return ev ? t("quando sorge il sole", "when the sun rises") : t("quando il sole tramonta", "when the sun sets");
+  const qq = n % 60 ? min(n) : n === 60 ? t("1 ora", "1 hour") : `${n / 60} ${t("ore", "hours")}`;
+  return o < 0 ? t(`${qq} prima ${ev ? "dell'alba" : "del tramonto"}`, `${qq} before ${ev ? "sunrise" : "sunset"}`) : t(`${qq} dopo ${ev ? "l'alba" : "il tramonto"}`, `${qq} after ${ev ? "sunrise" : "sunset"}`);
 }
 const PRESSIONI = () => ({ single: t("una pressione", "single press"), short_press: t("pressione breve", "short press"), initial_press: t("pressione", "press"), press: t("pressione", "press"),
   double: t("doppia", "double"), double_press: t("doppia", "double"), triple: t("tripla", "triple"), long: t("lunga", "long"), long_press: t("lunga", "long"), hold: t("tenuto premuto", "hold"),
@@ -559,11 +607,13 @@ const maiuscola = s => s ? s[0].toLocaleUpperCase() + s.slice(1) : s;
 export function frase(m0, pezzi) {
   const m = pezzi ? null : normalizza(m0);
   const Q = (pezzi ? pezzi.quando : m.quando).map(fraseQ), C = (pezzi ? pezzi.cond : m.soloSe.cond).map(fraseC), A = (pezzi ? pezzi.azioni : m.azioni).map(fraseA);
-  const modo = pezzi ? pezzi.modo : m.soloSe.modo, avanzati = [...Q, ...C, ...A].filter(x => !x).length;
+  const AT = pezzi ? (pezzi.azioniTram ? pezzi.azioniTram.map(fraseA) : null) : soleDiverse(m) ? (m.azioniTram || []).map(fraseA) : null;
+  const modo = pezzi ? pezzi.modo : m.soloSe.modo, avanzati = [...Q, ...C, ...A, ...(AT || [])].filter(x => !x).length;
   const q = Q.filter(Boolean), c = C.filter(Boolean), a = A.filter(Boolean);
+  const fai = a => !a.length ? t("fai qualcosa", "do something") : a.length === 1 ? a[0] : a.slice(0, -1).join(", ") + t(" e poi ", " and then ") + a[a.length - 1];
   let s = q.length ? q.join(t(" oppure ", " or ")) : t("quando succede qualcosa", "when something happens");
   if (c.length) s += ", " + t("se ", "if ") + c.join(modo === "o" ? t(" oppure se ", " or if ") : t(" e ", " and "));
-  s += ", " + (!a.length ? t("fai qualcosa", "do something") : a.length === 1 ? a[0] : a.slice(0, -1).join(", ") + t(" e poi ", " and then ") + a[a.length - 1]);
+  s += AT ? ": " + t("all'alba ", "at sunrise ") + fai(a) + "; " + t("al tramonto ", "at sunset ") + fai(AT.filter(Boolean)) : ", " + fai(a);
   s = maiuscola(s).replace(/ e è /g, t(" ed è ", " and it's ")) + ".";
   if (avanzati) s += ` <span class="muted">${t(`… e ${avanzati === 1 ? "un altro passo avanzato" : `altri ${avanzati} passi avanzati`}`, `… and ${avanzati === 1 ? "one more advanced step" : `${avanzati} more advanced steps`}`)}</span>`;
   return s;

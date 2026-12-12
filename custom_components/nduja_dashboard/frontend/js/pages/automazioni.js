@@ -15,7 +15,7 @@ import { scegli, cambia } from "../edit.js";
 import { TRASCINA, riordina } from "../trascina.js";
 import { soglie } from "../avvisi.js";
 import { nuovo, normalizza, inHA, daHA, uguali, controlla, frase, fraseTesto, fraseA, fraseC, nomeStato, statiPossibili, nomePressione, fraseDispositivo,
-  controllabile, apertura, movimento, echi, notifiche, isElettro, elettrodomestici, persone, azioniHA as azioniModello } from "../automazioni-modello.js";
+  controllabile, apertura, movimento, echi, notifiche, isElettro, elettrodomestici, persone, azioniHA as azioniModello, soleDiverse } from "../automazioni-modello.js";
 import { ricetteDisponibili, valoriIniziali, mancaRicetta } from "../automazioni-ricette.js";
 
 /** azioni del modello → azioni di Home Assistant (lo usano anche i Momenti, che diventano script) */
@@ -149,7 +149,7 @@ function lettura(id, cfg, file = true) {
   const c = cfgId(id), mod = c && LAYOUT.autoModels?.[c];
   if (mod) { try { const m = normalizza(mod); if (uguali(inHA(m, c), cfg)) return { modello: m, modificabile: true, nostro: true }; } catch {} }
   const r = daHA(cfg);
-  return { modello: r.modello, modificabile: r.modificabile && file, yaml: r.modificabile && !file, motivo: r.motivo, pezzi: { quando: r.quando, cond: r.cond, azioni: r.azioni, modo: r.modello.soloSe.modo } };
+  return { modello: r.modello, modificabile: r.modificabile && file, yaml: r.modificabile && !file, motivo: r.motivo, pezzi: { quando: r.quando, cond: r.cond, azioni: r.azioni, azioniTram: r.azioniTram, modo: r.modello.soloSe.modo } };
 }
 
 /* ---------------- cronologia: le ultime 5 esecuzioni ---------------- */
@@ -360,8 +360,14 @@ function quandoCard(q, i) {
   let f = "";
   switch (q.tipo) {
     case "ora": f = campo(t("Ora", "Time"), `<input type="time" value="${esc(q.ora || "07:00")}" data-chg="auF" data-k="${p}.ora">`) + `<small class="muted">${t("I giorni si scelgono in «Solo se → Fascia oraria e giorni».", "Days are chosen in «Only if → Time range and days».")}</small>`; break;
-    case "sole": f = `<div class="au3r">${campo(t("Quando", "When"), sel(p + ".evento", q.evento || "sunset", [["sunset", "🌇 " + t("Tramonto", "Sunset")], ["sunrise", "🌅 " + t("Alba", "Sunrise")]]))}
-      ${campo(t("Minuti prima (−) o dopo (+)", "Minutes before (−) or after (+)"), numero(p + ".offset", q.offset || 0, 'step="5"'))}</div>`; break;
+    case "sole": { const ev = q.evento || "sunset", due = ev === "entrambi";
+      const quale = campo(t("Quando", "When"), sel(p + ".evento", ev, [["sunset", "🌇 " + t("Tramonto", "Sunset")], ["sunrise", "🌅 " + t("Alba", "Sunrise")], ["entrambi", "🌅🌇 " + t("Tutti e due", "Both")]], "auSole"));
+      if (!due) { f = `<div class="au3r">${quale}${campo(t("Minuti prima (−) o dopo (+)", "Minutes before (−) or after (+)"), numero(p + ".offset", q.offset || 0, 'step="5"'))}</div>`; break; }
+      f = `${quale}<div class="au3r">${campo("🌅 " + t("Alba: minuti prima (−) o dopo (+)", "Sunrise: minutes before (−) or after (+)"), numero(p + ".offAlba", q.offAlba ?? q.offset ?? 0, 'step="5"'))}
+        ${campo("🌇 " + t("Tramonto: minuti prima (−) o dopo (+)", "Sunset: minutes before (−) or after (+)"), numero(p + ".offTram", q.offTram ?? q.offset ?? 0, 'step="5"'))}</div>
+        ${M.quando.length === 1 ? `<label class="au3k"><input type="checkbox" ${q.diverse ? "checked" : ""} data-chg="auDiverse" data-i="${i}"> ${t("Azioni diverse all'alba e al tramonto (es. all'alba apri, al tramonto chiudi)", "Different actions at sunrise and sunset (e.g. open at sunrise, close at sunset)")}</label>`
+          : `<small class="muted">${t("Per fare cose diverse all'alba e al tramonto lascia solo questo «Quando».", "To do different things at sunrise and sunset keep only this «When».")}</small>`}
+        <small class="muted" style="display:block;margin-top:6px">${t("Diventa una sola automazione con due momenti di partenza.", "It becomes a single automation with two start times.")}</small>`; break; }
     case "stato": { const id = lista(q.entita)[0] || "";
       f = chips(p + ".entita", "tutto") + `<div class="au3r">${campo(t("Quando", "When"), sel(p + ".a", q.a || "on", [["on", id ? nomeStato(id, "on") : t("acceso / aperto / rilevato", "on / open / detected")], ["off", id ? nomeStato(id, "off") : t("spento / chiuso / libero", "off / closed / clear")], ...statiPossibili(id).filter(s => !["on", "off"].includes(s)).map(s => [s, nomeStato(id, s)]), ["*", t("qualsiasi cambio", "any change")]]))}${per}</div>`; break; }
     case "soglia": f = chips(p + ".entita", "num") + `<div class="au3r">${campo(t("Quando", "When"), sel(p + ".verso", q.verso || "sopra", [["sopra", t("supera", "goes above")], ["sotto", t("scende sotto", "drops below")]]))}
@@ -404,8 +410,8 @@ function condCard(c, i) {
   }
   return `<div class="au2 au3">${testata(M.soloSe.modo === "o" ? t("oppure", "or") : t("e", "and"), i, SOLOSE(), p, M.soloSe.cond.length, "auCTipo")}${f}</div>`;
 }
-const azione = (a, i) => {
-  const p = "azioni." + i, L = lista(a.entita), dom = (L[0] || "").split(".")[0], luci = L.some(id => id.startsWith("light."));
+const azione = (a, i, lst = "azioni") => {
+  const p = lst + "." + i, L = lista(a.entita), dom = (L[0] || "").split(".")[0], luci = L.some(id => id.startsWith("light."));
   const filtro = { tapparella: "cover", clima: "clima", scena: "scena", automazione: "automazione", allarme: "allarme", alexa: "echo" }[a.tipo] || "controllabile";
   let f = "";
   if (["on", "off", "toggle", "pertempo", "tapparella", "clima", "scena", "automazione", "allarme", "alexa"].includes(a.tipo)) f += chips(p + ".entita", filtro);
@@ -425,11 +431,11 @@ const azione = (a, i) => {
     + campo(t("Come", "How"), sel(p + ".modo", a.modo || "announce", [["announce", "📢 " + t("Annuncio (con il suono)", "Announcement (with chime)")], ["tts", "🗣️ " + t("Solo la voce", "Voice only")]]));
   if (a.tipo === "attendi") f += minutiF(p + ".minuti", a.minuti || 5, t("Minuti", "Minutes"));
   if (a.tipo === "scena") f += `<small class="muted">${t("I Momenti sono script: li trovi qui con il loro nome.", "Moments are scripts: you'll find them here by name.")}</small>`;
-  return `<div class="au2 au3"><div class="au3h"><b class="au3n">${i + 1}.</b>${sel(p + ".tipo", a.tipo, AZIONI().concat(AZIONI().some(x => x[0] === a.tipo) ? [] : [[a.tipo, a.tipo]]), "auAz")}<button class="dx" data-act="auAzDel" data-i="${i}" aria-label="${t("Togli", "Remove")}">✕</button></div>${f}</div>`;
+  return `<div class="au2 au3"><div class="au3h"><b class="au3n">${i + 1}.</b>${sel(p + ".tipo", a.tipo, AZIONI().concat(AZIONI().some(x => x[0] === a.tipo) ? [] : [[a.tipo, a.tipo]]), "auAz")}<button class="dx" data-act="auAzDel" data-i="${i}" data-l="${lst}" aria-label="${t("Togli", "Remove")}">✕</button></div>${f}</div>`;
 };
-/** editor delle azioni (lo usano anche i Momenti) */
-export const editorAzioni = m => `<div class="stack">${m.azioni.map(azione).join("")}</div>
-    <button class="add1 au3add" data-act="auAzAdd" style="margin-top:8px"><span>＋</span>${t("Aggiungi un'azione", "Add an action")}</button>`;
+/** editor delle azioni (lo usano anche i Momenti); lst = "azioniTram" per quelle del tramonto (0.8.30) */
+export const editorAzioni = (m, lst = "azioni") => `<div class="stack">${(m[lst] || []).map((a, i) => azione(a, i, lst)).join("")}</div>
+    <button class="add1 au3add" data-act="auAzAdd" data-l="${lst}" style="margin-top:8px"><span>＋</span>${t("Aggiungi un'azione", "Add an action")}</button>`;
 function costruttore() {
   const n = M.soloSe.cond.length;
   return `<div class="sh-head"><div><h3>🔁 ${mId ? t("Modifica automazione", "Edit automation") : t("Nuova automazione", "New automation")}</h3><div class="small muted">${t("Si salva in Home Assistant come tutte le altre.", "It's saved in Home Assistant like any other.")}</div></div><button class="x" data-act="sheetClose" aria-label="${t("Chiudi", "Close")}">×</button></div>
@@ -442,9 +448,11 @@ function costruttore() {
     ${n > 1 ? `<div class="seg" style="margin-bottom:8px">${[["e", t("Tutte vere", "All true")], ["o", t("Ne basta una", "Any one")]].map(([k, x]) => `<button class="${M.soloSe.modo === k ? "act" : ""}" data-act="auModo" data-v="${k}" aria-pressed="${M.soloSe.modo === k}">${x}</button>`).join("")}</div>` : ""}
     <div class="stack">${M.soloSe.cond.map(condCard).join("")}</div>
     <button class="add1 au3add" data-act="auCAdd"><span>＋</span>${t("Aggiungi una condizione", "Add a condition")}</button>
-    <div class="fl1">3 · ${t("Allora", "Then")}</div>${editorAzioni(M)}
+    ${soleDiverse(M) ? `<div class="fl1">3 · ${t("Allora", "Then")} · 🌅 ${t("all'alba", "at sunrise")}</div>${editorAzioni(M)}
+    <div class="fl1">🌇 ${t("al tramonto", "at sunset")}</div>${editorAzioni(M, "azioniTram")}` : `<div class="fl1">3 · ${t("Allora", "Then")}</div>${editorAzioni(M)}`}
     <div class="row au1sv"><button class="btn pri" data-act="auSave">💾 ${t("Salva in Home Assistant", "Save to Home Assistant")}</button>
-      <button class="btn" data-act="auProva">▶ ${t("Prova ora", "Try now")}</button>${mId ? `<button class="btn bad" data-act="auDel">🗑 ${t("Elimina", "Delete")}</button>` : ""}</div>
+      ${soleDiverse(M) ? `<button class="btn" data-act="auProva">▶ 🌅 ${t("Prova l'alba", "Try sunrise")}</button><button class="btn" data-act="auProva" data-l="azioniTram">▶ 🌇 ${t("Prova il tramonto", "Try sunset")}</button>`
+        : `<button class="btn" data-act="auProva">▶ ${t("Prova ora", "Try now")}</button>`}${mId ? `<button class="btn bad" data-act="auDel">🗑 ${t("Elimina", "Delete")}</button>` : ""}</div>
     <p class="small muted" style="margin-top:8px">${t("«Prova ora» fa subito le azioni, senza aspettare il «Quando» e senza guardare il «Solo se».", "«Try now» does the actions right away, without waiting for the «When» and without checking the «Only if».")}</p>`;
 }
 let riapri = () => openSheet(costruttore);
@@ -525,9 +533,18 @@ CHG.auF = el => { const k = el.dataset.k; let v = el.value;
   if (/\.chi$/.test(k)) delete get(M, k.replace(/\.chi$/, ""))._vecchio;   // scelta nuova: «chi è in casa» nella forma di oggi
   set(M, k, v); render(); };
 CHG.auCheck = el => { set(M, el.dataset.k, el.checked || undefined); render(); };
-CHG.auAz = el => { const a = M.azioni[+el.dataset.k.split(".")[1]], tipo = el.value; const tieni = lista(a.entita);
+CHG.auAz = el => { const a = get(M, el.dataset.k.replace(/\.tipo$/, "")), tipo = el.value; const tieni = lista(a.entita);
   for (const k of Object.keys(a)) delete a[k]; a.tipo = tipo; a.entita = ["notifica", "attendi"].includes(tipo) ? [] : tieni.filter(id => (FILTRI[{ tapparella: "cover", clima: "clima", scena: "scena", automazione: "automazione", allarme: "allarme", alexa: "echo" }[tipo] || "controllabile"])(id));
   if (tipo === "alexa" && !a.entita.length) a.entita = echi().slice(0, 1); render(); };
+/* alba, tramonto o tutti e due (0.8.30): l'anticipo scelto resta */
+CHG.auSole = el => { const q = get(M, el.dataset.k.replace(/\.evento$/, "")), v = el.value, o = q.evento === "entrambi" ? (v === "sunrise" ? q.offAlba : q.offTram) ?? 0 : q.offset ?? 0;
+  q.evento = v; if (v === "entrambi") { q.offAlba = q.offAlba ?? o; q.offTram = q.offTram ?? o; } else { q.offset = o; delete q.offAlba; delete q.offTram; delete q.diverse; } render(); };
+/* azioni diverse all'alba e al tramonto: le prime volte il tramonto parte dal contrario dell'alba (apri → chiudi) */
+CHG.auDiverse = el => { const q = M.quando[+el.dataset.i]; q.diverse = el.checked || undefined;
+  if (el.checked && !(M.azioniTram || []).some(a => lista(a.entita).length)) M.azioniTram = JSON.parse(JSON.stringify(M.azioni)).map(a => {
+    if (a.tipo === "on") a.tipo = "off"; else if (a.tipo === "off") a.tipo = "on"; else if (a.tipo === "tapparella" && a.pos != null) a.pos = 100 - Math.round(+a.pos || 0);
+    if (a.tipo === "off") { delete a.lum; delete a.colore; delete a.kelvin; } return a; });
+  render(); };
 CHG.auQTipo = el => { const i = +el.dataset.k.split(".")[1]; M.quando[i] = { tipo: el.value, ...NUOVO_Q(el.value) }; render(); };
 CHG.auCTipo = el => { const i = +el.dataset.k.split(".")[2]; M.soloSe.cond[i] = { tipo: el.value, ...NUOVA_C(el.value) }; render(); };
 CHG.auRcF = el => { RC.v[el.dataset.k] = el.value; render(); };
@@ -603,8 +620,8 @@ Object.assign(ACT, {
     scegli({ titolo: TITOLI()[f] || "＋", auto: false, attuale: null, filtro: FILTRI[f] || FILTRI.tutto,
       onPick: id => { M = keep; if (id) { const v = lista(get(M, k)); set(M, k, multi ? [...new Set([...v, id])] : id); } rp(); } }); },
   auTogli: el => { const k = el.dataset.k, v = get(M, k); set(M, k, Array.isArray(v) ? v.filter(x => x !== el.dataset.id) : ""); render(); },
-  auAzAdd: () => { M.azioni.push({ tipo: "on", entita: [] }); render(); },
-  auAzDel: el => { M.azioni.splice(+el.dataset.i, 1); if (!M.azioni.length) M.azioni.push({ tipo: "on", entita: [] }); render(); },
+  auAzAdd: el => { const l = el?.dataset?.l || "azioni"; (M[l] = M[l] || []).push({ tipo: "on", entita: [] }); render(); },
+  auAzDel: el => { const l = el.dataset.l || "azioni", A = M[l] = M[l] || []; A.splice(+el.dataset.i, 1); if (!A.length) A.push({ tipo: "on", entita: [] }); render(); },
   /* pulsanti dei dispositivi (device trigger): prima il dispositivo, poi il tasto */
   auDev: el => { const i = +el.dataset.i, keep = M; DV.i = i; DV.q = ""; DV.dev = null; DV.L = null; DV.keep = keep; openSheet(schedaDispositivi); },
   auDevTogli: el => { const q = M.quando[+el.dataset.i]; delete q.device; q.entita = []; render(); },
@@ -625,8 +642,8 @@ Object.assign(ACT, {
       else toast("💾 " + M.nome);
     } catch (e) { toast(t("Non salvata: ", "Not saved: ") + (e.message || e), true); }
   },
-  auProva: async () => {
-    const seq = azioniHA(normalizza(M)); if (!seq.length) return toast(t("Aggiungi almeno un'azione con i dispositivi", "Add at least one action with devices"), true);
+  auProva: async el => {
+    const m = normalizza(M), l = el?.dataset?.l, seq = azioniHA(l && m[l] ? { ...m, azioni: m[l] } : m); if (!seq.length) return toast(t("Aggiungi almeno un'azione con i dispositivi", "Add at least one action with devices"), true);
     try { await ws({ type: "execute_script", sequence: seq }); toast("▶ " + t("Fatto: azioni eseguite", "Done: actions run")); }
     catch (e) { toast(t("Prova non riuscita: ", "Try failed: ") + (e.message || e.code || e), true); }
   },
