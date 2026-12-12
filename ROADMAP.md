@@ -160,7 +160,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.29 ✅ | ven 11 dic | 🕸️ Mappa della rete Zigbee e Wi-Fi, come la «Rete locale» del FRITZ!Box (#44) · 💡 Casa 3D: faretti, applique, lampadari e tutte le luci, luci da giardino, camerette dei bambini · ☕ macchinetta del caffè · ▭ controsoffitto in cartongesso con i neon |
 | 0.8.29.3 ✅ | ven 11 dic (sera) | 🌳 giardino com'è davvero: bordi curvi, aiuole dentro, cemento stampato e rosone, vialetto curvo · ☀️ pannelli, inverter, batterie e wallbox nella Casa 3D |
 | 0.8.30 ✅ | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
-| 0.8.30.3 | dom 13 dic (mattina) | ⛽ Carburante: niente più «prezzi vecchi» a torto (#46) |
+| 0.8.30.3 ✅ | sab 12 dic (sera) | ⛽ Carburante: niente più «prezzi vecchi» a torto (#46) |
 | 0.8.31 | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
 | 0.8.32 | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
 | 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
@@ -180,7 +180,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#25 · Mappa del robot più grande** (o a tutto schermo). → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
 - **#25 · Pacchi Amazon** negli Avvisi, se c'è un'integrazione che li legge (da verificare). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#25 · Resoconto quando uscite tutti** (facoltativo): quando tutte le persone sono oltre una distanza scelta (es. 5 km), notifica con allarme inserito o no, luci accese, apparecchi in funzione e temperatura del termostato. → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
-- **#46 · Carburante: «prezzi vecchi» a torto** (bug, squalo80 12 dic): l'etichetta guardava l'ultima comunicazione di un solo distributore invece dell'aggiornamento dei dati. → **0.8.30.3** ([scheda](docs/sviluppo/0.8.30.3.md))
+- ✅ **#46 · Carburante: «prezzi vecchi» a torto** (bug, squalo80 12 dic): l'etichetta guardava l'ultima comunicazione di un solo distributore invece dell'aggiornamento dei dati: fatto nella 0.8.30.3.
 - **#24 · Cancellare la chat dalla Home**: un tasto per togliere i messaggi della chat dalla scheda della Home quando non servono più. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#24 · Schede vuote che spariscono dalla Home** (facoltativo): Agenda, Faccende, Scadenze e simili non compaiono quando non hanno niente da mostrare. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop. → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))

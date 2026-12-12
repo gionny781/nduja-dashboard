@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.30.3
+- 🇮🇹 ⛽ **Carburante, niente più «prezzi vecchi» a torto** (#46): l'etichetta guardava l'ultima volta che il distributore più economico aveva comunicato il prezzo, che può restare uguale per settimane anche quando i dati arrivano ogni giorno. Ora prende la data più recente tra tutti i distributori e i sensori, e dice «prezzi vecchi» solo se è tutto fermo da più di 3 giorni (nessun prezzo nuovo e nessun valore cambiato in Home Assistant).
+- 🇬🇧 ⛽ **Fuel, no more false «old prices»** (#46): the tag looked at the last time the cheapest station reported its price, which can stay the same for weeks even when data arrives every day. It now takes the most recent date across all stations and sensors, and says «old prices» only if everything has been still for more than 3 days (no new price and no value changed in Home Assistant).
+
 ## 0.8.30.2
 - 🇮🇹 📻 Radio, «Dove suona»: la cassa del package si riconosce anche dall'entity_id, quando il dispositivo è stato rinominato (es. «Cucina Echo Show 8»).
 - 🇬🇧 📻 Radio, «Where it plays»: the package's speaker is also recognised by its entity_id when the device was renamed (e.g. «Kitchen Echo Show 8»).

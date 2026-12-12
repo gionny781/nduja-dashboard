@@ -95,14 +95,28 @@ function dataMimit(s) {
   if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
   if (!s) return null; const d = new Date(s); return isNaN(d) ? null : d;
 }
-const aggiornato = v => dataMimit(ATT(v, "last_updated"));
+/* 0.8.30.3 (#46): la data più RECENTE tra quelle che si conoscono (last_updated dei sensori e prezzi dei singoli distributori), non la prima trovata:
+   il last_updated di un sensore può essere l'ultima comunicazione del solo distributore più economico, che non cambia prezzo anche per settimane */
+const AGG_IDS = v => ["top", "min", "avg", "max"].map(r => v.ids[r]).filter(Boolean);
+function aggiornato(v) {
+  let n = 0;
+  for (const id of AGG_IDS(v)) { const d = dataMimit(attr(id, "last_updated")); if (d && d.getTime() > n) n = d.getTime(); }
+  for (const s of stazioni(v)) if (s.agg && s.agg.getTime() > n) n = s.agg.getTime();
+  return n ? new Date(n) : null;
+}
 /** «oggi 07:58», «ieri 19:10», «5 dic 08:00» */
 function quando(d) {
   if (!d) return "";
   const g = x => { const y = new Date(x); y.setHours(0, 0, 0, 0); return y.getTime(); }, n = Math.round((g(Date.now()) - g(d)) / 864e5);
   return (n === 0 ? t("oggi", "today") : n === 1 ? t("ieri", "yesterday") : d.toLocaleDateString(LOC, { day: "numeric", month: "short" })) + " " + hhmm(d);
 }
-const vecchi = v => { const d = aggiornato(v); return !!d && Date.now() - d.getTime() > 3 * 864e5; };
+/* «prezzi vecchi» solo se TUTTO è fermo da più di 3 giorni: nessun prezzo comunicato di recente e nessun valore dei sensori (minimo, media, massimo,
+   elenco) cambiato in Home Assistant (la media di zona cambia quasi ogni giorno quando i dati arrivano) */
+const vecchi = v => {
+  const d = aggiornato(v); if (!d) return false;
+  const lim = Date.now() - 3 * 864e5; if (d.getTime() > lim) return false;
+  return !AGG_IDS(v).some(id => { const c = new Date(S[id]?.last_changed || 0).getTime(); return c > lim; });
+};
 
 /* nomi e indirizzi del MIMIT sono in maiuscolo («ROSSI CARBURANTI SRL», «VIA ROMA 12, MILANO (MI)»): li rendo leggibili */
 const PICCOLE = new Set(["di", "del", "della", "dei", "delle", "dello", "degli", "da", "dal", "dalla", "e", "a", "al", "alla", "in", "per", "con", "su", "de", "lo", "la", "le", "il", "gli"]);

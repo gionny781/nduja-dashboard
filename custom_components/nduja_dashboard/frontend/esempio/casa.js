@@ -1116,11 +1116,11 @@ export function casaFinta(O = {}) {
     "binary_sensor.dpc_savigno_tomorrow_thunderstorm_risk": st("on", { friendly_name: "Savigno · Domani Rischio temporali" }),
     "binary_sensor.dpc_savigno_tomorrow_hydraulic_risk": st("off", { friendly_name: "Savigno · Domani Rischio idraulico" }),
     "sensor.dpc_savigno_tomorrow_hydraulic_risk_level": st("orange", { friendly_name: "Savigno · Domani Livello rischio idraulico", device_class: "enum", options: ["green", "yellow", "orange", "red"] }) });
-  /* LS mockEnt = { entity_id: [stato, {attributi}] | null (la toglie) } cambia gli stati finti; "@+5h" / "@-30m" negli attributi = adesso + 5 ore / − 30 minuti */
+  /* LS mockEnt = { entity_id: [stato, {attributi}, secondi fa (facoltativo)] | null (la toglie) } cambia gli stati finti; "@+5h" / "@-30m" negli attributi = adesso + 5 ore / − 30 minuti */
   for (const [id, v] of Object.entries(JSON.parse(localStorage.getItem("mockEnt") || "{}"))) {
     if (!v) { delete ENT[id]; continue; }
     const at = Object.fromEntries(Object.entries(v[1] || {}).map(([k, x]) => { const m = typeof x === "string" && x.match(/^@([+-][\d.]+)([hm])$/); return [k, m ? new Date(Date.now() + +m[1] * (m[2] === "h" ? 3600e3 : 6e4)).toISOString() : x]; }));
-    ENT[id] = st(v[0], { ...(ENT[id]?.a || {}), ...at });
+    ENT[id] = st(v[0], { ...(ENT[id]?.a || {}), ...at }, v[2] ?? 600);   // terzo elemento facoltativo: da quanti secondi è cambiato
   }
   const day = (o, h, m=0) => { const d = new Date(); d.setDate(d.getDate()+o); d.setHours(h, m, 0, 0); return d.toISOString(); };
   const dstr = o => { const d = new Date(); d.setDate(d.getDate()+o); return d.toISOString().slice(0,10); };
@@ -1407,7 +1407,7 @@ export function casaFinta(O = {}) {
   })();
   /* le correzioni di mockEnt valgono anche qui (queste entità nascono dopo): null la toglie, altrimenti stato e attributi sopra quelli finti */
   if (CB) { const ME = JSON.parse(localStorage.getItem("mockEnt") || "{}");
-    for (const [id, e] of Object.entries(CB.ent)) { if (!(id in ME)) { ENT[id] = e; continue; } delete ENT[id]; if (ME[id]) ENT[id] = st(ME[id][0], { ...e.a, ...(ME[id][1] || {}) }, 5 * H); } }
+    for (const [id, e] of Object.entries(CB.ent)) { if (!(id in ME)) { ENT[id] = e; continue; } delete ENT[id]; if (ME[id]) ENT[id] = st(ME[id][0], { ...e.a, ...(ME[id][1] || {}) }, ME[id][2] ?? 5 * H); } }
   /* ✨ 0.8.14: LS mockSenzaFacoltative = una casa senza le integrazioni facoltative (Team Tracker e Calcio Live, F1 Sensor, Alexa Media Player,
      AstroWeather, Music Assistant, IA, allerte meteo): per provare «Cosa puoi aggiungere», le righe nelle pagine e l'avviso nella Home.
      Il carburante si toglie con mockNoCarburante, il backup fuori casa con mockBackup = "core". */
