@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.31.5
+- 🇮🇹 ⛽ **I link esterni si aprono anche dentro Home Assistant** (#46): toccando un distributore Google Maps restava bianco con l'errore (NS_ERROR_DOM_COOP_FAILED su Firefox, ERR_BLOCKED_BY_RESPONSE su Chrome). La colpa non era del link né del browser: la plancia sta nel pannello iframe di Home Assistant, che è «sandbox», e la scheda nuova si portava dietro il sandbox; Google, GitHub e altri siti così non si fanno aprire. Ora i link verso altri siti si aprono dalla pagina di Home Assistant e la scheda nuova è normale. Vale per tutti i link esterni della plancia: mappe del carburante e delle persone, note degli aggiornamenti, ricette, notizie, Jellyfin, la versione sotto il logo.
+- 🇮🇹 🧪 Prova: `tools/mock/link_esterni.mjs` (iframe con lo stesso sandbox di Home Assistant, pagine finte con la COOP).
+- 🇬🇧 ⛽ **External links open inside Home Assistant too** (#46): tapping a station left Google Maps blank with an error (NS_ERROR_DOM_COOP_FAILED on Firefox, ERR_BLOCKED_BY_RESPONSE on Chrome). It wasn't the link or the browser: the dashboard lives in Home Assistant's iframe panel, which is sandboxed, and the new tab inherited the sandbox; Google, GitHub and similar sites refuse to open that way. Links to other sites now open from the Home Assistant page and the new tab is a normal one. This applies to every external link in the dashboard: fuel and people maps, update notes, recipes, news, Jellyfin, the version under the logo.
+- 🇬🇧 🧪 Test: `tools/mock/link_esterni.mjs` (iframe with the same sandbox as Home Assistant, fake pages with COOP).
+
 ## 0.8.31.4
 - 🇮🇹 📻 Radio, «Dove suona» con il package Google: se due casse hanno lo stesso nome (lo stesso altoparlante visto come Chromecast e come Google Home) si sceglie quella già nel gruppo, poi quella accesa. Prima il tasto la aggiungeva sempre e non la toglieva mai.
 - 🇬🇧 📻 Radio, «Where it plays» with the Google package: when two speakers share a name (the same speaker seen as Chromecast and as Google Home) the one already in the group wins, then the one that is on. Before, the button always added it and never removed it.

@@ -768,7 +768,7 @@ const versione = () => UI.version ? `<button class="ver1" data-act="verInfo" dat
 ACT.verInfo = () => {
   const agg = Object.keys(S).some(id => id.startsWith("update.") && S[id].state === "on" && /gionny781\/nduja-dashboard/.test(S[id].attributes?.release_url || ""));
   if (agg && visible().includes("aggiornamenti")) return go("aggiornamenti");
-  window.open("https://github.com/gionny781/nduja-dashboard/releases/tag/v" + encodeURIComponent(UI.version), "_blank", "noopener");
+  apriFuori("https://github.com/gionny781/nduja-dashboard/releases/tag/v" + encodeURIComponent(UI.version));
 };
 function renderNav() {
   const v = visible(), mod = isAdmin() && UI.edit;
@@ -826,6 +826,33 @@ export const linkHacs = (owner, repository) => myHA("hacs_repository", { owner, 
 export const manca = (testo, bottoni = "") => `<div class="ag1mc"><span class="ag1mci" aria-hidden="true">＋</span><span class="tx">${testo}</span>${bottoni ? `<span class="ag1mcb">${bottoni}</span>` : ""}</div>`;
 /** pulsante che apre i passi per avere quello che serve a una pagina (richiede) */
 export const comeFare = id => `<button class="btn sm" data-act="agPassi" data-id="${id}">📋 ${t("Come fare", "How to")}</button>`;
+/* ================= link esterni (0.8.31.5, #46) =================
+   La plancia sta nell'iframe del pannello di Home Assistant, che ha «sandbox» senza «allow-popups-to-escape-sandbox»: una scheda aperta
+   da qui eredita il sandbox, e i browser rifiutano le pagine con la COOP (Google Maps, GitHub…: Firefox NS_ERROR_DOM_COOP_FAILED,
+   Chrome ERR_BLOCKED_BY_RESPONSE). L'iframe ha la stessa origine di Home Assistant: apro il link dalla pagina di Home Assistant,
+   con un <a> creato lì, così la scheda nuova nasce senza sandbox. Fuori dall'iframe (o se non si può) apro come sempre. */
+const esterno = u => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) && x.origin !== location.origin ? x.href : null; } catch { return null; } };
+function daSopra(url) {
+  try {
+    if (window.top === window) return false;
+    const d = window.top.document, a = d.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.display = "none";
+    d.body.appendChild(a); a.click(); a.remove(); return true;
+  } catch { return false; }
+}
+/** apre un indirizzo in una scheda nuova (link esterni: dalla pagina di Home Assistant, vedi sopra) */
+export function apriFuori(url) {
+  const u = esterno(url);
+  if (u && daSopra(u)) return;
+  window.open(url, "_blank", "noopener");
+}
+/* tutti i link della plancia con target="_blank" verso altri siti passano da qui, anche quelli scritti nelle pagine */
+document.addEventListener("click", e => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest?.('a[target="_blank"][href]'); if (!a) return;
+  const u = esterno(a.getAttribute("href")); if (!u || !daSopra(u)) return;
+  e.preventDefault();
+});
 /** pulsante-link verso Home Assistant o un repository, in una nuova scheda */
 export const linkBtn = (testo, url, cls = "") => `<a class="btn sm ${cls}" href="${esc(url)}" target="_blank" rel="noopener">↗ ${testo}</a>`;
 function renderStrip() {

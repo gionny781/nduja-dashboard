@@ -9,7 +9,7 @@
    - Download (facoltativo): qBittorrent ufficiale, entità trovate dal registro (piattaforma e chiave di traduzione), mai per nome.
    Scelte della casa (✏️, solo amministratori): jfTv, jfServer (con più server Jellyfin), jfDisco (sensore dello spazio dei media). */
 import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, attr, ents, areaOf, card, empty, page, svc, ws, sGet, sSet,
-  toast, render, isAdmin, openSheet, closeSheet, isTV, idsDi, tutteLeEntita, memoGen, fnum, LOC, hhmm, ready, conn as connessione } from "../core.js";
+  toast, render, isAdmin, openSheet, closeSheet, isTV, idsDi, tutteLeEntita, memoGen, fnum, LOC, hhmm, ready, conn as connessione, apriFuori } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { apriApp, accendi, schermoAcceso } from "./media.js";
 import { funzione } from "../integrazioni.js";
@@ -406,7 +406,7 @@ function quiNelBrowser(x) {
   let jh = "", qui = location.hostname; try { jh = new URL(w).hostname; } catch {} try { qui = parent.location.hostname; } catch {}
   if (locale(jh) && !locale(qui)) toast(t(`Jellyfin ha un indirizzo di casa (${jh}): fuori casa non si apre, a meno di una VPN.`, `Jellyfin has a home address (${jh}): away from home it won't open unless you use a VPN.`), true);
   else if (location.protocol === "https:" && w.startsWith("http:")) toast(t("Jellyfin si apre in una scheda a parte (non ha https).", "Jellyfin opens in a separate tab (it has no https)."));
-  window.open(u, "_blank", "noopener");
+  apriFuori(u);
 }
 function guarda(dove) {
   let x;
