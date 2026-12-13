@@ -517,6 +517,8 @@ button.tr1{width:100%;text-align:left;padding:4px 6px;margin:0 -6px;border-radiu
 .vpc1 button:hover{background:rgba(0,0,0,.72)}.vpc1 button:active{transform:scale(.95)}
 .vpc1 button[hidden]{display:none}
 .vp1.errore .vpc1{display:none}
+.vp1.pulita:not(.full):not(:fullscreen) .vpc1{display:none}
+.vpk2 button{padding-right:16px}
 .vpe1{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;background:radial-gradient(circle at 50% 40%,#1c1f29,#000)}
 .vpe1[hidden]{display:none}
 .vpe1 b{font-size:15px}.vpe1 small{font-size:12px;opacity:.65;max-width:420px;overflow-wrap:anywhere}
@@ -538,11 +540,7 @@ body.vfull .sheet{transform:none!important;transition:none;backdrop-filter:none;
 .cms1 .add1{aspect-ratio:16/9;height:auto}
 /* telecamere: anteprima in movimento (flusso leggero con un metodo video), riassunto dei flussi in modifica, scelte */
 .vp1.mini{position:absolute;inset:0;border-radius:0;aspect-ratio:auto;max-height:none;pointer-events:none}
-/* telecamere, comandi del dispositivo e «✨ Cosa vede?» (camextra.js, 0.8.2): icone sull'anteprima (sempre scure, sopra l'immagine), pulsanti e risposta dell'IA sotto la diretta */
-.cmk1{position:absolute;top:8px;right:8px;z-index:2;display:flex;gap:5px}
-.cmk1 button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;line-height:1;color:#ffffff;background:rgba(0,0,0,.5);border:1px solid hsla(0,0%,100%,.22);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s,background .2s,box-shadow .2s}
-.cmk1 button.on{background:rgba(255,179,64,.85);border-color:rgba(255,214,140,.9);box-shadow:0 0 14px rgba(255,179,64,.55)}
-.cmk1 button:disabled{opacity:.4}.cmk1 button:active{transform:scale(.92)}
+/* telecamere, comandi del dispositivo e «✨ Cosa vede?» (camextra.js, 0.8.2): pulsanti e risposta dell'IA sotto la diretta (dalla 0.8.31.3 niente icone sull'anteprima) */
 .cmk2{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .cmk2 button{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:6px 14px 6px 8px;border-radius:14px;text-align:left;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--tx);transition:transform .15s,background .2s,border-color .2s}
 .cmk2 button i{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font-style:normal;font-size:16px;background:rgba(255,255,255,.08)}
@@ -3934,6 +3932,9 @@ body.lite .tr1ph{animation:none}
 .vq1.b.d-m{grid-column:span 2;grid-row:span 3}
 .vq1.b.d-l,.vq1.k-cam.d-l{grid-column:span 4;grid-row:span 3}
 @media (max-width:700px){.vq1.b.d-l,.vq1.k-cam.d-l{grid-column:span 2;grid-row:span 4}}
+/* sul telefono i blocchi (Meteo, Agenda…) prendono tutta la loro altezza invece di scorrere dentro: col dito la pagina scorre
+   anche partendo da sopra un blocco (0.8.31.3, #31). Le righe restano alte almeno come prima, le tessere piccole non cambiano */
+@media (max-width:700px){.vq1g{grid-auto-rows:minmax(var(--cdr),auto)}.vq1.b .vq1bx{height:auto;min-height:100%}.vq1bx>.card,.vq1bx>section{height:auto;min-height:100%;overflow:visible}}
 /* tessera di un'entità, di un gruppo o di una stanza */
 .vq1t{position:relative;display:flex;flex-direction:column;gap:6px;height:100%;padding:14px 16px;border-radius:22px;overflow:hidden;cursor:pointer;text-align:left;
   background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.1);
@@ -3987,7 +3988,8 @@ body.lite .tr1ph{animation:none}
 .vq1le{font-size:21px}
 .vq1 .cm1{aspect-ratio:auto;height:100%;border-radius:22px}
 .vq1bx{height:100%;border-radius:var(--r)}
-.vq1bx>.card,.vq1bx>section{height:100%;margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.vq1bx>.card,.vq1bx>section{height:100%;margin:0;overflow:auto;scrollbar-width:thin}
+.vq1bx>.vq1fit{overflow:hidden}
 .vq1bx>section+section{margin-top:12px;height:auto}
 .vq1bx .span2,.vq1bx .span3{grid-column:auto}
 /* ✏️ Modifica: il contenuto non risponde, la tessera si tocca (nome, icona, misura) e si trascina */

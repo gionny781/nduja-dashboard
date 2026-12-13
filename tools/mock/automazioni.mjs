@@ -46,7 +46,16 @@ const esito = await f.evaluate(async () => {
   prova("Q pulsante event (filtro)", mod([{ tipo: "pulsante", entita: "event.telecomando_ikea_azione", pressione: "on" }]), "conditions", [{ condition: "state", entity_id: "event.telecomando_ikea_azione", attribute: "event_type", state: "on" }]);
   prova("Q pulsante dispositivo", mod([{ tipo: "pulsante", device: { domain: "zha", device_id: "dev_b_telecomando_ikea", type: "remote_button_short_press", subtype: "turn_on" } }]), "triggers", [{ trigger: "device", domain: "zha", device_id: "dev_b_telecomando_ikea", type: "remote_button_short_press", subtype: "turn_on" }]);
   const el = M.elettrodomestici()[0], g = (await import("/custom_components/nduja_dashboard/frontend/js/avvisi.js")).soglie(el);
-  prova("Q elettrodomestico", mod([{ tipo: "elettro", entita: el }]), "triggers", [{ trigger: "numeric_state", entity_id: [el], below: g.off, for: { minutes: g.min } }]);
+  prova("Q elettrodomestico", mod([{ tipo: "elettro", entita: el }]), "triggers", [{ trigger: "numeric_state", entity_id: [el], below: g.off, for: { minutes: g.min }, id: "nduja_elettro" }]);
+  /* 0.8.31.3 (#42): niente «ha finito» quando il sensore torna da sconosciuto dopo un riavvio; la condizione sta davanti alle altre */
+  const GU = { condition: "template", value_template: "{{ trigger.id != 'nduja_elettro' or (trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable']) }}" };
+  prova("Q elettrodomestico (riavvio)", mod([{ tipo: "elettro", entita: el }]), "conditions", [GU]);
+  prova("Q elettrodomestico + solo se", mod([{ tipo: "elettro", entita: el }], [{ tipo: "casa", chi: "qualcuno" }]), "conditions", [GU, { condition: "numeric_state", entity_id: "zone.home", above: 0 }]);
+  { /* la forma di prima (senza id e senza condizione) si legge ancora come «elettrodomestico finisce», e si riscrive in quella nuova */
+    const vecchia = { id: "v1", alias: "Lavatrice", triggers: [{ trigger: "numeric_state", entity_id: el, below: g.off, for: { minutes: g.min } }], conditions: [], actions: [{ action: "light.turn_on", target: { entity_id: ["light.soggiorno"] } }], mode: "single" };
+    const r = M.daHA(vecchia), nuova = M.inHA(r.modello, "v1");
+    if (r.quando[0]?.tipo === "elettro" && nuova.triggers[0].id === "nduja_elettro" && J(nuova.conditions) === J([GU])) out.ok++; else out.ko.push({ nome: "elettrodomestico: forma vecchia", r, nuova });
+  }
   prova("Q allarme inserito", mod([{ tipo: "allarme", entita: ["alarm_control_panel.alarmo"], evento: "inserito" }]), "triggers", [{ trigger: "state", entity_id: ["alarm_control_panel.alarmo"], to: ["armed_away", "armed_home", "armed_night", "armed_vacation", "armed_custom_bypass"] }]);
   prova("Q allarme scattato", mod([{ tipo: "allarme", entita: ["alarm_control_panel.alarmo"], evento: "scattato" }]), "triggers", [{ trigger: "state", entity_id: ["alarm_control_panel.alarmo"], to: "triggered" }]);
   prova("Q calendario", mod([{ tipo: "calendario", entita: "calendar.famiglia", prima: 15 }]), "triggers", [{ trigger: "calendar", event: "start", entity_id: "calendar.famiglia", offset: "-00:15:00" }]);

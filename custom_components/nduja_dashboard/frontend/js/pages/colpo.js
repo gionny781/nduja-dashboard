@@ -330,8 +330,16 @@ function barraModifica() {
       <span class="small muted">${t("Tocca una tessera per nome, icona e misura; trascinala per spostarla (col dito tieni premuto un attimo); ✕ la toglie. Vale solo per te, su tutti i tuoi dispositivi.", "Tap a tile for name, icon and size; drag it to move it (with a finger, press and hold a moment); ✕ removes it. It's only for you, on all your devices.")}</span></div>
     <div class="vq1prb"><button class="btn pri" data-act="cdAdd">＋ ${t("Aggiungi", "Add")}</button><button class="btn" data-act="cdProp">✨ ${t("Proposta automatica", "Automatic suggestion")}</button>${isAdmin() ? `<button class="btn" data-act="cdCopia">📋 ${t("Copia a…", "Copy to…")}</button>` : ""}</div></section>`;
 }
+/* i blocchi (Meteo, Agenda…) scorrono dentro solo se il contenuto non ci sta davvero (0.8.31.3, #31): un blocco che sborda di
+   pochi pixel diventava un riquadro che scorre e, col dito, la pagina non scorreva più partendo da lì */
+let adT = 0;
+function adattaBlocchi() {
+  clearTimeout(adT);
+  adT = setTimeout(() => { for (const c of document.querySelectorAll(".vq1bx>.card,.vq1bx>section")) c.classList.toggle("vq1fit", c.scrollHeight - c.clientHeight <= 12); }, 0);
+}
 function pagina() {
   const s = sez();
+  adattaBlocchi();
   if (io() && s?.stato === "caricando") return `<div class="vq1w"><section class="card vq1m"><div class="small muted">${t("Carico la tua vista…", "Loading your view…")}</div></section></div>`;
   const T = tessere(), corpoG = T.map(disegna).join("");
   const vuota = !corpoG && !UI.edit;

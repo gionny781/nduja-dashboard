@@ -70,13 +70,6 @@ const acceso = x => domain(x) !== "button" && S[x]?.state === "on";
 /** si può usare? Un pulsante mai premuto ha lo stato «unknown» (0.8.21: il pulsante «Snapshot» di Eisenberg compariva «non raggiungibile») */
 const usabile = x => domain(x) === "button" ? !!S[x] && S[x].state !== "unavailable" : ok(x);
 const statoCmd = x => !usabile(x) ? t("non raggiungibile", "unavailable") : domain(x) === "button" ? "" : acceso(x) ? t("acceso", "on") : t("spento", "off");
-/** icone sulla tessera della griglia (in alto a destra, sopra l'anteprima): niente sirena, al massimo 4 */
-export function comandiTessera(cam) {
-  const L = comandiCam(cam).filter(c => c.tipo !== "sirena").slice(0, 4);
-  if (!L.length) return "";
-  return `<div class="cmk1">${L.map(c => { const n = etichettaCmd(c.id, cam), s = statoCmd(c.id);
-    return `<button class="${acceso(c.id) ? "on" : ""}" data-act="camCmd" data-id="${c.id}" data-cam="${cam}" ${usabile(c.id) ? "" : "disabled"} title="${esc(n + (s ? " · " + s : ""))}" aria-label="${esc(n + (s ? ", " + s : ""))}" ${domain(c.id) === "button" ? "" : `aria-pressed="${acceso(c.id)}"`}>${c.ic}</button>`; }).join("")}</div>`;
-}
 /** riga dei comandi nella telecamera aperta: icona, nome e stato */
 export function comandiFoglio(cam) {
   const L = comandiCam(cam);

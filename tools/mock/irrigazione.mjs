@@ -104,12 +104,16 @@ const shot = async (p, nome) => { if (DIR) await p.screenshot({ path: `${DIR}/${
     registro: [{ q: new Date().toISOString(), a: "saltato", p: "Mattina", m: "6,2 mm di pioggia oggi" }, { q: new Date(Date.now() - 864e5).toISOString(), a: "fine", p: "Mattina" }] } } }) });
   const T = await testo(f);
   ok(/Sospesi fino a/.test(T) && /6,2 mm di pioggia oggi/.test(T), "sospesi: la scheda dice fino a quando e perché");
-  ok(/sospesa fino a/.test(T), "la prossima partenza è segnata come sospesa");
+  ok(/Sospesa fino a/.test(T) && /in programma /.test(T), "il programma dice «Sospesa fino a…», la partenza solo come informazione (0.8.31.3, #30)");
+  ok(!/Prossima: [^\n]*⏸/.test(T), "niente «Prossima: …» per una partenza che non parte");
   ok(/Registro dell'irrigazione/.test(T) && /irrigazione saltata/.test(T), "registro con il salto e il motivo");
   await shot(p, "sospesa");
   await f.evaluate(() => location.hash = "home"); await p.waitForTimeout(1500);
   const H = await testo(f);
   ok(/Irrigazione «Mattina» saltata/.test(H) && /Programmi sospesi fino a/.test(H), "avvisi nella Home: programma saltato e programmi sospesi");
+  const HC = await f.$$eval(".ir1hs", L => L.map(x => x.innerText).join("\n"));
+  ok(/Sospesa fino a/.test(HC) && /, sospesa/.test(HC) && !/Prossima:/.test(HC), "scheda della Home: «Sospesa fino a…» e la partenza «sospesa», niente «Prossima» (0.8.31.3, #30) · " + HC.replace(/\n/g, " | "));
+  await shot(p, "sospesa-home");
   await p.close();
 }
 /* 6) senza il servizio (Home Assistant da riavviare): avviso, niente script */

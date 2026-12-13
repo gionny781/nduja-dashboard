@@ -231,7 +231,8 @@ export async function datiPlancia() {
   if (P.giardino) {
     for (const x of P.giardino.T.slice(0, 6)) { const v = val(x.id); if (v != null) R.push(t("Terreno di ", "Soil of ") + nomeJS(x.nome) + ": " + Math.round(v) + "%" + (x.min != null && x.max != null ? t(` (va bene tra ${x.min} e ${x.max}%)`, ` (fine between ${x.min} and ${x.max}%)`) : "")); }
     const pp = prova(() => modulo("irrigazione").prossimaPartenza(), null);
-    if (pp?.da) R.push(t("Prossima irrigazione: ", "Next irrigation: ") + nomeJS(pp.titolo) + ", " + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));
+    if (pp?.da && pp.sospesa) R.push(t("Irrigazione sospesa fino a ", "Irrigation suspended until ") + etichettaGiorno(+new Date(pp.sospesa)).toLowerCase() + " " + hhmm(+new Date(pp.sospesa)) + t(": non parte ", ": it won't run ") + nomeJS(pp.titolo) + t(" di ", " of ") + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));   // 0.8.31.3 (#30)
+    else if (pp?.da) R.push(t("Prossima irrigazione: ", "Next irrigation: ") + nomeJS(pp.titolo) + ", " + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));
     else if (P.giardino.Z) R.push(t("Prossima irrigazione: nessuna in programma", "Next irrigation: none scheduled"));
   }
   if (P.aria) {
@@ -244,7 +245,7 @@ export async function datiPlancia() {
     }
     for (const x of prova(() => modulo("aria").muffaStanze(), [])) {
       if (x.v == null) continue; n++;
-      if (x.lv >= 1) fuori.push(nomeStanza(x.a) + (x.lv === 2 ? t(": rischio muffa elevato ", ": high mould risk ") : t(": rischio muffa moderato ", ": moderate mould risk ")) + Math.round(x.v) + "%");
+      if (x.lv >= 1) fuori.push(nomeStanza(x.a) + (x.lv === 2 ? t(": rischio muffa elevato ", ": high mould risk ") : t(": rischio muffa moderato ", ": moderate mould risk ")) + Math.round(x.v) + "%" + (prova(() => modulo("aria").pareteM(x), false) ? t(" di umidità vicino alla parete", " humidity near the wall") : ""));
     }
     if (n) R.push(t("Aria nelle stanze: ", "Indoor air: ") + (fuori.length ? fuori.slice(0, 8).join("; ") : t("tutto nella norma (CO2, umidità e temperature)", "all normal (CO2, humidity and temperatures)")));
   }
@@ -333,6 +334,9 @@ function datiModello() {
   if (P.giardino) {
     for (const x of P.giardino.T.slice(0, 6)) riga(`${jNum(x.id)} | is_number`, t("Terreno di ", "Soil of ") + `${stessoNome(x.nome)}: {{ ${jNum(x.id)} | float(0) | round(0) | int }}%` + (x.min != null && x.max != null ? t(` (va bene tra ${x.min} e ${x.max}%)`, ` (fine between ${x.min} and ${x.max}%)`) : ""));
     for (const x of P.giardino.X) riga(`as_timestamp(${jNum(x.id)}, 0) > as_timestamp(now())`, t("Prossima irrigazione: ", "Next irrigation: ") + `${stessoNome(x.zona)}, {{ as_timestamp(${jNum(x.id)}) | timestamp_custom('%d/%m %H:%M') }}`);
+    /* irrigazione sospesa dalla plancia (0.8.31.3, #30): lo dico, così non si legge solo «prossima irrigazione domani» */
+    const sf = `state_attr('sensor.nduja_irrigazione', 'sospesa_fino')`;
+    riga(`as_timestamp(${sf}, 0) > as_timestamp(now())`, t("Irrigazione sospesa fino al ", "Irrigation suspended until ") + `{{ as_timestamp(${sf}) | timestamp_custom('%d/%m %H:%M') }}` + t(": le partenze di prima non partono", ": earlier starts won't run"));
   }
   if (P.aria) {
     const so = ariaSoglie();

@@ -85,6 +85,14 @@ export const ID_ALBA = "alba", ID_TRAM = "tramonto";
 export const soleDiverse = m => m?.quando?.length === 1 && m.quando[0]?.tipo === "sole" && m.quando[0].evento === "entrambi" && m.quando[0].diverse ? m.quando[0] : null;
 const offAlba = q => q.offAlba ?? q.offset ?? 0, offTram = q => q.offTram ?? q.offset ?? 0;
 
+/* ================= elettrodomestico finito, non dopo un riavvio (0.8.31.3, #42) =================
+   Al riavvio di Home Assistant o dell'integrazione il sensore di potenza passa da «sconosciuto» (o da niente) a 0 W: per il trigger
+   «numeric_state» è un passaggio sotto la soglia e l'automazione partiva. Il trigger ha un id e una condizione, sempre la prima,
+   lo fa valere solo se prima il sensore aveva un numero (stava lavorando). Le automazioni di prima, senza id, si riallineano da sole. */
+export const ID_ELETTRO = "nduja_elettro";
+const GUARDIA_EL = { condition: "template", value_template: `{{ trigger.id != '${ID_ELETTRO}' or (trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable']) }}` };
+const isGuardiaEl = c => c?.condition === "template" && c.value_template === GUARDIA_EL.value_template && soloChiavi(c, ["condition", "value_template"]);
+
 /* ================= modello → Home Assistant ================= */
 const NON = { _non: true };   // un pezzo che il costruttore non sa scrivere: la configurazione non tornerà uguale
 function trigHA(q) {
@@ -101,7 +109,7 @@ function trigHA(q) {
     case "pulsante":
       if (q.device) { const d = copia(q.device); delete d.platform; return { trigger: "device", ...d }; }
       return { trigger: "state", entity_id: L, not_from: ["unavailable", "unknown"], not_to: ["unavailable", "unknown"] };
-    case "elettro": { const g = soglie(L[0]); return { trigger: "numeric_state", entity_id: L, below: g.off, for: { minutes: g.min } }; }
+    case "elettro": { const g = soglie(L[0]); return { trigger: "numeric_state", entity_id: L, below: g.off, for: { minutes: g.min }, id: ID_ELETTRO }; }
     case "allarme": return { trigger: "state", entity_id: L, to: q.evento === "scattato" ? "triggered" : q.evento === "disinserito" ? "disarmed" : [...ARMATO] };
     case "calendario": { const tr = { trigger: "calendar", event: "start", entity_id: L[0] || "" }; if (+q.prima) tr.offset = hms(-Math.abs(+q.prima)); return tr; }
     case "pioggia": return { trigger: "state", entity_id: L.length ? L : E(weatherEnt()), to: [...PIOGGIA] };
@@ -131,7 +139,8 @@ function condHA(c) {
 function condizioniHA(m) {
   const C = m.soloSe.cond.map(condHA).filter(Boolean);
   const pr = m.quando.filter(q => q.tipo === "pulsante" && !q.device && q.pressione && E(q.entita)[0]).map(q => ({ condition: "state", entity_id: E(q.entita)[0], attribute: "event_type", state: q.pressione }));
-  return [...pr, ...(m.soloSe.modo === "o" && C.length > 1 ? [{ condition: "or", conditions: C }] : C)];
+  const el = m.quando.some(q => q.tipo === "elettro") ? [{ ...GUARDIA_EL }] : [];
+  return [...el, ...pr, ...(m.soloSe.modo === "o" && C.length > 1 ? [{ condition: "or", conditions: C }] : C)];
 }
 /** accendere / spegnere / commutare: un'azione per dominio (le tapparelle si aprono, le serrature si aprono, i robot partono) */
 function onOff(tipo, L, a = {}) {
@@ -292,9 +301,12 @@ function daTrig(x0) {
       ? { tipo: "calendario", entita: x.entity_id, prima: x.offset ? -x.offset / 60 : 0 } : null;
     case "device": { const d = { ...x0 }; delete d.platform; delete d.trigger; return { tipo: "pulsante", device: d }; }
     case "numeric_state": {
-      if (!soloChiavi(x, ["trigger", "entity_id", "above", "below", "for"]) || ("above" in x) === ("below" in x) || typeof (x.above ?? x.below) !== "number" || !L.length) return null;
+      /* elettrodomestico: com'è dalla 0.8.31.3 (con l'id) e come prima (senza: si riscrive da solo) */
+      const elId = x.id === ID_ELETTRO;
+      if (!soloChiavi(x, ["trigger", "entity_id", "above", "below", "for", ...(elId ? ["id"] : [])]) || ("above" in x) === ("below" in x) || typeof (x.above ?? x.below) !== "number" || !L.length) return null;
       if (L.length === 1 && L[0] === "zone.home") return x.above === 0 && !x.for ? { tipo: "casa", evento: "primo" } : null;
       if ("below" in x && L.length === 1 && isElettro(L[0])) { const g = soglie(L[0]); if (x.below === g.off && fm === g.min) return { tipo: "elettro", entita: L[0] }; }
+      if (elId) return null;
       return { tipo: "soglia", entita: L, verso: "below" in x ? "sotto" : "sopra", valore: x.above ?? x.below, per: fm || "" };
     }
     case "state": {
@@ -427,6 +439,7 @@ export function daHA(cfg) {
   if (ch) quando[0].diverse = true;
   /* condizioni: il filtro della pressione di un pulsante, poi una «o» intera oppure un elenco «e» */
   let Cr = [...C], pressione = null;
+  if (quando.some(q => q?.tipo === "elettro") && isGuardiaEl(Cr[0] && nCond(Cr[0]))) Cr = Cr.slice(1);   // la condizione del riavvio (0.8.31.3)
   const ev = quando.length === 1 && quando[0]?.tipo === "pulsante" && !quando[0].device ? arr(quando[0].entita)[0] : null;
   const c0 = Cr[0] && nCond(Cr[0]);
   if (ev && c0?.condition === "state" && c0.attribute === "event_type" && arr(c0.entity_id)[0] === ev && soloChiavi(c0, ["condition", "entity_id", "attribute", "state"]) && typeof c0.state === "string") { pressione = c0.state; Cr = Cr.slice(1); }

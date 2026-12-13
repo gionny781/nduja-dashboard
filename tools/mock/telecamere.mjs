@@ -20,17 +20,19 @@ async function apri(ls = {}, w = 1280, h = 1000, light = false) {
 const foto = async (p, nome, intera = true) => { if (DIR) await p.screenshot({ path: `${DIR}/${nome}.png`, fullPage: intera }); };
 const svcLog = p => p.evaluate(() => (window.mockSvc || []).slice());
 
-/* 1. griglia: icone sulla tessera dell'Arlo (niente sirena, niente comandi tecnici), le altre telecamere senza */
+/* 1. griglia: anteprima pulita, niente icone dei comandi (0.8.31.3, #27 #35); nella telecamera aperta istantanea e tutto schermo sono pulsanti sotto */
 {
   const { p, f } = await apri();
-  const icone = await f.$$eval('.cm1 .cmk1 [data-act="camCmd"]', L => L.map(x => x.dataset.id));
-  verifica(JSON.stringify(icone) === JSON.stringify(["light.arlo_cancello_luce_notturna", "switch.arlo_cancello_privacy", "light.arlo_cancello_faretto"]), "icone sull'anteprima: luce notturna, privacy, faretto (" + icone.join(", ") + ")");
-  verifica(await f.$$eval(".cmk1", L => L.length) === 1, "solo la telecamera Arlo ha i comandi");
-  verifica(await f.$eval('.cmk1 [data-id="light.arlo_cancello_luce_notturna"]', x => x.classList.contains("on")), "luce notturna accesa");
-  await f.click('.cmk1 [data-id="light.arlo_cancello_faretto"]'); await p.waitForTimeout(500);
-  verifica(await f.$eval('.cmk1 [data-id="light.arlo_cancello_faretto"]', x => x.classList.contains("on")), "faretto acceso dal tocco sull'icona (la diretta non si apre)");
-  verifica(!(await f.$(".vp1:not(.mini)")), "toccare un'icona non apre la diretta");
-  await foto(p, "1-griglia"); await p.close();
+  verifica(!(await f.$('.cm1 [data-act="camCmd"]')), "niente icone dei comandi sull'anteprima");
+  await foto(p, "1-griglia");
+  await f.click('[data-act="camLive"][data-id="camera.arlo_cancello"]'); await p.waitForTimeout(1200);
+  const sotto = await f.$$eval('.vpk2 [data-act="camVp"]', L => L.map(x => x.dataset.v));
+  verifica(sotto.includes("scatta") && sotto.includes("tutto"), "sotto l'immagine: istantanea e tutto schermo (" + sotto.join(", ") + ")");
+  verifica(await f.$eval(".vp1.pulita .vpc1", x => getComputedStyle(x).display === "none"), "sopra l'immagine niente pulsanti");
+  await f.click('.vpk2 [data-v="tutto"]'); await p.waitForTimeout(600);
+  verifica(await f.$eval(".vp1.pulita .vpc1", x => getComputedStyle(x).display !== "none"), "a tutto schermo i pulsanti sopra ci sono (per uscire)");
+  await f.evaluate(() => (document.exitFullscreen?.() || Promise.resolve()).catch(() => {})); await f.evaluate(() => document.querySelector(".vp1.full") && document.querySelector('.vp1 [data-v="tutto"]').click()); await p.waitForTimeout(500);
+  await foto(p, "1b-aperta", false); await p.close();
 }
 /* 2. telecamera aperta: tutti i comandi, la sirena col secondo tocco, «Cosa vede?» con l'allegato */
 {
@@ -76,7 +78,7 @@ const svcLog = p => p.evaluate(() => (window.mockSvc || []).slice());
 {
   const { p, f } = await apri({ mockIAErr: "limite" });
   await f.click('[data-act="camLive"][data-id="camera.porta_ingresso"]'); await p.waitForTimeout(600);
-  verifica(!(await f.$(".cmk2")), "telecamera senza comandi: niente riga dei comandi");
+  verifica(!(await f.$(".cmk2:not(.vpk2)")), "telecamera senza comandi: niente riga dei comandi");
   await f.click('[data-act="camVede"]'); await p.waitForTimeout(1500);
   verifica(/limite/.test(await f.$eval(".cv1t", x => x.textContent)), "errore spiegato (limite del piano)");
   await foto(p, "5-errore"); await p.close();
@@ -103,8 +105,10 @@ for (const [k, nome] of [["mockNoAI", "nessuna IA"], ["mockIANoAllegati", "IA ch
   const cmd = await p.evaluate(() => JSON.parse(localStorage.getItem("mockLayout") || "{}").telecamere?.voci?.["camera.arlo_cancello"]?.cmd);
   verifica(JSON.stringify(cmd) === JSON.stringify({ "switch.arlo_cancello_privacy": false, "switch.arlo_cancello_rilevamento_movimento": true }), "salvate solo le differenze dall'automatico " + JSON.stringify(cmd));
   await f.click('[data-act="edToggle"]'); await p.waitForTimeout(500);
-  const icone = await f.$$eval('.cmk1 [data-act="camCmd"]', L => L.map(x => x.dataset.id));
-  verifica(icone.includes("switch.arlo_cancello_rilevamento_movimento") && !icone.includes("switch.arlo_cancello_privacy"), "l'anteprima segue la scelta");
+  await f.click('[data-act="camLive"][data-id="camera.arlo_cancello"]'); await p.waitForTimeout(600);
+  const icone = await f.$$eval('.cmk2 [data-act="camCmd"]', L => L.map(x => x.dataset.id));
+  verifica(icone.includes("switch.arlo_cancello_rilevamento_movimento") && !icone.includes("switch.arlo_cancello_privacy"), "la telecamera aperta segue la scelta");
+  await f.click('[data-act="sheetClose"]'); await p.waitForTimeout(300);
   await f.click('[data-act="edToggle"]'); await p.waitForTimeout(400);
   await f.click('[data-act="camEdit"][data-id="camera.arlo_cancello"]'); await p.waitForTimeout(500);
   await f.click('[data-act="camIAOn"]'); await p.waitForTimeout(800);

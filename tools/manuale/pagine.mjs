@@ -573,7 +573,7 @@ export const PAGINE = [
     id: "aria", scatto: { p: "aria" },
     it: {
       sotto: "Com'è l'aria in ogni stanza, e cosa fare.",
-      serve: "Per ogni stanza un giudizio semplice: **Ottima, Buona, Discreta, Scarsa**, con particelle che si muovono più fitte quando l'aria è peggiore. CO₂, polveri sottili (PM2.5, PM10), VOC, NO₂, formaldeide, radon, umidità e temperatura; **consigli** in parole semplici con il pulsante per agire («In camera la CO₂ è alta: apri la finestra 10 minuti»); purificatori, deumidificatori e umidificatori con il filtro. In cima il **🍄 rischio muffa**: «Nessun rischio in casa», «Rischio moderato: Camera (64%)» o «⚠️ Rischio elevato: Bagno (73%)».",
+      serve: "Per ogni stanza un giudizio semplice: **Ottima, Buona, Discreta, Scarsa**, con particelle che si muovono più fitte quando l'aria è peggiore. CO₂, polveri sottili (PM2.5, PM10), VOC, NO₂, formaldeide, radon, umidità e temperatura; **consigli** in parole semplici con il pulsante per agire («In camera la CO₂ è alta: apri la finestra 10 minuti»); purificatori, deumidificatori e umidificatori con il filtro. In cima il **🍄 rischio muffa**: «Nessun rischio in casa», «Rischio moderato: Camera (64% vicino alla parete)» o «⚠️ Rischio elevato: Bagno (73% vicino alla parete)»: la percentuale è l'umidità vicino alla parete più fredda, non quella della stanza.",
       tocchi: [
         "**Tocco su una stanza**: ogni valore sulla sua scala colorata.",
         "**Tocco su un valore**: grafico di 24 ore, 7 o 30 giorni.",
@@ -588,7 +588,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "How the air is in each room, and what to do.",
-      serve: "Each room gets a simple rating: **Excellent, Good, Fair, Poor**, with particles moving more densely when the air is worse. CO₂, fine dust (PM2.5, PM10), VOC, NO₂, formaldehyde, radon, humidity and temperature; plain-words **tips** with a button to act («CO₂ is high in the bedroom: open the window for 10 minutes»); purifiers, dehumidifiers and humidifiers with their filter. At the top the **🍄 mould risk**: «No risk at home», «Moderate risk: Bedroom (64%)» or «⚠️ High risk: Bathroom (73%)».",
+      serve: "Each room gets a simple rating: **Excellent, Good, Fair, Poor**, with particles moving more densely when the air is worse. CO₂, fine dust (PM2.5, PM10), VOC, NO₂, formaldehyde, radon, humidity and temperature; plain-words **tips** with a button to act («CO₂ is high in the bedroom: open the window for 10 minutes»); purifiers, dehumidifiers and humidifiers with their filter. At the top the **🍄 mould risk**: «No risk at home», «Moderate risk: Bedroom (64% near the wall)» or «⚠️ High risk: Bathroom (73% near the wall)»: the percentage is the humidity near the coldest wall, not the room's.",
       tocchi: [
         "**Tap a room**: each value on its coloured scale.",
         "**Tap a value**: 24-hour, 7- or 30-day chart.",
@@ -1389,7 +1389,7 @@ export const PAGINE = [
       tocchi: [
         "**Telecamera aperta**: i comandi del dispositivo (luce notturna, faretto, sirena al secondo tocco, privacy) e **✨ Cosa vede?**: chiede una foto nuova, l'IA la descrive e sotto vedi la foto con la sua ora, con «💾 Tieni» o «🗑️ Butta». Se la foto nuova non arriva te lo dice: **↻ Riprova** o **Usa l'ultima**.",
         "**Tocco sull'anteprima**: la diretta.",
-        "**🔊 · ⛶ · 📸**: audio, tutto schermo, istantanea (sul telefono si apre «Condividi»).",
+        "**📸 Istantanea · ⛶ Tutto schermo · 🔊 Audio**: pulsanti sotto l'immagine, che resta pulita (sul telefono l'istantanea apre «Condividi»). Sull'anteprima niente icone.",
         "**✏️**: flusso per la diretta, l'anteprima e l'IA, metodo, nome, ordine, gruppi, cosa fare delle foto di «Cosa vede?» e, per Arlo e simili, quanti secondi aspettare la foto nuova.",
       ],
       sola: "Sceglie da solo il modo migliore (WebRTC, poi HLS, MJPEG o una foto ogni 2 secondi) e lo ricorda; unisce i doppioni della stessa telecamera.",
@@ -1403,7 +1403,7 @@ export const PAGINE = [
       tocchi: [
         "**Open camera**: the device's controls (night light, spotlight, siren on second tap, privacy) and **✨ What does it see?**: it asks for a new photo, the AI describes it and below you see the photo with its own time, with «💾 Keep» or «🗑️ Delete». If the new photo doesn't arrive it tells you: **↻ Try again** or **Use the last one**.",
         "**Tap a preview**: live view.",
-        "**🔊 · ⛶ · 📸**: audio, full screen, snapshot (on phones «Share» opens).",
+        "**📸 Snapshot · ⛶ Full screen · 🔊 Sound**: buttons under the image, which stays clean (on phones the snapshot opens «Share»). No icons on the preview.",
         "**✏️**: stream for live, preview and the AI, method, name, order, groups, what to do with «What does it see?» photos and, for Arlo and similar, how many seconds to wait for the new photo.",
       ],
       sola: "It picks the best way by itself (WebRTC, then HLS, MJPEG or a photo every 2 seconds) and remembers it; it merges duplicate streams of the same camera.",

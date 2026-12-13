@@ -7,7 +7,7 @@ import { S, REG, ACT, CHG, UI, AREAS, FLOORS, LAYOUT, t, LOC, esc, nm, nmHA, ok,
   openSheet, closeSheet, cached, ws, areaOf, areasSorted, excluded, defaultOff, tecnica, myHA, linkIntegrazione, idsDi, toast } from "../core.js";
 import { cambia, scegli, mostra } from "../edit.js";
 import { TRASCINA } from "../trascina.js";
-import { candidatiCmd, comandiTessera, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre, fotoSalvata } from "../camextra.js";
+import { candidatiCmd, etichettaCmd, iaConImmagini, iaVista, nomeIA, vedeAttivo, dopoVede, pulisciOre, fotoSalvata } from "../camextra.js";
 import { anteprima, telecamere, flussi, proposta, gruppiCam, gruppoDi, padreDi, fotoCam, METODI, NOME_METODO } from "../video.js";
 import { funzione, rigaFunzione, IA_IMMAGINI } from "../integrazioni.js";
 
@@ -25,7 +25,7 @@ function riassunto(id) {
   return p.length ? `<span class="cmf1">${esc(p.join(" · "))}</span>` : "";
 }
 function tessera(id, L) {
-  const html = `<div class="cm1 ${ok(id) ? "" : "dis"}">${anteprima(id)}${UI.edit ? riassunto(id) : comandiTessera(id)}</div>`;
+  const html = `<div class="cm1 ${ok(id) ? "" : "dis"}">${anteprima(id)}${UI.edit ? riassunto(id) : ""}</div>`;   // anteprima pulita (0.8.31.3, #27 #35): i comandi sono nella telecamera aperta
   if (!UI.edit) return html;
   const G = L.filter(x => gruppoDi(x) === gruppoDi(id)), i = G.indexOf(id);
   return `<div class="ed1" data-tri="${id}">${html}<div class="edb">
@@ -137,7 +137,7 @@ function schedaComandi(id) {
     <div class="stack">${C.map(c => { const on = E.cmd[c.id] != null ? !!E.cmd[c.id] : c.auto;
       return `<div class="li"><span class="ic">${c.ic}</span><div class="tx"><b>${esc(etichettaCmd(c.id, id))}</b><span>${esc(c.id)}${c.auto ? "" : " · " + t("tecnico, spento di partenza", "technical, off by default")}</span></div>
         <button class="sw ${on ? "on" : ""}" data-act="camCmdT" data-id="${c.id}" role="switch" aria-checked="${on}" aria-label="${esc(etichettaCmd(c.id, id))}"><i></i></button></div>`; }).join("")}</div>
-    <p class="small muted cmn2">${t("Quelli accesi compaiono nella telecamera aperta come pulsanti, e i primi quattro anche come icone sull'anteprima (la sirena solo nella telecamera aperta, con un secondo tocco).", "The ones switched on appear as buttons in the open camera, and the first four also as icons on the preview (the siren only in the open camera, with a second tap).")}</p>`;
+    <p class="small muted cmn2">${t("Quelli accesi compaiono come pulsanti sotto l'immagine della telecamera aperta, insieme a istantanea e tutto schermo; la sirena suona con un secondo tocco. L'anteprima resta pulita.", "The ones switched on appear as buttons under the image of the open camera, together with snapshot and full screen; the siren sounds with a second tap. The preview stays clean.")}</p>`;
 }
 /* ✨ «Cosa vede?» senza un'IA che guarda le immagini (0.8.14): voce di «Cosa puoi aggiungere» e riga in ✏️ delle telecamere */
 funzione("cosaVede", { pagina: "telecamere", paginaNome: () => t("Telecamere", "Cameras"), icona: "✨", ord: 50.1, integ: IA_IMMAGINI,

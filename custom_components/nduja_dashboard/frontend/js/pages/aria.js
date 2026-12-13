@@ -311,7 +311,11 @@ export const muffaStanze = memoVer(() => {
   return out;
 });
 const muffaDi = a => muffaStanze().find(x => x.a === a) || null;
-const elencoM = L => L.map(x => `${nomeStanza(x.a)} (${Math.round(x.v)}%)`).join(", ");
+/** la percentuale è l'umidità vicino alla parete più fredda, non quella della stanza (0.8.31.3, #27): lo dico accanto al numero.
+    Vale per il calcolo della plancia e per Mold Indicator; un sensore che dà un indice (Airthings) resta com'è */
+export const pareteM = x => !!x && (x.fonte === "calc" || REG[x.fonte]?.platform === "mold_indicator");
+const PARETE = () => t("vicino alla parete", "near the wall");
+const elencoM = L => L.map(x => `${nomeStanza(x.a)} (${Math.round(x.v)}%${pareteM(x) ? " " + PARETE() : ""})`).join(", ");
 /** frase della casa: { lv, testo } */
 function muffaFrase() {
   const M = muffaStanze().filter(x => x.lv != null); if (!M.length) return null;
@@ -345,10 +349,10 @@ function schedaMuffa() {
   return `<section class="card span3 mf1 ${k}"><div class="ch"><h2>🍄 ${t("Rischio muffa negli ambienti", "Mould risk in the rooms")}</h2><div class="row" style="gap:6px">
       <button class="btn sm" data-act="arMfInfo" aria-label="${t("Come calcolo il rischio muffa", "How I work out mould risk")}">ℹ️</button>${isAdmin() ? `<button class="btn sm" data-act="arCfg" data-v="muffa" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}</div></div>
     <div class="mf1b">${disegnoMuffa(F.lv)}<div class="mf1t"><b>${ic}${esc(F.testo)}</b>${F.poi ? `<span>${esc(F.poi)}</span>` : ""}</div></div>
-    <div class="mf1s">${muffaStanze().filter(x => x.lv != null).map(x => `<button class="mf1p ${LIV_M()[x.lv][1]}" data-act="arMf" data-id="${esc(x.a)}"><i></i>${esc(nomeStanza(x.a))} <b>${Math.round(x.v)}%</b></button>`).join("")}</div></section>`;
+    <div class="mf1s">${muffaStanze().filter(x => x.lv != null).map(x => `<button class="mf1p ${LIV_M()[x.lv][1]}" data-act="arMf" data-id="${esc(x.a)}"><i></i>${esc(nomeStanza(x.a))} <b>${Math.round(x.v)}%</b>${pareteM(x) ? ` <small>${PARETE()}</small>` : ""}</button>`).join("")}</div></section>`;
 }
 /** pastiglia del rischio muffa nella scheda di una stanza */
-const chipMuffa = x => `<button class="ar1m ${LIV_M()[x.lv ?? 0][1]}" data-act="arMf" data-id="${esc(x.a)}" title="${t("Rischio muffa", "Mould risk")}"><i></i><span>🍄 ${t("Muffa", "Mould")}</span><b>${x.v == null ? "—" : Math.round(x.v) + "%"}</b><small>${x.lv == null ? "" : esc(LIV_M()[x.lv][0].toLowerCase())}</small></button>`;
+const chipMuffa = x => `<button class="ar1m ${LIV_M()[x.lv ?? 0][1]}" data-act="arMf" data-id="${esc(x.a)}" title="${t("Rischio muffa", "Mould risk")}"><i></i><span>🍄 ${t("Muffa", "Mould")}</span><b>${x.v == null ? "—" : Math.round(x.v) + "%"}</b><small>${[x.v != null && pareteM(x) ? PARETE() : "", x.lv == null ? "" : esc(LIV_M()[x.lv][0].toLowerCase())].filter(Boolean).join(" · ")}</small></button>`;
 /** pastiglia della temperatura della stanza (senza giudizio) */
 const chipTemp = a => { const T = tVal(a), src = tSrc(a); return T == null ? "" : `<button class="ar1m lx" ${src ? `data-act="more" data-id="${esc(src[0])}"` : ""}><span>🌡️ ${t("Temperatura", "Temperature")}</span><b>${fnum(T)}°</b></button>`; };
 /** consiglio per il rischio elevato (se per quella stanza non c'è già un consiglio sull'umidità) */
@@ -368,7 +372,7 @@ function foglioMuffa() {
     : x.fonte === "calc" ? t("Calcolato dalla plancia", "Worked out by the dashboard") : t("Dal sensore ", "From the sensor ") + nm(x.fonte);
   const c = x?.calc, f1 = v => fnum(v, 1);
   return `<div class="sh-head"><div><h3>🍄 ${esc(nomeStanza(a))}</h3><div class="small muted">${esc(fonte)}</div></div>${x?.lv != null ? `<span class="ar1l ${LIV_M()[x.lv][1]}">${esc(LIV_M()[x.lv][0])}</span>` : ""}<button class="x" data-act="sheetClose">×</button></div>
-    ${x ? `<div class="mf1g ${LIV_M()[x.lv ?? 0][1]}">${disegnoMuffa(x.lv ?? 0)}<div><b>${x.v == null ? "—" : Math.round(x.v) + "%"}</b><span>${t("Moderato da", "Moderate from")} ${s[0]}% · ${t("elevato da", "high from")} ${s[1]}%</span></div></div>` : ""}
+    ${x ? `<div class="mf1g ${LIV_M()[x.lv ?? 0][1]}">${disegnoMuffa(x.lv ?? 0)}<div><b>${x.v == null ? "—" : Math.round(x.v) + "%"}${x.v != null && pareteM(x) ? ` <small>${PARETE()}</small>` : ""}</b><span>${t("Moderato da", "Moderate from")} ${s[0]}% · ${t("elevato da", "high from")} ${s[1]}%</span></div></div>` : ""}
     ${c ? `<div class="stack mf1c">
       <div class="li"><div class="tx"><b>${t("Dentro", "Indoors")}</b><span>${f1(c.T)} °C · ${t("umidità", "humidity")} ${Math.round(c.U)}% · ${t("punto di rugiada", "dew point")} ${f1(c.rug)} °C</span></div></div>
       <div class="li"><div class="tx"><b>${t("Fuori", "Outdoors")}</b><span>${c.stima ? t("non so la temperatura di fuori: conto 15 °C meno di dentro", "I don't know the outdoor temperature: I assume 15 °C below indoors") : f1(c.Tf) + " °C"}</span></div></div>

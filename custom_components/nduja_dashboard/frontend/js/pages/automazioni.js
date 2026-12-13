@@ -509,7 +509,8 @@ async function rimetti(c, cfg, nome) {
   for (const id of idsDi("automation")) if (attr(id, "id") === c) dimentica(id);
   toast("↶ " + (nome || cfg.alias || "") + " · " + t("com'era prima", "as it was"));
 }
-/* gli elettrodomestici: se le soglie cambiano (pagina Elettrodomestici), le automazioni create qui si aggiornano da sole */
+/* gli elettrodomestici: se le soglie cambiano (pagina Elettrodomestici), le automazioni create qui si aggiornano da sole;
+   anche quelle di prima della 0.8.31.3, senza la condizione del riavvio (#42): il trigger ha l'id, quindi la firma cambia */
 let allG = -1, allinea = false;
 HOOKS.push(() => {
   if (!isAdmin() || allG === VERS.gen || allinea || !pronto()) return;
@@ -519,7 +520,7 @@ HOOKS.push(() => {
   if (!cambiate.length) return;
   allinea = true;
   setTimeout(async () => {
-    try { for (const [c, m] of cambiate) { await salvaModello(m, c); } toast("🧺 " + t("Automazioni aggiornate con le nuove soglie degli elettrodomestici", "Automations updated with the new appliance thresholds")); }
+    try { for (const [c, m] of cambiate) { await salvaModello(m, c); } toast("🧺 " + t("Automazioni degli elettrodomestici aggiornate", "Appliance automations updated")); }
     catch (e) { console.warn("nduja allinea", e); } finally { allinea = false; }
   }, 50);
 });

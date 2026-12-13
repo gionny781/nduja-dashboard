@@ -162,7 +162,8 @@ function pillole(info) {
   const w = weatherEnt(), out = [];
   for (const k of info) {
     if (k === "meteo" && w && S[w]) { const [ic, tx] = WX()[S[w].state] || ["🌡️", S[w].state]; out.push(`<span>${ic} ${fnum(tempFuori(w), 0)}° <small>${esc(tx)}</small></span>`); }
-    if (k === "temp") { const v = tempCasa(); if (v != null) out.push(`<span>🏠 ${fnum(v, 1)}°</span>`); }
+    /* «media» (0.8.31.3, #29): è la media delle stanze, non la temperatura di una stanza; con una stanza sola niente scritta */
+    if (k === "temp") { const n = areasSorted().map(roomTemp).filter(v => v != null).length, v = tempCasa(); if (v != null) out.push(`<span>🏠 ${fnum(v, 1)}°${n > 1 ? ` <small>${t("media", "avg")}</small>` : ""}</span>`); }
     if (k === "persone" && ents("person").length) out.push(`<span>👥 ${inCasa()} <small>${t("in casa", "home")}</small></span>`);
     if (k === "impegno") { const ev = prossimo(); if (ev) out.push(`<span class="ev">📅 <small>${esc(quando(ev))}</small> ${esc(corto(ev.summary))}</span>`); }
     /* 🍳 il menu di oggi (0.8.21, pages/cucina.js): dalle 10 alle 21, con le righe degli impegni */

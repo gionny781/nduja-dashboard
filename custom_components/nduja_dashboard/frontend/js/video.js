@@ -130,10 +130,19 @@ function foglio() {
   const id = LIVE; if (!id || !S[id]) return "";
   return `<div class="sh-head"><div><h3>📷 ${esc(nm(id))}</h3><div class="small muted">${esc(AREAS[areaOf(id)]?.name || t("In diretta", "Live"))}</div></div>
     <button class="btn sm" data-act="more" data-id="${id}">⤢ ${t("Apri in HA", "Open in HA")}</button><button class="x" data-act="sheetClose" aria-label="${t("Chiudi", "Close")}">×</button></div>
-    <div class="vp1" data-keep data-cam="${id}" data-ruolo="diretta"></div>
-    ${comandiFoglio(id)}${cosaVede(id)}`;   /* comandi del dispositivo e «✨ Cosa vede?» (camextra.js, 0.8.2) */
+    <div class="vp1 pulita" data-keep data-cam="${id}" data-ruolo="diretta"></div>
+    ${tastiSotto(id)}${comandiFoglio(id)}${cosaVede(id)}`;   /* comandi del dispositivo e «✨ Cosa vede?» (camextra.js, 0.8.2) */
 }
 ACT.camLive = el => { LIVE = el.dataset.id; openSheet(foglio); };
+/* immagine pulita (0.8.31.3, #27 #35): nella telecamera aperta istantanea, tutto schermo e audio sono pulsanti sotto l'immagine,
+   non più sopra; sopra restano solo a tutto schermo, per poterne uscire */
+const lettore = cam => document.querySelector(`.vp1.pulita[data-cam="${CSS.escape(cam)}"]`)?._p || null;
+function tastiSotto(id) {
+  const p = lettore(id), v = p?.scena.querySelector("video"), muto = !v || v.muted;
+  const b = (k, ic, n) => `<button data-act="camVp" data-v="${k}" data-cam="${esc(id)}"><i aria-hidden="true">${ic}</i><span><b>${n}</b></span></button>`;
+  return `<div class="cmk2 vpk2" role="group" aria-label="${t("Immagine", "Image")}">${b("scatta", "📸", t("Istantanea", "Snapshot"))}${b("tutto", "⛶", t("Tutto schermo", "Full screen"))}${p?.audio && v ? b("audio", muto ? "🔇" : "🔊", muto ? t("Attiva l'audio", "Unmute") : t("Togli l'audio", "Mute")) : ""}</div>`;
+}
+ACT.camVp = el => { const p = lettore(el.dataset.cam); if (!p) return; const v = el.dataset.v; if (v === "scatta") scatta(p); else if (v === "tutto") tutto(p); else if (v === "audio") audio(p); };
 
 /* ================= lettore ================= */
 const ATTIVI = new Set();
@@ -249,6 +258,7 @@ async function partiArlo(p) {
   await entro(ws({ type: "call_service", domain: pl, service: srv, service_data: {}, target: { entity_id: p.id } }).then(() => true), 4000).catch(e => console.warn("nduja video", pl + "." + srv, e));
 }
 function comandi(p) {
+  if (p.box.classList.contains("pulita") && !p.mini) render();   // i pulsanti sotto l'immagine (audio sì/no, muto)
   const a = p.box.querySelector('[data-v="audio"]'), f = p.box.querySelector('[data-v="tutto"]'), v = p.scena.querySelector("video");
   if (a) {
     a.hidden = !(v && p.audio);

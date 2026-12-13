@@ -110,13 +110,16 @@ function quando(d) {
   const g = x => { const y = new Date(x); y.setHours(0, 0, 0, 0); return y.getTime(); }, n = Math.round((g(Date.now()) - g(d)) / 864e5);
   return (n === 0 ? t("oggi", "today") : n === 1 ? t("ieri", "yesterday") : d.toLocaleDateString(LOC, { day: "numeric", month: "short" })) + " " + hhmm(d);
 }
-/* «prezzi vecchi» solo se TUTTO è fermo da più di 3 giorni: nessun prezzo comunicato di recente e nessun valore dei sensori (minimo, media, massimo,
-   elenco) cambiato in Home Assistant (la media di zona cambia quasi ogni giorno quando i dati arrivano) */
-const vecchi = v => {
-  const d = aggiornato(v); if (!d) return false;
-  const lim = Date.now() - 3 * 864e5; if (d.getTime() > lim) return false;
-  return !AGG_IDS(v).some(id => { const c = new Date(S[id]?.last_changed || 0).getTime(); return c > lim; });
-};
+/** ultimo aggiornamento dei DATI (0.8.31.3, #46): il prezzo comunicato più recente oppure l'ultima volta che un valore dei sensori (minimo, media,
+    massimo, elenco) è cambiato in Home Assistant, se è dopo. È la data in fondo alla pagina e quella che decide «prezzi vecchi» */
+function datiAggiornati(v) {
+  let n = aggiornato(v)?.getTime() || 0;
+  for (const id of AGG_IDS(v)) { const c = new Date(S[id]?.last_changed || 0).getTime(); if (c > n) n = c; }
+  return n ? new Date(n) : null;
+}
+/* «prezzi vecchi» solo se TUTTO è fermo da più di 3 giorni: nessun prezzo comunicato di recente e nessun valore dei sensori cambiato in Home Assistant
+   (la media di zona cambia quasi ogni giorno quando i dati arrivano) */
+const vecchi = v => { const d = datiAggiornati(v); return !!d && d.getTime() <= Date.now() - 3 * 864e5; };
 
 /* nomi e indirizzi del MIMIT sono in maiuscolo («ROSSI CARBURANTI SRL», «VIA ROMA 12, MILANO (MI)»): li rendo leggibili */
 const PICCOLE = new Set(["di", "del", "della", "dei", "delle", "dello", "degli", "da", "dal", "dalla", "e", "a", "al", "alla", "in", "per", "con", "su", "de", "lo", "la", "le", "il", "gli"]);
@@ -223,7 +226,7 @@ function pagina() {
   const tessere = F.map(x => tessera(g, x.carb, x.carb === carb)).join("");
   return `<div class="g g3 cb1pg">${testa}${tessere}${v ? classifica(v, modi) + mappaCard(v) + pieno(v) + andamento(v) : ""}
     <p class="small muted cb1src span3">${t("Dati aperti del MIMIT (Ministero delle Imprese e del Made in Italy, licenza IODL 2.0) attraverso Fuel Prices Italy: i distributori comunicano i prezzi, l'elenco si aggiorna ogni mattina alle 8.", "Open data from MIMIT (Italian Ministry of Enterprises, IODL 2.0 licence) through Fuel Prices Italy: stations report their prices, the list is refreshed every morning at 8.")}
-      ${v && aggiornato(v) ? " " + t("Ultimo prezzo comunicato: ", "Latest reported price: ") + esc(quando(aggiornato(v))) + "." : ""}</p></div>`;
+      ${v && datiAggiornati(v) ? " " + t("Dati aggiornati: ", "Data updated: ") + esc(quando(datiAggiornati(v))) + "." : ""}</p></div>`;
 }
 const raggio = g => { for (const v of voci(g)) { const r = ATT(v, "radius_km"); if (r != null && !isNaN(+r)) return +r; } return null; };
 /** la tessera di un carburante: self in grande, servito sotto (se acceso) */
@@ -238,7 +241,7 @@ function tessera(g, carb, sel) {
     <div class="cb1fn">${T.k === "nd" ? esc(T.giorni != null && T.giorni < 2 ? t("Tendenza: servono almeno 2 giorni di prezzi (ora ", "Trend: needs at least 2 days of prices (now ") + T.giorni + ")" : trendTx(T)) : esc(trendTx(T))}${m7 != null ? ` · ${T.giorni && T.giorni < 7 ? t(`media ${T.giorni} giorni`, `${T.giorni}-day average`) : t("media 7 giorni", "7-day average")} ${pr(m7)}` : ""}</div>
     ${n != null ? `<div class="cb1fn">${n} ${t(+n === 1 ? "distributore" : "distributori", +n === 1 ? "station" : "stations")}${r ? " " + t("entro ", "within ") + fnum(r, 0) + " km" : ""}</div>` : ""}
     ${sv ? `<div class="cb1fs"><b>${t("Servito", "Full service")}</b> ${t("min", "min")} ${pr(prezzo(sv))} · ${t("media", "avg")} ${pr(media(sv))}${val(sv.ids.max) != null ? ` · ${t("max", "max")} ${pr(val(sv.ids.max))}` : ""}</div>` : ""}
-    ${vecchi(v) ? `<div class="cb1fn"><span class="tag warn">${t("prezzi vecchi", "old prices")}</span> ${esc(quando(aggiornato(v)))}</div>` : ""}
+    ${vecchi(v) ? `<div class="cb1fn"><span class="tag warn">${t("prezzi vecchi", "old prices")}</span> ${esc(quando(datiAggiornati(v)))}</div>` : ""}
   </button>`;
 }
 /** 🏆 i 5 più economici */
@@ -253,7 +256,7 @@ function classifica(v, modi) {
       <span class="cb1rp"><b>${pr(s.prezzo)}</b><small>${esc(kmTx(s.km))}</small></span><span class="cb1go" aria-hidden="true">↗</span></a>`;
   return card(`🏆 ${t("I più economici", "The cheapest")} <span class="muted">${esc(nomeVoce(v))}</span>`, `${seg}
     ${L.length ? `<div class="cb1rl">${L.map(riga).join("")}</div>
-      <p class="small muted" style="margin-top:8px">↗ ${t("Tocca un distributore per la strada", "Tap a station for directions")} (${ios() ? t("Mappe", "Maps") : "Google Maps"}).${aggiornato(v) ? " " + t("Prezzi comunicati fino a ", "Prices reported up to ") + esc(quando(aggiornato(v))) + "." : ""}</p>`
+      <p class="small muted" style="margin-top:8px">↗ ${t("Tocca un distributore per la strada", "Tap a station for directions")} (${ios() ? t("Mappe", "Maps") : "Google Maps"}).</p>`
     : `<div class="empty">${prezzo(v) == null ? t("Nessun distributore con questo carburante entro il raggio scelto in Fuel Prices Italy.", "No station with this fuel within the radius set in Fuel Prices Italy.") : t("L'elenco dei distributori arriva col sensore «più economiche» dell'integrazione: accendilo in Home Assistant.", "The station list comes with the integration's «cheapest» sensor: turn it on in Home Assistant.")}</div>`}`, { cls: "span2 cb1cl" });
 }
 

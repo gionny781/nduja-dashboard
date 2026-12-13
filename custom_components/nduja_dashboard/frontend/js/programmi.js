@@ -504,7 +504,8 @@ function rigaProg(p, Z) {
     <div class="tx"><b>${esc(p.nome)}</b><span>${esc(quandoTxt(p))}</span><span class="ip1z">${zTxt}${zone.length ? ` · <em>${minTxt(tot)}${pct !== 100 ? ` (${pct}%)` : ""}</em>` : ""}</span>
       ${qui ? `<span class="ip1n run">💧 ${t("In corso", "Running")}${c.z ? " · " + esc(nm(c.z)) : ""}</span>`
         : !on ? `<span class="ip1n">${t("Spento: non parte da solo", "Off: it won't start by itself")}</span>`
-        : P ? `<span class="ip1n ${v.k}">${t("Prossima", "Next")}: ${esc(IRR.quando(P))}${v.k !== "ok" ? ` · ${v.k === "sospesa" ? "⏸" : "🌧️"} ${esc(v.s)}` : ""}</span>` : `<span class="ip1n">${t("Nessuna partenza: scegli giorni e orari", "No start: pick days and times")}</span>`}</div>
+        : P && v.k === "sospesa" ? `<span class="ip1n sospesa">⏸ ${esc(v.s.charAt(0).toUpperCase() + v.s.slice(1))} · ${t("in programma ", "scheduled ")}${esc(IRR.quando(P))}</span>`   // 0.8.31.3 (#30): non dico «Prossima» se non parte
+        : P ? `<span class="ip1n ${v.k}">${t("Prossima", "Next")}: ${esc(IRR.quando(P))}${v.k !== "ok" ? ` · 🌧️ ${esc(v.s)}` : ""}</span>` : `<span class="ip1n">${t("Nessuna partenza: scegli giorni e orari", "No start: pick days and times")}</span>`}</div>
     <div class="ip1b">${zone.length ? `<button class="btn sm" data-act="ipVia" data-id="${esc(p.id)}" ${qui ? "disabled" : ""}>▶ ${t("Avvia ora", "Start now")}</button>` : ""}
       ${adm ? `<button class="btn sm" data-act="ipEd" data-id="${esc(p.id)}" aria-label="${t("Modifica", "Edit")} ${esc(p.nome)}">✏️</button>` : ""}</div></div>`;
 }

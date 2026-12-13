@@ -238,7 +238,7 @@ function statoZ(c) {
   const now = Date.now();
   if (!raggiungibile(c)) return { k: "un", n: t("Non raggiungibile", "Unavailable") };
   if (attiva(c)) { const T = tempo(c); return { k: "on", T, n: T.fine ? t("Irriga · mancano ", "Watering · ") + durTxt(T.fine - now) + t("", " left") : t("Irriga da ", "Watering for ") + durTxt(now - T.da) }; }
-  const P = prossima(c); if (P) return { k: "prog", n: t("Programmata · ", "Scheduled · ") + quando(P), P };
+  const P = prossima(c); if (P) return { k: "prog", n: t("Programmata · ", "Scheduled · ") + quando(P) + (inPausa(P) ? " · ⏸ " + sospTxt() : ""), P };
   if (c.p === "opensprinkler" && S[c.id]?.state === "off") return { k: "off", n: t("Stazione disattivata in OpenSprinkler", "Station disabled in OpenSprinkler") };
   return { k: "off", n: t("Spenta", "Off") };
 }
@@ -405,6 +405,9 @@ async function riprendi(x) {
   if (x.via === "spegni") return svc(domain(x.id), "turn_on", {}, { entity_id: x.id });
 }
 const pausa = () => { const p = dati().pausa; return p && new Date(p.fino) > Date.now() ? p : null; };
+/** una partenza che cade durante la pausa non parte (0.8.31.3, #30): la mostro solo come informazione, «sospesa» */
+const inPausa = da => { const p = pausa(); return !!(p && da && new Date(p.fino) > new Date(da)); };
+const sospTxt = () => t("sospesa", "suspended");
 /** switch spenti da una pausa già finita: restano spenti finché qualcuno non li riaccende */
 const ancoraSpenti = () => { const p = dati().pausa; return p && !pausa() ? (p.fatti || []).filter(x => x.via === "spegni" && S[x.id]?.state === "off") : []; };
 let lavoro = false;
@@ -452,7 +455,7 @@ const terreniScelti = () => { const I = LAYOUT.irrig || {}; if (TSm && TSm.v0 ==
   const v = [...new Set([...ents("sensor", terrenoAuto), ...(I.terreno || []).filter(id => S[id])])].filter(id => !no.has(id)); TSm = { v0: VERS.ver, I, v }; return v; };
 const terreno = () => terreniScelti().filter(id => ok(id) && !isNaN(parseFloat(S[id].state)));
 /** per il riassunto della casa (riassunto.js, 0.7.67): la prossima partenza (zone e calendari) e i sensori del terreno con le soglie di ⚙️ */
-export const prossimaPartenza = () => prossime()[0] || null;
+export const prossimaPartenza = () => { const P = prossime()[0]; return P ? { ...P, ...(inPausa(P.da) ? { sospesa: pausa().fino } : {}) } : null; };
 export const terreniIrr = () => terreno().map(id => ({ nome: nm(id), id, min: reg("secco"), max: reg("zuppo") }));
 /** secco, giusto o bagnato secondo le soglie di ⚙️ */
 const umidK = v => v < reg("secco") ? "secco" : v > reg("zuppo") ? "zuppo" : "ok";
@@ -508,7 +511,7 @@ function avvisoTimer() {
 function partenzeMeteo() {
   const P = prossime().slice(0, 5), w = weatherEnt(), F = w ? (forecast(w, "daily") || []).slice(0, 5) : [], U = terreno(), L = pausabili(), pz = pausa();
   const col = (tit, corpo) => `<div class="ir1col"><div class="mu1l">${tit}</div>${corpo}</div>`;
-  const prog = P.length ? `<div class="stack">${P.map(x => `<div class="li ir1pl"><span class="ic">🗓</span><div class="tx"><b>${esc(quando(x.da))}</b><span>${esc(x.titolo)}</span></div></div>`).join("")}</div>`
+  const prog = P.length ? `<div class="stack">${P.map(x => `<div class="li ir1pl"><span class="ic">🗓</span><div class="tx"><b>${esc(quando(x.da))}${inPausa(x.da) ? ` · ⏸ ${sospTxt()}` : ""}</b><span>${esc(x.titolo)}</span></div></div>`).join("")}</div>`
     : `<div class="small muted">${t("Nessuna partenza programmata che conosco: le integrazioni che la espongono (Hydrawise, b-hyve, Rain Bird con il calendario…) la mostrano qui.", "No scheduled start I know of: integrations that expose it (Hydrawise, b-hyve, Rain Bird with its calendar…) show it here.")}</div>`;
   /* gli orari delle automazioni che irrigano si cambiano nell'automazione: costruttore della plancia o editor di Home Assistant */
   const AU = isAdmin() && ACT.auEdit ? L.filter(x => x.via === "auto") : [];
@@ -561,7 +564,8 @@ function homeCard() {
   const righe = A.slice(0, 4).map(c => { const st = statoZ(c);
     return `<div class="ir1hr"><button class="ir1hb" data-act="irVai">${scena(c, "h" + c.id.replace(/\W/g, ""), "xs")}<span class="tx"><b>${esc(nm(c.id))}</b><small>${esc(st.n)}</small></span></button>
       <button class="mpc1" data-act="irStop" data-id="${c.id}" aria-label="${t("Ferma", "Stop")} ${esc(nm(c.id))}">■</button></div>`; }).join("");
-  const sotto = [cp ? "💧 " + (cp.p || "") + t(" in corso", " running") : "", pz ? "⏸ " + t("in pausa ", "paused ") + finoA(pz.fino) : "", P ? "🗓 " + t("Prossima: ", "Next: ") + P.titolo + " · " + quando(P.da) : "",
+  const sotto = [cp ? "💧 " + (cp.p || "") + t(" in corso", " running") : "", pz ? "⏸ " + t("Sospesa ", "Suspended ") + finoA(pz.fino) : "",
+    P ? (inPausa(P.da) ? "🗓 " + P.titolo + " · " + quando(P.da) + ", " + sospTxt() : "🗓 " + t("Prossima: ", "Next: ") + P.titolo + " · " + quando(P.da)) : "",
     !pz && pd && sGet("ir_nopioggia") !== chiaveNoPioggia() ? "🌧️ " + titoloPioggia(pd) : ""].filter(Boolean);
   return card("💧 " + t("Irrigazione", "Irrigation"), `${righe ? `<div class="stack">${righe}</div>` : `<button class="ir1h0" data-act="irVai">${t("Nessuna zona in irrigazione", "No zone watering")}</button>`}
     ${sotto.length ? `<button class="ir1hs" data-act="irVai">${sotto.map(s => `<span>${esc(s)}</span>`).join("")}</button>` : ""}`, { link: [t("Zone", "Zones"), "irrigazione"] });
