@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.31.2
+- 🇮🇹 📻 Radio: la pagina **non si blocca più sull'iPhone** con i package WebRadio. Un logo che in realtà era un flusso audio (mp3, m3u8) veniva scaricato senza fine dall'app e la faceva piantare: ora come logo si usano solo immagini.
+- 🇬🇧 📻 Radio: the page **no longer freezes on iPhone** with the WebRadio packages. A logo that was actually an audio stream (mp3, m3u8) was downloaded endlessly by the app and hung it: now only images are used as logos.
+
 ## 0.8.31.1
 - 🇮🇹 📻 Radio: i **loghi del package Google WebRadio** si vedono. Nel file del package ci sono anche gli indirizzi dei flussi audio e 'Nduja li prendeva per loghi: ora tiene solo le immagini.
 - 🇬🇧 📻 Radio: the **Google WebRadio package logos** show up. The package file also holds the audio stream addresses and 'Nduja took them as logos: now it keeps images only.

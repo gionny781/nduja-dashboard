@@ -76,7 +76,10 @@ function ricordaLogo(p) {
 /* tutti i loghi scritti nel file del package, letti da Home Assistant (radio.py → radio_loghi, 0.8.26.2) */
 const loghiFile = () => cached("rd:loghi", 10 * 60000, () => ws({ type: "nduja_dashboard/radio_loghi" }).then(r => r?.loghi || {}).catch(() => ({}))) || {};
 /** il logo di una stazione del package: quello scelto in ✏️, quello del file del package, quello visto suonare su questo dispositivo */
-const logoPkg = (p, nome) => RC().loghiPkg?.[p.k + "|" + nome] || loghiFile()[p.k]?.[nome] || loghi()[p.k + "|" + nome] || "";
+/* 0.8.31.2: solo immagini. Un flusso audio messo come logo (<img src="…mp3">) l'iPhone lo scarica senza fine: la pagina si piantava */
+const immagine = u => /^(\/|https?:)/.test(u || "") && /\.(jpe?g|png|gif|webp|svg|avif)(\?.*)?$/i.test(u) ? u : "";
+const nonAudio = u => /^(\/|https?:)/.test(u || "") && !/\.(mp3|aac|m3u8?|pls|ogg|opus|flac)(\?.*)?$/i.test(u) ? u : "";
+const logoPkg = (p, nome) => nonAudio(RC().loghiPkg?.[p.k + "|" + nome]) || [loghiFile()[p.k]?.[nome], loghi()[p.k + "|" + nome]].map(immagine).find(Boolean) || "";
 /** la cassa di un nome del package (le opzioni della lista sono i nomi delle casse) */
 /* 0.8.30.1: il nome si confronta anche con quello del dispositivo e senza spazi doppi, maiuscole o accenti: con Alexa Media
    il nome visibile può essere «dispositivo + entità» («Echo Show  di Giovanni Echo Show di Giovanni») o avere davanti la stanza (si guarda anche l'entity_id: «Echo Show 8 di Giovanni» → media_player.echo_show_8_di_giovanni),
