@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.31.1
+- 🇮🇹 📻 Radio: i **loghi del package Google WebRadio** si vedono. Nel file del package ci sono anche gli indirizzi dei flussi audio e 'Nduja li prendeva per loghi: ora tiene solo le immagini.
+- 🇬🇧 📻 Radio: the **Google WebRadio package logos** show up. The package file also holds the audio stream addresses and 'Nduja took them as logos: now it keeps images only.
+
 ## 0.8.31
 - 🇮🇹 👣 **«Si avvicina» con la distanza scelta** (#25): nella scheda Persone «↘ si avvicina» compare solo sotto i km scelti (5 di partenza); più lontano si vede solo la distanza. Si sceglie in ✏️ di una persona e vale per tutta la casa.
 - 🇮🇹 📱 **«Sta arrivando» sul telefono degli altri** (#25, facoltativo, per persona): in ✏️ della persona **«Avvisa gli altri quando sta arrivando»**. Quando entra sotto quei km venendo da più lontano arriva ai telefoni delle altre persone «Marco sta arrivando, a 3 km». Una volta per rientro: non quando esce di casa né mentre resta lì vicino. La plancia crea l'automazione «'Nduja · arrivi».

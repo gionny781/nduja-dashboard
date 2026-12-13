@@ -215,6 +215,7 @@ def _spegni(hass: HomeAssistant, sv: dict[str, Any]):
 # Li leggo da lì (solo lettura, solo i file .yaml della configurazione che parlano di «stazioni_radio_»).
 LOGO = re.compile(r"is_state\(\s*[\"']input_select\.stazioni_radio_(\w+)[\"']\s*,\s*[\"']([^\"']+)[\"']\s*\)\s*%\}\s*((?:/local/|https?://)[^\s{%]+)")
 SALTA = {".storage", "custom_components", "deps", "tts", "backups", "node_modules", ".git", "www", "themes", "blueprints", "image", "media"}
+IMMAGINE = re.compile(r"\.(?:jpe?g|png|gif|webp|svg|avif)(?:\?.*)?$", re.I)
 MAX_FILE = 1_000_000
 CACHE_LOGHI = 600   # secondi
 
@@ -240,6 +241,10 @@ def loghi_dai_file(cartella: str, profondita: int = 4) -> dict[str, dict[str, st
             if "stazioni_radio_" not in testo:
                 continue
             for k, nome, url in LOGO.findall(testo):
+                # 0.8.30.3: nello stesso file ci sono anche gli indirizzi dei flussi («select: … http://…/KissKiss.mp3», package Google):
+                # tengo solo le immagini, altrimenti il logo era il flusso audio e il riquadro restava bianco
+                if not IMMAGINE.search(url):
+                    continue
                 out.setdefault(k, {}).setdefault(nome.strip(), url.strip())
     return out
 
