@@ -162,7 +162,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.30 ✅ | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
 | 0.8.30.3 ✅ | sab 12 dic (sera) | ⛽ Carburante: niente più «prezzi vecchi» a torto (#46) |
 | 0.8.31 ✅ | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
-| 0.8.31.1 | prima della 0.8.32 | 🐞 sistemazioni promesse: lavatrice al riavvio (#42), Colpo d'occhio che scorre (#31), irrigazione sospesa (#30), «media» nel salvaschermo (#29), foto delle telecamere pulite e «vicino alla parete» (#27, #35) |
+| 0.8.31.1 | prima della 0.8.32 | 🐞 sistemazioni promesse: lavatrice al riavvio (#42), Colpo d'occhio che scorre (#31), irrigazione sospesa (#30), «media» nel salvaschermo (#29), foto delle telecamere pulite e «vicino alla parete» (#27, #35), ⛽ data in fondo e link della mappa su Firefox (#46) |
 | 0.8.32 | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
 | 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
 | 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
@@ -182,6 +182,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#25 · Pacchi Amazon** negli Avvisi, se c'è un'integrazione che li legge (da verificare). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - ✅ **#25 · Resoconto quando uscite tutti** (facoltativo): fatto nella 0.8.31 (Sicurezza → ⚙️): allarme col tasto «Inserisci», luci accese, porte e finestre aperte, elettrodomestici in funzione e termostati, quando tutti sono oltre la distanza scelta (1 km di partenza).
 - ✅ **#46 · Carburante: «prezzi vecchi» a torto** (bug, squalo80 12 dic): l'etichetta guardava l'ultima comunicazione di un solo distributore invece dell'aggiornamento dei dati: fatto nella 0.8.30.3.
+- **#46 · Carburante: data in fondo alla pagina e link della mappa su Firefox** (squalo80 13 dic): in fondo resta la data vecchia di un distributore; il link a Google Maps è giusto ma Firefox lo blocca (NS_ERROR_DOM_COOP_FAILED). → **0.8.31.1** ([scheda](docs/sviluppo/0.8.31.1.md))
 - **#24 · Cancellare la chat dalla Home**: un tasto per togliere i messaggi della chat dalla scheda della Home quando non servono più. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#24 · Schede vuote che spariscono dalla Home** (facoltativo): Agenda, Faccende, Scadenze e simili non compaiono quando non hanno niente da mostrare. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop. → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
