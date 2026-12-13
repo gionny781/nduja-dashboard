@@ -167,6 +167,11 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
 | 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
 | 0.8.35 | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
+| 0.8.36 | ven 18 dic | 🏠 Casa 3D per tutti: niente icona doppia sugli oggetti collegati, 📐 ridimensiona la casa, ✋ sposta la stanza con quello che c'è dentro (#45) |
+| 0.8.37 | sab 19 dic | ♻️ Caldaia anche con la sola pompa di calore (#37) · 📊 accensioni del termostato nel Clima (#33) |
+| 0.8.38 | dom 20 dic | 📬 Badge della posta in cima alla Home (#36) |
+| 0.8.39 | lun 21 dic | 🏠 Casa 3D, gli oggetti chiesti da Fabrizio: unità esterna del condizionatore, irrigazione animata, piantana a tre luci, porta finestra a un'anta, colore a scelta… (#45) |
+| 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
@@ -201,13 +206,13 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#27, #35 · Telecamere: foto pulita** (laurafabry 4–6 dic): togliere dalla foto istantanea, sirena, luce e le altre icone (ci sono già i tasti sotto) e mettere l'ingrandimento come tasto sotto. → **0.8.31.1** ([scheda](docs/sviluppo/0.8.31.1.md))
 - **#27 · Rischio muffa: «vicino alla parete»** accanto alla percentuale, perché non è l'umidità della stanza (laurafabry 5 dic). → **0.8.31.1** ([scheda](docs/sviluppo/0.8.31.1.md))
 - **#30 · Irrigazione sospesa: niente «domani irriga»** (bug, laurafabry 5 dic): se l'irrigazione è sospesa non dire che domani deve irrigare. Giovanni: «lo guardo quando sistemo l'irrigazione». → **0.8.31.1** ([scheda](docs/sviluppo/0.8.31.1.md))
-- **#37 · Caldaia: anche chi ha solo la pompa di calore** (peppe1982eb 6 dic): oggi la pagina dà per scontata la caldaia a gas.
-- **#32 · Plancia separata per una seconda casa** (luigino74 6 dic): una plancia 'Nduja a parte per un altro immobile, invece delle aree. Giovanni ha promesso di scrivergli nella issue quando c'è.
-- **#33 · Clima: grafico delle accensioni del termostato** sotto il termostato, come quello della copertura nuvolosa, con le volte che il riscaldamento si accende (laurafabry 6 dic).
+- **#37 · Caldaia: anche chi ha solo la pompa di calore** (peppe1982eb 6 dic): oggi la pagina dà per scontata la caldaia a gas. → **0.8.37** ([scheda](docs/sviluppo/0.8.37.md))
+- **#32 · Plancia separata per una seconda casa** (luigino74 6 dic): una plancia 'Nduja a parte per un altro immobile, invece delle aree. Giovanni ha promesso di scrivergli nella issue quando c'è. Da non confondere con «più case» del piano dell'app (`docs/app/PIANO.md`, idee per 'Nduja Plus, in sospeso), che vuol dire più Home Assistant: qui è un Home Assistant con più immobili. → **progettazione lun 11 gen 2027** ([scheda](docs/sviluppo/seconda-plancia.md)), sviluppo dopo l'ok di Giovanni
+- **#33 · Clima: grafico delle accensioni del termostato** sotto il termostato, come quello della copertura nuvolosa, con le volte che il riscaldamento si accende (laurafabry 6 dic). → **0.8.37** ([scheda](docs/sviluppo/0.8.37.md))
 - **#34 · Riassunto della casa: meteo di oggi** (facoltativo): condizioni e minima/massima della propria stazione meteo, non solo di domani (laurafabry 6 dic). → **0.8.34** ([scheda](docs/sviluppo/0.8.34.md))
-- **#36 · Badge della posta in cima alla Home** (laurafabry 6 dic): colore diverso se è arrivata posta, al tocco chiede se è stata ritirata e azzera l'avviso (lui ha già un'automazione con un sensore nella cassetta).
-- **#45 · Casa 3D: per tutti** (laurafabry 11 dic): togliere l'icona del dispositivo quando una luce è collegata a un oggetto, ingrandire tutta la casa senza ridisegnarla, spostare una stanza insieme a quello che c'è dentro.
-- **#45 · Casa 3D: oggetti in più** (laurafabry 11–12 dic): casetta da giardino (tetto a una o due falde), porta finestra a un'anta, piantana a tre luci col colore di ognuna, mobili e cucina verde chiaro, cancellino pedonale, ringhiera verde ad archi, TV con led dietro sul mobile, plafoniera rettangolare da esterno, irrigazione animata (irrigatori e tubo gocciolante dove sono davvero), pozzetto delle elettrovalvole, unità esterna del condizionatore, pianta di limoni, doccia da esterno, griglie di scolo.
+- **#36 · Badge della posta in cima alla Home** (laurafabry 6 dic): colore diverso se è arrivata posta, al tocco chiede se è stata ritirata e azzera l'avviso (lui ha già un'automazione con un sensore nella cassetta). → **0.8.38** ([scheda](docs/sviluppo/0.8.38.md))
+- **#45 · Casa 3D: per tutti** (laurafabry 11 dic): togliere l'icona del dispositivo quando una luce è collegata a un oggetto, ingrandire tutta la casa senza ridisegnarla, spostare una stanza insieme a quello che c'è dentro. → **0.8.36** ([scheda](docs/sviluppo/0.8.36.md))
+- **#45 · Casa 3D: oggetti in più** (laurafabry 11–12 dic): casetta da giardino (tetto a una o due falde), porta finestra a un'anta, piantana a tre luci col colore di ognuna, mobili e cucina verde chiaro, cancellino pedonale, ringhiera verde ad archi, TV con led dietro sul mobile, plafoniera rettangolare da esterno, irrigazione animata (irrigatori e tubo gocciolante dove sono davvero), pozzetto delle elettrovalvole, unità esterna del condizionatore, pianta di limoni, doccia da esterno, griglie di scolo. → **0.8.39** ([scheda](docs/sviluppo/0.8.39.md))
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
