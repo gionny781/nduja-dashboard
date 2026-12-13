@@ -1,7 +1,7 @@
 /* Persone: foto, dove sono e da quando, distanza da casa, batteria del telefono (e se è in carica).
    Il telefono si trova da solo tra i dispositivi della persona; con ✏️ si sceglie a mano. */
 import { S, REG, ACT, CHG, LAYOUT, UI, t, esc, fnum, nm, nmHA, ok, val, attr, unit, ents, ago, km, card, saveLayout, toast, openSheet, closeSheet,
-  deviceClass, allEnts, ordina, idsDispositivo, excluded, LOC, ws, cached, idsDi, isAdmin, myHA, durata, render, ESEMPIO } from "./core.js";
+  deviceClass, allEnts, ordina, idsDispositivo, excluded, LOC, ws, cached, idsDi, isAdmin, myHA, durata, render, ESEMPIO, VISTE } from "./core.js";
 import { item, addBtn, cambia, mostra } from "./edit.js";
 import { TRASCINA, salvaOrdine } from "./trascina.js";
 
@@ -124,6 +124,10 @@ export function info(pid) {
     da: p.last_changed, dist, verso: casa ? 0 : verso(pid, dist), dove: casa ? "" : indirizzo(pid), bat: b ? val(b) : null, batAgg: b && val(b) != null ? agg(b) : 0, carica: inCarica(pid),
     noGps: !casa && !pos && ok(pid) && tr.length ? tr.length : 0, gpsLontano: casa ? gpsLontano(pid) : null };
 }
+/** sotto quanti km si scrive «↘ si avvicina» (0.8.31, #25): 5, o quelli scelti in ✏️ di una persona (vale per tutta la casa: LAYOUT.arrivi.km).
+    Gli stessi km decidono quando arriva «sta arrivando» sul telefono degli altri (fuoricasa.js) */
+export const KM_VICINO = 5;
+export const vicinoKm = () => { const v = +(LAYOUT.arrivi || {}).km; return v >= 0.5 && v <= 200 ? Math.round(v * 10) / 10 : KM_VICINO; };
 const kmTesto = d => d < 1 ? Math.round(d * 1000) + " m" : fnum(d, d < 10 ? 1 : 0) + " km";
 
 /* da quanto non arriva la batteria (0.8.8.2, #24): oltre un'ora lo scrivo («80% · 3 h fa»), così un dato vecchio non sembra fresco.
@@ -138,7 +142,7 @@ function scheda(i) {
     <strong>${esc(i.nome)}</strong>
     <span class="zn2">${i.casa ? "🏠" : "📍"} ${esc(i.zona)}</span>
     <small>${t("da", "for")} ${esc(ago(i.da).replace(t(" fa", " ago"), ""))}</small>
-    ${i.dist != null && conf(i.pid).noDist !== true ? `<span class="ds2">${esc(t(`${kmTesto(i.dist)} da casa`, `${kmTesto(i.dist)} from home`))}${i.verso < 0 ? ` · <b class="v2 in">↘ ${t("si avvicina", "coming closer")}</b>` : i.verso > 0 ? ` · <b class="v2 out">↗ ${t("si allontana", "moving away")}</b>` : ""}</span>` : ""}
+    ${i.dist != null && conf(i.pid).noDist !== true ? `<span class="ds2">${esc(t(`${kmTesto(i.dist)} da casa`, `${kmTesto(i.dist)} from home`))}${i.verso < 0 && i.dist <= vicinoKm() ? ` · <b class="v2 in">↘ ${t("si avvicina", "coming closer")}</b>` : i.verso > 0 ? ` · <b class="v2 out">↗ ${t("si allontana", "moving away")}</b>` : ""}</span>` : ""}
     ${i.noGps && conf(i.pid).noDist !== true ? `<span class="ng2">${i.noGps > 1 ? t("Distanza non disponibile: i suoi tracker non hanno il GPS", "Distance not available: their trackers have no GPS") : t("Distanza non disponibile: questo tracker non ha il GPS", "Distance not available: this tracker has no GPS")}</span>` : ""}
     ${i.gpsLontano != null && conf(i.pid).noDist !== true ? `<span class="ng2" title="${t("Home Assistant la dà a casa (Wi-Fi o router), ma il GPS del telefono, più recente, dice altro", "Home Assistant says home (Wi-Fi or router), but the phone's newer GPS says otherwise")}">📡 ${esc(t(`il GPS dice ${kmTesto(i.gpsLontano)} da casa`, `GPS says ${kmTesto(i.gpsLontano)} from home`))}</span>` : ""}
     ${i.dove ? `<span class="ad2">📌 ${esc(i.dove)}</span>` : ""}
@@ -181,6 +185,14 @@ function config() {
     ${!trackerGps(pid).length && !conGps(pid) ? `<div class="small muted" style="margin-top:6px">${t("Nessun tracker di questa persona ha il GPS (quelli del router o del Wi-Fi dicono solo «a casa» o «fuori»): per la distanza collega a questa persona il telefono con l'app di Home Assistant, in Home Assistant → Impostazioni → Persone.", "None of this person's trackers has GPS (router or Wi-Fi ones only say «home» or «away»): for the distance, link the phone with the Home Assistant app to this person, in Home Assistant → Settings → People.")}</div>` : ""}
     ${sel("address", allEnts("sensor", id => /geocoded|posizione_geocodificata/i.test(id)), "📌 " + t("Indirizzo (posizione geocodificata)", "Address (geocoded location)"))}
     <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="pplDist" ${c.noDist ? "" : "checked"}> ${t("Mostra la distanza da casa", "Show distance from home")}</label>
+    <div class="fl1">👣 ${t("Quando torna a casa", "When coming home")}</div>
+    <label class="row" style="gap:8px"><input type="checkbox" data-chg="pplArrivo" ${c.avvisaArrivo ? "checked" : ""}> 📱 ${t("Avvisa gli altri quando sta arrivando", "Tell the others when they're coming home")}</label>
+    <div class="small muted" style="margin-top:4px">${(() => { const D = VISTE.arriviDest?.(pid) || [];
+      return D.length ? t(`Una notifica a ${D.join(", ")} quando arriva sotto i km qui sotto, venendo da più lontano. Una volta per rientro.`, `A notification to ${D.join(", ")} when they get within the km below, coming from farther away. Once per trip home.`)
+        : t("Nessun altro telefono con l'app Home Assistant collegato alle altre persone: non c'è a chi scrivere.", "No other phone with the Home Assistant app linked to the other people: nobody to message."); })()}${!trackerGps(pid).length && !conGps(pid) ? " " + t("Serve il GPS del suo telefono.", "It needs their phone's GPS.") : ""}</div>
+    <label class="fld1" style="margin-top:10px"><span>↘ ${t("Mostra «si avvicina» sotto i … km (per tutta la casa)", "Show «coming closer» within … km (for the whole home)")}</span><input id="ppl1km" type="number" inputmode="decimal" min="0.5" max="200" step="0.5" value="${vicinoKm()}"></label>
+    <div class="small muted" style="margin-top:4px">${t(`Più lontano si vede solo la distanza (di partenza ${KM_VICINO} km). Gli stessi km valgono per «sta arrivando».`, `Farther away only the distance shows (${KM_VICINO} km by default). The same km apply to «coming home».`)}</div>
+    <div class="fl1">📅 ${t("La giornata", "The day")}</div>
     <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" data-chg="pplGiorno" ${c.noGiornata ? "" : "checked"}> 📅 ${t("Mostra «La giornata» (dove è stata oggi)", "Show «The day» (where they've been today)")}</label>
     <div class="small muted" style="margin-top:4px">${t("Toccando la persona si vede dove è stata oggi, dalla cronologia di Home Assistant. Togli la spunta per non mostrarlo a nessuno.", "Tapping the person shows where they've been today, from Home Assistant's history. Untick it to show it to nobody.")}</div>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="pplSave">💾 ${t("Salva", "Save")}</button>
@@ -189,6 +201,7 @@ function config() {
 }
 CHG.pplSel = el => { bozza = bozza || {}; bozza[el.dataset.k] = el.value || undefined; };
 CHG.pplDist = el => { bozza = bozza || {}; bozza.noDist = !el.checked; };
+CHG.pplArrivo = el => { bozza = bozza || {}; bozza.avvisaArrivo = el.checked || undefined; };
 CHG.pplGiorno = el => { bozza = bozza || {}; bozza.noGiornata = el.checked ? undefined : true; };
 Object.assign(ACT, {
   pplEdit: el => { chi = el.dataset.id; bozza = null; openSheet(config); },
@@ -199,7 +212,12 @@ Object.assign(ACT, {
     const n = document.getElementById("ppl1n")?.value.trim(); l.names = { ...(l.names || {}) };
     if (n && n !== nmHA(chi)) l.names[chi] = n; else delete l.names[chi];
     for (const k of Object.keys(l.people[chi])) if (l.people[chi][k] === undefined) delete l.people[chi][k];
-    try { await saveLayout(l); closeSheet(); toast("💾 " + nm(chi)); } catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e.message || e.code), true); }
+    /* ↘ «si avvicina» sotto i km scelti (per tutta la casa) */
+    const km = Math.round(parseFloat(String(document.getElementById("ppl1km")?.value || "").replace(",", ".")) * 10) / 10;
+    if (km >= 0.5 && km <= 200) { const a = { ...(l.arrivi || {}) }; if (km === KM_VICINO) delete a.km; else a.km = km; if (Object.keys(a).length) l.arrivi = a; else delete l.arrivi; }
+    try { await saveLayout(l); closeSheet(); toast("💾 " + nm(chi));
+      import("./fuoricasa.js").then(m => m.allinea(true)).catch(() => {});   // 👣 l'automazione «'Nduja · arrivi» si riscrive con le scelte nuove
+    } catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e.message || e.code), true); }
   },
 });
 /* in modifica, la ✏️ di una persona apre questa scheda invece di quella generica */

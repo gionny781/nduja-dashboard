@@ -27,6 +27,7 @@ from .copie import ESCLUSE, async_remove_copie, async_setup_copie, segna_chi
 from .energia import async_remove_energia, async_setup_energia
 from .distacco import async_remove_distacco, async_setup_distacco
 from .garage import async_remove_garage, async_setup_garage
+from .movimento import async_remove_movimento, async_setup_movimento
 from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
 from .notizie import async_remove_notizie, async_setup_notizie
 from .piante import async_remove_piante, async_setup_piante
@@ -136,6 +137,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_distacco(hass, _casa_leggi, _casa_scrivi, EVENT_CASA)   # distacco dei carichi: prese staccate e registro (distacco.py)
     async_setup_irrigazione(hass, _casa_leggi, _casa_scrivi)   # programmi dell'irrigazione: registro e sospensione (irrigazione.py)
     async_setup_garage(hass, _casa_leggi, _casa_scrivi)   # 🅿 garage controllato con la telecamera: foto, IA ed esito (garage.py, 0.8.23)
+    async_setup_movimento(hass, _casa_leggi, _casa_scrivi)   # 🚨 movimento con l'allarme fuori casa: foto, IA, tieni o butta (movimento.py, 0.8.31)
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
     async_setup_mealie(hass)   # 🍳 Cucina: voci di Mealie e foto delle ricette firmate (mealie.py, 0.8.21)
     await async_setup_zigbeemappa(hass)   # 🕸️ mappa della rete Zigbee2MQTT via MQTT (zigbeemappa.py, 0.8.29)
@@ -199,6 +201,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_distacco(hass)
     async_remove_irrigazione(hass)
     async_remove_garage(hass)
+    async_remove_movimento(hass)
     await async_remove_chat(hass)
     async_remove_codice(hass)
     async_unload_zigbeemappa(hass)

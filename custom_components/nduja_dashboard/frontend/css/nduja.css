@@ -5076,3 +5076,29 @@ body.lite .cd1s .spx{animation:none!important}
 .cd1gs.cd1or{grid-template-columns:1fr 1fr;margin-bottom:10px}
 .cr1li{display:flex;align-items:center;gap:10px;width:100%;text-align:left}.cr1li .tx{flex:1 1 auto;min-width:0}.cr1li.vuoto .tx span{color:var(--tx3)}
 .cr1mini{height:8px;border-radius:5px;margin-top:7px}.cr1mini i{box-shadow:none!important}.cr1mini .cr1now{top:-2px;bottom:-2px}
+
+/* ===== 0.8.31 · 🏠 Casa vuota: foto di movimento, resoconto dell'uscita (fuoricasa.js) ===== */
+.fc1r{display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:12.5px;text-align:left;color:var(--tx2);cursor:pointer}
+.fc1r .tx{flex:1;min-width:0;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.fc1r .st{flex:none;color:var(--tx3);font-size:15px;line-height:1}
+.fc1r.k-ok{border-color:rgba(48,209,88,.35)}.fc1r.k-ok .tx{color:#7ee2a0}
+.fc1r.k-bad{background:rgba(255,69,58,.1);border-color:rgba(255,69,58,.5)}.fc1r.k-bad .tx{color:#ff9f8f}
+.fc1r:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.fc1g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.fc1f{margin:0;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,69,58,.35);min-width:0}
+.fc1f.vista{border-color:rgba(255,255,255,.08)}
+.fc1f img,.fc1fx{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:11px;background:#000;display:grid;place-items:center;font-size:30px}
+.fc1fx.txt{aspect-ratio:auto;height:64px;background:rgba(255,69,58,.12);font-size:26px}
+.fc1f figcaption{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 2px}
+.fc1f figcaption b{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.fc1f figcaption span{font-size:12px;color:var(--tx3)}
+.fc1f figcaption p{margin:4px 0 0;font-size:13px;line-height:1.45;color:var(--tx2)}
+.fc1f figcaption p.ko{color:#ffc66b}
+.fc1k{display:flex;gap:6px;flex-wrap:wrap;padding:0 2px 2px}.fc1k:empty{display:none}
+.fc1gs{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.fc1n{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);font-size:13.5px;line-height:1.4}
+.fc1n b{font-size:14px;margin-bottom:2px}.fc1n span{color:var(--tx2);overflow-wrap:anywhere}
+.fc1n em{font-style:normal;align-self:flex-start;margin-top:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12.5px;font-weight:600}
+.fc1sl{display:flex;flex-direction:column;gap:6px}
+.fc1s{display:flex;align-items:center;gap:8px;min-width:0}.fc1s .ck1{flex:1;min-width:0}.fc1s .btn{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.fc1s .fc1ar{color:var(--tx3);font-weight:500;font-family:inherit;font-size:12.5px}
+@media (max-width:520px){.fc1g{grid-template-columns:1fr}.fc1s{flex-wrap:wrap}.fc1s .btn{max-width:100%}}

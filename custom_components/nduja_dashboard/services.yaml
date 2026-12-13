@@ -189,3 +189,50 @@ controlla_garage:
             - cover
             - switch
             - lock
+foto_movimento:
+  name: Foto di un movimento con la casa vuota
+  description: >-
+    Con l'allarme inserito «fuori casa» (o con tutti fuori): prende la foto della telecamera, la salva nei media (nduja/movimento),
+    chiede alla tua IA (ai_task con immagini) di descriverla e la mostra in cima alla Home della plancia finché non la guardate.
+    Risponde con l'immagine, la descrizione e l'id per i tasti «Tieni» e «Butta». Una foto ogni tanti minuti per sensore
+    (si sceglie nella plancia: Sicurezza → ⚙️ → 🚨 Movimento con l'allarme inserito). La usa l'automazione «'Nduja · movimento».
+  fields:
+    sensore:
+      name: Sensore di movimento
+      description: Il sensore che è scattato.
+      required: true
+      example: binary_sensor.movimento_ingresso
+      selector:
+        entity:
+          domain:
+            - binary_sensor
+            - event
+    camera:
+      name: Telecamera
+      description: La telecamera che fa la foto (vuoto = solo la notifica di testo).
+      required: false
+      example: camera.ingresso
+      selector:
+        entity:
+          domain: camera
+scelta_movimento:
+  name: Tieni o butta una foto di movimento
+  description: >-
+    «tieni» sposta la foto tra quelle tenute (Media › nduja › telecamere), «butta» la cancella del tutto, «vista» la segna come guardata
+    (senza id: tutte). La usano i tasti della notifica e la plancia.
+  fields:
+    id:
+      name: Foto
+      description: L'id della foto (il nome del file), come arriva nella risposta di foto_movimento.
+      required: false
+      example: ingresso_20261213-071500.jpg
+      selector:
+        text:
+    azione:
+      name: Azione
+      description: tieni, butta oppure vista.
+      required: true
+      example: tieni
+      selector:
+        select:
+          options: [tieni, butta, vista]

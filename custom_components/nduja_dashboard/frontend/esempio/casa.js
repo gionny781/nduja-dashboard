@@ -2370,6 +2370,43 @@ export function casaFinta(O = {}) {
   /* versione: quella vera della plancia (O.versione, da esempio.js o da host.html che la legge dal manifest); mockVersione per provare un aggiornamento */
   const VER = localStorage.getItem("mockVersione") || O.versione || "";
   /* l'IA finta del riassunto (0.7.67): un testo di prova nella lingua delle istruzioni, con quello che trova nei dati */
+  /* 🚨 foto di movimento con la casa vuota (0.8.31): come movimento.py (pausa per sensore, foto nei media, descrizione dell'IA finta, tieni / butta / vista).
+     Con mockMovimento in LS ci sono già due foto da guardare; window.mockMov(sensore, camera) le fa scattare come l'automazione. */
+  const MOV_ULT = {};
+  const movCasa = () => { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"); return [C, C.movimento || { rev: 0, dati: { foto: [] } }]; };
+  function movSalva(C, x, foto) { C.movimento = { rev: x.rev + 1, dati: { ...x.dati, foto: foto.slice(0, 30) } }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "movimento", rev: x.rev + 1 }), 30); }
+  const movTs = q => { const p2 = n => String(n).padStart(2, "0"); return `${q.getFullYear()}${p2(q.getMonth() + 1)}${p2(q.getDate())}-${p2(q.getHours())}${p2(q.getMinutes())}${p2(q.getSeconds())}`; };
+  const MOV_IA = { gatto: ["Un gatto nero attraversa il corridoio vicino alla porta d'ingresso. Non si vedono persone e la porta è chiusa.", "A black cat walks across the hallway near the front door. No people are visible and the door is closed."],
+    persona: ["Una persona con una giacca scura è in piedi vicino alla porta d'ingresso e guarda verso la finestra. La luce del corridoio è spenta.", "A person in a dark jacket is standing near the front door, looking towards the window. The hallway light is off."] };
+  async function mockFotoMov(d) {
+    const c = LAYOUT.movimento || {}, pausa = (c.pausa === 0 ? 0 : +c.pausa >= 1 ? +c.pausa : 2) * 60e3;
+    if (Date.now() - (MOV_ULT[d.sensore] ?? -1e13) < pausa) return { presto: true, id: "", immagine: "", descrizione: "", errore: "" };
+    MOV_ULT[d.sensore] = Date.now();
+    const cam = d.camera && ENT[d.camera] ? d.camera : "", q = new Date(), file = cam ? cam.split(".")[1] + "_" + movTs(q) + ".jpg" : "";
+    const v = { id: file || "t" + Date.now(), file, dove: cam ? "nuove" : "", media: cam ? "media-source://media_source/local/nduja/movimento/" + file : "", mime: cam ? "image/jpeg" : "",
+      sensore: d.sensore, camera: cam, quando: q.toISOString().replace(/\.\d+Z$/, "+00:00"), descrizione: "", errore: "", vista: false };
+    const ia = ENT["ai_task.gemini_finto"] && (+ENT["ai_task.gemini_finto"].a.supported_features & 2) && !localStorage.getItem("mockNoAI") && c.noIA !== true;
+    if (cam && ia) { await new Promise(r => setTimeout(r, +(localStorage.getItem("mockIARitardo") || 900))); const k = localStorage.getItem("mockMovIA") || "gatto";
+      if (k === "errore") v.errore = "Error generating content: 429 RESOURCE_EXHAUSTED"; else v.descrizione = (MOV_IA[k] || MOV_IA.gatto)[localStorage.getItem("mockLang") === "en" ? 1 : 0]; }
+    const [C, x] = movCasa(); movSalva(C, x, [v, ...(x.dati.foto || [])]);
+    console.log("MOV foto", JSON.stringify(v));
+    return { presto: false, id: v.id, foto: !!file, immagine: cam ? "/media/local/nduja/movimento/" + file : "", descrizione: v.descrizione, errore: v.errore, camera: cam, sensore: d.sensore, quando: v.quando };
+  }
+  function mockSceltaMov(d) {
+    const [C, x] = movCasa(); let L = x.dati.foto || [];
+    if (d.azione === "vista" && !d.id) L = L.map(v => ({ ...v, vista: true }));
+    else { if (!L.some(y => y.id === d.id)) throw { code: "service_validation_error", message: "foto " + d.id + " non trovata (forse già buttata)" };
+      if (d.azione === "tieni") L = L.map(y => y.id === d.id ? { ...y, dove: "tenute", media: "media-source://media_source/local/nduja/telecamere/" + y.file, vista: true } : y);
+      else if (d.azione === "butta") L = L.filter(y => y.id !== d.id); else L = L.map(y => y.id === d.id ? { ...y, vista: true } : y); }
+    movSalva(C, x, L); console.log("MOV scelta", d.azione, d.id || "tutte"); return { ok: true };
+  }
+  window.mockMov = (sensore, camera = "") => mockFotoMov({ sensore, camera });
+  if (localStorage.getItem("mockMovimento")) { const [C, x] = movCasa(); if (!(x.dati.foto || []).length) { const q1 = new Date(Date.now() - 47 * 60e3), q2 = new Date(Date.now() - 12 * 60e3);
+    C.movimento = { rev: 1, dati: { foto: [
+      { id: "porta_ingresso_" + movTs(q2) + ".jpg", file: "porta_ingresso_" + movTs(q2) + ".jpg", dove: "nuove", media: "media-source://media_source/local/nduja/movimento/porta_ingresso_" + movTs(q2) + ".jpg", mime: "image/jpeg",
+        sensore: "binary_sensor.movimento_corridoio_occupancy", camera: "camera.porta_ingresso", quando: q2.toISOString(), descrizione: MOV_IA.gatto[localStorage.getItem("mockLang") === "en" ? 1 : 0], errore: "", vista: false },
+      { id: "t" + q1.getTime(), file: "", dove: "", media: "", mime: "", sensore: "binary_sensor.movimento_ingresso", camera: "", quando: q1.toISOString(), descrizione: "", errore: "", vista: false }] } };
+    localStorage.setItem("mockCasa", JSON.stringify(C)); } }
   async function iaFinta(m) {
     const D = m.service_data || {}, msg = String(D.instructions || D.text || ""), it = /Scrivi in italiano/.test(msg) || !/Write in English/.test(msg);
     (window.mockIA = window.mockIA || []).push({ servizio: m.domain + "." + m.service, dati: JSON.parse(JSON.stringify(D)) }); console.log("IA", m.domain + "." + m.service, msg.length + " caratteri", D.attachments ? "allegati: " + D.attachments.map(a => a.media_content_id).join(", ") : "");
@@ -2564,7 +2601,8 @@ export function casaFinta(O = {}) {
       if (m?.type === "backup/subscribe_events") return BKM.sub(cb);
       if (m?.type === "nduja_dashboard/chat_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockChatEv = cb; return Promise.resolve(() => {}); }
       if (m?.type === "nduja_dashboard/casa3d_subscribe") { if (localStorage.getItem("mockNoCasa3d")) return Promise.reject({ code: "unknown_command" }); window.mockCasa3dEv = cb; return Promise.resolve(() => {}); }
-      if (m?.type === "nduja_dashboard/casa_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockCasaEv = cb; return Promise.resolve(() => {}); }
+      if (m?.type === "nduja_dashboard/casa_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); /* più abbonati (casa.js e lavoro.js): li avviso tutti (fino alla 0.8.30 l'ultimo prendeva il posto del primo) */
+        const L = window.mockCasaEvL = window.mockCasaEvL || []; L.push(cb); window.mockCasaEv = ev => L.forEach(f => { try { f(ev); } catch (e) { console.error(e); } }); return Promise.resolve(() => {}); }
       window.mockStati = cb; window.mockDati = () => cb({ a: ENT });
       window.mockStato = (id, s) => cb({ c: { [id]: { "+": { s } } } });   // mockStati({ a: { id: { s, a } } }) fa comparire entità nuove
       if (!localStorage.getItem("mockNoData")) setTimeout(window.mockDati, 50); return Promise.resolve(() => {}); },   // mockNoData: niente dati (prova della schermata d'errore)
@@ -2740,7 +2778,7 @@ export function casaFinta(O = {}) {
             return { change: acs ? (mese ? (g ? 4.1 : 9.8) : (g ? 0.8 : 1.1)) : g ? (mese ? 21.5 : (localStorage.getItem("mockIbrida") === "hp" ? 0 : 9.4)) : (mese ? 96.4 : hp ? 6.2 : 0) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
-        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }), ...(localStorage.getItem("mockNoServGarage") ? {} : { controlla_garage: {} }) } }),
+        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }), ...(localStorage.getItem("mockNoServGarage") ? {} : { controlla_garage: {} }), ...(localStorage.getItem("mockNoServMov") ? {} : { foto_movimento: {}, scelta_movimento: {} }) } }),
           ...(Object.keys(ENT).some(id => id.startsWith("tts.")) ? { tts: { speak: {}, clear_cache: {} } } : {}),
           ...(localStorage.getItem("mockArloNoSvc") ? {} : { aarlo: { camera_request_snapshot: {}, camera_request_snapshot_to_file: {}, camera_start_stream: {}, camera_stop_activity: {} } }),   // hass-aarlo (0.8.11)
           ...(EIS.length && !localStorage.getItem("mockEisNoSvc") ? { eisenberg: { snapshot: {}, arm: {}, disarm: {} } } : {}),
@@ -2869,6 +2907,8 @@ export function casaFinta(O = {}) {
         case "media_source/resolve_media": console.log("RESOLVE", JSON.stringify(m));
           if (JF && m.media_content_id.startsWith("media-source://jellyfin/")) { const id = m.media_content_id.split("/").pop();
             return { url: jfUrl(id), mime_type: { "1": "audio/mpeg", "2": "audio/flac", "3": "audio/mp4" }[id.slice(-1)] || "audio/mpeg" }; }
+          if (/\/nduja\/(movimento|telecamere)\//.test(m.media_content_id)) { const nome = m.media_content_id.split("/").pop(), F = JSON.parse(localStorage.getItem("mockCasa") || "{}").movimento?.dati?.foto || [];   // foto di movimento (0.8.31)
+            if (F.some(v => v.file === nome && v.media === m.media_content_id)) return { url: IMG + "cam-movimento.svg", mime_type: "image/jpeg" }; }
           if (/\/nduja\/telecamere\//.test(m.media_content_id)) { const f = window.mockCamFoto?.[m.media_content_id.split("/").pop()]; if (!f || f.cartella === "buttata") throw { code: "resolve_media_failed", message: "Unknown" }; return { url: IMG + (f.nuova ? "cam-arlo-nuova.svg" : "cam-arlo-vecchia.svg"), mime_type: "image/jpeg" }; }   // foto di «Cosa vede?» (0.8.11)
           if (/\/nduja\/garage\//.test(m.media_content_id)) return { url: IMG + "cam-garage.svg", mime_type: "image/jpeg" };   // immagine guardata dal controllo del garage (0.8.23)
           if (/\/Salvaschermo\//.test(m.media_content_id)) return { url: IMG + m.media_content_id.split("/").pop(), mime_type: "image/svg+xml" };
@@ -2978,6 +3018,9 @@ export function casaFinta(O = {}) {
                 foto: "media-source://media_source/local/nduja/garage/" + porta.split(".")[1] + ".jpg", mime: "image/jpeg", avvisato: accordo === false }; }
             C.garage = { rev: x.rev + 1, dati: { ...x.dati, [porta]: voce } }; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "garage", rev: x.rev + 1 }), 30);
             return { response: { esito: voce.esito || "incerta", sensore: so, accordo: v === "errore" ? null : voce.accordo, risposta: voce.risposta || "", quando: ora, errore: voce.errore && v === "errore" ? voce.errore : "", avvisa, camera: g.cam } }; }
+          /* 🚨 movimento con la casa vuota (0.8.31): come movimento.py. mockMovIA = "gatto" (predefinita) | "persona" | "errore" */
+          if (m.domain === "nduja_dashboard" && m.service === "foto_movimento") return { response: await mockFotoMov(m.service_data || {}) };
+          if (m.domain === "nduja_dashboard" && m.service === "scelta_movimento") return { response: mockSceltaMov(m.service_data || {}) };
           if (m.domain === "nduja_dashboard" && m.service === "distacco") { mockDistacco(m.service_data || {}); return { response: null }; }
           if (m.domain === "nduja_dashboard" && m.service === "irrigazione") { mockIrrigazione(m.service_data || {}); return { response: null }; }
           if (m.domain === "script" && m.service === "turn_on" && [].concat(m.target?.entity_id).includes("script.nduja_irrigazione_programmi")) { mockProgramma(m.service_data?.variables); return { response: null }; }

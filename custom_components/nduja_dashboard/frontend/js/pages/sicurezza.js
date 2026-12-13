@@ -11,6 +11,7 @@ import { registra, tocca, schedeGrandi, quanto, em, frase } from "../oggetti.js"
 import { disegnoCancello, disegnoPorta } from "../disegni.js";
 import { codiceRiga, codiceAttivo, codiceChiudi, protetti } from "../codice.js";
 import { rigaGarage, voceConfig, apriCfg, allinea as allineaGarage } from "../garage.js";
+import { vociSicurezza, rigaMovimento, allinea as allineaCasaVuota } from "../fuoricasa.js";
 
 const sc = () => LAYOUT.sicurezza || {};
 const PERICOLO = ["smoke", "gas", "carbon_monoxide", "moisture", "safety", "tamper"], MOVIMENTO = ["motion", "occupancy", "presence"];
@@ -466,6 +467,7 @@ const riga = (id, extra = "", quieto = false) => `<div class="li ${isOn(id) && !
 const cfgBtn = () => isAdmin() ? `<button class="btn sm" data-act="siCfg" title="${t("Impostazioni", "Settings")}" aria-label="${t("Impostazioni", "Settings")}">⚙️</button>` : "";
 
 function pagina() {
+  allineaCasaVuota();   // 🏠 automazioni di arrivi, uscita e movimento (fuoricasa.js: al massimo una volta al minuto, solo amministratori)
   const A = ordina(ents("alarm_control_panel"), "allarmi"), AC = accessi(), O = openings(), aperte = O.filter(isOn), no = new Set(sc().noPericoli || []);
   const P = ordina([...new Set([...ents("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture"].includes(deviceClass(id))), ...aggiunti()])], "pericoli");
   const nM = quantiMov(), M = ents("binary_sensor", id => MOVIMENTO.includes(deviceClass(id))).sort((a, b) => new Date(S[b].last_changed) - new Date(S[a].last_changed)).slice(0, nM);
@@ -478,7 +480,7 @@ function pagina() {
     ${card(`🚪 ${t("Porte e finestre", "Doors and windows")} <span class="tag ${aperte.length ? "warn" : "ok"}">${aperte.length ? aperte.length + " " + t("aperte", "open") : t("tutte chiuse", "all closed")}</span>`,
       O.length ? `<div class="stack">${[...aperte, ...O.filter(id => !isOn(id))].map(id => item(id, riga(id, isOn(id) ? t("aperta", "open") : t("chiusa", "closed")))).join("")}</div>` : empty(t("Nessun sensore di porte o finestre.", "No door or window sensors.")))}
     ${P.length ? card("🔥 " + t("Fumo, gas e acqua", "Smoke, gas and water"), `<div class="stack" ${UI.edit ? `data-tr="pericoli"` : ""}>${P.map(id => item(id, riga(id, "", no.has(id)))).join("")}</div>`, { right: cfgBtn() }) : ""}
-    ${M.length ? card("🏃 " + t("Movimento", "Motion"), `<div class="stack">${M.map(id => item(id, riga(id, isOn(id) ? t("movimento", "motion") : t("libero", "clear")))).join("")}</div>`, { right: cfgBtn() }) : ""}
+    ${M.length ? card("🏃 " + t("Movimento", "Motion"), `${rigaMovimento()}<div class="stack" style="margin-top:8px">${M.map(id => item(id, riga(id, isOn(id) ? t("movimento", "motion") : t("libero", "clear")))).join("")}</div>`, { right: cfgBtn() }) : ""}
     ${!A.length && !AC.length && !O.length && !P.length && !M.length && !UI.edit ? card("🛡️ " + t("Sicurezza", "Security"), empty(t("Nessun allarme, accesso o sensore di sicurezza.", "No alarm, access or security sensor.")), { cls: "span3" }) : ""}
     ${UI.edit ? `<section class="card span3">${addBtn(["alarm_control_panel", "lock", "binary_sensor"], { big: true, label: t("Aggiungi allarme, serratura o sensore", "Add alarm, lock or sensor") })}
       ${isAdmin() ? `<button class="add1 wide1" data-act="siCfg" style="margin-top:8px"><span>⚙️</span>${t("Sensori di pericolo, movimento e telecamere di questa pagina", "Danger sensors, motion and cameras on this page")}</button>` : ""}</section>` : ""}
@@ -506,6 +508,7 @@ function foglioCfg() {
   const G = gruppiCam(), cv = sc().camere === "no" ? "no" : G.some(g => g.id === sc().camere) ? sc().camere : "";
   return `<div class="sh-head"><div><h3>⚙️ ${t("Sicurezza", "Security")}</h3><div class="small muted">${t("Valgono per tutta la casa.", "They apply to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     ${accessi().length ? codiceRiga() : ""}
+    ${vociSicurezza()}
     <div class="fl1">🚨 ${t("Sensori di pericolo", "Danger sensors")}</div>
     <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Quando uno di questi si accende compaiono la scheda rossa «Attenzione», il pallino sulla pagina e l'avviso nella Home. Togli la spunta a quelli che danno falsi allarmi (per esempio i sensori di manomissione); con ＋ aggiungi un sensore sì/no che non ho riconosciuto da solo.", "When one of these turns on you get the red «Warning» card, the dot on the page and the alert on Home. Untick the ones giving false alarms (tamper sensors, for example); with ＋ add a yes/no sensor I didn't recognise by myself.")}</p>
     <div class="stack">${T.map(id => `<label class="li"><input type="checkbox" data-chg="siPer" data-id="${id}" ${no.has(id) ? "" : "checked"}><div class="tx"><b>${esc(nm(id))}</b><span>${esc(statoP(id))}${agg.includes(id) && !trovati.includes(id) ? " · " + t("aggiunto da te", "added by you") : ""}</span></div></label>`).join("") || `<div class="small muted">${t("Nessun sensore di pericolo trovato.", "No danger sensor found.")}</div>`}

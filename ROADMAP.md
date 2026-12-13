@@ -161,7 +161,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.29.3 ✅ | ven 11 dic (sera) | 🌳 giardino com'è davvero: bordi curvi, aiuole dentro, cemento stampato e rosone, vialetto curvo · ☀️ pannelli, inverter, batterie e wallbox nella Casa 3D |
 | 0.8.30 ✅ | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
 | 0.8.30.3 ✅ | sab 12 dic (sera) | ⛽ Carburante: niente più «prezzi vecchi» a torto (#46) |
-| 0.8.31 | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
+| 0.8.31 ✅ | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
 | 0.8.32 | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
 | 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
 | 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
@@ -173,13 +173,13 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - ✅ **#24, #38 · Riassunto della casa anche ogni ora** (facoltativo, con le ore in cui farlo) e, se l'IA non risponde, il testo di prima con «non aggiornato alle…»: fatto nella 0.8.21, con «✍️ Aggiungi qualcosa per l'IA».
 - ✅ **#2 · Planimetria da una foto o da un'immagine** della pianta, giardino compreso. Prima, più semplice: caricare l'immagine della pianta come **sfondo** della mappa 2D, con i riquadri delle stanze disegnati sopra. Poi, più avanti, il riconoscimento automatico con l'IA. Fatto nella Casa 3D (0.8.20.6): planimetria sotto il disegno, scala, bozza automatica con l'IA o dai muri dell'immagine.
 - **#2 · Foto della casa o della zona con il meteo dinamico** nella Home (pioggia, sole, nuvole, notte disegnati sopra in base alla stazione). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
-- **#1, #25 · Movimento con l'allarme «fuori casa»** (facoltativo): notifica sul telefono, o avviso in cima alla Home, con la foto e la descrizione dell'IA, e i tasti «Tieni» / «Butta» (la foto sparisce del tutto). → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
-- **#25 · «Si avvicina» con la distanza scelta** nella scheda persona (oggi lo dice anche a 22 km; per esempio 5 km, regolabile). → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
+- ✅ **#1, #25 · Movimento con l'allarme «fuori casa»** (facoltativo): notifica sul telefono e avviso in cima alla Home, con la foto e la descrizione dell'IA, e i tasti «Tieni» / «Butta»: fatto nella 0.8.31 (Sicurezza → ⚙️), con la pausa tra due foto e la telecamera della stessa stanza.
+- ✅ **#25 · «Si avvicina» con la distanza scelta** nella scheda persona: fatto nella 0.8.31 (5 km di partenza, in ✏️ di una persona), con «sta arrivando» sul telefono degli altri, facoltativo per persona.
 - ✅ **#25 · Caldaia animata dal termostato** quando scalda, anche per chi non ha la caldaia collegata; disegno a scelta (radiatori o riscaldamento a pavimento): fatto nella 0.8.30.
 - ✅ **#25 · Automazioni: alba e tramonto nella stessa automazione**: fatto nella 0.8.30, ognuno col suo anticipo e la sua azione.
 - **#25 · Mappa del robot più grande** (o a tutto schermo). → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
 - **#25 · Pacchi Amazon** negli Avvisi, se c'è un'integrazione che li legge (da verificare). → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
-- **#25 · Resoconto quando uscite tutti** (facoltativo): quando tutte le persone sono oltre una distanza scelta (es. 5 km), notifica con allarme inserito o no, luci accese, apparecchi in funzione e temperatura del termostato. → **0.8.31** ([scheda](docs/sviluppo/0.8.31.md))
+- ✅ **#25 · Resoconto quando uscite tutti** (facoltativo): fatto nella 0.8.31 (Sicurezza → ⚙️): allarme col tasto «Inserisci», luci accese, porte e finestre aperte, elettrodomestici in funzione e termostati, quando tutti sono oltre la distanza scelta (1 km di partenza).
 - ✅ **#46 · Carburante: «prezzi vecchi» a torto** (bug, squalo80 12 dic): l'etichetta guardava l'ultima comunicazione di un solo distributore invece dell'aggiornamento dei dati: fatto nella 0.8.30.3.
 - **#24 · Cancellare la chat dalla Home**: un tasto per togliere i messaggi della chat dalla scheda della Home quando non servono più. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))
 - **#24 · Schede vuote che spariscono dalla Home** (facoltativo): Agenda, Faccende, Scadenze e simili non compaiono quando non hanno niente da mostrare. → **0.8.32** ([scheda](docs/sviluppo/0.8.32.md))

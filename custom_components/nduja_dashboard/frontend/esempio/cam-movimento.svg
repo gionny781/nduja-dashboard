@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><!-- foto finta di un movimento con la casa vuota (0.8.31): corridoio di notte con un gatto, disegnato per 'Nduja -->
+<defs><linearGradient id="mu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4048"/><stop offset="1" stop-color="#2a2e35"/></linearGradient>
+<linearGradient id="pv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4339"/><stop offset="1" stop-color="#2f2a24"/></linearGradient>
+<radialGradient id="lu" cx=".72" cy=".38" r=".5"><stop offset="0" stop-color="#fff3c4" stop-opacity=".35"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>
+<rect width="320" height="180" fill="url(#mu)"/>
+<path d="M0 128 110 104h100l110 24v52H0Z" fill="url(#pv)"/>
+<path d="M110 104V30h100v74" fill="#343941"/><path d="M110 30 0 4M210 30 320 4M110 104 0 128M210 104 320 128" stroke="#222" stroke-width="1.2" fill="none"/>
+<rect x="138" y="44" width="44" height="60" rx="2" fill="#262a30" stroke="#1b1e22"/><circle cx="176" cy="76" r="1.6" fill="#9aa"/>
+<rect x="232" y="36" width="44" height="50" rx="2" fill="#4c5b6c" stroke="#1d2126"/><path d="M254 36v50M232 61h44" stroke="#1d2126"/>
+<rect width="320" height="180" fill="url(#lu)"/>
+<g fill="#121417"><ellipse cx="96" cy="146" rx="26" ry="11"/><circle cx="122" cy="134" r="9"/><path d="M116 127l2-9 5 7ZM125 126l5-8 1 9Z"/>
+<path d="M76 146c-12-2-20-10-20-22" stroke="#121417" stroke-width="5" fill="none" stroke-linecap="round"/>
+<rect x="80" y="150" width="5" height="12" rx="2"/><rect x="104" y="150" width="5" height="12" rx="2"/></g>
+<circle cx="119" cy="133" r="1.6" fill="#c9e86a"/><circle cx="125" cy="133" r="1.6" fill="#c9e86a"/>
+<g font-family="monospace" font-size="9" fill="#e8e8e8" opacity=".85"><text x="8" y="14">CAM · INGRESSO</text><text x="236" y="14">IR · 02:14</text></g>
+<circle cx="300" cy="166" r="4" fill="#ff453a"/></svg>

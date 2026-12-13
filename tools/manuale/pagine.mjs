@@ -1296,7 +1296,7 @@ export const PAGINE = [
       tocchi: [
         "**Accessi**: per aprire serve il **doppio tocco**; il tocco sul disegno apre la scheda grande (tocco lungo = apri e tieni aperto, se la centralina lo permette).",
         "**Allarme**: scegli come inserirlo (in casa, fuori casa, notte…) e scrivi il codice sul tastierino.",
-        "**⚙️**: quali sensori danno l'allarme, quanti sensori di movimento e quali telecamere mostrare.",
+        "**⚙️**: quali sensori danno l'allarme, quanti sensori di movimento e quali telecamere mostrare; **🏠 Casa vuota**: 🚪 resoconto quando uscite tutti, 🚨 foto del movimento con l'allarme inserito (con «Tieni» e «Butta», anche in cima alla Home).",
       ],
       sola: "Mette negli Accessi da sola cancelli, garage, porte e serrature. **🅿 Garage** (✏️ della porta): l'IA guarda la telecamera e ti avvisa se il sensore sbaglia.",
       consigli: [
@@ -1310,7 +1310,7 @@ export const PAGINE = [
       tocchi: [
         "**Access**: opening needs a **double tap**; tapping the drawing opens the big card (long press = open and keep open, if the controller allows it).",
         "**Alarm**: choose how to arm it (home, away, night…) and type the code on the keypad.",
-        "**⚙️**: which sensors trigger the alarm, how many motion sensors and which cameras to show.",
+        "**⚙️**: which sensors trigger the alarm, how many motion sensors and which cameras to show; **🏠 Empty home**: 🚪 report when everyone leaves, 🚨 motion photos while armed (with «Keep» and «Discard», also at the top of Home).",
       ],
       sola: "It puts gates, garages, doors and locks in Access by itself. **🅿 Garage** (the door's ✏️): the AI looks at the camera and warns you if the sensor is wrong.",
       consigli: [

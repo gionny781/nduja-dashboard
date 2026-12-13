@@ -684,3 +684,13 @@ A riposo: `mockEnt` con `"hvac_action":"idle"`; senza hvac_action: `"hvac_action
 node tools/mock/caldaia_termo.mjs /tmp/caldaia     # 21 prove: dal termostato, a riposo, senza hvac_action, pavimento, cronotermostato Caldaia/Clima, termostati scelti, pagina spenta e rimessa, caldaia collegata come prima
 LS='{"mockNoCaldaia":"1"}' LAYOUT='{"configured":true,"caldaia":{"impianto":"pav"}}' node tools/mock/shot.mjs caldaia 1280 1100 pav.png
 ```
+
+**0.8.31 · 🏠 Casa vuota: 👣 «si avvicina» e «sta arrivando», 🚪 resoconto quando uscite tutti, 🚨 movimento con l'allarme inserito (#1, #25)**: i servizi finti
+`nduja_dashboard.foto_movimento` e `scelta_movimento` rispondono come `movimento.py` (pausa per sensore, foto nei media, descrizione dell'IA finta: `mockMovIA` =
+`gatto` predefinita, `persona`, `errore`; `mockNoServMov`: Home Assistant non ancora riavviato). Con `mockMovimento` in `LS` ci sono già due foto da guardare
+(una con la telecamera, una solo testo); `window.mockMov(sensore, telecamera)` fa scattare un movimento come l'automazione. La foto finta è `cam-movimento.svg`.
+```bash
+node tools/mock/casavuota.mjs /tmp/cv            # plancia: distanze, ✏️ della persona, resoconto, movimento, Tieni/Butta, Home (scrive le automazioni in /tmp/nduja-*-aut.json)
+/tmp/hav/bin/python tools/mock/casavuota_ha.py   # Home Assistant vero: movimento.py e le tre automazioni che partono davvero
+LS='{"mockMovimento":"1"}' node tools/mock/shot.mjs home 1280 1000 movimento.png
+```
