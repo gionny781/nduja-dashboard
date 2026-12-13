@@ -162,7 +162,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.30 ✅ | sab 12 dic | 🔥 Caldaia animata dal termostato e cronotermostato nella Caldaia (#25, #24) · 🌅 alba e tramonto nella stessa automazione (#25) |
 | 0.8.30.3 ✅ | sab 12 dic (sera) | ⛽ Carburante: niente più «prezzi vecchi» a torto (#46) |
 | 0.8.31 ✅ | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
-| 0.8.31.1 | dom 13 dic (pomeriggio) | 🐞 sistemazioni promesse: lavatrice al riavvio (#42), Colpo d'occhio che scorre (#31), irrigazione sospesa (#30), «media» nel salvaschermo (#29), foto delle telecamere pulite e «vicino alla parete» (#27, #35), ⛽ data in fondo e link della mappa su Firefox (#46) |
+| 0.8.31.3 | dom 13 dic (pomeriggio) | 🐞 sistemazioni promesse: lavatrice al riavvio (#42), Colpo d'occhio che scorre (#31), irrigazione sospesa (#30), «media» nel salvaschermo (#29), foto delle telecamere pulite e «vicino alla parete» (#27, #35), ⛽ data in fondo e link della mappa su Firefox (#46) |
 | 0.8.32 | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
 | 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
 | 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
