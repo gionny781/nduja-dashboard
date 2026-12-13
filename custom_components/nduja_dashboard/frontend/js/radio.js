@@ -84,10 +84,13 @@ const logoPkg = (p, nome) => nonAudio(RC().loghiPkg?.[p.k + "|" + nome]) || [log
 /* 0.8.30.1: il nome si confronta anche con quello del dispositivo e senza spazi doppi, maiuscole o accenti: con Alexa Media
    il nome visibile può essere «dispositivo + entità» («Echo Show  di Giovanni Echo Show di Giovanni») o avere davanti la stanza (si guarda anche l'entity_id: «Echo Show 8 di Giovanni» → media_player.echo_show_8_di_giovanni),
    e prima la cassa non veniva trovata, così il tasto la aggiungeva sempre e non la toglieva mai */
-const cassaDalNome = n => { const w = nomeNorm(n); if (!w) return null;
+/* 0.8.31.4: con più casse dello stesso nome («Cameretta Vince» come Chromecast e come Google Home) vince quella già nel gruppo,
+   poi quella accesa: prima prendeva la prima della lista, che non era mai nel gruppo, e il tasto la aggiungeva sempre */
+const cassaDalNome = (n, membri = []) => { const w = nomeNorm(n); if (!w) return null;
   const nomi = id => [nmHA(id), DEVICES[REG[id]?.device]?.name, id.split(".")[1].replace(/_/g, " ")].filter(Boolean).map(nomeNorm);
-  return allEnts("media_player", id => nomi(id).includes(w))[0]
-    || allEnts("media_player", id => nomi(id).some(x => x.endsWith(" " + w) || x.startsWith(w + " ")))[0] || null; };
+  let L = allEnts("media_player", id => nomi(id).includes(w));
+  if (!L.length) L = allEnts("media_player", id => nomi(id).some(x => x.endsWith(" " + w) || x.startsWith(w + " ")));
+  return L.find(id => membri.includes(id)) || L.find(id => !["off", "unavailable", "unknown"].includes(S[id]?.state)) || L[0] || null; };
 
 /* ================= disegni ================= */
 /* il riquadro senza logo: le iniziali su un colore che dipende dal nome (sempre lo stesso per la stessa stazione) */
@@ -177,7 +180,7 @@ const membriPkg = p => (attr(p.gruppo, "entity_id") || []).filter(id => S[id]);
 function multiroomPkg(p) {
   const O = attr(p.lista, "options") || []; if (!O.length) return "";
   const M = membriPkg(p), si = !!S[p.add] && !!S[p.rem];
-  const chip = n => { const id = cassaDalNome(n), dentro = !!id && M.includes(id);
+  const chip = n => { const id = cassaDalNome(n, M), dentro = !!id && M.includes(id);
     return `<button class="mu1c rd1c ${dentro ? "act" : ""} ${id && suona(id) ? "play" : ""}" ${si ? `data-act="rdPkgCassa" data-k="${p.k}" data-v="${esc(n)}"` : "disabled"} aria-pressed="${dentro}">
       <span class="ic">${dentro ? "✓" : p.ic}</span><span class="tx"><b>${esc(id ? nm(id) : n)}</b><small>${dentro ? t("Nel gruppo", "In the group") : t("Fuori", "Out")}</small></span></button>`; };
   return `<div class="fl1 rd1h">🔈 ${t("Dove suona", "Where it plays")} <small class="muted">${M.length ? M.length + (M.length === 1 ? t(" cassa", " speaker") : t(" casse", " speakers")) : t("nessuna cassa nel gruppo", "no speaker in the group")}</small></div>
@@ -329,7 +332,7 @@ Object.assign(ACT, {
     try { if (S[p.sel].state !== n) await svc("input_select", "select_option", { option: n }, { entity_id: p.sel });
       if (S[p.on].state !== "on") await svc("input_boolean", "turn_on", {}, { entity_id: p.on }); toast("📻 " + n); } catch {} },
   rdPkgStop: el => { const p = pkgDi(el); if (p) svc("input_boolean", "turn_off", {}, { entity_id: p.on }).then(() => toast("⏹ " + t("Radio spenta", "Radio off"))).catch(() => {}); },
-  rdPkgCassa: async el => { const p = pkgDi(el), n = el.dataset.v; if (!p) return; const id = cassaDalNome(n), dentro = !!id && membriPkg(p).includes(id);
+  rdPkgCassa: async el => { const p = pkgDi(el), n = el.dataset.v; if (!p) return; const M = membriPkg(p), id = cassaDalNome(n, M), dentro = !!id && M.includes(id);
     try { await svc("input_select", "select_option", { option: n }, { entity_id: p.lista }); await new Promise(r => setTimeout(r, 600));
       await svc("script", "turn_on", {}, { entity_id: dentro ? p.rem : p.add }); toast((dentro ? "➖ " : "➕ ") + (id ? nm(id) : n)); } catch {} },
   rdPkgSv: el => { const p = pkgDi(el); if (p) svc("input_boolean", "toggle", {}, { entity_id: p.sv }).catch(() => {}); },

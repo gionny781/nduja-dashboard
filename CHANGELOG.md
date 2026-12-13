@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.31.4
+- 🇮🇹 📻 Radio, «Dove suona» con il package Google: se due casse hanno lo stesso nome (lo stesso altoparlante visto come Chromecast e come Google Home) si sceglie quella già nel gruppo, poi quella accesa. Prima il tasto la aggiungeva sempre e non la toglieva mai.
+- 🇬🇧 📻 Radio, «Where it plays» with the Google package: when two speakers share a name (the same speaker seen as Chromecast and as Google Home) the one already in the group wins, then the one that is on. Before, the button always added it and never removed it.
+
 ## 0.8.31.3
 - 🇮🇹 🧺 **Lavatrice: niente più «ha finito» dopo un riavvio** (#42): al riavvio di Home Assistant o dell'integrazione il sensore del consumo passa da «sconosciuto» a 0 W e l'automazione «Quando un elettrodomestico finisce» partiva lo stesso. Ora parte solo se prima il sensore aveva un valore vero. Le automazioni già create si aggiornano da sole la prima volta che un amministratore apre la plancia: non serve rifarle.
 - 🇮🇹 👆 **Colpo d'occhio, la pagina scorre anche dalle tessere** (#31): sul telefono i blocchi (Meteo, Agenda…) scorrevano dentro e la pagina non si muoveva se il dito partiva da lì. Ora sul telefono i blocchi prendono tutta la loro altezza e la pagina scorre da qualsiasi punto; pressione lunga e ✏️ Modifica come prima.
