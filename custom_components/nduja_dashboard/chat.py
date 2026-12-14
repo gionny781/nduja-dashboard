@@ -9,7 +9,9 @@ così nemmeno un amministratore che ascolta tutti gli eventi vede i messaggi deg
 
 Store «nduja_dashboard.chat»:
 { "conv": { id: { "n": ultimo numero, "msg": [ {n, da, quando, tipo, testo?, dati?} ], "letti": {uid: n} } },
-  "muti": [uid che non vogliono le notifiche sul telefono] }
+  "muti": [uid che non vogliono le notifiche sul telefono],
+  "scheda": {uid: {conv: n}} (0.8.32: «🧹 Pulisci» della Home: fino a quel messaggio la scheda della Home non mostra niente, solo per quell'utente),
+  "giorni": 0 (0.8.32: i messaggi più vecchi di tanti giorni si cancellano da soli; 0 = mai, lo sceglie un amministratore) }
 Le foto delle telecamere sono file JPEG in .storage/nduja_dashboard.chat_foto (fuori da /local, quindi non pubbliche)
 e si vedono solo con l'indirizzo firmato di chi fa parte della conversazione.
 """
@@ -21,6 +23,7 @@ import shutil
 import time
 import uuid
 from collections import deque
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -34,6 +37,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
@@ -77,13 +81,21 @@ async def async_setup_chat(hass: HomeAssistant) -> None:
     if "chat_store" not in data:
         data["chat_store"] = Store(hass, 1, STORE_CHAT)
         dati = await data["chat_store"].async_load() or {}
-        data["chat"] = {"conv": dati.get("conv") or {}, "muti": list(dati.get("muti") or [])}
+        data["chat"] = {"conv": dati.get("conv") or {}, "muti": list(dati.get("muti") or []),
+                        "scheda": dict(dati.get("scheda") or {}), "giorni": int(dati.get("giorni") or 0)}
+        _scaduti(hass)
     if not data.get("chat_comandi"):
         data["chat_comandi"] = True
         for cmd in (ws_chat_get, ws_chat_msg, ws_chat_send, ws_chat_read, ws_chat_delete, ws_chat_notifiche,
-                    ws_chat_subscribe, ws_chat_presenza):
+                    ws_chat_subscribe, ws_chat_presenza, ws_chat_pulisci, ws_chat_scheda, ws_chat_regole):
             websocket_api.async_register_command(hass, cmd)
         hass.http.register_view(NdujaChatFotoView(hass))
+
+        @callback
+        def ogni_ora(_ora) -> None:
+            _scaduti(hass)
+
+        async_track_time_interval(hass, ogni_ora, timedelta(hours=1))
 
 
 async def async_remove_chat(hass: HomeAssistant) -> None:
@@ -250,6 +262,39 @@ def _pulisci(hass: HomeAssistant, c: dict[str, Any]) -> None:
         m["dati"] = {"cam": m.get("dati", {}).get("cam", ""), "persa": True}
 
 
+def _togli_msg(hass: HomeAssistant, cid: str, c: dict[str, Any], via) -> int:
+    """Toglie del tutto (senza il segno «cancellato») i messaggi per cui via(m) è vero; avvisa i dispositivi. Quanti ne ha tolti."""
+    tenuti, tolti = [], 0
+    for m in c["msg"]:
+        if via(m):
+            _togli_foto(hass, m)
+            tolti += 1
+        else:
+            tenuti.append(m)
+    if tolti:
+        c["msg"] = tenuti
+        _salva(hass)
+        async_dispatcher_send(hass, SEGNALE, {"conv": cid, "tipo": "pulita", "ultimo": tenuti[-1] if tenuti else None})
+    return tolti
+
+
+@callback
+def _scaduti(hass: HomeAssistant) -> None:
+    """Cancella da soli i messaggi più vecchi dei giorni scelti (0 = mai). All'avvio e ogni ora."""
+    chat = _chat(hass)
+    giorni = int((chat or {}).get("giorni") or 0)
+    if not chat or giorni <= 0:
+        return
+    limite = dt_util.utcnow() - timedelta(days=giorni)
+
+    def vecchio(m: dict[str, Any]) -> bool:
+        q = dt_util.parse_datetime(str(m.get("quando") or ""))
+        return q is not None and dt_util.as_utc(q) < limite
+
+    for cid, c in list(chat["conv"].items()):
+        _togli_msg(hass, cid, c, vecchio)
+
+
 class NdujaChatFotoView(HomeAssistantView):
     """Foto della chat: solo per chi fa parte della conversazione (indirizzo firmato con auth/sign_path)."""
 
@@ -324,6 +369,8 @@ async def ws_chat_get(hass: HomeAssistant, connection, msg) -> None:
         "notifiche": uid not in chat["muti"],
         "telefoni": [nome for _s, nome in _telefoni(hass, io["persona"])] if io else [],
         "limiti": {"testo": MAX_TESTO, "msg": MAX_MSG},
+        "scheda": dict(chat.get("scheda", {}).get(uid) or {}), "giorni": int(chat.get("giorni") or 0),
+        "admin": bool(connection.user.is_admin),
     })
 
 
@@ -527,3 +574,69 @@ def ws_chat_presenza(hass: HomeAssistant, connection, msg) -> None:
         if p["conn"] == id(connection):
             p["vis"], p["t"] = msg["visibile"], time.monotonic()
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/chat_pulisci",
+    vol.Required("conv"): CONV,
+    vol.Required("modo"): vol.In(("miei", "tutti")),
+})
+@websocket_api.async_response
+async def ws_chat_pulisci(hass: HomeAssistant, connection, msg) -> None:
+    """🧹 Pulisci (0.8.32): «miei» toglie tutti i propri messaggi della conversazione (chiunque ne faccia parte),
+    «tutti» la svuota per tutti (solo amministratori che ne fanno parte). I messaggi spariscono del tutto, foto comprese."""
+    if (chat := _pronta(hass, connection, msg)) is None:
+        return
+    uid, membri, cid = connection.user.id, await _membri(hass), msg["conv"]
+    if not _vede(uid, cid, membri):
+        connection.send_error(msg["id"], "unauthorized", "non fai parte di questa conversazione")
+        return
+    if msg["modo"] == "tutti" and not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "solo gli amministratori svuotano una conversazione")
+        return
+    c = _conv(chat, cid)
+    tolti = _togli_msg(hass, cid, c, (lambda m: True) if msg["modo"] == "tutti" else (lambda m: m["da"] == uid)) if c else 0
+    connection.send_result(msg["id"], {"tolti": tolti})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/chat_scheda",
+    vol.Required("conv"): CONV,
+    vol.Required("n"): vol.All(int, vol.Range(min=0)),
+})
+@websocket_api.async_response
+async def ws_chat_scheda(hass: HomeAssistant, connection, msg) -> None:
+    """La scheda della Home non mostra più questa conversazione fino al messaggio «n» (solo per chi lo chiede; 0 = di nuovo tutto)."""
+    if (chat := _pronta(hass, connection, msg)) is None:
+        return
+    uid, membri, cid = connection.user.id, await _membri(hass), msg["conv"]
+    if not _vede(uid, cid, membri):
+        connection.send_error(msg["id"], "unauthorized", "non fai parte di questa conversazione")
+        return
+    mie = dict(chat.setdefault("scheda", {}).get(uid) or {})
+    if msg["n"]:
+        mie[cid] = msg["n"]
+    else:
+        mie.pop(cid, None)
+    if mie:
+        chat["scheda"][uid] = mie
+    else:
+        chat["scheda"].pop(uid, None)
+    _salva(hass)
+    connection.send_result(msg["id"], {"scheda": mie})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/chat_regole",
+    vol.Required("giorni"): vol.All(int, vol.Range(min=0, max=3650)),
+})
+@websocket_api.async_response
+async def ws_chat_regole(hass: HomeAssistant, connection, msg) -> None:
+    """Quanti giorni tenere i messaggi (0 = sempre). Si applica subito."""
+    if (chat := _pronta(hass, connection, msg)) is None:
+        return
+    chat["giorni"] = msg["giorni"]
+    _salva(hass)
+    _scaduti(hass)
+    connection.send_result(msg["id"], {"giorni": chat["giorni"]})

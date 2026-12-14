@@ -537,7 +537,7 @@ function homeCard() {
   const id = lista(); if (!id) return "";
   const T = tutte(), A = ordina(daFare().filter(x => x.d)), sc = A.filter(x => gg(x) < 0).length, N = inHome();
   const L = A.slice(0, N);
-  return `<section class="card sc1hc"><div class="ch"><h2>⏰ ${t("Scadenze", "Deadlines")}${sc ? ` <span class="tag bad">${sc} ${t(sc === 1 ? "scaduta" : "scadute", "overdue")}</span>` : ""}</h2><a data-act="go" data-id="scadenze">${t("Tutte", "All")} ›</a></div>
+  return `<section class="card sc1hc"${ok(id) && T && !L.length ? ' data-vuota="1"' : ""}><div class="ch"><h2>⏰ ${t("Scadenze", "Deadlines")}${sc ? ` <span class="tag bad">${sc} ${t(sc === 1 ? "scaduta" : "scadute", "overdue")}</span>` : ""}</h2><a data-act="go" data-id="scadenze">${t("Tutte", "All")} ›</a></div>
     ${!ok(id) ? `<div class="small muted">${t("Lista non raggiungibile.", "List unavailable.")}</div>` : !T ? `<div class="small muted">${t("Carico…", "Loading…")}</div>`
       : L.length ? `<div class="sc1l">${L.map(x => riga(x, { piccola: true })).join("")}</div>${A.length > N ? `<div class="small muted sc1alt">${t(`e altre ${A.length - N}`, `and ${A.length - N} more`)}</div>` : ""}`
       : `<div class="ls1ok"><span>✓</span><b>${t("Niente in scadenza", "Nothing due")}</b></div>`}</section>`;

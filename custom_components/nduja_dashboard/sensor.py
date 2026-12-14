@@ -10,6 +10,10 @@ Sensore «'Nduja · irrigazione» (0.8.4): stato dei programmi dell'irrigazione 
 «sospesa» (sospensione per pioggia o a mano) o «pronta»; attributi: sospesa_fino, motivo, programma e zona in corso.
 Lo legge lo script «'Nduja · irrigazione · programmi» prima di partire.
 
+Sensore «'Nduja · sanificazione» (0.8.32, #40): quanti elettrodomestici aspettano il lavaggio di sanificazione e quali (attributo «nomi»).
+Lo scrive la plancia nei dati della casa (sezione «elettro», chiave «dovute») quando conta i lavaggi e lo azzera «✓ Fatto»;
+lo legge l'automazione «'Nduja · annuncio · sanificazione» prima di farlo dire alle casse.
+
 Sensore «'Nduja · distacco carichi» (0.8.3): quante prese ha staccato il distacco automatico (distacco.py) e quali, in ordine,
 con il loro consumo. Lo leggono l'automazione «'Nduja · distacco carichi» (per riattaccarle in ordine inverso) e la plancia.
 """
@@ -29,11 +33,12 @@ from .irrigazione import SEZ as SEZ_IRRIGAZIONE, leggi_dati as irrigazione_dati,
 
 SEZ = "riassunto"
 SEZ_DISTACCO = "distacco"
+SEZ_ELETTRO = "elettro"
 EVENT_CASA = f"{DOMAIN}_casa_updated"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([RiassuntoSensor(entry), DistaccoSensor(entry), IrrigazioneSensor(entry)])
+    async_add_entities([RiassuntoSensor(entry), DistaccoSensor(entry), IrrigazioneSensor(entry), SanificazioneSensor(entry)])
 
 
 class RiassuntoSensor(SensorEntity):
@@ -179,3 +184,38 @@ class IrrigazioneSensor(SensorEntity):
         self.async_on_remove(self.hass.bus.async_listen(EVENT_CASA, cambiato))
         self.async_on_remove(lambda: self._annulla() if self._annulla else None)
         self._scrivi()
+
+
+class SanificazioneSensor(SensorEntity):
+    """Lavaggi di sanificazione da fare: stato = quanti elettrodomestici, attributo nomi = quali (come si chiamano nella plancia)."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = False
+    _attr_name = "'Nduja · sanificazione"
+    _attr_icon = "mdi:washing-machine-alert"
+    _unrecorded_attributes = frozenset({"nomi"})
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._attr_unique_id = f"{entry.entry_id}_sanificazione"
+        self.entity_id = "sensor.nduja_sanificazione"
+
+    def _nomi(self) -> list[str]:
+        s = self.hass.data.get(DOMAIN, {}).get("casa", {}).get(SEZ_ELETTRO) or {}
+        d = s.get("dati") if isinstance(s.get("dati"), dict) else {}
+        return [str(x)[:60] for x in d.get("dovute", []) if isinstance(x, str) and x.strip()][:10]
+
+    @property
+    def native_value(self) -> int:
+        return len(self._nomi())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"nomi": self._nomi()}
+
+    async def async_added_to_hass(self) -> None:
+        @callback
+        def cambiato(event: Event) -> None:
+            if event.data.get("sezione") == SEZ_ELETTRO:
+                self.async_write_ha_state()
+
+        self.async_on_remove(self.hass.bus.async_listen(EVENT_CASA, cambiato))

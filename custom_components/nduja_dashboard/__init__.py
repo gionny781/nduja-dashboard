@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .casa3d import async_remove_casa3d, async_setup_casa3d
 from .chat import async_remove_chat, async_setup_chat
+from .fotocasa import async_remove_fotocasa, async_setup_fotocasa
 from .codice import async_cancella_codice, async_remove_codice, async_setup_codice
 from .const import (CONF_ADMIN, CONF_ICON, CONF_TITLE, DEFAULT_ICON, DEFAULT_TITLE,
                     DOMAIN, PANEL_URL, STATIC_URL, VERSION)
@@ -143,6 +144,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_zigbeemappa(hass)   # 🕸️ mappa della rete Zigbee2MQTT via MQTT (zigbeemappa.py, 0.8.29)
     async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
     await async_setup_energia(hass)   # ⚡ Energia: mesi passati, resoconto del mese, bolletta letta dall'IA (energia.py, 0.8.25)
+    async_setup_fotocasa(hass)   # 🌦️ foto della casa col meteo della Home (fotocasa.py, 0.8.32)
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     async_setup_radio(hass, _casa_leggi, EVENT_CASA)   # ⏰ radio sveglia: suona anche a plancia chiusa (radio.py, 0.8.26)
     await async_setup_notizie(hass)   # 📰 notizie di Feedreader per il saluto della Home (notizie.py, 0.8.26)
@@ -208,6 +210,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_cancella_codice(hass)
     await async_remove_copie(hass)
     await async_remove_casa3d(hass)
+    await async_remove_fotocasa(hass)
     await async_remove_energia(hass)
     async_remove_radio(hass)
     await async_remove_notizie(hass)

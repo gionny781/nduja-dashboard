@@ -182,7 +182,7 @@ function homeCard() {
   return card("🧹 " + t("Faccende di oggi", "Today's chores"), D.length
     ? `<div class="fkhl1">${D.slice(0, N).map(riga).join("")}</div>${D.length > N ? `<button class="btn sm" data-act="go" data-id="faccende" style="margin-top:10px">${t(`e altre ${D.length - N}`, `and ${D.length - N} more`)} ›</button>` : ""}`
     : `<div class="fkok1"><span>✓</span><div><b>${t("Tutto fatto per oggi", "All done for today")}</b>${prossima ? `<small>${t("Prossima: ", "Next: ")}${esc(prossima.icona || "")} ${esc(prossima.nome)} · ${esc(mancano(prossima) === 1 ? t("domani", "tomorrow") : giornoBreve(scadenza(prossima)))}</small>` : ""}</div></div>`,
-    { link: [t("Tutte", "All"), "faccende"] });
+    { link: [t("Tutte", "All"), "faccende"], vuota: !D.length });
 }
 HOME_EXTRA.faccende = { title: () => t("Faccende di oggi", "Today's chores"), render: homeCard, show: () => lavori().length > 0, cfg: "faCfg" };
 

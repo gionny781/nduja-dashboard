@@ -50,6 +50,7 @@ const TIPI_HOME = () => [
   ["raccolta", "♻️ " + t("Raccolta da esporre stasera", "Waste to put out tonight")],
   ["aggiornamenti", "⬆️ " + t("Aggiornamenti", "Updates")],
   ["backup", "🛟 " + t("Backup non riuscito o vecchio", "Backup failed or old")],
+  ["pacchi", "📦 " + t("Pacchi in arrivo oggi", "Parcels arriving today")],
   ["aggiungi", "✨ " + t("«Puoi aggiungere… a 'Nduja» (in cima)", "«You can add… to 'Nduja» (at the top)")],
 ];
 const inHome = k => !(LAYOUT.avvisi?.off || []).includes(k);
@@ -162,6 +163,7 @@ export function avvisi() {
   /* i telefoni non sono pile: restano qui come prima (sotto il 20%, o la soglia scelta in ⚙️, e non in carica) */
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
+  if (inHome("pacchi")) try { A.push(...(VISTE.pacchiAvvisi?.() || [])); } catch {}   // 📦 pacchi in arrivo oggi da Mail and Packages (pacchi.js, 0.8.32)
   try { A.push(...(VISTE.distaccoAvvisi?.() || [])); } catch {}   // prese staccate dal distacco dei carichi (distacco.js)
   if (inHome("backup")) try { A.push(...(VISTE.backupAvvisi?.(R.backupGiorni) || [])); } catch {}   // backup di Home Assistant non riuscito o vecchio (backup.js, solo amministratori)
   try { A.push(...(VISTE.irrigAvvisi?.() || [])); } catch {}   // programmi dell'irrigazione: in corso, saltati, chiusi per pioggia, sospesi (programmi.js)
@@ -184,7 +186,7 @@ export function avvisiCard() {
   return card(`🔔 ${t("Avvisi", "Alerts")} <span class="tag ${n ? "warn" : "ok"}">${n || t("tutto ok", "all good")}</span>`, n ? `<div class="stack">${A.map(a => `<div class="li av3 ${a.cls || ""}" ${a.act ? `data-act="${a.act}"${a.aid ? ` data-id="${esc(a.aid)}"` : ""}` : a.go ? `data-act="go" data-id="${a.go}"` : a.id ? `data-act="more" data-id="${a.id}"` : ""} role="button">
       <span class="ic">${a.ic}</span><div class="tx"><b>${a.b}</b><span>${a.s}</span></div><button class="x3" data-act="avHide" data-k="${esc(a.k)}" aria-label="${t("Nascondi", "Dismiss")}">✕</button></div>`).join("")}</div>`
     : `<div class="small muted">${t("Nessuna finestra aperta, nessuna pila scarica, nessun aggiornamento.", "No open windows, no low batteries, no updates.")}</div>`,
-    { right: isAdmin() ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${LAYOUT.notifiche?.servizi?.length ? " ✓" : ""}</button></div>` : "" });
+    { vuota: !n, right: isAdmin() ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${LAYOUT.notifiche?.servizi?.length ? " ✓" : ""}</button></div>` : "" });
 }
 
 /* ---------- avvisi anche sul telefono: creo (o aggiorno) l'automazione «'Nduja · avvisi» in Home Assistant ---------- */
@@ -291,7 +293,7 @@ function schedaRegole() {
     <div class="apn1">${num("backupGiorni", t("Avvisa se più vecchio di (giorni)", "Alert if older than (days)"))}</div>
     ${aiuto(t("Avviso se l'ultimo backup automatico non è riuscito o è più vecchio di così. Cosa salvare, quando e dove: ⚙️ Impostazioni → 🛟 Backup.", "Alert if the last automatic backup failed or is older than this. What, when and where: ⚙️ Settings → 🛟 Backups."))}` : ""}
     <div class="fl1">🏠 ${t("Da mostrare nella Home", "Show on Home")}</div>
-    <div class="cks1">${TIPI_HOME().filter(([k]) => k !== "backup" || VISTE.backupConf?.()).map(ck).join("")}</div>
+    <div class="cks1">${TIPI_HOME().filter(([k]) => (k !== "backup" || VISTE.backupConf?.()) && (k !== "pacchi" || VISTE.haPacchi?.())).map(ck).join("")}</div>
     ${aiuto(t("Fumo, gas, acqua e allarme si vedono sempre. Gli avvisi delle altre pagine (aria, acqua, meteo, piante, scadenze…) si regolano nelle loro pagine.", "Smoke, gas, water and alarm are always shown. Alerts from other pages (air, water, weather, plants, deadlines…) are set on their own pages."))}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="avrSave">💾 ${t("Salva", "Save")}</button><button class="btn" data-act="avrDef">↺ ${t("Valori di partenza", "Defaults")}</button></div>`;
 }

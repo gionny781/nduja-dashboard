@@ -374,3 +374,12 @@ body.light .mp1q-o,body.light .mp1g.mp1q-o{--q:#8f5700}
 body.light .mp1q-r,body.light .mp1g.mp1q-r{--q:#ce0b00}
 body.light .mp1n.rad{background:rgba(10,132,255,.1)}
 body.light .mp1n.rip{background:rgba(0,113,164,.07)}
+
+/* 0.8.32: foto della casa col meteo: testi bianchi sopra la foto anche nel tema chiaro */
+body.light .fm1t,body.light .fm1t b,body.light .fm1t span,body.light .fm1t small{color:#fff!important}
+body.light .hero1f .hi1,body.light .hero1f .clk1,body.light .hero1f .hs1,body.light .hero1f .sl1l,body.light .hero1f .sl1l b{color:#fff!important}
+body.light .hero1f .muted{color:rgba(255,255,255,.85)!important}
+body.light .hero1f .nz1{background:rgba(0,0,0,.32)!important;border-color:rgba(255,255,255,.18)!important}
+body.light .hero1f .nz1,body.light .hero1f .nz1 *{color:#fff!important}
+body.light .hero1f .btn{background:rgba(0,0,0,.34)!important;border-color:rgba(255,255,255,.2)!important;color:#fff!important}
+body.light .hero1f .hs1 span[style]{color:#ffb35c!important}

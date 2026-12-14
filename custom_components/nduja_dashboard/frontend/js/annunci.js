@@ -90,6 +90,21 @@ async function applicaOra() {
     toast((k === "g" ? "☀️ " + t("Volume di giorno", "Day volume") : "🌙 " + t("Volume di notte", "Night volume")) + t(" su ", " on ") + Object.values(G).flat().length + t(" altoparlanti", " speakers")); } catch {}
 }
 
+/** adesso (o all'ora «HH:MM») è giorno secondo gli orari del volume giorno e notte (anche se il volume automatico è spento: 7–22 di partenza) */
+export const diGiorno = hm => periodo(hm ? new Date(2000, 0, 1, +hm.slice(0, 2), +hm.slice(3, 5)) : new Date()) === "g";
+export const orariGiorno = () => { const v = V(); return [orario(v.daG, VOL0.daG), orario(v.daN, VOL0.daN)]; };
+
+/* ================= annunci di altre pagine (0.8.32) =================
+   Una pagina registra ANN_EXTRA[id automazione] = () => configurazione dell'automazione o null: le scrive e le toglie allinea(), con le firme
+   come le altre. Il primo: la sanificazione di lavatrice e lavastoviglie (pages/elettrodomestici.js). */
+export const ANN_EXTRA = {};
+/** un'automazione «'Nduja · annuncio · …» pronta: a quest'ora dice il messaggio (un modello) sulle casse, con le condizioni date */
+export function automazioneAnnuncio({ id, nome, descrizione, ora, messaggio, casse, condizioni = [], tipo }) {
+  return { id, alias: "'Nduja · " + t("annuncio", "announcement") + " · " + nome, description: descrizione,
+    triggers: [{ trigger: "time", at: orario(ora, "10:00") + ":00" }], conditions: condizioni,
+    actions: azioniParla((casse || []).filter(x => S[x]), messaggio, tipo), mode: "single", max_exceeded: "silent" };
+}
+
 /* ================= ⏰ messaggi a orario ================= */
 const GIORNI = () => [["mon", t("Lun", "Mon")], ["tue", t("Mar", "Tue")], ["wed", t("Mer", "Wed")], ["thu", t("Gio", "Thu")], ["fri", t("Ven", "Fri")], ["sat", t("Sab", "Sat")], ["sun", t("Dom", "Sun")]];
 const messaggi = () => (Array.isArray(AN().msg) ? AN().msg : []).filter(m => m && m.id && /^[a-z0-9]{3,12}$/.test(m.id));
@@ -126,6 +141,7 @@ async function allinea0(forza) {
   const vuole = {}, F = { ...(AN().firme || {}) }, prima = JSON.stringify(F);
   if (V().on && casseVolume().some(nelVolume)) vuole.nduja_annunci_volume = automazioneVolume();
   for (const m of messaggi()) if ((m.a || []).some(id => S[id]) && (m.testi || []).some(x => pulito(x))) vuole[AUT_MSG(m.id)] = automazioneMsg(m);
+  for (const [aid, f] of Object.entries(ANN_EXTRA)) { try { const c = f(); if (c?.actions?.length) vuole[aid] = c; } catch (e) { console.warn("nduja annuncio", aid, e); } }
   if (!forza && AN().lingua && AN().lingua !== (IT ? "it" : "en")) return;   // le ha scritte un amministratore in un'altra lingua
   for (const aid of Object.keys(F)) if (!vuole[aid]) { await api("DELETE", "/api/config/automation/config/" + aid).catch(() => {}); delete F[aid]; }
   for (const [aid, c] of Object.entries(vuole)) {
@@ -140,7 +156,7 @@ const scelta = (fn, msg) => salvaAN(fn, msg).then(() => allinea(true));
 /* ================= la sezione «📢 Annunci» ================= */
 /* gli Echo li dà la pagina Alexa (ECHI.f = griglia e gruppi, ECHI.nome): così qui non importo la pagina */
 export const ECHI = { f: null, griglia: null, nome: null, manda: null };
-const nomeCassa = id => isAlexa(id) && ECHI.nome ? ECHI.nome(id) : nome(id);
+export const nomeCassa = id => isAlexa(id) && ECHI.nome ? ECHI.nome(id) : nome(id);
 const ck = (on, act, k, n, extra = "") => `<button class="ck1 ${on ? "on" : ""}" data-act="${act}" data-k="${esc(k)}" ${extra}><span class="bx"></span><span class="tx"><b>${n}</b></span></button>`;
 const swRiga = (acceso, act, testo, sotto, extra = "") => `<div class="li an1sw"><div class="tx"><b>${testo}</b>${sotto ? `<span>${sotto}</span>` : ""}</div><button class="sw ${acceso ? "on" : ""}" data-act="${act}" ${extra} aria-pressed="${acceso}" aria-label="${esc(testo)}"><i></i></button></div>`;
 const cursore = (k, v, lab) => `<label class="an1v"><span>${lab}</span><input type="range" min="0" max="100" step="5" value="${v}" style="--p:${v}%" data-anv data-chg="anVol" data-k="${k}" aria-label="${esc(lab)}"><output>${v}%</output></label>`;
@@ -191,7 +207,7 @@ document.addEventListener("toggle", e => { const d = e.target; if (d?.matches?.(
 
 /* ---------- ✏️ messaggio a orario ---------- */
 let BZ = null, NUOVO = false;
-const tutteCasse = () => [...(ECHI.f?.() || []), ...casseAnn()].filter((id, i, L) => S[id] && L.indexOf(id) === i);
+export const tutteCasse = () => [...(ECHI.f?.() || []), ...casseAnn()].filter((id, i, L) => S[id] && L.indexOf(id) === i);
 function foglioMsg() {
   const m = BZ, C = tutteCasse(), conAlexa = (m.a || []).some(isAlexa);
   return `<div class="sh-head"><div><h3>⏰ ${NUOVO ? t("Nuovo messaggio a orario", "New timed message") : t("Messaggio a orario", "Timed message")}</h3><div class="small muted">${t("Vale per tutta la casa.", "It applies to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
@@ -257,3 +273,6 @@ CHG.anOra = el => { const k = el.dataset.k, v = el.value; if (!/^\d{2}:\d{2}$/.t
   const altro = V()[k === "daG" ? "daN" : "daG"]; if (orario(altro, VOL0[k === "daG" ? "daN" : "daG"]) === v) { el.value = orario(V()[k], VOL0[k]); return toast(t("Giorno e notte devono iniziare a orari diversi", "Day and night must start at different times"), true); }
   scelta(a => { a.vol = { ...(a.vol || {}), [k]: v }; }, "🕐 " + v); };
 CHG.anMotore = el => scelta(a => { if (el.value === motori()[0]) delete a.tts; else a.tts = el.value; }, "🗣️ " + nmHA(el.value));
+
+/** cambia le scelte degli annunci e riscrive le automazioni (per le altre pagine, 0.8.32) */
+export const sceltaAnnunci = (fn, msg) => scelta(fn, msg);

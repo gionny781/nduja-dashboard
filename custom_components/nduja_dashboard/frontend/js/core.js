@@ -361,7 +361,8 @@ export const daStazione = () => { try { return VISTE.tempStazione?.() != null; }
 export const forecast = (eid, type = "daily") => cached("fc:" + eid + type, 30 * 60000, async () => (await svcResp("weather", "get_forecasts", { type }, eid))?.[eid]?.forecast || []) || [];
 
 /* ================= componenti ================= */
-export const card = (title, body, o = {}) => `<section class="card ${o.cls || ""}">
+/* o.vuota: la scheda non ha niente da mostrare (la Home può nasconderla, 0.8.32) */
+export const card = (title, body, o = {}) => `<section class="card ${o.cls || ""}"${o.vuota ? ' data-vuota="1"' : ""}>
   ${title ? `<div class="ch"><h2>${title}</h2>${o.link ? `<a data-act="go" data-id="${o.link[1]}">${o.link[0]} ›</a>` : o.right || ""}</div>` : ""}${body}</section>`;
 export const stat = (k, v, u, s, cls = "") => `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}${u ? `<small>${u}</small>` : ""}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
 export const empty = txt => `<div class="empty">${txt}</div>`;

@@ -61,6 +61,7 @@ export function sole() {
 
 /* ---------- meteo ---------- */
 /** com'è il cielo: nubi (quante), cop (copertura 0-1), grigio (quanto si spegne il cielo), cupo (nuvole scure), cosa cade, lampi, nebbia, vento */
+export function meteoCielo(w) { return meteo(w); }
 function meteo(w = weatherEnt()) {
   const st = w && S[w] ? S[w].state : "";
   const M = {

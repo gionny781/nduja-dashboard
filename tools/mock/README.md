@@ -694,3 +694,11 @@ node tools/mock/casavuota.mjs /tmp/cv            # plancia: distanze, ✏️ del
 /tmp/hav/bin/python tools/mock/casavuota_ha.py   # Home Assistant vero: movimento.py e le tre automazioni che partono davvero
 LS='{"mockMovimento":"1"}' node tools/mock/shot.mjs home 1280 1000 movimento.png
 ```
+
+**0.8.32** (`tools/mock/v0832.mjs`): `mockVuote` svuota calendari, lista della spesa e scadenze (per «Nascondi le schede vuote»); `mockPacchi` aggiunge i sensori finti
+di Mail and Packages (Amazon 1, DHL 1, UPS 0); `sensor.nduja_sanificazione` segue `elettro.dovute` dei dati della casa come sensor.py. La foto della casa col meteo:
+`{"home":{"foto":{"file":"demo.svg","saluto":true}}}` in `mockLayout` usa `esempio/foto-casa.svg` (una casa disegnata, inventata); le foto caricate restano in memoria.
+La chat finta conosce anche `chat_pulisci`, `chat_scheda` e `chat_regole`.
+```bash
+node tools/mock/v0832.mjs /tmp/v0832        # L=1 per il tema chiaro
+```

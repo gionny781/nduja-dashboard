@@ -34,8 +34,8 @@ export const PAGINE = [
       ],
       sola: "Stanze e piani arrivano dalle aree di Home Assistant; temperatura e umidità di ogni stanza dal sensore più adatto. Quando compaiono dispositivi nuovi, un amministratore vede «N dispositivi nuovi trovati».",
       consigli: [
-        "Con **✏️ Modifica** scegli quali schede vedere, la misura (↔ ↕) e l'ordine, trascinandole anche di lato.",
-        "Se una stanza mostra la temperatura, l'umidità o la presenza (👤) sbagliata: ✏️ Modifica → ✏️ sulla stanza: vedi da quale sensore viene ogni badge e scegli quello giusto.",
+        "Con **✏️ Modifica** scegli quali schede vedere, la misura (↔ ↕) e l'ordine, trascinandole anche di lato. In fondo **«Nascondi le schede vuote»**.",
+        "Badge di una stanza sbagliato (temperatura, umidità, 👤)? ✏️ Modifica → ✏️ sulla stanza e scegli il sensore giusto.",
       ],
     },
     en: {
@@ -49,8 +49,8 @@ export const PAGINE = [
       ],
       sola: "Rooms and floors come from your Home Assistant areas; each room's temperature and humidity from the most suitable sensor. When new devices show up, an admin sees «N new devices found».",
       consigli: [
-        "With **✏️ Edit** you choose which cards to see, their size (↔ ↕) and order, dragging them sideways too; the greeting's ⚙️ makes it Small, Medium or Large.",
-        "If a room shows the wrong temperature, humidity or presence (👤): ✏️ Edit → ✏️ on the room: see which sensor each badge uses and pick the right one.",
+        "With **✏️ Edit** you choose which cards to see, their size (↔ ↕) and order, dragging them sideways too; the greeting's ⚙️ makes it Small, Medium or Large. At the bottom **«Hide empty cards»**.",
+        "Wrong room badge (temperature, humidity, 👤)? ✏️ Edit → ✏️ on the room and pick the right sensor.",
       ],
     },
   },
@@ -258,6 +258,7 @@ export const PAGINE = [
       sola: "Sceglie il meteo di casa scartando quelli di altri posti; trova la tua stazione meteo o i sensori esterni. Compare solo quello che il tuo meteo fornisce.",
       consigli: [
         "Le allerte arancioni e rosse arrivano anche negli Avvisi della Home; il livello lo scegli in ⚙️.",
+        "Nella scheda Meteo della Home puoi mettere una **foto della tua casa** col meteo disegnato sopra: Home → ✏️ Modifica → ⚙️ del Meteo.",
         "In **✏️ Modifica** sposti e nascondi le sezioni (dalla barra arancione) e scegli se il riepilogo della stazione va sopra o sotto la casetta.",
       ],
     },
@@ -273,6 +274,7 @@ export const PAGINE = [
       sola: "It picks your home weather and ignores those of other places; it finds your weather station or outdoor sensors. Only what your weather provides shows up.",
       consigli: [
         "Orange and red warnings also go to the Home Alerts; you pick the level in ⚙️.",
+        "On the Home weather card you can put a **photo of your home** with the weather drawn on top: Home → ✏️ Edit → Weather ⚙️.",
         "In **✏️ Edit** move and hide the sections (by the orange bar) and choose whether the station summary goes above or below the little house.",
       ],
     },
@@ -695,7 +697,7 @@ export const PAGINE = [
       sotto: "Lavatrice, asciugatrice, lavastoviglie, forno: cosa fanno e quando finiscono.",
       serve: "Ogni elettrodomestico è **animato secondo la fase**: sotto il disegno la fase in grande (pesatura, lavaggio, risciacquo, centrifuga, asciugatura, antipiega, finito), dall'elettrodomestico o **stimata dai consumi**, con l'**anello di avanzamento**, «fine alle 11:40», i passi del programma e i dettagli (temperatura, giri, risciacqui). Potenza, **kWh e costo del ciclo**, l'**ultimo ciclo** e i **cicli del mese e dell'anno**.",
       tocchi: [
-        "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️.",
+        "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️. In ✏️ anche **🔊 Sanificazione annunciata**: la ricordano le casse (Alexa, Google…) all'orario scelto, solo di giorno.",
         "**Tocco**: la scheda grande con l'anello di quanto manca, «finisco alle…», pausa e riprendi quando si può.",
         "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, ciclo più breve, quiete dopo la fine e avviso; **«Fase stimata dai consumi»**: i watt di riscaldamento, centrifuga e asciugatura.",
         "✏️ → aspetto: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
@@ -709,7 +711,7 @@ export const PAGINE = [
       sotto: "Washing machine, dryer, dishwasher, oven: what they're doing and when they'll finish.",
       serve: "Each appliance is **animated by phase**: under the drawing the phase in large type (weighing, washing, rinsing, spinning, drying, anti-crease, done), from the appliance or **estimated from power**, with a **progress ring**, «ends at 11:40», the programme steps and details (temperature, spin, rinses). Power, the **cycle's kWh and cost**, the **last cycle** and **cycles this month and year**.",
       tocchi: [
-        "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️.",
+        "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️. Also in ✏️, **🔊 Announced sanitising wash**: the speakers (Alexa, Google…) remind you at the chosen time, daytime only.",
         "**Tap**: the big card with a ring showing what's left, «I'll finish at…», pause and resume when possible.",
         "**✏️ → «When it's running and when it's done»**: watts and minutes, shortest cycle, quiet time after the end and alert; **«Phase estimated from power»**: the heating, spin and drying watts.",
         "✏️ → look: the dashboard's animations, your own images or GIFs, or the icon.",

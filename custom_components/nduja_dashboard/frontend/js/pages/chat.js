@@ -16,7 +16,7 @@ let MAX_TESTO = 1000;
 
 /* ---------- stato ---------- */
 /* conv[id] = { id, n, ultimo, non_letti, letti: {uid: n}, msg: null | [...], altri, attesa: [...] } */
-const C = { stato: "caricando", err: "", io: null, membro: false, membri: [], conv: {}, notifiche: true, telefoni: [], aperta: null, bozze: {}, sel: null };
+const C = { stato: "caricando", err: "", io: null, membro: false, membri: [], conv: {}, notifiche: true, telefoni: [], aperta: null, bozze: {}, sel: null, scheda: {}, giorni: 0, admin: false };
 const conv = id => C.conv[id] || (C.conv[id] = { id, n: 0, ultimo: null, non_letti: 0, letti: {}, msg: null, altri: false, attesa: [] });
 const diretta = uid => "d:" + [C.io, uid].sort().join("+");
 const altroDi = id => id.startsWith("d:") ? id.slice(2).split("+").find(u => u !== C.io) || null : null;
@@ -27,7 +27,8 @@ const partecipanti = id => id === FAM ? C.membri.map(m => m.uid) : id.slice(2).s
 async function carica() {
   try {
     const r = await ws({ type: "nduja_dashboard/chat_get" });
-    Object.assign(C, { stato: "ok", err: "", io: r.io, membro: r.membro, membri: r.membri || [], notifiche: r.notifiche !== false, telefoni: r.telefoni || [] });
+    Object.assign(C, { stato: "ok", err: "", io: r.io, membro: r.membro, membri: r.membri || [], notifiche: r.notifiche !== false, telefoni: r.telefoni || [],
+      scheda: r.scheda || {}, giorni: r.giorni || 0, admin: !!r.admin });
     MAX_TESTO = r.limiti?.testo || MAX_TESTO;
     for (const x of r.conv || []) { const c = conv(x.id); Object.assign(c, { n: x.n, ultimo: x.ultimo, non_letti: x.non_letti, letti: x.letti || {} }); if (c.msg) caricaMsg(x.id, true); }
   } catch (e) {
@@ -312,6 +313,10 @@ function evento(ev) {
   } else if (ev.tipo === "cancellato") {
     for (const m of [...(c.msg || []), ...(c.ultimo ? [c.ultimo] : [])]) if (m.n === ev.n) { m.tipo = "cancellato"; delete m.testo; delete m.dati; }
     if (C.sel === ev.conv + ":" + ev.n) C.sel = null;
+  } else if (ev.tipo === "pulita") {   // 🧹 messaggi tolti del tutto (Pulisci o giorni scaduti, 0.8.32): rileggo la conversazione e i conteggi
+    c.ultimo = ev.ultimo || null; C.sel = null;
+    if (c.msg) { c.msg = null; caricaMsg(ev.conv); }
+    carica();
   }
   render();
 }
@@ -486,21 +491,63 @@ Object.assign(ACT, {
     catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e?.message || e?.code), true); }
   },
   ktHome: el => { C.aperta = el.dataset.id || null; C.sel = null; SC.giu = true; go("chat"); },
+  ktPulisci: el => { const id = el.dataset.id; if (!C.conv[id]?.msg) caricaMsg(id); openSheet(() => schedaPulisci(id)); },
+  ktPulOk: el => {
+    const modo = el.dataset.modo, id = el.dataset.id;
+    if (modo !== "scheda" && !sicuro(el, modo === "tutti" ? t("Tocca ancora: svuoto per tutti", "Tap again: empty for everyone") : t("Tocca ancora per cancellarli", "Tap again to delete them"))) return;
+    if (PEND) { clearTimeout(PEND.timer); eseguiPulisci(PEND); }
+    const p = PEND = { modo, conv: id, ids: convScheda() };
+    p.timer = setTimeout(() => eseguiPulisci(p), 6000);
+    closeSheet(); render();
+    toast(modo === "scheda" ? "🙈 " + t("Chat tolta dalla scheda", "Chat removed from the card") : modo === "tutti" ? "🧨 " + t("Svuoto la conversazione…", "Emptying the conversation…") : "🗑 " + t("Cancello i tuoi messaggi…", "Deleting your messages…"), false,
+      [t("Annulla", "Undo"), () => { if (PEND === p) { clearTimeout(p.timer); PEND = null; render(); toast("↶ " + t("Come prima", "Back as it was")); } }]);
+  },
 });
 
 /* ---------- Home: l'ultimo messaggio e i non letti ---------- */
+/* 🧹 Pulisci (0.8.32, #24): «Togli dalla scheda» la nasconde a chi lo chiede fino al prossimo messaggio (C.scheda[conv] = n, sul server);
+   «Cancella i miei messaggi» e, per gli amministratori, «Svuota la conversazione» li tolgono davvero. Tutto parte dopo qualche secondo, con «Annulla». */
+let PEND = null;
+const nellaScheda = id => { const m = C.conv[id]?.ultimo; return !!m && m.n > (C.scheda[id] || 0) && !(PEND && (PEND.modo === "scheda" || PEND.conv === id)); };
+const convScheda = () => conversazioni().filter(nellaScheda);
 function homeCard() {
-  const L = conversazioni().filter(id => C.conv[id]?.ultimo), id = L[0], c = C.conv[id], m = c.ultimo, tot = nonLetti();
+  const L = convScheda(); if (!L.length) return "";
+  const id = L[0], c = C.conv[id], m = c.ultimo, tot = L.reduce((s, x) => s + (C.conv[x].non_letti || 0), 0);
   const altri = L.slice(1).filter(x => C.conv[x].non_letti);
   return card(`💬 ${t("Chat", "Chat")}${tot ? ` <span class="tag info">${tot} ${t(tot === 1 ? "nuovo" : "nuovi", "new")}</span>` : ""}`, `
     <button class="kthm1 ${c.non_letti ? "nl" : ""}" data-act="ktHome" data-id="${esc(id)}">${m.da === C.io || id !== FAM ? faccia(id, "md") : avatar(m.da, "md")}
       <span class="tx"><b>${esc(id === FAM ? nomeDi(m.da) + " · " + t("Famiglia", "Family") : titolo(id))}</b><span>${esc(chiScrive(id === FAM && m.da !== C.io ? "" : id, m) + anteprima(m))}</span></span>
       <span class="mt"><small>${esc(quandoBreve(m.quando))}</small>${c.non_letti ? `<em>${c.non_letti}</em>` : ""}</span></button>
     ${altri.length ? `<div class="kthm2">${altri.slice(0, 3).map(x => `<button class="pillv" data-act="ktHome" data-id="${esc(x)}">${faccia(x, "xs")} ${esc(titolo(x))} <b>${C.conv[x].non_letti}</b></button>`).join("")}</div>` : ""}
-    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-act="ktHome" data-id="${esc(id)}">✍️ ${t("Rispondi", "Reply")}</button></div>`,
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-act="ktHome" data-id="${esc(id)}">✍️ ${t("Rispondi", "Reply")}</button>
+      <button class="btn sm ghost" data-act="ktPulisci" data-id="${esc(id)}">🧹 ${t("Pulisci", "Clear")}</button></div>`,
     { link: [t("Tutte", "All"), "chat"] });
 }
-HOME_EXTRA.chat = { title: () => t("Chat", "Chat"), render: homeCard, show: () => C.stato === "ok" && C.membro && conversazioni().some(id => C.conv[id]?.ultimo) };
+HOME_EXTRA.chat = { title: () => t("Chat", "Chat"), render: homeCard, show: () => C.stato === "ok" && C.membro && convScheda().length > 0 };
+
+function schedaPulisci(id) {
+  const mie = (C.conv[id]?.msg || []).filter(m => m.da === C.io).length, L = convScheda();
+  const voce = (act, ic, b, s, cls = "") => `<button class="li pk2 ${cls}" data-act="${act}" data-id="${esc(id)}"><span class="ic">${ic}</span><div class="tx"><b>${b}</b><span>${s}</span></div></button>`;
+  return `<div class="sh-head"><div><h3>🧹 ${t("Pulisci la chat", "Clear the chat")}</h3><div class="small muted">${esc(titolo(id))}${L.length > 2 ? " · " + t(`e altre ${L.length - 1} conversazioni nella scheda`, `and ${L.length - 1} more conversations on the card`) : L.length === 2 ? " · " + t("e un'altra conversazione nella scheda", "and one more conversation on the card") : ""}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    <div class="stack">
+      ${voce("ktPulOk\" data-modo=\"scheda", "🙈", t("Togli dalla scheda della Home", "Remove from the Home card"), t("Solo per te: i messaggi restano nella Chat, la scheda torna col prossimo messaggio.", "Just for you: the messages stay in the Chat, the card comes back with the next message."))}
+      ${voce("ktPulOk\" data-modo=\"miei", "🗑", t("Cancella i miei messaggi", "Delete my messages"), t("Tutti quelli che hai scritto in questa conversazione, anche le foto, per tutti.", "Everything you wrote in this conversation, photos too, for everyone.") + (mie ? " (" + mie + ")" : ""), "bad")}
+      ${C.admin ? voce("ktPulOk\" data-modo=\"tutti", "🧨", t("Svuota la conversazione", "Empty the conversation"), t("Solo amministratori: toglie tutti i messaggi di tutti, per sempre.", "Admins only: removes everyone's messages, for good."), "bad") : ""}
+    </div>
+    <p class="small muted" style="margin:10px 0 0">${t("Hai qualche secondo per «Annulla» prima che parta.", "You get a few seconds to «Undo» before it happens.")}</p>
+    ${C.admin ? `<label class="fld1" style="margin-top:14px"><span>${t("Cancella da soli i messaggi più vecchi di", "Automatically delete messages older than")}</span><select data-chg="ktGiorni">${[0, 7, 14, 30, 90, 180, 365].map(n => `<option value="${n}" ${C.giorni === n ? "selected" : ""}>${n ? n + " " + t("giorni", "days") : t("Mai", "Never")}</option>`).join("")}</select></label>
+      <p class="small muted" style="margin:6px 0 0">${t("Vale per tutte le conversazioni di casa, anche quelle a due: lo fa Home Assistant ogni ora, anche a plancia chiusa.", "It applies to every conversation at home, the one-to-one ones too: Home Assistant does it every hour, even with the dashboard closed.")}</p>` : ""}`;
+}
+async function eseguiPulisci(p) {
+  try {
+    if (p.modo === "scheda") { for (const x of p.ids) { const r = await ws({ type: "nduja_dashboard/chat_scheda", conv: x, n: C.conv[x]?.ultimo?.n || 0 }); C.scheda = r.scheda || C.scheda; } }
+    else { const r = await ws({ type: "nduja_dashboard/chat_pulisci", conv: p.conv, modo: p.modo }); toast("🧹 " + (r.tolti ? t(`Tolti ${r.tolti} messaggi`, `${r.tolti} messages removed`) : t("Nessun messaggio da togliere", "No messages to remove"))); }
+  } catch (e) { toast(t("Non pulita: ", "Not cleared: ") + ({ unauthorized: t("non hai il permesso", "not allowed"), unknown_command: t("riavvia Home Assistant", "restart Home Assistant") }[e?.code] || e?.message || e?.code), true); }
+  if (PEND === p) PEND = null;
+  render();
+}
+CHG.ktGiorni = el => ws({ type: "nduja_dashboard/chat_regole", giorni: +el.value }).then(r => { C.giorni = r.giorni; toast("🧹 " + (r.giorni ? t(`I messaggi restano ${r.giorni} giorni`, `Messages are kept ${r.giorni} days`) : t("I messaggi restano per sempre", "Messages are kept forever"))); render(); })
+  .catch(e => toast(t("Non salvato: ", "Not saved: ") + (e?.message || e?.code), true));
 /* in alto nella Home: quanti messaggi non hai letto */
 STRIP.push(() => { const n = UI.page === "home" && C.stato === "ok" ? nonLetti() : 0; return n ? `<button class="pillv ktpl2" data-act="go" data-id="chat" title="${t("Messaggi non letti", "Unread messages")}">💬 ${n > 99 ? "99+" : n}</button>` : ""; });
 

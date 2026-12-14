@@ -7,6 +7,7 @@
 import { memoGen, memoVer, tutteLeEntita, S, REG, ACT, CHG, LAYOUT, UI, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, val, attr, allEnts, deviceClass, watts, W, fnum, ago, hhmm, card, empty, page, svc, toast,
   openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet, ws, idsDispositivo, durata } from "../core.js";
 import { casa, casaCambia } from "../casa.js";
+import { ANN_EXTRA, automazioneAnnuncio, sceltaAnnunci, tutteCasse, nomeCassa, isAlexa, diGiorno, orariGiorno, ECHI } from "../annunci.js";
 import { TRASCINA } from "../trascina.js";
 import { scegli, cambia, fileEsiste, indirizzoLocale } from "../edit.js";
 import { disegno, DISEGNI, riconosci } from "../disegni.js";
@@ -510,11 +511,66 @@ function rigaSan(a) {
     <span>${!st.r ? t("Conto i lavaggi da oggi", "Counting washes from today") : esc(resta)}${!a.power && st.cfg.cicli ? " · " + t("senza misuratore conto solo i giorni", "with no power meter I only count days") : ""}</span><i class="bar1"><i style="width:${Math.round(st.pct * 100)}%"></i></i></div>
     ${st.r ? `<button class="btn sm ${st.tocca ? "pri" : ""}" data-act="apSanOk" data-id="${esc(a.id)}">✓ ${t("Fatto", "Done")}</button>` : ""}</div>`;
 }
+/* 🔊 sanificazione annunciata dalle casse (0.8.32, #40): la plancia tiene nei dati della casa (elettro.dovute) i nomi degli elettrodomestici
+   che la aspettano; il sensore «'Nduja · sanificazione» (sensor.py) li mostra e l'automazione «'Nduja · annuncio · sanificazione» li fa dire
+   alle casse scelte all'orario scelto, solo di giorno (gli orari del volume giorno e notte, annunci.js). Spenta di partenza.
+   Scelte: LAYOUT.annunci.sanif = { on, ora: "HH:MM", a: [media_player], casa: true (solo se c'è qualcuno), tipo: "tts" (sugli Echo «Parla») } */
+const SAN_ENT = "sensor.nduja_sanificazione", AUT_SAN = "nduja_annuncio_sanif";
+const sanAnn = () => ({ ora: "10:00", a: [], casa: true, ...(LAYOUT.annunci?.sanif || {}) });
+let dovuteInVolo = false;
+/** tiene allineati i nomi delle sanificazioni da fare nei dati della casa (li legge il sensore) */
+function sanDovute(L) {
+  const c = casa(SAN); if (c?.stato !== "ok" || dovuteInVolo) return;
+  if (elenco().some(a => sanOn(a) && sanRec(a) === undefined)) return;
+  const nomi = L.map(a => a.nome).filter(Boolean).slice(0, 10), ora = c.dati?.dovute || [];
+  if (nomi.length === ora.length && nomi.every((n, i) => n === ora[i])) return;
+  dovuteInVolo = true;
+  casaCambia(SAN, d => { if (!nomi.length) delete d.dovute; else d.dovute = nomi; }).catch(() => {}).finally(() => { dovuteInVolo = false; });
+}
+ANN_EXTRA[AUT_SAN] = () => {
+  const c = sanAnn(); if (!c.on || !(c.a || []).some(id => S[id])) return null;
+  return automazioneAnnuncio({ id: AUT_SAN, nome: t("sanificazione", "sanitising wash"), ora: c.ora, casse: c.a, tipo: c.tipo,
+    descrizione: t("Creata da 'Nduja Dashboard (Elettrodomestici → ✏️ → 🔊 Sanificazione annunciata): all'orario scelto ricorda il lavaggio di sanificazione, se serve. Si cambia dalla plancia.",
+      "Created by 'Nduja Dashboard (Appliances → ✏️ → 🔊 Announced sanitising wash): at the chosen time it reminds you of the sanitising wash, if needed. Change it from the dashboard."),
+    messaggio: t("Promemoria: è ora di fare un lavaggio di sanificazione a ", "Reminder: it's time for a sanitising wash on ") + `{{ state_attr('${SAN_ENT}', 'nomi') | join('${t(" e ", " and ")}') }}`,
+    condizioni: [{ condition: "numeric_state", entity_id: SAN_ENT, above: 0 }, ...(c.casa ? [{ condition: "numeric_state", entity_id: "zone.home", above: 0 }] : [])] });
+};
+function cardAnnuncioSan() {
+  if (!isAdmin() || !UI.edit || !elenco().some(sanOn)) return "";
+  const c = sanAnn(), C = tutteCasse(), [daG, daN] = orariGiorno(), conAlexa = (c.a || []).some(isAlexa);
+  const sw = (on, act, b, s) => `<div class="li"><div class="tx"><b>${b}</b>${s ? `<span>${s}</span>` : ""}</div><button class="sw ${on ? "on" : ""}" data-act="${act}" aria-pressed="${on}" aria-label="${esc(b)}"><i></i></button></div>`;
+  return card("🔊 " + t("Sanificazione annunciata", "Announced sanitising wash"), `
+    ${sw(!!c.on, "apAnnOn", t("Annunciala anche sulle casse", "Announce it on the speakers too"), c.on ? t("Ogni giorno all'orario scelto, finché non tocchi «✓ Fatto».", "Every day at the chosen time, until you tap «✓ Done».") : t("Spenta: il promemoria resta negli Avvisi della Home.", "Off: the reminder stays in the Home alerts."))}
+    ${c.on ? `<label class="fld1" style="margin-top:10px"><span>${t("A che ora", "At what time")}</span><input type="time" value="${esc(c.ora)}" data-chg="apAnnOra"></label>
+      <p class="small muted" style="margin:6px 0 0">${t(`Solo di giorno: dalle ${daG} alle ${daN}, gli orari del volume giorno e notte (Alexa → 📢 Annunci). Il volume è quello di giorno.`, `Daytime only: from ${daG} to ${daN}, the day and night volume times (Alexa → 📢 Announcements). The volume is the daytime one.`)}</p>
+      <div class="fl1">${t("Su quali casse", "On which speakers")}</div>
+      <div class="cks1">${C.map(id => `<button class="ck1 ${(c.a || []).includes(id) ? "on" : ""}" data-act="apAnnCassa" data-k="${esc(id)}"><span class="bx"></span><span class="tx"><b>${isAlexa(id) ? "🔵 " : "🔊 "}${esc(nomeCassa(id))}</b></span></button>`).join("") || `<p class="small muted">${t("Nessuna cassa: servono gli Echo (Alexa Media Player) o un altoparlante con la sintesi vocale (Alexa → 📢 Annunci).", "No speakers: you need Echo devices (Alexa Media Player) or a speaker with text-to-speech (Alexa → 📢 Announcements).")}</p>`}</div>
+      ${conAlexa ? `<div class="seg" style="margin-top:8px">${[["announce", "📢 " + t("Annuncio", "Announce")], ["tts", "🗣️ " + t("Parla", "Speak")]].map(([k, n]) => `<button class="${(c.tipo || "announce") === k ? "act" : ""}" data-act="apAnnTipo" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+      ${sw(!!c.casa, "apAnnCasa", "🏠 " + t("Solo se c'è qualcuno in casa", "Only if someone is home"), "")}
+      ${!S[SAN_ENT] ? `<div class="note1" style="margin-top:8px">⚠️ ${t("Riavvia Home Assistant per finire l'aggiornamento: serve il sensore «'Nduja · sanificazione».", "Restart Home Assistant to finish the update: the «'Nduja · sanitising wash» sensor is needed.")}</div>` : ""}
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="apAnnProva" ${(c.a || []).some(id => S[id]) ? "" : "disabled"}>▶ ${t("Provalo adesso", "Try it now")}</button></div>` : ""}
+    <p class="small muted" style="margin:8px 0 0">${t("Le casse la dicono solo quando un elettrodomestico aspetta la sanificazione (lo stesso promemoria degli Avvisi). L'automazione «'Nduja · annuncio · sanificazione» la scrive la plancia.", "The speakers say it only when an appliance is waiting for the sanitising wash (the same reminder as the Alerts). The dashboard writes the «'Nduja · announcement · sanitising wash» automation.")}</p>`, { cls: "span3" });
+}
+const annSet = (fn, msg) => sceltaAnnunci(a => { const s = a.sanif = { ...sanAnn(), ...(a.sanif || {}) }; fn(s); if (!s.on && !(s.a || []).length) delete a.sanif; }, msg);
+Object.assign(ACT, {
+  apAnnOn: () => annSet(s => { s.on = !s.on; if (s.on && !(s.a || []).length) s.a = tutteCasse().slice(0, 1); }, sanAnn().on ? "🔇 " + t("Sanificazione non più annunciata", "Sanitising wash no longer announced") : "🔊 " + t("Sanificazione annunciata", "Sanitising wash announced")),
+  apAnnCassa: el => { const id = el.dataset.k; annSet(s => { const A = new Set(s.a || []); A.has(id) ? A.delete(id) : A.add(id); s.a = [...A]; }, "🔊 " + nomeCassa(id)); },
+  apAnnTipo: el => annSet(s => { if (el.dataset.v === "tts") s.tipo = "tts"; else delete s.tipo; }),
+  apAnnCasa: () => annSet(s => { s.casa = !s.casa; }),
+  apAnnProva: async el => { const c = sanAnn(), ids = (c.a || []).filter(id => S[id]); if (!ids.length) return;
+    const L = elenco().filter(a => sanStato(a)?.tocca).map(a => a.nome), nomi = L.length ? L : [elenco().find(sanOn)?.nome || t("lavatrice", "washer")];
+    el.disabled = true; try { await ECHI.manda?.(t("Promemoria: è ora di fare un lavaggio di sanificazione a ", "Reminder: it's time for a sanitising wash on ") + nomi.join(t(" e ", " and ")), ids, c.tipo || "announce"); } finally { el.disabled = false; } },
+});
+CHG.apAnnOra = el => { const v = el.value; if (!/^\d{2}:\d{2}$/.test(v)) return;
+  if (!diGiorno(v)) { el.value = sanAnn().ora; const [g, n] = orariGiorno(); return toast("🌙 " + t(`Di notte no: scegli un orario tra le ${g} e le ${n}`, `Not at night: choose a time between ${g} and ${n}`), true); }
+  annSet(s => { s.ora = v; }, "🕐 " + v); };
+
 /** avvisi della Home (avvisi.js): sanificazione da fare */
-VISTE.sanifAvvisi = () => elenco().map(a => { const st = sanStato(a); if (st) sanConta(a); return st?.tocca ? { k: "san:" + a.id + ":" + st.r.da, ic: "🧼", b: esc(a.nome) + ": " + t("fai un lavaggio di sanificazione", "run a sanitising wash"), s: esc(sanMotivo(st)), go: "elettrodomestici" } : null; }).filter(Boolean);
+VISTE.sanifAvvisi = () => { const L = elenco().map(a => { const st = sanStato(a); if (st) sanConta(a); return st?.tocca ? { k: "san:" + a.id + ":" + st.r.da, ic: "🧼", b: esc(a.nome) + ": " + t("fai un lavaggio di sanificazione", "run a sanitising wash"), s: esc(sanMotivo(st)), go: "elettrodomestici" } : null; }).filter(Boolean); sanDovute(elenco().filter(a => sanStato(a)?.tocca)); return L; };
 ACT.apSanOk = el => {
   const id = el.dataset.id, a = elenco().find(x => x.id === id); if (!a) return;
-  casaCambia(SAN, d => { d.sanif = d.sanif || {}; const p = d.sanif[id] || null, ora = Date.now(); d.sanif[id] = { da: ora, cicli: 0, fino: ora, ...(p ? { prima: { da: p.da, cicli: p.cicli || 0, fino: p.fino } } : {}) }; })
+  casaCambia(SAN, d => { d.sanif = d.sanif || {}; const p = d.sanif[id] || null, ora = Date.now(); d.sanif[id] = { da: ora, cicli: 0, fino: ora, ...(p ? { prima: { da: p.da, cicli: p.cicli || 0, fino: p.fino } } : {}) };
+    if (Array.isArray(d.dovute)) { d.dovute = d.dovute.filter(n => n !== a.nome); if (!d.dovute.length) delete d.dovute; } })
     .then(ok => ok && toast("🧼 " + a.nome + ": " + t("sanificazione fatta, riparto da zero", "sanitising wash done, starting again from zero"), false,
       [t("Annulla", "Undo"), () => casaCambia(SAN, d => { const x = d.sanif?.[id]; if (!x?.prima) return false; d.sanif[id] = { ...x.prima }; }, "↶ " + t("Come prima", "Back as it was"))]));
 };
@@ -878,6 +934,7 @@ Object.assign(ACT, {
 function pagina() {
   const L = elenco();
   return `<div class="g g3" ${UI.edit && isAdmin() ? `data-tr="elettrodomestici"` : ""}>${L.map(scheda).join("")}
+    ${cardAnnuncioSan()}
     ${!L.length ? card("🧺 " + t("Elettrodomestici", "Appliances"), empty(t("Non ho trovato elettrodomestici. Aggiungili con ＋: basta una presa smart che misura i consumi.", "No appliances found. Add them with ＋: a smart plug with power metering is enough.")), { cls: "span3" }) : ""}
     ${isAdmin() ? `<section class="card span3 row" style="gap:8px;flex-wrap:wrap"><button class="add1" data-act="apNew" style="flex:1"><span>＋</span>${t("Aggiungi elettrodomestico", "Add appliance")}</button>
       ${Array.isArray(LAYOUT.appliances) ? `<button class="btn sm" data-act="apAuto">✨ ${t("Torna a quelli trovati da soli", "Back to auto-detected")}</button>` : ""}

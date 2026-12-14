@@ -44,6 +44,7 @@ export function casaFinta(O = {}) {
       vt("Bollo auto", { due: gg(20), description: "🏷️ Auto · 🔁 Ogni anno · 💰 247,00 €" }), vt("Rinnovo carta d'identità", { due: gg(150), description: "🏷️ Documenti" }),
       vt("Garanzia della lavatrice", { description: "🏷️ Documenti\nscontrino nel cassetto dello studio" }), vt("Assicurazione casa", { status: "completed", due: gg(-6), description: "🏷️ Casa · 💰 186,00 €" })],
   };
+  if (localStorage.getItem("mockVuote")) for (const k of ["todo.shopping_list", "todo.scadenze"]) TODO[k] = TODO[k].filter(x => x.status === "completed");
   const TODO_F = { "todo.shopping_list": 79, "todo.cose_da_fare": 127, "todo.commissioni": 95, "todo.scadenze": 127 };
   /* 🍳 Mealie (0.8.21): ricette, piano pasti e foto inventate (mealie.js; mockNoMealie lo toglie, mockMealieLista aggiunge la sua lista della spesa) */
   const MLF = mealieFinto({ ls: localStorage });
@@ -1215,7 +1216,8 @@ export function casaFinta(O = {}) {
   function calendarioREST(url) {
     const u = new URL(url, "http://x"), id = decodeURIComponent(u.pathname.split("/").pop());
     if (!ENT[id]) return new Response(JSON.stringify({ message: "Entity not found" }), { status: 400 });
-    const L = occorrenze(id, new Date(u.searchParams.get("start")), new Date(u.searchParams.get("end")));
+    /* mockVuote (0.8.32): calendari e lista della spesa senza niente, per provare «Nascondi le schede vuote» */
+    const L = localStorage.getItem("mockVuote") ? [] : occorrenze(id, new Date(u.searchParams.get("start")), new Date(u.searchParams.get("end")));
     const dt = x => String(x).length <= 10 ? { date: x } : { dateTime: x };
     return new Response(JSON.stringify(L.map(e => ({ start: dt(e.start), end: dt(e.end), summary: e.summary, description: e.description || null, location: e.location || null, uid: e.uid, recurrence_id: e.recurrence_id, rrule: e.rrule || null }))), { status: 200, headers: { "Content-Type": "application/json" } });
   }
@@ -1278,9 +1280,17 @@ export function casaFinta(O = {}) {
   const ALEXA = { "media_player.echo_cucina": "Echo Dot", "media_player.echo_show_soggiorno": "Echo Show 5", "media_player.echo_show_8_cucina": "Echo Show 8", "media_player.echo_pop_corridoio": "Echo Pop",
     "media_player.echo_studio_soggiorno": "Echo Studio", "media_player.ovunque": "Speaker Group", "media_player.fire_tv_stick_di_mario": "Fire TV Stick", "media_player.echo_auto_di_mario": "Echo Auto",
     "media_player.this_device": "Alexa Mobile Voice iOS", "media_player.mario_s_ultimate_alexa": "Ultimate Alexa" };
+  function sanSensore(d) { return { friendly_name: "'Nduja · sanificazione", icon: "mdi:washing-machine-alert", nomi: (d?.dovute || []).slice(0, 10) }; }
   { let dd = {}; try { dd = JSON.parse(localStorage.getItem("mockCasa") || "{}").distacco?.dati || {}; } catch {} ENT["sensor.nduja_distacco_carichi"] = st(String((dd.staccati || []).length), distaccoSensore(dd), 3600); }
   /* programmi dell'irrigazione (0.8.4): sensor.nduja_irrigazione come lo fa irrigazione.py (mockNoServIrr: Home Assistant non ancora riavviato),
      un sensore di pioggia sì/no (mockPiove = "1": piove) e il pluviometro della stazione (sensor.stazione_meteo_pioggia_giornaliera, cambialo con mockEnt) */
+  /* 📦 pacchi (0.8.32): mockPacchi = sensori finti di Mail and Packages (Amazon 1, DHL 1, UPS 0) */
+  if (localStorage.getItem("mockPacchi")) { ENT["sensor.mail_amazon_packages"] = st("1", { friendly_name: "Mail Amazon Packages", unit_of_measurement: "package(s)" }, 3600);
+    ENT["sensor.mail_dhl_delivering"] = st("1", { friendly_name: "Mail DHL Delivering", unit_of_measurement: "package(s)" }, 3600);
+    ENT["sensor.mail_ups_delivering"] = st("0", { friendly_name: "Mail UPS Delivering", unit_of_measurement: "package(s)" }, 3600);
+    ENT["sensor.mail_packages_in_transit"] = st("2", { friendly_name: "Mail Packages In Transit", unit_of_measurement: "package(s)" }, 3600); }
+  /* 🔊 sanificazione (0.8.32): il sensore che legge elettro.dovute (come sensor.py) */
+  { let de = {}; try { de = JSON.parse(localStorage.getItem("mockCasa") || "{}").elettro?.dati || {}; } catch {} ENT["sensor.nduja_sanificazione"] = st(String((de.dovute || []).length), sanSensore(de), 600); }
   if (!localStorage.getItem("mockNoServIrr")) { let di = {}; try { di = JSON.parse(localStorage.getItem("mockCasa") || "{}").irrigazione?.dati || {}; } catch {} ENT["sensor.nduja_irrigazione"] = st(...irrSensore(di), 600); }
   ENT["binary_sensor.sensore_pioggia"] = st(localStorage.getItem("mockPiove") ? "on" : "off", { device_class: "moisture", friendly_name: "Sensore pioggia" }, 3 * H);
   /* entità «tecniche» (0.8.6, #14): mockBrowserMod = 6 browser registrati in browser_mod (sensori, lettore, schermo come luce, pila del tablet),
@@ -1637,7 +1647,8 @@ export function casaFinta(O = {}) {
   /* batterie (0.7.35): dispositivi e categoria «diagnostica» (ec: 1) come in Home Assistant */
   for (const e of REG.entities) {
     if (/^(switch|sensor)\.stufetta_bagno/.test(e.ei)) e.di = "dev_stufetta"; if (/^(switch|sensor)\.scaldabagno/.test(e.ei)) e.di = "dev_scaldab"; if (/^(switch|sensor)\.forno(_power)?$/.test(e.ei)) e.di = "dev_forno";
-    if (e.ei === "sensor.nduja_distacco_carichi") e.pl = "nduja_dashboard";
+    if (e.ei === "sensor.nduja_distacco_carichi" || e.ei === "sensor.nduja_sanificazione") e.pl = "nduja_dashboard";
+    if (/^sensor\.mail_/.test(e.ei)) e.pl = "mail_and_packages";
     if (ROBOT_MI && e.ei === "vacuum.ambrogio") e.pl = "xiaomi_miio";
     if (/^(weather|sensor|binary_sensor)\.(astroweather_|osservatorio_)/.test(e.ei)) { e.pl = "astroweather"; e.di = "dev_astro"; }
     if (e.ei === "conversation.home_assistant") e.pl = "conversation"; else if (/^(ai_task|conversation)\.gemini_finto$/.test(e.ei)) e.pl = "google_generative_ai_conversation";   // riassunto (0.7.67)
@@ -2033,7 +2044,9 @@ export function casaFinta(O = {}) {
     const ev = e => setTimeout(() => window.mockChatEv?.(e), 20);
     const nonLetti = (c) => c.msg.filter(x => x.n > (c.letti[io] || 0) && x.da !== io && x.tipo !== "cancellato").length;
     if (m.type.endsWith("chat_presenza")) { console.log("CHAT presenza", m.visibile); return null; }
+    if (m.type.endsWith("chat_regole")) { if (io !== "u1") throw { code: "unauthorized", message: "solo amministratori" }; D.giorni = m.giorni; salva(); return { giorni: D.giorni }; }
     if (m.type.endsWith("chat_get")) return { io, membro, membri: M, notifiche: !D.muti.includes(io), telefoni: io === "u1" ? ["iPhone di Mario"] : [], limiti: { testo: 1000, msg: 500 },
+      scheda: D.scheda?.[io] || {}, giorni: D.giorni || 0, admin: io === "u1",
       conv: Object.entries(D.conv).filter(([id]) => vede(id)).map(([id, c]) => ({ id, n: c.n, ultimo: c.msg[c.msg.length - 1] || null, non_letti: nonLetti(c), letti: c.letti })) };
     if (m.type.endsWith("chat_notifiche")) { D.muti = D.muti.filter(u => u !== io).concat(m.attive ? [] : [io]); salva(); return { notifiche: m.attive }; }
     if (!vede(m.conv)) throw { code: "unauthorized", message: "non fai parte di questa conversazione" };
@@ -2042,6 +2055,10 @@ export function casaFinta(O = {}) {
     if (m.type.endsWith("chat_read")) { const n = Math.min(m.n, c.n); if (n > (c.letti[io] || 0)) { c.letti[io] = n; salva(); ev({ conv: m.conv, tipo: "letto", uid: io, n }); } return { n: c.letti[io] || 0 }; }
     if (m.type.endsWith("chat_delete")) { const x = c.msg.find(y => y.n === m.n); if (!x) throw { code: "not_found", message: "?" }; if (x.da !== io) throw { code: "unauthorized", message: "solo i tuoi" };
       delete x.testo; delete x.dati; x.tipo = "cancellato"; salva(); ev({ conv: m.conv, tipo: "cancellato", n: m.n }); return { n: m.n }; }
+    if (m.type.endsWith("chat_scheda")) { D.scheda = D.scheda || {}; const s = D.scheda[io] = { ...(D.scheda[io] || {}) }; if (m.n) s[m.conv] = m.n; else delete s[m.conv]; salva(); console.log("CHAT scheda", m.conv, m.n); return { scheda: s }; }
+    if (m.type.endsWith("chat_pulisci")) { if (m.modo === "tutti" && io !== "u1") throw { code: "unauthorized", message: "solo amministratori" };
+      const prima = c.msg.length; c.msg = c.msg.filter(x => m.modo === "tutti" ? false : x.da !== io); const tolti = prima - c.msg.length; salva(); console.log("CHAT pulisci", m.conv, m.modo, tolti);
+      if (tolti) ev({ conv: m.conv, tipo: "pulita", ultimo: c.msg[c.msg.length - 1] || null }); return { tolti }; }
     /* chat_send */
     console.log("CHAT", JSON.stringify(m));
     const x = { n: ++c.n, da: io, quando: new Date().toISOString().slice(0, 19) + "+00:00", tipo: m.tipo };
@@ -2233,6 +2250,21 @@ export function casaFinta(O = {}) {
       const nome = c3[2];
       if (nome === "demo.svg") { const r = await fetch(IMG + "planimetria.svg"); return new Response(await r.blob(), { status: 200, headers: { "Content-Type": "image/svg+xml" } }); }
       return C3FILE.has(nome) ? new Response(C3FILE.get(nome), { status: 200, headers: { "Content-Type": C3FILE.get(nome).type || "image/png" } }) : new Response("", { status: 404 });
+    })();
+    /* 🌦️ foto della casa col meteo (0.8.32): caricate tenute in memoria; «demo.svg» è esempio/foto-casa.svg (un disegno: è una casa inventata) */
+    const fc = String(url).match(/\/api\/nduja_dashboard\/fotocasa(?:\/file\/([\w.-]+))?$/);
+    if (fc) return (async () => {
+      const ris = (x, st = 200) => new Response(JSON.stringify(x), { status: st, headers: { "Content-Type": "application/json" } });
+      if (!o?.headers?.Authorization) return ris({ message: "401" }, 401);
+      if (!fc[1]) {
+        if (localStorage.getItem("mockNoAdmin")) return ris({ message: "solo gli amministratori" }, 403);
+        const b = o.body; if (!b || typeof b.slice !== "function") return ris({ message: "?" }, 400);
+        const h = new Uint8Array(await b.slice(0, 4).arrayBuffer()); if (!(h[0] === 0xff && h[1] === 0xd8)) return ris({ message: "solo immagini JPG, PNG o WebP" }, 415);
+        const nome = "foto-" + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join("") + ".jpg";
+        C3FILE.set(nome, b); console.log("FOTOCASA caricata", nome, b.size + " byte"); return ris({ file: nome, byte: b.size });
+      }
+      if (fc[1] === "demo.svg") { const r = await fetch(IMG + "foto-casa.svg"); return new Response(await r.blob(), { status: 200, headers: { "Content-Type": "image/svg+xml" } }); }
+      return C3FILE.has(fc[1]) ? new Response(C3FILE.get(fc[1]), { status: 200, headers: { "Content-Type": "image/jpeg" } }) : new Response("", { status: 404 });
     })();
     /* piante (0.7.46): foto caricata con Image Upload (in prova l'indirizzo che torna non esiste: compare il disegno) */
     if (/\/api\/image\/upload$/.test(String(url))) { const f = o?.body?.get?.("file"); console.log("API UPLOAD", f?.type, f?.size, o?.headers?.Authorization ? "con token" : "SENZA TOKEN");
@@ -2629,11 +2661,13 @@ export function casaFinta(O = {}) {
           if (m.rev != null && m.rev !== x.rev) throw { code: "conflict", message: "rev " + x.rev };
           C[m.sezione] = { rev: x.rev + 1, dati: m.dati }; localStorage.setItem("mockCasa", JSON.stringify(C)); console.log("CASA", JSON.stringify(m));
           if (!COPIE_ESCLUSE.includes(m.sezione)) copieChi();
+          if (m.sezione === "elettro") { ENT["sensor.nduja_sanificazione"] = st(String((m.dati?.dovute || []).length), sanSensore(m.dati), 0); setTimeout(() => window.mockStati?.({ a: { "sensor.nduja_sanificazione": ENT["sensor.nduja_sanificazione"] } }), 40); }
           setTimeout(() => window.mockCasaEv?.({ sezione: m.sezione, rev: x.rev + 1 }), 30);
           return { sezione: m.sezione, rev: x.rev + 1 }; }
         /* chat di famiglia (0.7.38): mockChat = { conv: { id: { n, msg, letti } }, muti: [] }; mockChatDemo = conversazioni d'esempio */
         case "nduja_dashboard/chat_get": case "nduja_dashboard/chat_msg": case "nduja_dashboard/chat_send": case "nduja_dashboard/chat_read":
-        case "nduja_dashboard/chat_delete": case "nduja_dashboard/chat_notifiche": case "nduja_dashboard/chat_presenza": return mockChat(m);
+        case "nduja_dashboard/chat_delete": case "nduja_dashboard/chat_notifiche": case "nduja_dashboard/chat_presenza":
+        case "nduja_dashboard/chat_pulisci": case "nduja_dashboard/chat_scheda": case "nduja_dashboard/chat_regole": return mockChat(m);
         case "calendar/event/create": case "calendar/event/delete": case "calendar/event/update": return calendarioWS(m);
         case "assist_pipeline/pipeline/list": if (localStorage.getItem("mockNoAssist")) throw { code: "unknown_command", message: "Unknown command." }; return PIPE();
         case "conversation/process": { console.log("ASSIST testo", JSON.stringify(m)); await new Promise(r => setTimeout(r, 450));
@@ -2965,7 +2999,7 @@ export function casaFinta(O = {}) {
           if (m.domain === "mealie") { const r = await MLF.svc(m); if (r) return { response: m.return_response ? r : null }; }
           if (JFF.svc(m, ENT, window.mockStati)) { console.log("SVC", JSON.stringify(m)); return { response: null }; }
           if (m.domain === "calendar" && m.service === "get_events") { const ids = [].concat(m.target.entity_id), da = new Date(m.service_data?.start_date_time || Date.now()), a = new Date(m.service_data?.end_date_time || Date.now() + 7 * 864e5);
-            return { response: Object.fromEntries(ids.map(id => [id, { events: occorrenze(id, da, a).map(e => ({ start: e.start, end: e.end, summary: e.summary, ...(e.description ? { description: e.description } : {}), ...(e.location ? { location: e.location } : {}) })) }])) }; }
+            return { response: Object.fromEntries(ids.map(id => [id, { events: (localStorage.getItem("mockVuote") ? [] : occorrenze(id, da, a)).map(e => ({ start: e.start, end: e.end, summary: e.summary, ...(e.description ? { description: e.description } : {}), ...(e.location ? { location: e.location } : {}) })) }])) }; }
           if (m.type === "recorder/statistic_during_period") return { change: 1.23 };
           /* mockPioggiaDomani: domani piove (prova dell'avviso dell'irrigazione) */
           if (m.domain === "weather") { const pd = localStorage.getItem("mockPioggiaDomani");

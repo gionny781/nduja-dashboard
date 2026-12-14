@@ -120,7 +120,7 @@ export function raccoltaCard() {
     ${R.prossimi.length ? `<div class="rfn1">${R.prossimi.map(p => `<div class="${G ? "rfx1" : ""}"${tocca(p.d)}><small>${esc(nomeGiorno(p.d))}</small>${p.x.map(chip).join("")}</div>`).join("")}</div>` : ""}
     ${vuoti() ? `<div class="rfv1 rfv1s" style="margin:8px 0 0"><span class="rfv1i" aria-hidden="true">🗓️</span><div class="tx"><b>${t("Il calendario della raccolta è vuoto", "The collection calendar is empty")}</b>
       <span>${t("Dimmi cosa passa ogni giorno: lo riempio io, con le ripetizioni.", "Tell me what's collected each day: I'll fill it, with the repeats.")}</span></div>${bottoneImposta("pri")}</div>` : ""}
-    ${UI.edit ? `<div class="small muted rf1fo">${modoRaccolta() === "mano" ? "✋ " : "✨ "}${t("Da", "From")} ${esc(nomiFonti())}</div>` : ""}`, { right: ed });
+    ${UI.edit ? `<div class="small muted rf1fo">${modoRaccolta() === "mano" ? "✋ " : "✨ "}${t("Da", "From")} ${esc(nomiFonti())}</div>` : ""}`, { right: ed, vuota: !R.oggi.length && !R.domani.length && !R.prossimi.length && !vuoti() });
 }
 
 /* ---------- ✏️ scelta delle fonti: ✨ automatico, ✋ a mano, 🚫 nessuna ---------- */

@@ -273,7 +273,7 @@ function homeCard() {
   const v = voci(id), A = daFare(v), sp = isSpesa(id), add = puo(id, F_ADD) && ok(id), MAX = inHome();
   /* prima le scadute e quelle di oggi, poi l'ordine della lista */
   const P = [...A].sort((a, b) => ({ ritardo: 0, oggi: 1 }[scad(a)?.cls] ?? 2) - ({ ritardo: 0, oggi: 1 }[scad(b)?.cls] ?? 2));
-  return `<section class="card ls1hc"><div class="ch"><h2>${icona(id)} ${esc(nm(id))}${A.length ? ` <span class="tag info">${A.length}</span>` : ""}</h2><a data-act="lsApri" data-id="${id}">${t("Liste", "Lists")} ›</a></div>
+  return `<section class="card ls1hc"${ok(id) && v && !A.length ? ' data-vuota="1"' : ""}><div class="ch"><h2>${icona(id)} ${esc(nm(id))}${A.length ? ` <span class="tag info">${A.length}</span>` : ""}</h2><a data-act="lsApri" data-id="${id}">${t("Liste", "Lists")} ›</a></div>
     ${add ? `<div class="ls1add sm"><input id="ls1hin" class="ls1in" type="text" enterkeyhint="done" autocomplete="off" maxlength="255" data-eid="${id}" placeholder="${sp ? t("Aggiungi alla spesa…", "Add to shopping…") : t("Aggiungi…", "Add…")}" aria-label="${t("Aggiungi a ", "Add to ")}${esc(nm(id))}">
       <button class="btn pri" data-act="lsAddH" data-id="${id}" aria-label="${t("Aggiungi", "Add")}">＋</button></div>` : ""}
     ${!ok(id) ? `<div class="small muted" style="margin-top:10px">${t("Lista non raggiungibile.", "List unavailable.")}</div>`

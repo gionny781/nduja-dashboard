@@ -126,7 +126,8 @@ async function guida(nome) {
 
 /** ordine delle pagine nel menu della plancia (con Natale, che compare solo nel periodo di festa) */
 async function menu(lang) {
-  const { p, f } = await apri(lang, { p: "home", ora: "2026-12-12T11:00" }, 1180, 820);
+  /* mockPacchi (0.8.32): con tutte le integrazioni «nuove» presenti il menu non mostra la voce «✨ Aggiungi» */
+  const { p, f } = await apri(lang, { p: "home", ora: "2026-12-12T11:00", ls: { mockPacchi: "1" } }, 1180, 820);
   const L = await f.evaluate(() => [...document.querySelectorAll("#rail .nav[data-id]")].map(b => [b.dataset.id, b.querySelector(".i")?.textContent || "", b.textContent.replace(b.querySelector(".i")?.textContent || "", "").trim()]));
   const titoli = await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, [v.icon, v.title]])); });
   await p.close();

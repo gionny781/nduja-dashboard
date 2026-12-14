@@ -17,6 +17,7 @@ import { vistaClima, momentoClima } from "../climadisegni.js";
 import { luciStanza } from "../luce.js";
 import { TRASCINA, riordina, salvaOrdine } from "../trascina.js";
 import "../oggetti.js";
+import { fotoCfg, fotoNelSaluto, scenaFoto, sceltaFoto } from "../fotometeo.js";
 import { unisci, elimina, similiA, avvisoDoppie } from "../stanze.js";   // la scheda «Oggetti in primo piano» (HOME_EXTRA.oggetti) e le schede grandi degli oggetti
 
 const saluto = () => { const h = new Date().getHours(); return h < 6 ? t("Buonanotte", "Good night") : h < 13 ? t("Buongiorno", "Good morning") : h < 18 ? t("Buon pomeriggio", "Good afternoon") : t("Buonasera", "Good evening"); };
@@ -27,6 +28,9 @@ const nScene = () => { const v = LAYOUT.home?.scene; return v != null && +v >= 0
 /** giorni di previsione nella scheda Meteo: 5, o quelli scelti */
 const giorniMeteo = () => { const v = +LAYOUT.home?.meteoGiorni; return v >= 1 && v <= 7 ? v : 5; };
 /** salva una scelta in LAYOUT.home; il valore predefinito toglie la chiave (chi non tocca niente resta com'era) */
+/** 🫥 schede vuote nascoste (0.8.32, #24): spento di partenza; le schede dicono da sole se sono vuote (card(…, { vuota }) → data-vuota) */
+const nascondiVuote = () => LAYOUT.home?.vuote === true;
+const vuota = html => /^\s*<section\b[^>]*\bdata-vuota="1"/.test(html || "");
 const homeSet = (k, v, def, msg) => cambia(l => { l.home = { ...(l.home || {}) }; if (v === def) delete l.home[k]; else l.home[k] = v; if (!Object.keys(l.home).length) delete l.home; }, msg);
 
 /* ---------- 👋 saluto su misura (0.8.12) ----------
@@ -82,7 +86,9 @@ function riepilogo(prova = false) {
       ? `<div class="sl1h"><div class="sl1t">${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${dt}${nz}</div>${clk}</div>${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`
       : `${clk}${dt}${nz}${ciao ? `<h2 class="hi1">${ciao}</h2>` : ""}${frasi.length ? `<p class="hs1">${frasi.join(" · ")}</p>` : ""}${riga}`;
   /* di partenza il Piccolo prende tutta la riga (una riga sola accanto a un'altra scheda lascerebbe un buco), gli altri due colonne */
-  return `<section class="card ${piccolo ? "span3" : "span2"} hero1 sl-${mis}">${corpo}</section>`;
+  /* 🌦️ la foto della casa col meteo come sfondo del saluto (0.8.32, facoltativa) */
+  const foto = fotoNelSaluto() && fotoCfg() ? scenaFoto({ cls: "fm1bg" }) : "";
+  return `<section class="card ${piccolo ? "span3" : "span2"} hero1 sl-${mis}${foto ? " hero1f" : ""}">${foto}${corpo}</section>`;
 }
 /** scene del saluto: nell'ordine scelto trascinandole in ✏️ Modifica (LAYOUT.ordine.scene), le nuove per nome */
 const scene = () => ordina(ents("scene").sort((a, b) => nm(a).localeCompare(nm(b), LOC)), "scene");
@@ -94,8 +100,12 @@ function meteo() {
   /* accanto alle previsioni la temperatura della stazione di casa (0.8.11: Meteo → ⚙️ → «Tutte e due») */
   let st = null; try { st = VISTE.tempStazioneAccanto?.() ?? null; } catch {}
   const big = `<div class="wxbig1">${fnum(tempFuori(w), 0)}°</div>`;
-  return card(`${ic} ${t("Meteo", "Weather")}`, `${UI.edit ? `<div class="small muted" style="margin:-4px 0 8px">${esc(nm(w))}</div>` : ""}<div class="row" style="gap:14px">${st != null ? `<div class="wxst0">${big}<div class="wxst1" title="${t("Misurata dalla tua stazione", "Measured by your station")}">🏡 ${t("Stazione", "Station")} <b>${fnum(st, 1)}°</b></div></div>` : big}
-      <div><b>${esc(txt)}</b><div class="small muted">${daStazione() ? "🏡 " + t("dalla tua stazione", "from your station") + " · " : ""}${a.humidity != null ? t("Umidità ", "Humidity ") + Math.round(a.humidity) + "%" : ""}${a.wind_speed != null ? ` · ${t("vento", "wind")} ${fnum(a.wind_speed, 0)} ${esc(a.wind_speed_unit || "")}` : ""}</div></div></div>
+  /* 🌦️ con la foto della casa (0.8.32, #2): la foto col meteo disegnato sopra, temperatura e cielo in sovrimpressione */
+  const conFoto = !!fotoCfg();
+  const testa = conFoto ? `<div class="fm1c">${scenaFoto()}<div class="fm1t"><b>${fnum(tempFuori(w), 0)}°</b><span>${esc(txt)}</span>
+      <small>${st != null ? `🏡 ${fnum(st, 1)}° · ` : daStazione() ? "🏡 · " : ""}${a.humidity != null ? Math.round(a.humidity) + "%" : ""}${a.wind_speed != null ? ` · ${fnum(a.wind_speed, 0)} ${esc(a.wind_speed_unit || "")}` : ""}</small></div></div>` : "";
+  return card(`${ic} ${t("Meteo", "Weather")}`, `${UI.edit ? `<div class="small muted" style="margin:-4px 0 8px">${esc(nm(w))}</div>` : ""}${conFoto ? testa : `<div class="row" style="gap:14px">${st != null ? `<div class="wxst0">${big}<div class="wxst1" title="${t("Misurata dalla tua stazione", "Measured by your station")}">🏡 ${t("Stazione", "Station")} <b>${fnum(st, 1)}°</b></div></div>` : big}
+      <div><b>${esc(txt)}</b><div class="small muted">${daStazione() ? "🏡 " + t("dalla tua stazione", "from your station") + " · " : ""}${a.humidity != null ? t("Umidità ", "Humidity ") + Math.round(a.humidity) + "%" : ""}${a.wind_speed != null ? ` · ${t("vento", "wind")} ${fnum(a.wind_speed, 0)} ${esc(a.wind_speed_unit || "")}` : ""}</div></div></div>`}
     ${fc.length ? `<div class="fc1"${giorniMeteo() !== 5 ? ` style="grid-template-columns:repeat(${giorniMeteo()},1fr)"` : ""}>${fc.map(d => `<div><small>${new Date(d.datetime).toLocaleDateString(LOC, { weekday: "short" })}</small><span>${(WX()[d.condition] || ["·"])[0]}</span><b>${fnum(d.temperature, 0)}°</b><i>${d.templow != null ? fnum(d.templow, 0) + "°" : ""}</i></div>`).join("")}</div>` : ""}`, UI.edit ? { right: `<button class="btn sm" data-act="wxEdit">✏️</button>` } : PAGES.meteo?.show() && LAYOUT.pages?.meteo !== false && utenteCfg().pages?.meteo !== false ? { link: [t("Dettagli", "Details"), "meteo"] } : {});
 }
 
@@ -125,7 +135,8 @@ function sceltaMeteo() {
     <div class="stack"><button class="li ${!cur ? "sel1" : ""}" data-act="wxSet" data-id=""><span class="ic">✨</span><div class="tx"><b>${t("Automatico", "Automatic")}</b><span>${esc(nm(weatherEnt() || ""))}</span></div></button>
     ${W.map(id => { const [ic, tx] = WX()[S[id].state] || ["🌡️", S[id].state]; return `<button class="li ${cur === id ? "sel1" : ""}" data-act="wxSet" data-id="${id}"><span class="ic">${ic}</span><div class="tx"><b>${esc(nm(id))}</b><span>${esc(tx)} · ${fnum(attr(id, "temperature"), 0)}° · ${esc(id)}</span></div></button>`; }).join("")}</div>
     <label class="fld1" style="margin-top:14px"><span>${t("Giorni di previsione nella scheda", "Forecast days on the card")}</span><select data-chg="wxGiorni">${[3, 4, 5, 6, 7].map(n => `<option value="${n}" ${giorniMeteo() === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-    <p class="small muted" style="margin:6px 0 0">${t("Quanti giorni mostra la scheda Meteo della Home, se il servizio meteo li dà. Tutti i giorni restano nella pagina Meteo.", "How many days the Home weather card shows, if the weather service provides them. Every day stays on the Weather page.")}</p>`;
+    <p class="small muted" style="margin:6px 0 0">${t("Quanti giorni mostra la scheda Meteo della Home, se il servizio meteo li dà. Tutti i giorni restano nella pagina Meteo.", "How many days the Home weather card shows, if the weather service provides them. Every day stays on the Weather page.")}</p>
+    ${sceltaFoto()}`;
 }
 ACT.wxEdit = () => openSheet(sceltaMeteo);
 CHG.wxGiorni = el => homeSet("meteoGiorni", +el.value, 5, "🌤️ " + t("Previsione: ", "Forecast: ") + el.value + t(" giorni", " days"));
@@ -150,6 +161,7 @@ const cfgSaluto = () => {
     <p class="small muted sl1n">${t("Per esempio Grande sul tablet a muro e Piccolo sul telefono. Si cambia anche da ⚙️ Impostazioni → Questo dispositivo, senza essere amministratori.", "For example Large on the wall tablet and Small on the phone. You can also change it in ⚙️ Settings → This device, without being an administrator.")}</p>`;
 };
 ACT.hmCfg = () => openSheet(cfgSaluto);
+ACT.hmVuote = () => homeSet("vuote", !nascondiVuote(), false, nascondiVuote() ? "👁 " + t("Schede vuote visibili", "Empty cards shown") : "🫥 " + t("Schede vuote nascoste", "Empty cards hidden"));
 CHG.hmScene = el => homeSet("scene", +el.value, 6, "🎬 " + t("Scene nel saluto: ", "Scenes in the greeting: ") + el.value);
 Object.assign(ACT, {
   salMis: el => { const v = el.dataset.v; salSet(c => { if (v === "m") delete c.misura; else c.misura = v; }, "👋 " + t("Saluto: ", "Greeting: ") + MIS()[v].toLowerCase()); },
@@ -343,7 +355,7 @@ function attrezzi(k, html, i, n) {
   const off = nascoste().includes(k), cfg = SCHEDE()[k][2], nome = SCHEDE()[k][0];
   /* ↔ larghezza e ↕ altezza (0.8.12, misure.js); per il saluto ↕ cambia la sua misura (Piccolo, Medio, Grande) */
   const mis = pulsantiMisura("home", k, html ? larghezzaDi(html) : 1, nome, k === "riepilogo" ? { alto: MIS()[misuraCasa()], altoAct: "salGiro" } : {});
-  const bar = `<div class="hct1"><b>${esc(nome)}</b><span class="grow"></span>${cfg ? `<button data-act="${cfg}" title="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}${mis}
+  const bar = `<div class="hct1"><b>${esc(nome)}</b>${vuota(html) ? ` <span class="tag hv1" title="${esc(t("Non ha niente da mostrare: con «Nascondi le schede vuote» acceso, fuori da ✏️ Modifica non si vede", "Nothing to show: with «Hide empty cards» on, it's hidden outside ✏️ Edit"))}">${t("vuota", "empty")}</span>` : ""}<span class="grow"></span>${cfg ? `<button data-act="${cfg}" title="${t("Impostazioni", "Settings")}">⚙️</button>` : ""}${mis}
     <button data-act="hcMove" data-id="${k}" data-v="-1" ${i === 0 ? "disabled" : ""}>▲</button><button data-act="hcMove" data-id="${k}" data-v="1" ${i === n - 1 ? "disabled" : ""}>▼</button>
     <button data-act="hcHide" data-id="${k}">${off ? "👁 " + t("Mostra", "Show") : "🙈 " + t("Nascondi", "Hide")}</button></div>`;
   if (!html) html = card("", `<div class="small muted">${t("Niente da mostrare per ora.", "Nothing to show right now.")}</div>`);
@@ -356,10 +368,12 @@ Object.assign(ACT, {
 });
 function pagina() {
   const S1 = SCHEDE(), o = ordine();
-  const corpo = UI.edit ? o.map((k, i) => attrezzi(k, S1[k][1](), i, o.length)).join("") : o.filter(k => !nascoste().includes(k)).map(k => conMisura("home", k, S1[k][1]())).join("");
+  const corpo = UI.edit ? o.map((k, i) => attrezzi(k, S1[k][1](), i, o.length)).join("") : o.filter(k => !nascoste().includes(k)).map(k => { const h = S1[k][1](); return nascondiVuote() && vuota(h) ? "" : conMisura("home", k, h); }).join("");
   return `<div class="g g3" ${UI.edit ? `data-tr="home"` : ""}>${benvenuto()}${novitaHome()}${corpo}${UI.edit && isAdmin() ? `<section class="card span3">${`<button class="add1 wide1" data-act="hlNew"><span>＋</span>${t("Nuova scheda con i dispositivi che vuoi", "New card with any devices")}</button>`}
       <p class="small muted" style="margin:10px 0 0;line-height:1.45">✋ ${t("Per cambiare l'ordine trascina: le schede dalla loro barra arancione, le stanze, le scene, le persone e le pagine del menu (anche sul telefono, tra la barra in basso e «Altro»). Col dito tieni premuto un attimo, poi sposta. Dopo ogni spostamento puoi toccare «Annulla».", "To change the order, drag: cards by their orange bar, rooms, scenes, people and the menu pages (on the phone too, between the bottom bar and «More»). With a finger, press and hold for a moment, then move. After each move you can tap «Undo».")}</p>
       <p class="small muted" style="margin:8px 0 0;line-height:1.45">📐 ${t("Sulla barra di ogni scheda ↔ cambia la larghezza (Stretta, Media, Larga: le strette si mettono una accanto all'altra) e ↕ l'altezza (Compatta: più bassa, il resto scorre dentro). Si trascinano anche di lato.", "On each card's bar ↔ changes the width (Narrow, Medium, Wide: narrow cards sit side by side) and ↕ the height (Compact: shorter, the rest scrolls inside). They can be dragged sideways too.")}</p>
+      <div class="li hv1r"><span class="ic">🫥</span><div class="tx"><b>${t("Nascondi le schede vuote", "Hide empty cards")}</b><span>${t("Agenda, Faccende, Scadenze, Liste, Avvisi e Raccolta spariscono quando non hanno niente da mostrare e tornano da sole. Qui in ✏️ Modifica si vedono sempre, con «vuota». Vale per tutta la casa.", "Agenda, Chores, Deadlines, Lists, Alerts and Collection disappear when they have nothing to show and come back by themselves. Here in ✏️ Edit they always show, marked «empty». It applies to the whole home.")}</span></div>
+        <button class="sw ${nascondiVuote() ? "on" : ""}" data-act="hmVuote" aria-pressed="${nascondiVuote()}" aria-label="${t("Nascondi le schede vuote", "Hide empty cards")}"><i></i></button></div>
       ${sceltePagina("home") ? `<button class="btn sm" data-act="msReset" data-p="home" style="margin-top:10px">↺ ${t("Torna alle misure di partenza", "Back to the default sizes")}</button>` : ""}</section>` : ""}${aggiungiHome()}</div>`;
 }
 

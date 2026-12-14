@@ -36,7 +36,7 @@ export function agendaCard() {
   return card("📅 " + t("Agenda", "Agenda"), L.length ? `<div class="stack">${L.map(e => evRiga(e).replace('class="eh1">', `class="eh1">${esc(quando(e))}`)).join("")}</div>`
     : `<div class="small muted">${A.giorni === 2 ? t("Niente in programma oggi e domani.", "Nothing planned today or tomorrow.") : t(`Niente in programma nei prossimi ${A.giorni} giorni.`, `Nothing planned in the next ${A.giorni} days.`)}</div>`,
     /* ✏️ per scegliere i calendari anche da qui (0.8.8.2, #24): prima si arrivava solo dalla pagina Calendario o dalle Impostazioni */
-    { right: `<span class="row" style="gap:10px">${isAdmin() ? `<button class="btn sm" data-act="calEdit" aria-label="${t("Scegli i calendari", "Choose calendars")}" title="${t("Scegli i calendari", "Choose calendars")}">✏️</button>` : ""}<a data-act="go" data-id="calendario">${t("Calendario", "Calendar")} ›</a></span>` });
+    { vuota: !L.length, right: `<span class="row" style="gap:10px">${isAdmin() ? `<button class="btn sm" data-act="calEdit" aria-label="${t("Scegli i calendari", "Choose calendars")}" title="${t("Scegli i calendari", "Choose calendars")}">✏️</button>` : ""}<a data-act="go" data-id="calendario">${t("Calendario", "Calendar")} ›</a></span>` });
 }
 
 /* ---------- ＋ Evento ---------- */
