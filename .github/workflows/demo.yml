@@ -1,0 +1,27 @@
+name: Demo
+# Casa di esempio pubblica (per l'app «Nduja Casa» senza Home Assistant e per chi vuole provarla):
+# https://gionny781.github.io/nduja-dashboard/ — la plancia vera con il finto Home Assistant di frontend/esempio, niente dati veri.
+# Prima volta: Settings → Pages → Source «GitHub Actions», poi Actions → Demo → Run workflow.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  sito:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.pub.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepara il sito
+        run: |
+          D=sito/custom_components/nduja_dashboard
+          mkdir -p $D && cp -r custom_components/nduja_dashboard/frontend $D/ && rm -rf $D/frontend/manuale
+          cp custom_components/nduja_dashboard/manifest.json $D/ && cp tools/demo/index.html sito/ && touch sito/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: sito }
+      - id: pub
+        uses: actions/deploy-pages@v4
