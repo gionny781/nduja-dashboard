@@ -166,6 +166,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.32 ✅ | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
 | 0.8.33 ✅ | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
 | 0.8.33.1 ✅ | mar 15 dic | 🔔 Notifiche dell'app «Nduja Casa» ad app chiusa ([scheda](docs/sviluppo/0.8.33.1.md)): telefoni, notify.nduja_…, «Manda una prova», ore di silenzio, avvisi della Home sull'app. Citofono e pacchi ad app chiusa restano da fare |
+| 0.8.33.2 ✅ | mar 15 dic (sera) | 🔔 notifiche dell'app: errori in parole chiare; il ponte legge la chiave Apple anche con gli a capo persi |
 | 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
 | 0.8.35 | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
 | 0.8.36 | ven 18 dic | 🏠 Casa 3D per tutti: niente icona doppia sugli oggetti collegati, 📐 ridimensiona la casa, ✋ sposta la stanza con quello che c'è dentro (#45) |

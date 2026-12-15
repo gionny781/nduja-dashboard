@@ -2750,7 +2750,7 @@ export function casaFinta(O = {}) {
           if (m.type !== "nduja_dashboard/energia_mesi" && localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
           return energiaPy(m); }
         /* 🔔 telefoni con l'app «Nduja Casa» (0.8.33.1, come app_notifiche.py): mockApp = "1" due telefoni inventati, "vuoto" nessuno,
-           "riavvia" = Home Assistant non riavviato; mockAppKo = "1" la prova non arriva (Apple non riconosce il telefono). Mai il token. */
+           "riavvia" = Home Assistant non riavviato; mockAppKo = "1" la prova non arriva (Apple non riconosce il telefono), "chiave" il ponte ha la chiave sbagliata. Mai il token. */
         case "nduja_dashboard/app_telefoni": case "nduja_dashboard/app_prova": case "nduja_dashboard/app_togli": case "nduja_dashboard/app_silenzio": {
           const modo = localStorage.getItem("mockApp") || "";
           if (modo === "riavvia") throw { code: "unknown_command", message: "Unknown command." };
@@ -2767,7 +2767,7 @@ export function casaFinta(O = {}) {
           if (!tel || !mio(tel)) throw { code: "not_found", message: "telefono non trovato" };
           if (m.type === "nduja_dashboard/app_togli") { D.telefoni = D.telefoni.filter(p => p !== tel); salva(); return { ok: true }; }
           await new Promise(r => setTimeout(r, 400));
-          const esito = localStorage.getItem("mockAppKo") ? "errore: BadDeviceToken" : "ok";
+          const ko = localStorage.getItem("mockAppKo"), esito = ko === "chiave" ? "errore: chiave Apple non valida: APNS_KEY_P8 non è il contenuto del file .p8 (ricopialo tutto)" : ko ? "errore: BadDeviceToken" : "ok";
           tel.ultimo = { quando: new Date().toISOString(), esito }; salva(); console.log("PROVA APP", tel.nome, esito); return { esito }; }
         case "nduja_dashboard/lavoro_get": case "nduja_dashboard/lavoro_cambia": case "nduja_dashboard/lavoro_imposta":
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };

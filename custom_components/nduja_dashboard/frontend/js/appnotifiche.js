@@ -28,6 +28,9 @@ function esitoTesto(e) {
   if (e === "tolto") return t("app tolta dal telefono", "app removed from the phone");
   const m = String(e).replace(/^errore:\s*/, "");
   if (/BadDeviceToken|DeviceTokenNotForTopic/i.test(m)) return t("Apple non riconosce questo telefono: riapri l'app (serve quella di TestFlight o dell'App Store)", "Apple doesn't recognise this phone: reopen the app (it must come from TestFlight or the App Store)");
+  if (/InvalidProviderToken|ExpiredProviderToken/i.test(m)) return t("Apple non accetta la chiave del ponte delle notifiche (Key ID o Team ID sbagliati)", "Apple doesn't accept the notification relay's key (wrong Key ID or Team ID)");
+  if (/TopicDisallowed|BadTopic/i.test(m)) return t("Apple: la chiave del ponte non vale per l'app Nduja Casa (APNS_TOPIC)", "Apple: the relay's key isn't valid for the Nduja Casa app (APNS_TOPIC)");
+  if (/chiave Apple|APNS_|ponte non risponde bene/i.test(m)) return t("il ponte delle notifiche ha un problema: ", "the notification relay has a problem: ") + m;
   if (m === "rete" || /timeout|connect/i.test(m)) return t("il ponte delle notifiche non risponde: controlla che Home Assistant vada su internet", "the notification relay doesn't answer: check that Home Assistant can reach the internet");
   return t("non consegnata", "not delivered") + " (" + m + ")";
 }
@@ -79,7 +82,7 @@ Object.assign(ACT, {
       const r = await ws({ type: "nduja_dashboard/app_prova", telefono: id });
       if (r?.esito === "ok") toast("🔔 " + t("Prova mandata: guarda il telefono (anche con l'app chiusa)", "Test sent: look at the phone (even with the app closed)"));
       else if (r?.esito === "tolto") toast(t("L'app non c'è più su quel telefono: l'ho tolto dall'elenco", "The app is no longer on that phone: I removed it from the list"), true);
-      else toast(t("Non consegnata: ", "Not delivered: ") + esitoTesto(r?.esito), true);
+      else { const x = esitoTesto(r?.esito); toast("⚠️ " + x.charAt(0).toUpperCase() + x.slice(1), true); }
     } catch (e) { toast(t("Non riuscito: ", "Didn't work: ") + (e?.message || e?.code || "?"), true); }
     LAV.prova = ""; uncache(K); render();
   },

@@ -23,6 +23,7 @@ Ogni telefono ha anche la sua entità notify (notify.py), da usare in qualsiasi 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import uuid
@@ -231,10 +232,11 @@ async def invia(hass: HomeAssistant, pid: str, titolo: str, testo: str, pagina: 
         async with async_get_clientsession(hass).post(PONTE_NOTIFICHE, json=corpo,
                                                      timeout=aiohttp.ClientTimeout(total=TEMPO_S)) as r:
             stato = r.status
+            testo = await r.text()
             try:
-                risposta = await r.json(content_type=None)
-            except ValueError:
-                risposta = {}
+                risposta = json.loads(testo)
+            except ValueError:   # pagina d'errore di Netlify (il ponte si è bloccato), non la sua risposta
+                risposta = {"errore": f"il ponte non risponde bene (HTTP {stato})"}
     except (aiohttp.ClientError, asyncio.TimeoutError) as err:
         stato, risposta = 0, {"errore": str(err) or type(err).__name__}
     if stato == 410:

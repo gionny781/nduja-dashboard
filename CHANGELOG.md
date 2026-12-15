@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.33.2
+⚠️ Dopo l'aggiornamento **riavvia Home Assistant** (c'è Python nuovo) · After updating **restart Home Assistant** (there's new Python).
+- 🇮🇹 🔔 **Notifiche dell'app: errori in parole chiare.** Quando il ponte delle notifiche si bloccava, in ⚙️ → Notifiche sull'iPhone compariva solo «non consegnata (502)», e il messaggio a comparsa lo ripeteva due volte. Ora dice cosa succede: «il ponte delle notifiche ha un problema: chiave Apple non valida…», «Apple non accetta la chiave del ponte (Key ID o Team ID sbagliati)», «il ponte non risponde bene (HTTP 502)». Il ponte stesso è stato corretto: legge la chiave Apple anche se incollandola in Netlify gli a capo diventano spazi (era la causa del 502) e, se qualcosa non va, risponde con il motivo invece di bloccarsi.
+- 🇮🇹 🧪 Prove: due casi nuovi in `tools/mock/ponte/` (pagina d'errore di Netlify, ponte con la chiave sbagliata); nel finto Home Assistant `mockAppKo = "chiave"`.
+- 🇬🇧 🔔 **App notifications: errors in plain words.** When the notification relay crashed, ⚙️ → Notifications on iPhone only showed «not delivered (502)», and the pop-up repeated it twice. Now it says what's going on: «the notification relay has a problem: invalid Apple key…», «Apple doesn't accept the relay's key (wrong Key ID or Team ID)», «the relay isn't answering properly (HTTP 502)». The relay itself was fixed: it reads the Apple key even when pasting it into Netlify turns line breaks into spaces (the cause of the 502) and, if something's wrong, answers with the reason instead of crashing.
+- 🇬🇧 🧪 Tests: two new cases in `tools/mock/ponte/` (Netlify error page, relay with a wrong key); in the fake Home Assistant `mockAppKo = "chiave"`.
+
 ## 0.8.33.1
 ⚠️ Dopo l'aggiornamento **riavvia Home Assistant** (c'è Python nuovo) · After updating **restart Home Assistant** (there's new Python).
 - 🇮🇹 🔔 **Notifiche dell'app «Nduja Casa» ad app chiusa** (parte Home Assistant): l'app per iPhone (per ora su TestFlight, su invito) consegna da sola a Home Assistant il suo indirizzo per le notifiche quando la apri, con l'accesso del tuo utente. Home Assistant manda le notifiche al **ponte delle notifiche di 'Nduja**, che le passa ad Apple: la chiave di Apple sta solo nel ponte, mai in casa tua. Se l'app viene tolta dal telefono, il telefono si dimentica da solo. **Senza l'app non cambia niente.**

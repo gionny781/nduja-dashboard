@@ -5,6 +5,8 @@
 POST /invia con lo stesso corpo del ponte vero ({token, titolo, testo, pagina, suono, gruppo, critico}):
 - token che inizia con «dead» → 410 (app tolta dal telefono);
 - token che inizia con «bad»  → 502 {"errore": "BadDeviceToken"};
+- token che inizia con «ba5e» → 502 in testo (come Netlify quando la funzione si blocca);
+- token che inizia con «fa11» → 500 {"errore": "chiave Apple non valida: …"} (variabili del ponte sbagliate);
 - altrimenti 200 {"ok": true}.
 Ogni richiesta arrivata resta in RICEVUTE (e si stampa), così le prove controllano cosa ha mandato Home Assistant.
 """
@@ -32,6 +34,10 @@ async def invia(req: web.Request) -> web.Response:
         return web.json_response({"errore": "token non valido"}, status=400)
     if token.startswith("dead"):
         return web.json_response({"ok": False, "stato": 410, "errore": "Unregistered"}, status=410)
+    if token.startswith("ba5e"):
+        return web.Response(text="error decoding lambda response: Function invocation failed", status=502)
+    if token.startswith("fa11"):
+        return web.json_response({"ok": False, "stato": 0, "errore": "chiave Apple non valida: APNS_KEY_P8 non è il contenuto del file .p8 (ricopialo tutto)"}, status=500)
     if token.startswith("bad"):
         return web.json_response({"ok": False, "stato": 400, "errore": "BadDeviceToken"}, status=502)
     return web.json_response({"ok": True, "stato": 200})

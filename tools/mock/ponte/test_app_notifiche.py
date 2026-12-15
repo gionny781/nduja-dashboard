@@ -220,3 +220,14 @@ async def test_automazione_avvisi(hass: HomeAssistant, casa, hass_client, ponte)
     await hass.services.async_call("input_boolean", "turn_on", {"entity_id": "input_boolean.fumo_finto"}, blocking=True)
     await hass.async_block_till_done()
     assert ponte[-1]["testo"] == "🚨 Fumo finto: rilevato!" and ponte[-1]["pagina"] == "sicurezza" and ponte[-1]["critico"] is True
+
+
+async def test_ponte_bloccato_o_senza_chiave(hass: HomeAssistant, casa, hass_client, ponte):
+    """0.8.33.2: pagina d'errore di Netlify (non JSON) e ponte che dice il motivo."""
+    c = await hass_client()
+    p1 = (await _registra(c, "ba5e" + "2" * 60, nome="Telefono A"))[1]["id"]
+    p2 = (await _registra(c, "fa11" + "3" * 60, nome="Telefono B"))[1]["id"]
+    r = await hass.services.async_call(DOMAIN, "notifica_app", {"testo": "x"}, blocking=True, return_response=True)
+    assert r["esiti"][p1] == "errore: il ponte non risponde bene (HTTP 502)"
+    assert r["esiti"][p2].startswith("errore: chiave Apple non valida")
+    assert p1 in hass.data[DOMAIN]["app"]["telefoni"] and p2 in hass.data[DOMAIN]["app"]["telefoni"]   # non si dimenticano
