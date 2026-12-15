@@ -173,7 +173,7 @@ const FINE_DEF = 6;
 const fineOre = () => { const v = +C().fineOre; return v >= 1 && v <= 72 ? Math.round(v) : FINE_DEF; };
 function cardModifica() {
   if (!UI.edit || !isAdmin()) return "";
-  const tel = LAYOUT.notifiche?.servizi?.length, tipoOn = LAYOUT.notifiche?.tipi?.stampa !== false;
+  const tel = LAYOUT.notifiche?.servizi?.length || LAYOUT.notifiche?.app?.length, tipoOn = LAYOUT.notifiche?.tipi?.stampa !== false;
   return card("✏️ " + t("Stampante 3D", "3D printer"), `<label class="fld1"><span>🔔 ${t("«Stampa finita» resta negli Avvisi per (ore)", "«Print finished» stays in the Alerts for (hours)")}</span>
       <input type="number" min="1" max="72" step="1" inputmode="numeric" value="${fineOre()}" data-chg="p3Fine"></label>
     <p class="small muted" style="margin:6px 2px 0;line-height:1.45">${t(`Nella Home l'avviso «Stampa finita» resta per queste ore (da 1 a 72, di partenza ${FINE_DEF}), o finché lo togli con ✕. Gli errori restano finché la stampante li segnala. Tutti e due si spengono in Home → Avvisi → ⚙️.`, `On Home the «Print finished» alert stays for these hours (1 to 72, default ${FINE_DEF}), or until you remove it with ✕. Errors stay as long as the printer reports them. Both can be turned off in Home → Alerts → ⚙️.`)}</p>

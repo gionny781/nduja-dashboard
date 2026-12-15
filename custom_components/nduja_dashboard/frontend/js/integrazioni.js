@@ -41,6 +41,13 @@ export const INTEG = [
       t("Nell'app consenti la posizione «sempre» (Impostazioni dell'app → Companion app → Posizione).", "In the app allow location «always» (App settings → Companion app → Location)."),
       t("In Home Assistant → Impostazioni → Persone collega il telefono alla persona.", "In Home Assistant → Settings → People link the phone to the person.")],
     aCosaServe: () => [t("👥 Persone: dove sono, distanza da casa, batteria del telefono, la giornata", "👥 People: where they are, distance from home, phone battery, the day"), t("👔 Ore di lavoro: entrate e uscite contate da sole dalla zona di lavoro", "👔 Working hours: entries and exits counted automatically from the work zone")] },
+  { id: "nduja_casa", nome: "Nduja Casa", icona: "🌶️", tipo: "iphone", dominio: "nduja_casa",
+    c_e: () => !!window.NDUJA_APP || (VISTE.appTelefoni?.() || []).length > 0,   // un telefono registrato, o la plancia aperta dall'app (appnotifiche.js)
+    passi: () => [t("Installa sull'iPhone l'app «Nduja Casa»: per ora è in prova su TestFlight, su invito; poi arriverà sull'App Store.", "Install the «Nduja Casa» app on the iPhone: for now it's in testing on TestFlight, by invitation; it will then come to the App Store."),
+      t("Apri l'app, accedi con il tuo utente di Home Assistant e consenti le notifiche quando te lo chiede: il telefono si registra da solo.", "Open the app, sign in with your Home Assistant user and allow notifications when asked: the phone registers by itself."),
+      t("In ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone premi «Manda una prova»; poi in Home → Avvisi → 📱 scegli i telefoni 🌶️.", "In ⚙️ Settings → 🔔 Notifications on iPhone press «Send a test»; then in Home → Alerts → 📱 pick the 🌶️ phones.")],
+    aCosaServe: () => [t("🔔 Gli avvisi della casa sull'iPhone anche ad app chiusa, con il tocco che apre la pagina giusta", "🔔 Home alerts on the iPhone even with the app closed, with a tap opening the right page"),
+      t("📱 Un'entità notify per ogni telefono, da usare anche nelle tue automazioni", "📱 A notify entity for each phone, to use in your own automations too")] },
   { id: "feedparser", nome: "Feedparser", icona: "📰", tipo: "hacs", yaml: true, dominio: "feedparser", owner: "custom-components", repo: "feedparser", guida: GH("custom-components", "feedparser"), dalla: "0.8.26",
     c_e: () => idsDi("sensor").some(id => Array.isArray(S[id]?.attributes?.entries) && S[id].attributes.entries.some(e => e && e.title)),
     aCosaServe: () => [t("📰 Home · le notizie nel saluto da un sensore con i titoli (alternativa a Feedreader)", "📰 Home · news in the greeting from a sensor with the headlines (an alternative to Feedreader)")] },
@@ -194,17 +201,18 @@ export const mancaInteg = ids => unaPresente(Array.isArray(ids) ? ids : [ids]) =
 
 /* ================= testi e pulsanti ================= */
 /** il tipo scritto chiaro */
-export const tipoTesto = I => I.tipo === "app" ? t("app di Home Assistant (add-on), con la chiavetta", "Home Assistant app (add-on), with the stick")
+export const tipoTesto = I => I.tipo === "iphone" ? t("app per iPhone (TestFlight su invito, poi App Store)", "iPhone app (TestFlight by invitation, then App Store)")
+  : I.tipo === "app" ? t("app di Home Assistant (add-on), con la chiavetta", "Home Assistant app (add-on), with the stick")
   : I.tipo === "ufficiale" && I.yaml ? t("ufficiale di Home Assistant, in configuration.yaml", "official Home Assistant integration, in configuration.yaml")
   : I.tipo === "ufficiale" ? t("ufficiale di Home Assistant", "official Home Assistant integration")
   : I.personalizzato ? t("da HACS, come repository personalizzato", "from HACS, as a custom repository") : t("da HACS, il Marketplace", "from HACS, the Marketplace");
 /** etichetta piccola: 🏠 Ufficiale / 📦 HACS */
-export const tipoChip = I => `<span class="in1t ${I.tipo === "ufficiale" ? "uf" : "hc"}">${I.tipo === "ufficiale" ? "🏠 " + t("Ufficiale", "Official") : I.tipo === "app" ? "🧩 " + t("App", "App") : "📦 HACS"}</span>`;
+export const tipoChip = I => `<span class="in1t ${I.tipo === "ufficiale" ? "uf" : "hc"}">${I.tipo === "ufficiale" ? "🏠 " + t("Ufficiale", "Official") : I.tipo === "app" ? "🧩 " + t("App", "App") : I.tipo === "iphone" ? "📱 iPhone" : "📦 HACS"}</span>`;
 /** il link per averla: la pagina dell'integrazione in HACS / Marketplace, o «Aggiungi integrazione» per le ufficiali */
 export const linkDi = I => I.link ? I.link() : I.tipo === "ufficiale" && I.yaml ? I.guida : I.tipo === "ufficiale" ? linkIntegrazione(I.dominio) : linkHacs(I.owner, I.repo);
 /** il pulsante per averla. conNome: con il nome (quando ce n'è più d'uno) */
 export function pulsante(id, cls = "", conNome = false) {
-  const I = integ(id); if (!I) return "";
+  const I = integ(id); if (!I || (I.tipo === "iphone" && !I.link)) return "";   // app per iPhone: ancora senza un link pubblico, bastano i passi
   const tx = I.tipo === "app" ? (conNome ? t("Aggiungi l'app ", "Add the app ") + esc(I.nome) : t("Aggiungi l'app", "Add the app"))
     : I.tipo === "ufficiale" && I.yaml ? (conNome ? t("Guida di ", "Guide for ") + esc(I.nome) : t("Apri la guida", "Open the guide"))
     : I.tipo === "ufficiale" ? (conNome ? t("Aggiungi ", "Add ") + esc(I.nome) : t("Aggiungi l'integrazione", "Add the integration"))

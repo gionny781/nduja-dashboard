@@ -1603,6 +1603,39 @@ export const PAGINE = [
     },
   },
   {
+    id: "notifiche_app", dopo: "impostazioni", icona: "🔔", scatto: { p: "impostazioni", ls: { mockApp: "1" }, scorri: ".an1" },
+    it: {
+      titolo: "Notifiche sull'iPhone",
+      sotto: "Con l'app «Nduja Casa» gli avvisi arrivano anche ad app chiusa.",
+      serve: "Con l'app **Nduja Casa** per iPhone (per ora su TestFlight, su invito) gli avvisi della casa arrivano sul telefono anche quando l'app è chiusa. Ogni telefono **si registra da solo** quando apri l'app e trovi l'elenco in ⚙️ Impostazioni → **🔔 Notifiche sull'iPhone**: ognuno vede i suoi telefoni, un amministratore tutti.",
+      tocchi: [
+        "**🔔 Manda una prova**: arriva subito una notifica su quel telefono; sotto il nome resta l'esito dell'ultima.",
+        "**🗑 Togli**: dimentica il telefono (tocca due volte). Se riapri l'app si registra di nuovo.",
+        "**🌙 Ore di silenzio** (amministratori): in quelle ore le notifiche arrivano senza suono; allarme, fumo, gas e acqua suonano sempre.",
+        "Per ricevere gli avvisi della Home: Home → Avvisi → **📱** e scegli i telefoni **🌶️**, poi 💾. Toccando la notifica si apre la pagina giusta.",
+      ],
+      sola: "Senza l'app non cambia niente. Dopo l'aggiornamento alla 0.8.33.1 serve un riavvio di Home Assistant.",
+      consigli: [
+        "Ogni telefono ha anche la sua entità **notify.nduja_…**: usala nelle tue automazioni con l'azione «notify.send_message», oppure usa l'azione **nduja_dashboard.notifica_app** (testo, titolo, pagina da aprire, persone o telefoni).",
+      ],
+    },
+    en: {
+      titolo: "Notifications on iPhone",
+      sotto: "With the «Nduja Casa» app alerts arrive even with the app closed.",
+      serve: "With the **Nduja Casa** iPhone app (for now on TestFlight, by invitation) home alerts reach the phone even when the app is closed. Each phone **registers by itself** when you open the app and you find the list in ⚙️ Settings → **🔔 Notifications on iPhone**: everyone sees their own phones, an admin sees them all.",
+      tocchi: [
+        "**🔔 Send a test**: a notification reaches that phone right away; the outcome of the last one stays under the name.",
+        "**🗑 Remove**: forgets the phone (tap twice). Reopening the app registers it again.",
+        "**🌙 Quiet hours** (admins): during those hours notifications arrive silently; alarm, smoke, gas and water always sound.",
+        "To get the Home alerts: Home → Alerts → **📱**, pick the **🌶️** phones, then 💾. Tapping the notification opens the right page.",
+      ],
+      sola: "Without the app nothing changes. After updating to 0.8.33.1 Home Assistant needs a restart.",
+      consigli: [
+        "Each phone also has its own **notify.nduja_…** entity: use it in your automations with the «notify.send_message» action, or use the **nduja_dashboard.notifica_app** action (text, title, page to open, people or phones).",
+      ],
+    },
+  },
+  {
     id: "stanze", dopo: "home", icona: "🏠", scatto: { p: "home", ls: { mockDoppie: "1" }, clic: '[data-act="edToggle"]|[data-act="stCoppia"]', attesa: 1200 },
     it: {
       titolo: "Stanze doppie",

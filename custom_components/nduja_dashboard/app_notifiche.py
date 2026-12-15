@@ -1,0 +1,341 @@
+"""🔔 Notifiche dell'app «Nduja Casa» ad app chiusa (0.8.33.1): la parte che sta in Home Assistant.
+
+Giro: l'app chiede ad Apple il suo token delle notifiche e lo consegna qui (POST /api/nduja_dashboard/app_token, con l'accesso
+di Home Assistant di chi la usa). Per mandare una notifica Home Assistant passa titolo, testo e token al ponte delle notifiche
+di 'Nduja (PONTE_NOTIFICHE), che la firma con la chiave Apple e la consegna. La chiave Apple sta solo nel ponte, mai nelle case.
+
+Store «nduja_dashboard.app_telefoni»:
+{ "telefoni": { id: { token, nome, modello, app, versione, ambiente, utente, creato, visto, ultimo: {quando, esito} } },
+  "silenzio": { on, da: "HH:MM", a: "HH:MM" } }
+- stesso token = stesso telefono (si aggiorna). Se iOS cambia il token, lo stesso utente con lo stesso nome di telefono e la
+  stessa app aggiorna il telefono che c'era già, così niente doppioni e le entità restano le stesse;
+- risposta 410 dal ponte = l'app è stata tolta dal telefono: il telefono si dimentica da solo (con la sua entità notify);
+- ore di silenzio (scelte da un amministratore): le notifiche arrivano lo stesso, ma senza suono; quelle «critiche» (allarme,
+  fumo, gas, acqua) suonano sempre.
+
+Chi vede cosa: ognuno vede, prova e toglie i suoi telefoni; un amministratore tutti. Il token non esce mai da Home Assistant
+(né verso la plancia né negli attributi delle entità).
+
+Servizio «nduja_dashboard.notifica_app»: titolo, testo, pagina (quella che si apre toccando la notifica), critico, e i destinatari:
+persone (person.*), telefoni (id del telefono o entità notify.nduja_…); senza destinatari a tutti i telefoni.
+Ogni telefono ha anche la sua entità notify (notify.py), da usare in qualsiasi automazione con notify.send_message.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import uuid
+from datetime import time as dtime
+from typing import Any
+
+import aiohttp
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN, PONTE_NOTIFICHE
+
+_LOGGER = logging.getLogger(__name__)
+
+STORE_APP = f"{DOMAIN}.app_telefoni"
+SEGNALE = f"{DOMAIN}_app_telefoni"   # dispatcher: ("nuovo" | "cambiato" | "tolto", id)
+SERVIZIO = "notifica_app"
+MAX_TELEFONI = 30
+TEMPO_S = 15
+TOKEN = re.compile(r"^[0-9a-f]{64,200}$")
+ORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+ID = vol.All(str, vol.Match(r"^[0-9a-f]{12}$"))
+PAGINA = vol.All(str, vol.Match(r"^[a-z0-9_]{1,40}$"))
+SILENZIO_DEF = {"on": False, "da": "23:00", "a": "07:00"}
+
+
+def _dati(hass: HomeAssistant) -> dict[str, Any] | None:
+    return hass.data.get(DOMAIN, {}).get("app")
+
+
+def telefoni(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
+    d = _dati(hass)
+    return d["telefoni"] if d else {}
+
+
+def _salva(hass: HomeAssistant) -> None:
+    store = hass.data.get(DOMAIN, {}).get("app_store")
+    if store is not None:
+        store.async_delay_save(lambda: _dati(hass) or {}, 2)
+
+
+def _testo(v: Any, n: int) -> str:
+    return str(v or "").strip()[:n]
+
+
+async def async_setup_app(hass: HomeAssistant) -> None:
+    """Carica i telefoni e registra indirizzo, servizio e comandi (una volta sola)."""
+    data = hass.data.setdefault(DOMAIN, {})
+    if "app_store" not in data:
+        data["app_store"] = Store(hass, 1, STORE_APP)
+        dati = await data["app_store"].async_load() or {}
+        tel = {k: v for k, v in (dati.get("telefoni") or {}).items()
+               if isinstance(v, dict) and TOKEN.match(str(v.get("token") or ""))}
+        sil = {**SILENZIO_DEF, **(dati.get("silenzio") or {})}
+        data["app"] = {"telefoni": tel, "silenzio": sil}
+    if not data.get("app_comandi"):
+        data["app_comandi"] = True
+        hass.http.register_view(NdujaAppTokenView())
+        for cmd in (ws_app_telefoni, ws_app_prova, ws_app_togli, ws_app_silenzio):
+            websocket_api.async_register_command(hass, cmd)
+
+    if not hass.services.has_service(DOMAIN, SERVIZIO):
+        async def notifica(call: ServiceCall) -> ServiceResponse:
+            ids = destinatari(hass, call.data.get("persone") or [], call.data.get("telefoni") or [])
+            esiti = await invia_a(hass, ids, call.data.get("titolo") or "'Nduja", call.data["testo"],
+                                  call.data.get("pagina") or "home", bool(call.data.get("critico")))
+            return {"inviate": sum(1 for e in esiti.values() if e == "ok"), "esiti": esiti}
+
+        hass.services.async_register(DOMAIN, SERVIZIO, notifica, schema=vol.Schema({
+            vol.Optional("titolo"): vol.All(cv.string, vol.Length(max=120)),
+            vol.Required("testo"): vol.All(cv.string, vol.Length(min=1, max=600)),
+            vol.Optional("pagina"): vol.Any(None, "", PAGINA),
+            vol.Optional("critico"): cv.boolean,
+            vol.Optional("persone"): vol.All(cv.ensure_list, [cv.entity_id]),
+            vol.Optional("telefoni"): vol.All(cv.ensure_list, [cv.string]),
+        }), supports_response=SupportsResponse.OPTIONAL)
+
+
+async def async_remove_app(hass: HomeAssistant) -> None:
+    """Integrazione rimossa: dimentico i telefoni."""
+    await Store(hass, 1, STORE_APP).async_remove()
+    data = hass.data.get(DOMAIN, {})
+    data.pop("app_store", None)
+    data.pop("app", None)
+    hass.services.async_remove(DOMAIN, SERVIZIO)
+
+
+# ---------------- registrazione dall'app ----------------
+class NdujaAppTokenView(HomeAssistantView):
+    """L'app «Nduja Casa» consegna il suo token delle notifiche. Serve l'accesso di Home Assistant (qualsiasi utente)."""
+
+    url = f"/api/{DOMAIN}/app_token"
+    name = f"api:{DOMAIN}:app_token"
+    requires_auth = True
+
+    async def post(self, request):
+        hass: HomeAssistant = request.app["hass"]
+        user = request.get(KEY_HASS_USER)
+        if _dati(hass) is None or user is None:
+            return self.json({"ok": False, "errore": "non pronto"}, status_code=503)
+        try:
+            b = await request.json()
+        except ValueError:
+            return self.json({"ok": False, "errore": "JSON non valido"}, status_code=400)
+        if not isinstance(b, dict):
+            return self.json({"ok": False, "errore": "JSON non valido"}, status_code=400)
+        token = str(b.get("token") or "").lower()
+        if not TOKEN.match(token):
+            return self.json({"ok": False, "errore": "token non valido"}, status_code=400)
+        pid = registra(hass, user.id, token, b)
+        return self.json({"ok": True, "id": pid})
+
+
+@callback
+def registra(hass: HomeAssistant, uid: str, token: str, b: dict[str, Any]) -> str:
+    """Salva (o aggiorna) il telefono e restituisce il suo id."""
+    tel, ora = telefoni(hass), dt_util.utcnow().isoformat()
+    nome = _testo(b.get("nome"), 60) or "iPhone"
+    app = _testo(b.get("app"), 80)
+    pid = next((k for k, v in tel.items() if v["token"] == token), None)
+    if pid is None:   # token nuovo: forse è lo stesso telefono con un token cambiato da iOS
+        pid = next((k for k, v in tel.items() if v.get("utente") == uid and v.get("nome") == nome and v.get("app") == app), None)
+    nuovo = pid is None
+    if nuovo:
+        if len(tel) >= MAX_TELEFONI:   # pieno: tolgo quello visto meno di recente
+            togli(hass, min(tel, key=lambda k: tel[k].get("visto") or ""))
+        pid = uuid.uuid4().hex[:12]
+        tel[pid] = {"creato": ora}
+    prima = dict(tel[pid])
+    tel[pid].update({
+        "token": token, "nome": nome, "modello": _testo(b.get("modello"), 40), "app": app,
+        "versione": _testo(b.get("versione"), 20),
+        "ambiente": "sandbox" if b.get("ambiente") == "sandbox" else "production",
+        "utente": uid, "visto": ora,
+    })
+    _salva(hass)
+    if nuovo:
+        async_dispatcher_send(hass, SEGNALE, "nuovo", pid)
+    elif any(prima.get(k) != tel[pid][k] for k in ("nome", "modello", "versione", "utente")):
+        async_dispatcher_send(hass, SEGNALE, "cambiato", pid)
+    return pid
+
+
+@callback
+def togli(hass: HomeAssistant, pid: str) -> bool:
+    if telefoni(hass).pop(pid, None) is None:
+        return False
+    _salva(hass)
+    async_dispatcher_send(hass, SEGNALE, "tolto", pid)
+    return True
+
+
+# ---------------- invio ----------------
+def _in_silenzio(hass: HomeAssistant) -> bool:
+    s = (_dati(hass) or {}).get("silenzio") or {}
+    if not s.get("on") or not ORA.match(str(s.get("da"))) or not ORA.match(str(s.get("a"))):
+        return False
+    da, a = dtime.fromisoformat(s["da"]), dtime.fromisoformat(s["a"])
+    ora = dt_util.now().time()
+    return da <= ora < a if da <= a else (ora >= da or ora < a)   # «23:00–07:00» passa la mezzanotte
+
+
+@callback
+def destinatari(hass: HomeAssistant, persone: list[str], scelti: list[str]) -> list[str]:
+    """Gli id dei telefoni: delle persone scelte (dal loro utente) e quelli scelti (id o notify.nduja_…). Nessuno = tutti."""
+    tel = telefoni(hass)
+    if not persone and not scelti:
+        return list(tel)
+    out: list[str] = []
+    utenti = {st.attributes.get("user_id") for p in persone if (st := hass.states.get(p)) is not None} - {None}
+    out += [k for k, v in tel.items() if v.get("utente") in utenti]
+    per_entita = {v: k for k, v in entita(hass).items()} if any(s.startswith("notify.") for s in scelti) else {}
+    for s in scelti:
+        if s in tel:
+            out.append(s)
+        elif s in per_entita:
+            out.append(per_entita[s])
+    return [k for k in dict.fromkeys(out) if k in tel]
+
+
+async def invia_a(hass: HomeAssistant, ids: list[str], titolo: str, testo: str, pagina: str = "home",
+                  critico: bool = False) -> dict[str, str]:
+    """Manda a più telefoni insieme: { id: "ok" | "tolto" | "errore: …" }."""
+    if not ids:
+        return {}
+    esiti = await asyncio.gather(*(invia(hass, pid, titolo, testo, pagina, critico) for pid in ids))
+    return dict(zip(ids, esiti))
+
+
+async def invia(hass: HomeAssistant, pid: str, titolo: str, testo: str, pagina: str = "home", critico: bool = False) -> str:
+    """Manda una notifica a un telefono passando dal ponte. "ok", "tolto" (app tolta dal telefono) o "errore: …"."""
+    tel = telefoni(hass).get(pid)
+    if tel is None:
+        return "errore: telefono sconosciuto"
+    corpo = {"token": tel["token"], "titolo": _testo(titolo, 120) or "'Nduja", "testo": _testo(testo, 600),
+             "pagina": pagina or "home", "suono": critico or not _in_silenzio(hass), "gruppo": "avvisi", "critico": bool(critico)}
+    try:
+        async with async_get_clientsession(hass).post(PONTE_NOTIFICHE, json=corpo,
+                                                     timeout=aiohttp.ClientTimeout(total=TEMPO_S)) as r:
+            stato = r.status
+            try:
+                risposta = await r.json(content_type=None)
+            except ValueError:
+                risposta = {}
+    except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+        stato, risposta = 0, {"errore": str(err) or type(err).__name__}
+    if stato == 410:
+        _LOGGER.info("'Nduja: l'app non c'è più sul telefono «%s», lo dimentico", tel.get("nome"))
+        togli(hass, pid)
+        return "tolto"
+    if stato == 200:
+        esito = "ok"
+    else:
+        motivo = risposta.get("errore") if isinstance(risposta, dict) else None
+        esito = "errore: " + (_testo(motivo, 80) or (str(stato) if stato else "rete"))
+        _LOGGER.warning("'Nduja: notifica al telefono «%s» non consegnata (%s)", tel.get("nome"), esito[8:])
+    if pid in telefoni(hass):
+        tel["ultimo"] = {"quando": dt_util.utcnow().isoformat(), "esito": esito}
+        _salva(hass)
+        async_dispatcher_send(hass, SEGNALE, "cambiato", pid)
+    return esito
+
+
+# ---------------- plancia: ⚙️ Impostazioni ----------------
+def _puo(connection, tel: dict[str, Any]) -> bool:
+    return connection.user.is_admin or tel.get("utente") == connection.user.id
+
+
+def _pronto(hass: HomeAssistant, connection, msg) -> bool:
+    if _dati(hass) is None:
+        connection.send_error(msg["id"], "not_ready", "'Nduja non è pronta")
+        return False
+    return True
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_telefoni"})
+@websocket_api.async_response
+async def ws_app_telefoni(hass: HomeAssistant, connection, msg) -> None:
+    """I telefoni con l'app: un amministratore li vede tutti, gli altri solo i propri. Mai il token."""
+    if not _pronto(hass, connection, msg):
+        return
+    nomi = {u.id: u.name for u in await hass.auth.async_get_users()}
+    ent = entita(hass)
+    out = []
+    for pid, v in telefoni(hass).items():
+        if not _puo(connection, v):
+            continue
+        out.append({"id": pid, "nome": v.get("nome"), "modello": v.get("modello"), "versione": v.get("versione"),
+                    "ambiente": v.get("ambiente"), "utente": nomi.get(v.get("utente"), ""), "mio": v.get("utente") == connection.user.id,
+                    "creato": v.get("creato"), "visto": v.get("visto"), "ultimo": v.get("ultimo"), "entita": ent.get(pid)})
+    out.sort(key=lambda x: (not x["mio"], str(x["nome"]).lower()))
+    connection.send_result(msg["id"], {"telefoni": out, "silenzio": (_dati(hass) or {}).get("silenzio")})
+
+
+@callback
+def entita(hass: HomeAssistant) -> dict[str, str]:
+    """{ id del telefono: entità notify } dal registro delle entità."""
+    out = {}
+    for e in er.async_get(hass).entities.values():
+        if e.platform == DOMAIN and e.domain == "notify" and "_app_" in (e.unique_id or ""):
+            out[e.unique_id.rsplit("_app_", 1)[1]] = e.entity_id
+    return out
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_prova", vol.Required("telefono"): ID,
+                                  vol.Optional("titolo"): vol.All(str, vol.Length(max=120)),
+                                  vol.Optional("testo"): vol.All(str, vol.Length(max=600))})
+@websocket_api.async_response
+async def ws_app_prova(hass: HomeAssistant, connection, msg) -> None:
+    """«Manda una prova» a un telefono (il proprio, o qualsiasi per un amministratore)."""
+    if not _pronto(hass, connection, msg):
+        return
+    tel = telefoni(hass).get(msg["telefono"])
+    if tel is None or not _puo(connection, tel):
+        connection.send_error(msg["id"], "not_found", "telefono non trovato")
+        return
+    it = str(hass.config.language or "it").lower().startswith("it")
+    esito = await invia(hass, msg["telefono"], msg.get("titolo") or "🌶️ 'Nduja",
+                        msg.get("testo") or ("Prova riuscita: le notifiche arrivano anche ad app chiusa." if it
+                                             else "Test worked: notifications arrive even with the app closed."), "impostazioni")
+    connection.send_result(msg["id"], {"esito": esito})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_togli", vol.Required("telefono"): ID})
+@callback
+def ws_app_togli(hass: HomeAssistant, connection, msg) -> None:
+    """Togli un telefono (il proprio, o qualsiasi per un amministratore). Se l'app si riapre, si registra di nuovo."""
+    if not _pronto(hass, connection, msg):
+        return
+    tel = telefoni(hass).get(msg["telefono"])
+    if tel is None or not _puo(connection, tel):
+        connection.send_error(msg["id"], "not_found", "telefono non trovato")
+        return
+    togli(hass, msg["telefono"])
+    connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_silenzio", vol.Required("on"): bool,
+                                  vol.Required("da"): vol.All(str, vol.Match(ORA)), vol.Required("a"): vol.All(str, vol.Match(ORA))})
+@callback
+def ws_app_silenzio(hass: HomeAssistant, connection, msg) -> None:
+    """Ore di silenzio per tutta la casa (amministratori): le notifiche arrivano senza suono, tranne quelle critiche."""
+    if not _pronto(hass, connection, msg):
+        return
+    _dati(hass)["silenzio"] = {"on": msg["on"], "da": msg["da"], "a": msg["a"]}
+    _salva(hass)
+    connection.send_result(msg["id"], {"silenzio": _dati(hass)["silenzio"]})

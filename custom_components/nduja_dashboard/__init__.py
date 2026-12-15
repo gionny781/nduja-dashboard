@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .app_notifiche import async_remove_app, async_setup_app
 from .casa3d import async_remove_casa3d, async_setup_casa3d
 from .chat import async_remove_chat, async_setup_chat
 from .fotocasa import async_remove_fotocasa, async_setup_fotocasa
@@ -41,7 +42,8 @@ from .zigbeemappa import async_setup_zigbeemappa, async_unload_zigbeemappa
 from .telecamere import async_setup_telecamere
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-PLATFORMS = ["sensor"]   # sensor.nduja_riassunto (0.7.67), sensor.nduja_distacco_carichi (0.8.3) e sensor.nduja_irrigazione (0.8.4): sensor.py
+PLATFORMS = ["sensor", "notify"]   # sensor.nduja_riassunto (0.7.67), sensor.nduja_distacco_carichi (0.8.3) e sensor.nduja_irrigazione (0.8.4): sensor.py
+# notify.nduja_<telefono> (0.8.33.1): un'entità per ogni telefono con l'app «Nduja Casa» (notify.py); senza app nessuna
 
 
 def _build_id() -> str:
@@ -148,6 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     async_setup_radio(hass, _casa_leggi, EVENT_CASA)   # ⏰ radio sveglia: suona anche a plancia chiusa (radio.py, 0.8.26)
     await async_setup_notizie(hass)   # 📰 notizie di Feedreader per il saluto della Home (notizie.py, 0.8.26)
+    await async_setup_app(hass)   # 🔔 notifiche dell'app «Nduja Casa» ad app chiusa: telefoni, servizio, ponte (app_notifiche.py, 0.8.33.1)
     async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
@@ -215,6 +218,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_radio(hass)
     await async_remove_notizie(hass)
     async_remove_lavoro(hass)
+    await async_remove_app(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})

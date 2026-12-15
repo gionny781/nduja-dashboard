@@ -1,8 +1,11 @@
 """Costanti di 'Nduja Dashboard."""
 DOMAIN = "nduja_dashboard"
-VERSION = "0.8.33"
+VERSION = "0.8.33.1"
 PANEL_URL = "nduja"
 STATIC_URL = f"/{DOMAIN}_static"
+
+# ponte delle notifiche dell'app «Nduja Casa» (0.8.33.1, app_notifiche.py): firma le notifiche con la chiave Apple e le passa ad Apple
+PONTE_NOTIFICHE = "https://nduja-ponte-notifiche.netlify.app/invia"
 
 CONF_TITLE = "sidebar_title"
 CONF_ICON = "sidebar_icon"

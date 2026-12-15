@@ -28,7 +28,7 @@ import { TESTI } from "./testi.mjs";
 const QUI = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(QUI, "../..");
 const DEST = join(ROOT, "custom_components/nduja_dashboard/frontend/manuale");
 const OUT = join(QUI, "out");
-const MAX = 6e6, Q = +(process.env.Q || 29);   // 0.8.33: 29, con la pagina Stampante 3D a 31 l'italiano arriva a 6,05 MB; 0.8.27: 31, con il capitolo delle ore di lavoro a 33 l'italiano arriva a 6,03 MB; 0.8.25: 33, con il capitolo della bolletta a 35 l'italiano arriva a 6,06 MB   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
+const MAX = 6e6, Q = +(process.env.Q || 28);   // 0.8.33.1: 28, con il capitolo delle notifiche sull'iPhone a 29 l'italiano arriva a 6,01 MB; 0.8.33: 29, con la pagina Stampante 3D a 31 l'italiano arriva a 6,05 MB; 0.8.27: 31, con il capitolo delle ore di lavoro a 33 l'italiano arriva a 6,03 MB; 0.8.25: 33, con il capitolo della bolletta a 35 l'italiano arriva a 6,06 MB   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
 const ORA = "2026-11-25T11:00";            // stessa ora della galleria: un mercoledì mattina col sole
 const LINGUE = process.argv.slice(2).filter(l => ["it", "en"].includes(l));
 const versione = JSON.parse(readFileSync(join(ROOT, "custom_components/nduja_dashboard/manifest.json"), "utf8")).version;
@@ -126,8 +126,8 @@ async function guida(nome) {
 
 /** ordine delle pagine nel menu della plancia (con Natale, che compare solo nel periodo di festa) */
 async function menu(lang) {
-  /* mockPacchi (0.8.32): con tutte le integrazioni «nuove» presenti il menu non mostra la voce «✨ Aggiungi» */
-  const { p, f } = await apri(lang, { p: "home", ora: "2026-12-12T11:00", ls: { mockPacchi: "1" } }, 1180, 820);
+  /* mockPacchi (0.8.32) e mockApp (0.8.33.1, telefoni con l'app «Nduja Casa»): con tutte le integrazioni «nuove» presenti il menu non mostra la voce «✨ Aggiungi» */
+  const { p, f } = await apri(lang, { p: "home", ora: "2026-12-12T11:00", ls: { mockPacchi: "1", mockApp: "1" } }, 1180, 820);
   const L = await f.evaluate(() => [...document.querySelectorAll("#rail .nav[data-id]")].map(b => [b.dataset.id, b.querySelector(".i")?.textContent || "", b.textContent.replace(b.querySelector(".i")?.textContent || "", "").trim()]));
   const titoli = await f.evaluate(async () => { const { PAGES } = await import("./js/core.js"); return Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, [v.icon, v.title]])); });
   await p.close();

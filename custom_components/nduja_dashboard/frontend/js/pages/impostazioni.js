@@ -22,6 +22,7 @@ import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, t, LOC, esc, nm, ok
 import { scorriAcceso } from "../scorri.js";
 import { avvisoDoppie } from "../stanze.js";
 import { avvioCard } from "../avvio.js";
+import { appNotificheCard } from "../appnotifiche.js";
 import { labCard, labPiede } from "../laboratorio.js";
 
 const DEV = ["cover", "switch", "fan", "lock", "media_player", "humidifier", "vacuum", "siren", "valve"];
@@ -250,9 +251,9 @@ function esempioCard() {
 
 const inCorso = () => W.inCima && !!W.d;
 function pagina() {
-  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section>${labPiede()}</div>`;
+  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${avvioCard()}${appNotificheCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section>${labPiede()}</div>`;
   const P = PASSI(), s = W.step, corpo = [passoInizio, passoStanze, passoLuci, passoClima, passoDispositivi, passoCasa, passoPagine, passoFine][s]();
-  const altre = `${manualeCard()}${esempioCard()}${avvioCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
+  const altre = `${manualeCard()}${esempioCard()}${avvioCard()}${appNotificheCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
       <div style="flex:1;min-width:200px"><b>${t("Ricomincia dal benvenuto", "Restart from the welcome screen")}</b><div class="small muted">${t("Riparte la configurazione da zero: scegli di nuovo Automatica o Manuale. Le pagine create da te restano.", "Setup starts over: choose Automatic or Manual again. Pages you created are kept.")}</div></div>
       <button class="btn warm" data-act="wzRestart">🔄 ${t("Riavvia il wizard", "Restart the wizard")}</button></div></section>
     <section class="card"><div class="ch"><h2>👥 ${t("Plancia per persona", "Per-person dashboard")}</h2></div>

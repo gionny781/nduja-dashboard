@@ -2749,6 +2749,26 @@ export function casaFinta(O = {}) {
           if (localStorage.getItem("mockNoEnergiaPy")) throw { code: "unknown_command", message: "Unknown command." };
           if (m.type !== "nduja_dashboard/energia_mesi" && localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
           return energiaPy(m); }
+        /* 🔔 telefoni con l'app «Nduja Casa» (0.8.33.1, come app_notifiche.py): mockApp = "1" due telefoni inventati, "vuoto" nessuno,
+           "riavvia" = Home Assistant non riavviato; mockAppKo = "1" la prova non arriva (Apple non riconosce il telefono). Mai il token. */
+        case "nduja_dashboard/app_telefoni": case "nduja_dashboard/app_prova": case "nduja_dashboard/app_togli": case "nduja_dashboard/app_silenzio": {
+          const modo = localStorage.getItem("mockApp") || "";
+          if (modo === "riavvia") throw { code: "unknown_command", message: "Unknown command." };
+          const io = localStorage.getItem("mockNoAdmin") ? "u2" : "u1", ora = Date.now();
+          const D = JSON.parse(localStorage.getItem("mockAppDati") || "null") || { silenzio: { on: true, da: "23:00", a: "07:00" }, telefoni: modo === "1" ? [
+            { id: "a1b2c3d4e5f6", nome: "iPhone di Mario", modello: "iPhone", versione: "0.11.0", ambiente: "production", u: "u1", utente: "Mario Demo",
+              creato: new Date(ora - 9 * 864e5).toISOString(), visto: new Date(ora - 40 * 6e4).toISOString(), ultimo: { quando: new Date(ora - 3 * 36e5).toISOString(), esito: "ok" }, entita: "notify.nduja_iphone_di_mario" },
+            { id: "0f9e8d7c6b5a", nome: "iPad di Anna", modello: "iPad", versione: "0.11.0", ambiente: "production", u: "u2", utente: "Anna Demo",
+              creato: new Date(ora - 2 * 864e5).toISOString(), visto: new Date(ora - 26 * 36e5).toISOString(), entita: "notify.nduja_ipad_di_anna" }] : [] };
+          const salva = () => localStorage.setItem("mockAppDati", JSON.stringify(D));
+          const mio = p => io === "u1" || p.u === io, tel = D.telefoni.find(p => p.id === m.telefono);
+          if (m.type === "nduja_dashboard/app_telefoni") return { telefoni: D.telefoni.filter(mio).map(p => ({ ...p, mio: p.u === io })), silenzio: D.silenzio };
+          if (m.type === "nduja_dashboard/app_silenzio") { if (io !== "u1") throw { code: "unauthorized", message: "Unauthorized" }; D.silenzio = { on: m.on, da: m.da, a: m.a }; salva(); return { silenzio: D.silenzio }; }
+          if (!tel || !mio(tel)) throw { code: "not_found", message: "telefono non trovato" };
+          if (m.type === "nduja_dashboard/app_togli") { D.telefoni = D.telefoni.filter(p => p !== tel); salva(); return { ok: true }; }
+          await new Promise(r => setTimeout(r, 400));
+          const esito = localStorage.getItem("mockAppKo") ? "errore: BadDeviceToken" : "ok";
+          tel.ultimo = { quando: new Date().toISOString(), esito }; salva(); console.log("PROVA APP", tel.nome, esito); return { esito }; }
         case "nduja_dashboard/lavoro_get": case "nduja_dashboard/lavoro_cambia": case "nduja_dashboard/lavoro_imposta":
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           return mockLavoro(m);

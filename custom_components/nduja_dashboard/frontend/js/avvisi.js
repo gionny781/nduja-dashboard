@@ -25,6 +25,7 @@ import { novitaAvvisi } from "./novita.js";
 import { daCambiare, perAutomazione, tTipo } from "./batterie.js";
 import { info } from "./people.js";
 import { frase } from "./oggetti.js";
+import { telefoniApp } from "./appnotifiche.js";
 
 const MIN = 6e4;
 const vecchio = id => Date.now() - new Date(S[id].last_changed).getTime();
@@ -188,7 +189,7 @@ export function avvisiCard() {
   return card(`🔔 ${t("Avvisi", "Alerts")} <span class="tag ${n ? "warn" : "ok"}">${n || t("tutto ok", "all good")}</span>`, n ? `<div class="stack">${A.map(a => `<div class="li av3 ${a.cls || ""}" ${a.act ? `data-act="${a.act}"${a.aid ? ` data-id="${esc(a.aid)}"` : ""}` : a.go ? `data-act="go" data-id="${a.go}"` : a.id ? `data-act="more" data-id="${a.id}"` : ""} role="button">
       <span class="ic">${a.ic}</span><div class="tx"><b>${a.b}</b><span>${a.s}</span></div><button class="x3" data-act="avHide" data-k="${esc(a.k)}" aria-label="${t("Nascondi", "Dismiss")}">✕</button></div>`).join("")}</div>`
     : `<div class="small muted">${t("Nessuna finestra aperta, nessuna pila scarica, nessun aggiornamento.", "No open windows, no low batteries, no updates.")}</div>`,
-    { vuota: !n, right: isAdmin() ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${LAYOUT.notifiche?.servizi?.length ? " ✓" : ""}</button></div>` : "" });
+    { vuota: !n, right: isAdmin() ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${telefonoAttivo() ? " ✓" : ""}</button></div>` : "" });
 }
 
 /* ---------- avvisi anche sul telefono: creo (o aggiorno) l'automazione «'Nduja · avvisi» in Home Assistant ---------- */
@@ -202,16 +203,21 @@ const TIPI_N = () => [
   ["aggiornamento", "⬆️ " + t("Nuovo aggiornamento disponibile", "New update available")],
   ...(VISTE.statiStampa?.().length ? [["stampa", "🖨️ " + t("Stampa 3D finita o con errore", "3D print finished or failed")]] : []),
 ];
+/** avvisi sul telefono attivi: telefoni con l'app di Home Assistant (servizi notify) o con l'app «Nduja Casa» (0.8.33.1, app: id dei telefoni) */
+export const telefonoAttivo = (n = LAYOUT.notifiche) => !!(n?.servizi?.length || n?.app?.length);
+/* pagina della plancia che si apre toccando la notifica sull'app «Nduja Casa», per tipo di avviso (solo pagine che esistono) */
+const PAGINA_N = { pericolo: "sicurezza", allarme: "sicurezza", elettro: "elettrodomestici", batteria: "batterie", batteria_attr: "batterie", batteria_bassa: "batterie",
+  pioggia: "meteo", aggiornamento: "aggiornamenti", stampa: "stampante3d" };
 const servizi = () => { const s = cached("services", 3600e3, () => ws({ type: "get_services" })) || {}; return Object.keys(s.notify || {}).filter(k => !["send_message", "persistent_notification", "notify"].includes(k)).sort(); };
 let NB = null;
 function schedaNotifiche() {
-  const c = NB, sv = servizi();
+  const c = NB, sv = servizi(), ap = telefoniApp();
   const ck = (on, act, k, n) => `<button class="ck1 ${on ? "on" : ""}" data-act="${act}" data-k="${k}"><span class="bx"></span><span class="tx"><b>${n}</b></span></button>`;
   return `<div class="sh-head"><div><h3>📱 ${t("Avvisi sul telefono", "Alerts on the phone")}</h3><div class="small muted">${t("Creo in Home Assistant l'automazione «'Nduja · avvisi»: funziona anche a plancia chiusa.", "I create the «'Nduja · alerts» automation in Home Assistant: it works even with the dashboard closed.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
-    <div class="fl1">${t("A chi", "To")}</div><div class="cks1">${sv.map(k => ck(c.servizi.includes(k), "avnS", k, esc(k.replace(/^mobile_app_/, "📱 ").replace(/_/g, " ")))).join("") || `<div class="small muted">${t("Nessun telefono: installa l'app Home Assistant sul telefono.", "No phone: install the Home Assistant app on the phone.")}</div>`}</div>
+    <div class="fl1">${t("A chi", "To")}</div><div class="cks1">${ap.map(p => ck(c.app.includes(p.id), "avnA", p.id, "🌶️ " + esc(p.nome || "iPhone") + " (" + t("app Nduja Casa", "Nduja Casa app") + ")")).join("")}${sv.map(k => ck(c.servizi.includes(k), "avnS", k, esc(k.replace(/^mobile_app_/, "📱 ").replace(/_/g, " ")))).join("")}${sv.length || ap.length ? "" : `<div class="small muted">${t("Nessun telefono: installa l'app Home Assistant sul telefono.", "No phone: install the Home Assistant app on the phone.")}</div>`}</div>
     <div class="fl1">${t("Cosa", "What")}</div><div class="cks1">${TIPI_N().map(([k, n]) => ck(c.tipi[k] !== false, "avnT", k, n)).join("")}</div>
     <div class="small muted" style="margin-top:6px">🧺 ${t("Quando un elettrodomestico è in funzione o ha finito lo decidi tu, per ognuno: pagina Elettrodomestici → ✏️.", "When an appliance is running or done is up to you, for each one: Appliances page → ✏️.")}<br>🚪 ${t("Dopo quanti minuti avvisarti di una porta aperta lo scegli con ⚙️ nella scheda Avvisi.", "After how many minutes to tell you about an open door is set with ⚙️ on the Alerts card.")}</div>
-    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="avnSave">💾 ${t("Salva in Home Assistant", "Save to Home Assistant")}</button>${LAYOUT.notifiche?.servizi?.length ? `<button class="btn bad" data-act="avnOff">${t("Spegni gli avvisi sul telefono", "Turn off phone alerts")}</button>` : ""}</div>`;
+    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="avnSave">💾 ${t("Salva in Home Assistant", "Save to Home Assistant")}</button>${telefonoAttivo() ? `<button class="btn bad" data-act="avnOff">${t("Spegni gli avvisi sul telefono", "Turn off phone alerts")}</button>` : ""}</div>`;
 }
 function automazione(c) {
   const T = [], tipo = k => c.tipi[k] !== false, R = regole();
@@ -246,26 +252,32 @@ function automazione(c) {
       /* elettrodomestico finito solo se prima stava davvero lavorando (sopra 10 W): così il consumo a riposo che oscilla
          intorno ai 5 W, o la presa che torna disponibile dopo un riavvio, non manda avvisi a caso */
       ...(el.length && tipo("elettro") ? [{ condition: "template", value_template: "{{ trigger.id != 'elettro' or (trigger.from_state.state | float(0)) > " + JSON.stringify(sopra) + ".get(trigger.entity_id, 15) }}" }] : []),
-      ...(fin.length && tipo("pioggia") ? [{ condition: "template", value_template: "{{ trigger.id != 'pioggia' or " + JSON.stringify(fin) + " | select('is_state', 'on') | list | count > 0 }}" }] : [])], actions: c.servizi.map(s => ({ action: "notify." + s, data: { title: "🌶️ 'Nduja", message: msg } })), mode: "queued", max: 20 };
+      ...(fin.length && tipo("pioggia") ? [{ condition: "template", value_template: "{{ trigger.id != 'pioggia' or " + JSON.stringify(fin) + " | select('is_state', 'on') | list | count > 0 }}" }] : [])],
+    actions: [...(c.servizi || []).map(s => ({ action: "notify." + s, data: { title: "🌶️ 'Nduja", message: msg } })),
+      /* app «Nduja Casa» (0.8.33.1): un'azione sola per tutti i telefoni scelti; pericoli e allarme suonano anche nelle ore di silenzio */
+      ...(c.app?.length ? [{ action: "nduja_dashboard.notifica_app", data: { titolo: "🌶️ 'Nduja", testo: msg, telefoni: [...c.app], critico: "{{ trigger.id in ['pericolo', 'allarme'] }}",
+        pagina: "{{ " + JSON.stringify(Object.fromEntries(Object.entries(PAGINA_N).filter(([, p]) => PAGES[p]))) + ".get(trigger.id, 'home') }}" } }] : [])], mode: "queued", max: 20 };
 }
 /** dopo aver cambiato le soglie di un elettrodomestico: se gli avvisi sul telefono sono attivi, riscrivo l'automazione */
 export async function aggiornaAvvisiTelefono() {
-  if (!LAYOUT.notifiche?.servizi?.length) return false;
-  const c = { tipi: {}, ...LAYOUT.notifiche }, cfg = automazione(c);
+  if (!telefonoAttivo()) return false;
+  const c = { tipi: {}, servizi: [], ...LAYOUT.notifiche }, cfg = automazione(c);
   if (!cfg.triggers.length) return false;
   try { await api("POST", "/api/config/automation/config/nduja_avvisi", cfg); return true; } catch { return false; }
 }
 Object.assign(ACT, {
-  avNotif: () => { NB = JSON.parse(JSON.stringify(LAYOUT.notifiche || { servizi: [], tipi: {} })); NB.tipi = NB.tipi || {}; openSheet(schedaNotifiche); },
+  avNotif: () => { NB = JSON.parse(JSON.stringify(LAYOUT.notifiche || { servizi: [], tipi: {} })); NB.tipi = NB.tipi || {}; NB.servizi = NB.servizi || []; NB.app = NB.app || []; openSheet(schedaNotifiche); },
   avnS: el => { const k = el.dataset.k, i = NB.servizi.indexOf(k); i < 0 ? NB.servizi.push(k) : NB.servizi.splice(i, 1); render(); },
+  avnA: el => { const k = el.dataset.k, i = NB.app.indexOf(k); i < 0 ? NB.app.push(k) : NB.app.splice(i, 1); render(); },
   avnT: el => { const k = el.dataset.k; NB.tipi[k] = NB.tipi[k] === false; render(); },
   avnSave: async () => {
-    if (!NB.servizi.length) return toast(t("Scegli almeno un telefono", "Choose at least one phone"), true);
-    const cfg = automazione(NB); if (!cfg.triggers.length) return toast(t("Niente da controllare in casa tua per questi avvisi", "Nothing to watch in your home for these alerts"), true);
-    const nuova = !LAYOUT.notifiche?.servizi?.length;
+    const c = JSON.parse(JSON.stringify(NB)); if (!c.app?.length) delete c.app;   // senza telefoni dell'app: le scelte restano come prima di questa versione
+    if (!telefonoAttivo(c)) return toast(t("Scegli almeno un telefono", "Choose at least one phone"), true);
+    const cfg = automazione(c); if (!cfg.triggers.length) return toast(t("Niente da controllare in casa tua per questi avvisi", "Nothing to watch in your home for these alerts"), true);
+    const nuova = !telefonoAttivo();
     try { await api("POST", "/api/config/automation/config/nduja_avvisi", cfg);
       if (nuova) etichettaNduja(() => Object.keys(S).find(e => e.startsWith("automation.") && attr(e, "id") === "nduja_avvisi"));   // nuova: etichetta «'Nduja»
-      const c = NB; await cambia(l => { l.notifiche = c; }); closeSheet(); toast("📱 " + t("Avvisi sul telefono attivi", "Phone alerts on")); }
+      await cambia(l => { l.notifiche = c; }); closeSheet(); toast("📱 " + t("Avvisi sul telefono attivi", "Phone alerts on")); }
     catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e.message || e), true); }
   },
   avnOff: async () => { try { await api("DELETE", "/api/config/automation/config/nduja_avvisi"); } catch {} await cambia(l => { delete l.notifiche; }); closeSheet(); toast(t("Avvisi sul telefono spenti", "Phone alerts off")); },

@@ -236,3 +236,55 @@ scelta_movimento:
       selector:
         select:
           options: [tieni, butta, vista]
+notifica_app:
+  name: Notifica sull'app «Nduja Casa»
+  description: >-
+    Manda una notifica ai telefoni con l'app «Nduja Casa» per iPhone, anche ad app chiusa. Senza destinatari arriva a tutti i telefoni
+    registrati. Ogni telefono ha anche la sua entità notify.nduja_… per l'azione notify.send_message.
+  fields:
+    titolo:
+      name: Titolo
+      description: Il titolo della notifica (vuoto = «'Nduja»).
+      required: false
+      example: "🌶️ 'Nduja"
+      selector:
+        text:
+    testo:
+      name: Testo
+      description: Il testo della notifica (al massimo 600 caratteri).
+      required: true
+      example: "🧺 La lavatrice ha finito"
+      selector:
+        text:
+          multiline: true
+    pagina:
+      name: Pagina
+      description: La pagina della plancia che si apre toccando la notifica (per esempio home, sicurezza, elettrodomestici).
+      required: false
+      example: home
+      selector:
+        text:
+    critico:
+      name: Importante
+      description: Suona anche nelle ore di silenzio e arriva come «urgente» su iPhone, che può passare la Full immersion (per allarme, fumo, gas, acqua).
+      required: false
+      default: false
+      selector:
+        boolean:
+    persone:
+      name: Persone
+      description: Le persone che la ricevono, sui telefoni registrati con il loro utente.
+      required: false
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    telefoni:
+      name: Telefoni
+      description: I telefoni che la ricevono (entità notify.nduja_… o id del telefono).
+      required: false
+      selector:
+        entity:
+          domain: notify
+          integration: nduja_dashboard
+          multiple: true
