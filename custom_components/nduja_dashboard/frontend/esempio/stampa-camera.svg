@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <!-- 'Nduja: vista finta dalla telecamera di una stampante 3D (disegno nostro, per la casa di esempio) -->
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f36"/><stop offset="1" stop-color="#121418"/></linearGradient>
+    <linearGradient id="piatto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f47"/><stop offset="1" stop-color="#22252b"/></linearGradient>
+    <radialGradient id="luce" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="rgba(255,244,214,.35)"/><stop offset="1" stop-color="rgba(255,244,214,0)"/></radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#fondo)"/>
+  <rect width="640" height="360" fill="url(#luce)"/>
+  <path d="M60 300 L580 300 L520 210 L120 210 Z" fill="url(#piatto)" stroke="#555b63" stroke-width="2"/>
+  <g stroke="rgba(255,255,255,.06)" stroke-width="1">
+    <path d="M160 210 L120 300 M240 210 L220 300 M320 210 L320 300 M400 210 L420 300 M480 210 L520 300"/>
+    <path d="M100 240 L540 240 M80 270 L560 270"/>
+  </g>
+  <!-- il pezzo in stampa: base e due braccia, a metà -->
+  <g>
+    <ellipse cx="320" cy="262" rx="92" ry="20" fill="#1c5fc9"/>
+    <rect x="228" y="236" width="184" height="26" fill="#1F6FEB"/>
+    <ellipse cx="320" cy="236" rx="92" ry="20" fill="#3d86f5"/>
+    <rect x="304" y="176" width="32" height="64" fill="#1F6FEB"/>
+    <ellipse cx="320" cy="176" rx="16" ry="5" fill="#6aa5ff"/>
+    <g stroke="rgba(0,0,0,.18)" stroke-width="1"><path d="M304 186 H336 M304 196 H336 M304 206 H336 M304 216 H336 M304 226 H336"/></g>
+  </g>
+  <!-- testina -->
+  <rect x="270" y="96" width="100" height="62" rx="10" fill="#d9dce1"/>
+  <rect x="270" y="96" width="100" height="16" rx="8" fill="#eef0f3"/>
+  <path d="M312 158 L328 158 L322 172 L318 172 Z" fill="#b48a3c"/>
+  <rect x="0" y="118" width="640" height="10" fill="#3a3f47"/>
+  <circle cx="300" cy="134" r="12" fill="#2a2e35"/><circle cx="300" cy="134" r="6" fill="#4a5058"/>
+  <text x="18" y="30" fill="rgba(255,255,255,.75)" font-family="monospace" font-size="16">CAM · 1080p</text>
+  <text x="18" y="344" fill="rgba(255,255,255,.55)" font-family="monospace" font-size="13">casa di esempio · immagine finta</text>
+</svg>

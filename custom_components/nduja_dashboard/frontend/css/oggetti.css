@@ -88,7 +88,7 @@
 .og1mn small{font-size:11.5px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.og1mn b{font-size:14px}
 .og1mn .warn{border-color:rgba(255,159,10,.55);background:rgba(255,159,10,.1)}.og1mn .warn b{color:var(--orange)}
 .og1sw{position:absolute;top:4px;right:2px;z-index:2;padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
-.og1mp{max-height:46vh;width:auto;max-width:100%;cursor:default}
+.og1mp{max-height:46vh;width:100%;max-width:100%;object-fit:contain;cursor:zoom-in}
 
 /* anello di quanto manca (elettrodomestici) */
 .og1pg{position:relative;display:inline-grid;place-items:center}

@@ -940,7 +940,8 @@ export const PAGINE = [
         "**Pulisci solo alcune stanze**: toccale nell'ordine in cui vuoi pulirle.",
         "**💧 Mocio**: il cursore dell'umidità invia quando lo lasci; con «solo aspira» compare solo la riga che lo ricorda.",
         "**🕘 Ultime pulizie**: tocca una pulizia per vedere il percorso a tutta scheda (Dreame); con gli altri robot l'ultima pulizia dai sensori.",
-        "**✏️**: mappa (telecamera o immagine, anche di un altro dispositivo), base, comandi della base da mostrare, soglia dei ricambi, passate.",
+        "**Tocco sulla mappa**: a tutto schermo, dal vivo; pizzica per ingrandire, trascina, **🔄** la gira.",
+        "**✏️**: mappa (anche di un altro dispositivo, **Normale** o **Grande**), base e suoi comandi, soglia dei ricambi, passate.",
       ],
       sola: "Compare se c'è un robot in Home Assistant. Mappa e base le trova da solo; se la mappa manca, la scheda dice cosa installare per la tua marca.",
       consigli: [
@@ -955,11 +956,43 @@ export const PAGINE = [
         "**Clean some rooms only**: tap them in the order you want them cleaned.",
         "**💧 Mop**: the wetness slider sends when you let go; with «vacuum only» there's just the line that says so.",
         "**🕘 Recent cleanings**: tap one to see its path full card (Dreame); with other robots, the last cleaning from the sensors.",
-        "**✏️**: map (camera or image, from another device too), dock, dock controls to show, parts threshold, passes.",
+        "**Tap the map**: full screen, live; pinch to zoom, drag, **🔄** rotates it.",
+        "**✏️**: map (from another device too, **Normal** or **Large**), dock and its controls, parts threshold, passes.",
       ],
       sola: "It appears if Home Assistant has a robot vacuum. It finds map and dock by itself; if the map is missing, the card says what to install for your brand.",
       consigli: [
         "In the big card the sentence tells what it's doing: «I'm cleaning the kitchen, then the hallway».",
+      ],
+    },
+  },
+  {
+    id: "stampante3d", scatto: { p: "stampante3d" },
+    it: {
+      sotto: "La stampante 3D: la stampa in corso, le temperature, la telecamera e le bobine.",
+      serve: "Una scheda per ogni stampante: il **disegno** con il pezzo che cresce mentre stampa, l'**avanzamento** con lo strato, l'**ora di fine** e il tempo che manca, il nome del file con l'anteprima del pezzo. Sotto le **temperature** di ugello, piatto e camera (adesso e obiettivo) e le **ventole**; a destra la **telecamera**, la luce, la **velocità di stampa** e i **filamenti** dell'AMS con il colore, il tipo e quello in uso.",
+      tocchi: [
+        "**Pausa · Riprendi · Stop**: Stop chiede un secondo tocco, per non fermare una stampa per sbaglio.",
+        "**Telecamera**: si apre in diretta con lo stesso lettore delle Telecamere.",
+        "**Velocità**: Silenziosa, Standard, Sport o Massima, cambia subito.",
+        "**✏️**: per quante ore resta l'avviso «Stampa finita» nella Home; **📱** l'avviso sul telefono a fine stampa.",
+      ],
+      sola: "Compare con l'integrazione **Bambu Lab** (da HACS): stampante, AMS e telecamera le trova da sola, anche se ne hai più di una. Nella Home gli Avvisi dicono «Stampa finita» e gli errori della stampante.",
+      consigli: [
+        "L'avviso sul telefono a fine stampa sta in Home → Avvisi → 📱, insieme agli altri: si salva in Home Assistant e arriva anche a plancia chiusa.",
+      ],
+    },
+    en: {
+      sotto: "The 3D printer: the current print, temperatures, camera and spools.",
+      serve: "One card per printer: the **drawing** with the part growing as it prints, the **progress** with the layer, the **end time** and the time left, the file name with the part preview. Below, the **temperatures** of nozzle, bed and chamber (now and target) and the **fans**; on the right the **camera**, the light, the **print speed** and the AMS **filaments** with colour, type and the one in use.",
+      tocchi: [
+        "**Pause · Resume · Stop**: Stop asks for a second tap, so you don't stop a print by mistake.",
+        "**Camera**: opens live with the same player as the Cameras page.",
+        "**Speed**: Silent, Standard, Sport or Ludicrous, changes right away.",
+        "**✏️**: how many hours the «Print finished» alert stays on Home; **📱** the phone alert when the print ends.",
+      ],
+      sola: "It appears with the **Bambu Lab** integration (from HACS): it finds printer, AMS and camera by itself, even if you have more than one. On Home the Alerts say «Print finished» and show the printer's errors.",
+      consigli: [
+        "The phone alert when a print ends is in Home → Alerts → 📱, with the others: it's saved in Home Assistant and arrives even with the dashboard closed.",
       ],
     },
   },

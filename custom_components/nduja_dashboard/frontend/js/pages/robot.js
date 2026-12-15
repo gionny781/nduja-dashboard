@@ -1,7 +1,10 @@
 /* Robot aspirapolvere: stato, batteria, mappa, comandi, pulizia per stanza, impostazioni rapide e manutenzione.
    Tutto viene dal dispositivo del robot; con ✏️ (amministratori) si scelgono, per ogni robot, in LAYOUT.vacuums[id]:
    { map: camera | image | "none", quick: [select], passate: 2|3 (pulizia per stanza), ricambi: % (rosso sotto), noManut: [sensori da non mostrare],
-     base: dispositivo | "none", baseAdd: [entità aggiunte alla base], baseNo: [entità della base da non mostrare] }
+     base: dispositivo | "none", baseAdd: [entità aggiunte alla base], baseNo: [entità della base da non mostrare],
+     mappaGrande: true (0.8.33, #25: la mappa nella pagina larga quanto la scheda, sopra i comandi) }
+   0.8.33 (#25): un tocco sulla mappa la apre a tutto schermo (apriMappa: pizzica o rotellina per ingrandire, trascina, doppio tocco,
+   🔄 per girarla quando il telefono è in verticale), aggiornata dal vivo finché resta aperta; ✕ o Esc per uscire.
    0.8.5 (#8, #11): la mappa si cerca tra camera.* e image.* (Roborock, Valetudo, Dreame recenti ed Ecovacs la danno come immagine),
    preferendo quella della mappa in uso; in ✏️ si sceglie tra tutte. La base (stazione di svuotamento e lavaggio) è spesso un dispositivo
    a sé: la riconosco (via_device, nome con base/dock/station/stazione, stesso produttore) e metto i suoi comandi e sensori nel gruppo «🏠 Base». */
@@ -254,14 +257,93 @@ function vistaMocio(id) {
     ${M.fr ? `<div class="vmo1k">${t("Lavaggio dei moci", "Mop washing")}</div>${chips(M.fr, "vacOpt")}${fs === "by_area" && M.frA ? passo(M.frA) : fs === "by_time" && M.frT ? passo(M.frT) : ""}` : ""}
     <small class="muted">${t("Contano solo quando lava.", "They only matter when it mops.")}</small></div>`;
 }
+/* ---------- 🗺️ mappa a tutto schermo (0.8.33, #25) ---------- */
+/** la mappa nella pagina: un tocco la apre a tutto schermo */
+const imgMappa = (id, m, cls = "") => `<img class="vm1 ${cls}" src="${esc(srcMappa(m))}" alt="${t("Mappa", "Map")}" data-act="vacMapFull" data-id="${esc(id)}" title="${esc(t("Tocca per vederla a tutto schermo", "Tap to see it full screen"))}">`;
+/** indirizzo per il visore: le telecamere danno una foto ferma, la richiedo ogni 3 secondi; le immagini cambiano indirizzo da sole quando cambiano */
+const srcViva = m => { const p = srcMappa(m); return !p || !m.startsWith("camera.") ? p : p + (p.includes("?") ? "&" : "?") + "_=" + Math.floor(Date.now() / 3000); };
+const MF = { id: null, el: null, img: null, s: 1, x: 0, y: 0, r: 0, dita: new Map(), d0: 0, s0: 1, timer: null, src: "", carica: false };
+const fermo = () => { try { return document.body.classList.contains("rm") || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+function disegnaMF(anima) {
+  const W = MF.el.clientWidth, H = MF.el.clientHeight, lim = (v, L) => Math.max(-L, Math.min(L, v));
+  if (MF.s <= 1) { MF.s = 1; MF.x = 0; MF.y = 0; } else { MF.x = lim(MF.x, W * (MF.s - 1) / 2 + 40); MF.y = lim(MF.y, H * (MF.s - 1) / 2 + 40); }
+  MF.img.style.transition = anima && !fermo() ? "transform .2s ease" : "none";
+  MF.img.style.transform = `translate(${MF.x}px,${MF.y}px) scale(${MF.s}) rotate(${MF.r}deg)`;
+  MF.el.classList.toggle("rot", MF.r % 180 !== 0);
+  MF.el.querySelector('[data-z="0"]').disabled = MF.s === 1 && MF.r === 0;
+}
+/** ingrandisce di f intorno al punto (px, py) dello schermo */
+function zoomMF(f, px, py, anima) {
+  const r = MF.el.getBoundingClientRect(), cx = (px ?? r.left + r.width / 2) - r.left - r.width / 2, cy = (py ?? r.top + r.height / 2) - r.top - r.height / 2;
+  const s = Math.max(1, Math.min(8, MF.s * f)), k = s / MF.s;
+  MF.x = cx - (cx - MF.x) * k; MF.y = cy - (cy - MF.y) * k; MF.s = s; disegnaMF(anima);
+}
+function aggiornaMF() {
+  const id = MF.id; if (!id || !MF.el) return;
+  if (!S[id]) return chiudiMappa();
+  const m = mappa(id), st = MF.el.querySelector(".vmf1st"), b = batteria(id);
+  if (st) st.textContent = [STATO()[S[id].state] || String(attr(id, "status") || S[id].state).replace(/_/g, " "), b != null ? "🔋 " + Math.round(b) + "%" : ""].filter(Boolean).join(" · ");
+  const src = m ? srcViva(m) : "";
+  if (!src || src === MF.src || MF.carica) return;
+  /* la nuova la scarico prima: cambio l'immagine solo quando è pronta, così non lampeggia */
+  MF.carica = true; const nuova = new Image();
+  nuova.onload = () => { MF.carica = false; if (MF.img && MF.id === id) { MF.img.src = src; MF.src = src; } };
+  nuova.onerror = () => { MF.carica = false; MF.src = src; };
+  nuova.src = src;
+}
+function chiudiMappa() {
+  clearInterval(MF.timer); MF.timer = null;
+  if (MF.el) { MF.el.remove(); document.removeEventListener("keydown", tastoMF); }
+  const id = MF.id; MF.el = MF.img = null; MF.id = null; MF.dita.clear();
+  if (id) document.querySelector(`[data-act="vacMapFull"][data-id="${CSS.escape(id)}"]`)?.focus?.();
+}
+const tastoMF = e => { if (e.key === "Escape") { e.preventDefault(); chiudiMappa(); } else if (e.key === "+" || e.key === "=") zoomMF(1.4, null, null, true); else if (e.key === "-") zoomMF(1 / 1.4, null, null, true); };
+export function apriMappa(id) {
+  const m = mappa(id); if (!m) return;
+  chiudiMappa();
+  Object.assign(MF, { id, s: 1, x: 0, y: 0, r: 0, src: srcViva(m), carica: false });
+  const el = MF.el = document.createElement("div");
+  el.className = "vmf1"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", t("Mappa di ", "Map of ") + nm(id));
+  el.innerHTML = `<div class="vmf1s"><img alt="${esc(t("Mappa di ", "Map of ") + nm(id))}" draggable="false" src="${esc(MF.src)}"></div>
+    <div class="vmf1t"><b>🗺️ ${esc(nm(id))}</b><span class="vmf1st"></span></div>
+    <div class="vmf1k" role="group" aria-label="${esc(t("Comandi della mappa", "Map controls"))}">
+      <button type="button" data-z="-" aria-label="${esc(t("Rimpicciolisci", "Zoom out"))}">−</button><button type="button" data-z="+" aria-label="${esc(t("Ingrandisci", "Zoom in"))}">＋</button>
+      <button type="button" data-z="r" aria-label="${esc(t("Gira di 90°", "Rotate 90°"))}" title="${esc(t("Gira di 90°", "Rotate 90°"))}">🔄</button><button type="button" data-z="0" aria-label="${esc(t("Come all'inizio", "Reset"))}">⟲</button>
+      <button type="button" class="vmf1x" data-z="x" aria-label="${esc(t("Chiudi", "Close"))}">✕</button></div>
+    <div class="vmf1h">${esc(t("Pizzica o usa la rotellina per ingrandire · trascina per spostarti · doppio tocco per avvicinarti", "Pinch or scroll to zoom · drag to move · double tap to zoom in"))}</div>`;
+  document.body.appendChild(el);
+  MF.img = el.querySelector("img");
+  const sc = el.querySelector(".vmf1s");
+  el.querySelector(".vmf1k").addEventListener("click", e => { const z = e.target.closest("button")?.dataset.z; if (!z) return;
+    if (z === "x") chiudiMappa(); else if (z === "+") zoomMF(1.5, null, null, true); else if (z === "-") zoomMF(1 / 1.5, null, null, true);
+    else if (z === "r") { MF.r = (MF.r + 90) % 360; disegnaMF(true); } else if (z === "0") { MF.s = 1; MF.r = 0; disegnaMF(true); } });
+  /* dita e mouse: uno trascina, due pizzicano */
+  sc.addEventListener("pointerdown", e => { sc.setPointerCapture?.(e.pointerId); MF.dita.set(e.pointerId, [e.clientX, e.clientY]);
+    if (MF.dita.size === 2) { const [a, b] = [...MF.dita.values()]; MF.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; MF.s0 = MF.s; } });
+  sc.addEventListener("pointermove", e => { const p = MF.dita.get(e.pointerId); if (!p) return;
+    if (MF.dita.size === 1) { if (MF.s > 1) { MF.x += e.clientX - p[0]; MF.y += e.clientY - p[1]; disegnaMF(); } MF.dita.set(e.pointerId, [e.clientX, e.clientY]); return; }
+    MF.dita.set(e.pointerId, [e.clientX, e.clientY]);
+    const [a, b] = [...MF.dita.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    zoomMF(MF.s0 * d / MF.d0 / MF.s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); });
+  const su = e => { MF.dita.delete(e.pointerId); if (MF.dita.size === 1) { const [k, v] = [...MF.dita.entries()][0]; MF.dita.set(k, v); } };
+  sc.addEventListener("pointerup", su); sc.addEventListener("pointercancel", su);
+  sc.addEventListener("wheel", e => { e.preventDefault(); zoomMF(Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, { passive: false });
+  sc.addEventListener("dblclick", e => { if (MF.s > 1.2) { MF.s = 1; disegnaMF(true); } else zoomMF(2.5, e.clientX, e.clientY, true); });
+  document.addEventListener("keydown", tastoMF);
+  disegnaMF(); aggiornaMF();
+  MF.timer = setInterval(aggiornaMF, 1500);
+  el.querySelector(".vmf1x").focus();
+}
+
 function robot(id) {
   const s = S[id], st = s.state, b = batteria(id), m = mappa(id), R = stanze(id), MO = mocioDi(id), Q = rapide(id).filter(x => !MO?.ids.has(x)), M = manutenzione(id);
   const err = attr(id, "error"), errOk = !err || /no.?error|none|^0$/i.test(String(err));
   const scelte = sel[id] || [];
   const btn = (act, ic, n, on = true) => on ? `<button class="btn ${act === "start" ? "pri" : ""}" data-act="vac" data-v="${act}" data-id="${id}">${ic} ${n}</button>` : "";
-  const area = attr(id, "cleaned_area"), tempo = attr(id, "cleaning_time"), prog = attr(id, "cleaning_progress");
+  const area = attr(id, "cleaned_area"), tempo = attr(id, "cleaning_time"), prog = attr(id, "cleaning_progress"), grande = conf(id).mappaGrande === true;
   return `<section class="card span3 vac1">
     <div class="ch"><h2>🤖 ${esc(nm(id))}</h2>${isAdmin() ? `<button class="btn sm" data-act="vacEdit" data-id="${id}">✏️</button>` : ""}</div>
+    ${m && grande ? imgMappa(id, m, "grande") : ""}
     <div class="vg1">
       <div>
         <div class="row vs1r">${tocca("robot:" + id, `<span class="apv1 og1v sm">${disegnoRobot(kRobot(id), { off: !ok(id), carica: inCarica(id), piccolo: true })}</span>`, nm(id), "vac1t")}<div class="vs1"><b>${esc(STATO()[st] || attr(id, "status") || st)}</b>${attr(id, "status") && STATO()[st] ? `<span class="muted small">${esc(String(attr(id, "status")).replace(/_/g, " "))}</span>` : ""}</div></div>
@@ -286,7 +368,7 @@ function robot(id) {
         ${vistaMocio(id)}
       </div>
       <div>
-        ${m ? `<img class="vm1" src="${esc(srcMappa(m))}" alt="${t("Mappa", "Map")}" data-act="more" data-id="${m}">` : conf(id).map === "none" ? "" : (() => { const [tx, ig] = senzaMappa(id);
+        ${m && grande ? "" : m ? imgMappa(id, m) : conf(id).map === "none" ? "" : (() => { const [tx, ig] = senzaMappa(id);
           return `<div class="vm1 none">🗺️<small>${esc(tx)}</small>${isAdmin() ? `<span class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-act="vacMap" data-id="${id}">✏️ ${t("Scegli la mappa", "Choose the map")}</button></span>` : ""}</div>
             ${ig ? rigaFunzione("robotMappa", { integ: [ig], testo: t("🗺️ La mappa di ", "🗺️ The map of ") + nm(id) + "." }) : ""}`; })()}
         ${vistaStorico(id)}
@@ -302,6 +384,9 @@ function config(id) {
   const M = manutenzione(id, true), no = new Set(conf(id).noManut || []), P = passate(id);
   return `<div class="sh-head"><div><h3>✏️ ${esc(nm(id))}</h3><div class="small muted">${t("Vale per tutta la casa.", "It applies to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <button class="li" data-act="vacMap" data-id="${id}"><span class="ic">🗺️</span><div class="tx"><b>${t("Mappa", "Map")}</b><span>${conf(id).map === "none" ? t("nessuna", "none") : mappa(id) ? esc(nm(mappa(id))) + (conf(id).map ? "" : " · ✨ " + t("trovata da sola", "found automatically")) : "—"}</span></div><span class="st">›</span></button>
+    ${conf(id).map !== "none" ? `<div class="fl1">${t("Mappa nella pagina", "Map on the page")}</div>
+    <div class="seg">${[[false, t("Normale", "Normal")], [true, t("Grande", "Large")]].map(([g, n]) => `<button class="${(conf(id).mappaGrande === true) === g ? "act" : ""}" data-act="vacMapDim" data-id="${id}" data-v="${g ? 1 : 0}">${n}</button>`).join("")}</div>
+    <p class="small muted" style="margin:6px 0 4px;line-height:1.45">${t("«Grande»: la mappa occupa tutta la larghezza della scheda, sopra i comandi. In tutti e due i casi un tocco la apre a tutto schermo.", "«Large»: the map takes the full width of the card, above the controls. Either way one tap opens it full screen.")}</p>` : ""}
     <button class="li" data-act="vacBase" data-id="${id}"><span class="ic">🏠</span><div class="tx"><b>${t("Base", "Dock")}</b><span>${conf(id).base === "none" ? t("nessuna", "none") : baseDi(id) ? esc(DEVICES[baseDi(id)]?.name || "") + (conf(id).base ? "" : " · ✨ " + t("trovata da sola", "found automatically")) : t("nessuna trovata: sceglila tu", "none found: choose it")}</span></div><span class="st">›</span></button>
     ${(() => { const T = entitaBase(id, true), no = new Set(conf(id).baseNo || []), add = new Set(conf(id).baseAdd || []); return `<div class="fl1">🏠 ${t("Comandi e sensori della base", "Dock controls and sensors")}</div>
       <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Svuotamento, lavaggio, acqua pulita e sporca, asciugatura…: quelli del dispositivo della base. Togli la spunta a quelli che non vuoi vedere, ＋ ne aggiunge altri.", "Emptying, washing, clean and dirty water, drying…: the ones on the dock's device. Untick the ones you don't want to see, ＋ adds others.")}</p>
@@ -351,6 +436,8 @@ Object.assign(ACT, {
     filtro: x => /^(camera|image)\./.test(x), attuale: c || "", auto: mappaAuto(id), nessuno: true,
     onPick: v => salvaV(id, x => { x.map = v || undefined; }, "🗺️ " + (v === "none" ? t("Nessuna mappa", "No map") : v ? nm(v) : t("Automatica", "Automatic"))) }); },
   vacBase: el => { BS.id = el.dataset.id; BS.q = ""; openSheet(sceltaBase); },
+  vacMapDim: el => { const id = el.dataset.id, g = el.dataset.v === "1"; salvaV(id, c => { c.mappaGrande = g || undefined; }, "🗺️ " + (g ? t("Mappa grande", "Large map") : t("Mappa normale", "Normal map"))); },
+  vacMapFull: el => apriMappa(el.dataset.id),
   vacBasePick: el => { const id = BS.id, v = el.dataset.v; closeSheet(); salvaV(id, c => { c.base = v || undefined; }, "🏠 " + (v === "none" ? t("Nessuna base", "No dock") : v ? DEVICES[v]?.name || v : t("Automatica", "Automatic"))); },
   vacBaseAdd: el => { const id = el.dataset.id, qui = new Set(entitaBase(id, true));
     scegli({ titolo: "＋ " + t("Base", "Dock"), sotto: t("Pulsanti, interruttori, menu e sensori: compaiono nel gruppo «🏠 Base».", "Buttons, switches, menus and sensors: they show in the «🏠 Dock» group."), auto: false, attuale: null,
@@ -448,7 +535,7 @@ registra("robot", {
   frase: fraseRobot,
   semplice: id => { if (!ok(id)) return t("Non raggiungibile", "Unavailable"); const st = S[id].state, b = batteria(id), ora = st === "cleaning" ? stanzaOra(id) : null;
     return [STATO()[st] || String(attr(id, "status") || st).replace(/_/g, " "), ora, b != null ? Math.round(b) + "%" + (inCarica(id) ? " ⚡" : "") : ""].filter(Boolean).join(" · "); },
-  disegno: (id, m) => m === "xl" && vistaMappa[id] && mappa(id) ? `<img class="vm1 og1mp" src="${esc(srcMappa(mappa(id)))}" alt="${t("Mappa", "Map")}">`
+  disegno: (id, m) => m === "xl" && vistaMappa[id] && mappa(id) ? imgMappa(id, mappa(id), "og1mp")
     : `<span class="apv1 og1v ${m}">${disegnoRobot(kRobot(id), { off: !ok(id), carica: inCarica(id), piccolo: m !== "xl" })}</span>`,
   angolo: id => mappa(id) ? `<button class="og1sw" data-act="ogMappa" data-id="${id}">${vistaMappa[id] ? "🤖 " + t("Robot", "Robot") : "🗺️ " + t("Mappa", "Map")}</button>` : "",
   comandi: comandiRobot,

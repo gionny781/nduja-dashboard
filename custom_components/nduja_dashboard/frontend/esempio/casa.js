@@ -13,6 +13,7 @@
    di Home Assistant che conosce (null per le altre). Le immagini sono disegni nostri in questa cartella. */
 import { jellyfinFinto } from "./jellyfin.js";
 import { mealieFinto } from "./mealie.js";
+import { bambuFinto } from "./bambu.js";
 import { costoBolletta, periodiChiusi, fasciaDi } from "../js/bollettacalc.js";
 const IMG = new URL("./", import.meta.url).href;
 
@@ -1438,6 +1439,9 @@ export function casaFinta(O = {}) {
   const JFF = jellyfinFinto({ ls: localStorage, IMG });
   Object.assign(ENT, JFF.ent);
   Object.assign(ENT, MLF.ent);
+  /* 🖨️ stampante 3D Bambu Lab finta (0.8.33, bambu.js; mockNoBambu la toglie, mockBambu = finita | errore | pausa | ferma | due) */
+  const BBF = localStorage.getItem("mockSenzaFacoltative") ? { ent: {}, reg: {}, devices: [], svc: () => false } : bambuFinto({ ls: localStorage, IMG, st });
+  Object.assign(ENT, BBF.ent);
   /* Arlo con Eisenberg (0.8.21, #38; mockEisenberg = "1"): come vjt/ha-eisenberg la camera non dice di quando è la foto (solo access_token,
      motion_detection, entity_picture), lo scatto è eisenberg.snapshot o il pulsante «Snapshot»; la foto nuova arriva 3 s dopo.
      arlo_retro è disattivata (standby: lo scatto fallisce come in Eisenberg); arlo_portico ha un'integrazione sconosciuta ma il produttore è Arlo,
@@ -1637,6 +1641,7 @@ export function casaFinta(O = {}) {
   for (const e of REG.entities) { const c = CIT.find(x => x[0] === e.ei); if (c) { if (c[3]) e.tk = c[3]; e.pl = c[5] || "ezviz_hp7"; e.di = c[6] || (c[5] ? "dev_bell" : "dev_citofono"); e.ai = "esterno"; if (c[4]) e.ec = c[4]; }
     if (CIT.length && /^camera\.campanello/.test(e.ei)) e.pl = "ring"; }
   for (const e of REG.entities) { const r = MLF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.ai = null; if (r.ec != null) e.ec = r.ec; } }
+  for (const e of REG.entities) { const r = BBF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.tk = r.tk; e.ai = null; } }
   for (const e of REG.entities) { const r = ZB.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; e.ai = null; if (r.ec != null) e.ec = r.ec; if (r.tk) e.tk = r.tk; } }
   for (const e of REG.entities) { const r = JFF.reg[e.ei]; if (r) { e.pl = r.pl; e.di = r.di; if ("ai" in r) e.ai = r.ai; if (r.tk) e.tk = r.tk; if (r.ec != null) e.ec = r.ec; } }
   /* wallbox (0.8.11): Easee (HACS «easee») in garage, go-e (HACS «goecharger_api2») senza stanza; online e blocco del cavo sono «diagnostica» / «configurazione» */
@@ -2774,7 +2779,7 @@ export function casaFinta(O = {}) {
           return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat(WF.devices, JFF.devices || [], MLF.devices || [], ZB.devices, EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat(WF.devices, JFF.devices || [], MLF.devices || [], BBF.devices, ZB.devices, EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -2996,6 +3001,7 @@ export function casaFinta(O = {}) {
               const q = tid.endsWith("cancello") ? ["binary_sensor.citofono_cancello_cancello_aperto", 8000] : ["binary_sensor.citofono_cancello_serratura_aperta", 3000];
               setTimeout(() => manda(q[0], "on"), 600); setTimeout(() => manda(q[0], "off"), 600 + q[1]);
               return { response: null }; } }
+          if (BBF.svc(m, ENT, window.mockStati)) return { response: null };
           if (m.domain === "mealie") { const r = await MLF.svc(m); if (r) return { response: m.return_response ? r : null }; }
           if (JFF.svc(m, ENT, window.mockStati)) { console.log("SVC", JSON.stringify(m)); return { response: null }; }
           if (m.domain === "calendar" && m.service === "get_events") { const ids = [].concat(m.target.entity_id), da = new Date(m.service_data?.start_date_time || Date.now()), a = new Date(m.service_data?.end_date_time || Date.now() + 7 * 864e5);

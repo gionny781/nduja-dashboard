@@ -51,6 +51,7 @@ const TIPI_HOME = () => [
   ["aggiornamenti", "⬆️ " + t("Aggiornamenti", "Updates")],
   ["backup", "🛟 " + t("Backup non riuscito o vecchio", "Backup failed or old")],
   ["pacchi", "📦 " + t("Pacchi in arrivo oggi", "Parcels arriving today")],
+  ["stampa", "🖨️ " + t("Stampa 3D finita o con errore", "3D print finished or failed")],
   ["aggiungi", "✨ " + t("«Puoi aggiungere… a 'Nduja» (in cima)", "«You can add… to 'Nduja» (at the top)")],
 ];
 const inHome = k => !(LAYOUT.avvisi?.off || []).includes(k);
@@ -163,6 +164,7 @@ export function avvisi() {
   /* i telefoni non sono pile: restano qui come prima (sotto il 20%, o la soglia scelta in ⚙️, e non in carica) */
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
+  if (inHome("stampa")) try { A.push(...(VISTE.stampaAvvisi?.() || [])); } catch {}   // 🖨️ stampa 3D finita ed errori della stampante (pages/stampante3d.js, 0.8.33)
   if (inHome("pacchi")) try { A.push(...(VISTE.pacchiAvvisi?.() || [])); } catch {}   // 📦 pacchi in arrivo oggi da Mail and Packages (pacchi.js, 0.8.32)
   try { A.push(...(VISTE.distaccoAvvisi?.() || [])); } catch {}   // prese staccate dal distacco dei carichi (distacco.js)
   if (inHome("backup")) try { A.push(...(VISTE.backupAvvisi?.(R.backupGiorni) || [])); } catch {}   // backup di Home Assistant non riuscito o vecchio (backup.js, solo amministratori)
@@ -198,6 +200,7 @@ const TIPI_N = () => [
   ["batteria", "🪫 " + t("Pila scarica (soglie della pagina Batterie)", "Low battery (thresholds from the Batteries page)")],
   ["pioggia", "🌧️ " + t("Inizia a piovere con finestre aperte", "Rain starts with windows open")],
   ["aggiornamento", "⬆️ " + t("Nuovo aggiornamento disponibile", "New update available")],
+  ...(VISTE.statiStampa?.().length ? [["stampa", "🖨️ " + t("Stampa 3D finita o con errore", "3D print finished or failed")]] : []),
 ];
 const servizi = () => { const s = cached("services", 3600e3, () => ws({ type: "get_services" })) || {}; return Object.keys(s.notify || {}).filter(k => !["send_message", "persistent_notification", "notify"].includes(k)).sort(); };
 let NB = null;
@@ -234,7 +237,10 @@ function automazione(c) {
   if (tipo("pioggia") && fin.length && w) T.push({ trigger: "state", entity_id: w, to: ["rainy", "pouring", "lightning-rainy", "hail", "snowy-rainy"], not_from: ["rainy", "pouring", "lightning-rainy", "hail", "snowy-rainy"], id: "pioggia" });
   const up = idsDi("update").slice();   // gli update hanno quasi sempre una categoria (config): allEnts li scarterebbe
   if (tipo("aggiornamento") && up.length) T.push({ trigger: "state", entity_id: up, from: "off", to: "on", id: "aggiornamento" });
-  const msg = "{% set n = trigger.to_state.name %}{% if trigger.id == 'pericolo' %}🚨 {{ n }}: " + t("rilevato!", "detected!") + "{% elif trigger.id == 'allarme' %}🚨 " + t("Allarme scattato", "Alarm triggered") + ": {{ n }}{% elif trigger.id == 'porta' %}🚪 {{ n }} " + t(`aperta da ${R.portaMin} minuti`, `open for ${R.portaMin} minutes`) + "{% elif trigger.id == 'elettro' %}🧺 {{ n | regex_replace('(?i)\\s*(power|potenza|consumo)$', '') }} " + t("ha finito", "is done") + "{% elif trigger.id == 'pioggia' %}🌧️ " + t("Inizia a piovere e ci sono finestre aperte", "It's starting to rain and windows are open") + "{% elif trigger.id == 'aggiornamento' %}⬆️ " + t("Aggiornamento disponibile", "Update available") + ": {{ state_attr(trigger.entity_id, 'title') or n }} {{ state_attr(trigger.entity_id, 'latest_version') or '' }}{% elif trigger.id == 'batteria_bassa' %}🪫 {{ n | regex_replace('(?i)\\s*(battery|batteria)(\\s*(low|bassa))?$', '') }}: " + t("pila scarica", "battery low") + "{% elif trigger.id == 'batteria_attr' %}🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.attributes.battery_level }}%{% else %}🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.state }}%{% endif %}";
+  /* stampa 3D finita o con errore (pages/stampante3d.js, 0.8.33): solo se prima stava stampando (niente avvisi dopo un riavvio) */
+  const sp = VISTE.statiStampa?.() || [];
+  if (tipo("stampa") && sp.length) T.push({ trigger: "state", entity_id: sp, from: ["running", "pause", "prepare", "slicing", "init"], to: ["finish", "failed"], id: "stampa" });
+  const msg = "{% set n = trigger.to_state.name %}{% if trigger.id == 'pericolo' %}🚨 {{ n }}: " + t("rilevato!", "detected!") + "{% elif trigger.id == 'allarme' %}🚨 " + t("Allarme scattato", "Alarm triggered") + ": {{ n }}{% elif trigger.id == 'porta' %}🚪 {{ n }} " + t(`aperta da ${R.portaMin} minuti`, `open for ${R.portaMin} minutes`) + "{% elif trigger.id == 'elettro' %}🧺 {{ n | regex_replace('(?i)\\s*(power|potenza|consumo)$', '') }} " + t("ha finito", "is done") + "{% elif trigger.id == 'pioggia' %}🌧️ " + t("Inizia a piovere e ci sono finestre aperte", "It's starting to rain and windows are open") + "{% elif trigger.id == 'aggiornamento' %}⬆️ " + t("Aggiornamento disponibile", "Update available") + ": {{ state_attr(trigger.entity_id, 'title') or n }} {{ state_attr(trigger.entity_id, 'latest_version') or '' }}{% elif trigger.id == 'stampa' %}🖨️ {{ n | regex_replace('(?i)\\s*(print status|stato( di)? stampa)$', '') }}: {% if trigger.to_state.state == 'finish' %}" + t("stampa finita", "print finished") + "{% else %}" + t("la stampa si è fermata per un errore", "the print stopped with an error") + "{% endif %}{% elif trigger.id == 'batteria_bassa' %}🪫 {{ n | regex_replace('(?i)\\s*(battery|batteria)(\\s*(low|bassa))?$', '') }}: " + t("pila scarica", "battery low") + "{% elif trigger.id == 'batteria_attr' %}🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.attributes.battery_level }}%{% else %}🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.state }}%{% endif %}";
   return { id: "nduja_avvisi", alias: "'Nduja · " + t("avvisi sul telefono", "phone alerts"), description: t("Creata da 'Nduja Dashboard (Home → Avvisi → 📱)", "Created by 'Nduja Dashboard (Home → Alerts → 📱)"),
     triggers: T, conditions: [
       /* elettrodomestico finito solo se prima stava davvero lavorando (sopra 10 W): così il consumo a riposo che oscilla
@@ -293,7 +299,7 @@ function schedaRegole() {
     <div class="apn1">${num("backupGiorni", t("Avvisa se più vecchio di (giorni)", "Alert if older than (days)"))}</div>
     ${aiuto(t("Avviso se l'ultimo backup automatico non è riuscito o è più vecchio di così. Cosa salvare, quando e dove: ⚙️ Impostazioni → 🛟 Backup.", "Alert if the last automatic backup failed or is older than this. What, when and where: ⚙️ Settings → 🛟 Backups."))}` : ""}
     <div class="fl1">🏠 ${t("Da mostrare nella Home", "Show on Home")}</div>
-    <div class="cks1">${TIPI_HOME().filter(([k]) => (k !== "backup" || VISTE.backupConf?.()) && (k !== "pacchi" || VISTE.haPacchi?.())).map(ck).join("")}</div>
+    <div class="cks1">${TIPI_HOME().filter(([k]) => (k !== "backup" || VISTE.backupConf?.()) && (k !== "pacchi" || VISTE.haPacchi?.()) && (k !== "stampa" || VISTE.haStampanti?.())).map(ck).join("")}</div>
     ${aiuto(t("Fumo, gas, acqua e allarme si vedono sempre. Gli avvisi delle altre pagine (aria, acqua, meteo, piante, scadenze…) si regolano nelle loro pagine.", "Smoke, gas, water and alarm are always shown. Alerts from other pages (air, water, weather, plants, deadlines…) are set on their own pages."))}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="avrSave">💾 ${t("Salva", "Save")}</button><button class="btn" data-act="avrDef">↺ ${t("Valori di partenza", "Defaults")}</button></div>`;
 }

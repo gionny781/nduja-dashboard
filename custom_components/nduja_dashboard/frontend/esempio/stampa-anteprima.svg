@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <!-- 'Nduja: anteprima finta del pezzo da stampare, un supporto per le cuffie (disegno nostro, per la casa di esempio) -->
+  <rect width="400" height="400" fill="#1d2026"/>
+  <path d="M40 300 L360 300 L320 240 L80 240 Z" fill="#2c3037" stroke="#444a52" stroke-width="2"/>
+  <ellipse cx="200" cy="286" rx="86" ry="18" fill="#1c5fc9"/>
+  <rect x="114" y="262" width="172" height="24" fill="#1F6FEB"/>
+  <ellipse cx="200" cy="262" rx="86" ry="18" fill="#4b8ff7"/>
+  <rect x="186" y="120" width="28" height="144" fill="#1F6FEB"/>
+  <rect x="186" y="120" width="10" height="144" fill="#3d86f5"/>
+  <path d="M130 110 Q200 70 270 110 L270 124 Q200 88 130 124 Z" fill="#3d86f5"/>
+  <path d="M130 124 Q200 88 270 124 L270 132 Q200 98 130 132 Z" fill="#1c5fc9"/>
+</svg>

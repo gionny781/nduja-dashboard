@@ -164,7 +164,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.31 ✅ | dom 13 dic | 👣 «Si avvicina» con la distanza scelta · 🚪 resoconto quando uscite tutti · 🚨 movimento con l'allarme inserito, foto e IA (#1, #25) |
 | 0.8.31.3 ✅ | dom 13 dic (pomeriggio) | 🐞 sistemazioni promesse: lavatrice al riavvio (#42), Colpo d'occhio che scorre (#31), irrigazione sospesa (#30), «media» nel salvaschermo (#29), foto delle telecamere pulite e «vicino alla parete» (#27, #35), ⛽ data in fondo (#46). Il link della mappa (#46) è nella 0.8.31.5 |
 | 0.8.32 ✅ | lun 14 dic | 🏡 schede vuote che spariscono, cancella la chat (#24) · 🌦️ foto della casa col meteo (#2) · 🔊 sanificazione su Alexa (#40) · 📦 pacchi in arrivo (#25) |
-| 0.8.33 | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
+| 0.8.33 ✅ | mar 15 dic | 🖨️ Stampante 3D Bambu Lab (#5) · 🤖 mappa del robot a tutto schermo (#25) |
 | 0.8.34 | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, avvisi col tempo (garage aperto da…), ⚽ squadra del cuore e F1, fotovoltaico, differenziata, compleanni |
 | 0.8.35 | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
 | 0.8.36 | ven 18 dic | 🏠 Casa 3D per tutti: niente icona doppia sugli oggetti collegati, 📐 ridimensiona la casa, ✋ sposta la stanza con quello che c'è dentro (#45) |
@@ -183,7 +183,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - ✅ **#25 · «Si avvicina» con la distanza scelta** nella scheda persona: fatto nella 0.8.31 (5 km di partenza, in ✏️ di una persona), con «sta arrivando» sul telefono degli altri, facoltativo per persona.
 - ✅ **#25 · Caldaia animata dal termostato** quando scalda, anche per chi non ha la caldaia collegata; disegno a scelta (radiatori o riscaldamento a pavimento): fatto nella 0.8.30.
 - ✅ **#25 · Automazioni: alba e tramonto nella stessa automazione**: fatto nella 0.8.30, ognuno col suo anticipo e la sua azione.
-- **#25 · Mappa del robot più grande** (o a tutto schermo). → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
+- ✅ **#25 · Mappa del robot più grande** (o a tutto schermo): fatto nella 0.8.33, tocco sulla mappa → tutto schermo con pizzica e trascina, e in ✏️ del robot «Normale / Grande».
 - ✅ **#25 · Pacchi Amazon** negli Avvisi: fatto nella 0.8.32 con Mail and Packages (HACS, legge le email: Amazon e i corrieri che conosce; BRT, SDA e Poste di solito no).
 - ✅ **#25 · Resoconto quando uscite tutti** (facoltativo): fatto nella 0.8.31 (Sicurezza → ⚙️): allarme col tasto «Inserisci», luci accese, porte e finestre aperte, elettrodomestici in funzione e termostati, quando tutti sono oltre la distanza scelta (1 km di partenza).
 - ✅ **#46 · Carburante: «prezzi vecchi» a torto** (bug, squalo80 12 dic): l'etichetta guardava l'ultima comunicazione di un solo distributore invece dell'aggiornamento dei dati: fatto nella 0.8.30.3.
@@ -191,7 +191,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - ✅ **#46 · Carburante: link della mappa bloccato** (squalo80 13 dic; Giovanni: anche Chrome): fatto nella 0.8.31.5. Causa: il `sandbox` dell'iframe del pannello di Home Assistant passava alla scheda nuova e le pagine con la COOP (Google Maps) venivano rifiutate. Ora i link esterni si aprono dalla pagina di Home Assistant (tutti, non solo il carburante).
 - ✅ **#24 · Cancellare la chat dalla Home**: fatto nella 0.8.32 (🧹 Pulisci: togli dalla scheda, cancella i tuoi messaggi, svuota per gli amministratori, cancellazione automatica dopo N giorni).
 - ✅ **#24 · Schede vuote che spariscono dalla Home** (facoltativo): fatto nella 0.8.32 (✏️ Modifica → «Nascondi le schede vuote»).
-- **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): pagina con stato, avanzamento, tempo rimanente, temperature, telecamera della stampante e pausa/stop. → **0.8.33** ([scheda](docs/sviluppo/0.8.33.md))
+- ✅ **#5 · Stampante 3D Bambu Lab** (integrazione `bambu_lab`): fatto nella 0.8.33, pagina «🖨️ Stampante 3D» con stato, avanzamento, tempo rimanente, temperature, telecamera, AMS e pausa/stop; avvisi «Stampa finita» ed errori, anche sul telefono.
 - ✅ **#24 · Cronotermostato dentro la scheda Caldaia**: per chi non ha la caldaia collegata, il cronotermostato nella scheda Caldaia invece che nel Clima (insieme alla «Caldaia animata dal termostato» di #25): fatto nella 0.8.30, con la scelta Caldaia / Clima / tutti e due.
 - ✅ **#40 · Sanificazione annunciata da Alexa**: fatto nella 0.8.32 (Elettrodomestici → ✏️ → 🔊 Sanificazione annunciata), su Alexa, Google e gli altri altoparlanti, solo di giorno.
 - ✅ **#40 · Titolo in «Segnala un problema»**: un campo breve per il titolo, invece dei primi 70 caratteri del messaggio: fatto nella 0.8.27.

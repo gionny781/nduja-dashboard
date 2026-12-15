@@ -146,6 +146,10 @@ export const INTEG = [
     aCosaServe: () => [t("📦 Home · Avvisi: i pacchi in arrivo oggi, da Amazon e dai corrieri (legge le loro email)", "📦 Home · Alerts: parcels arriving today, from Amazon and the couriers (it reads their emails)")] },
   { id: "alarmo", nome: "Alarmo", icona: "🛡️", tipo: "hacs", dominio: "alarmo", owner: "nielsfaber", repo: "alarmo", guida: GH("nielsfaber", "alarmo"), dalla: "0.8.31",
     aCosaServe: () => [t("🛡️ Sicurezza: un allarme completo con i tuoi sensori, si configura dalle impostazioni di Home Assistant", "🛡️ Security: a full alarm with your sensors, set up from Home Assistant's settings"), t("🚨 Foto del movimento solo con l'allarme inserito fuori casa", "🚨 Motion photos only while the alarm is armed away")] },
+  { id: "bambu_lab", nome: "Bambu Lab", icona: "🖨️", tipo: "hacs", dominio: "bambu_lab", owner: "greghesp", repo: "ha-bambulab", guida: "https://docs.page/greghesp/ha-bambulab", dalla: "0.8.33",
+    aCosaServe: () => [t("🖨️ Stampante 3D: avanzamento, ora di fine, temperature, telecamera, bobine dell'AMS, Pausa e Stop", "🖨️ 3D printer: progress, end time, temperatures, camera, AMS spools, Pause and Stop"),
+      t("🔔 «Stampa finita» negli Avvisi e, se vuoi, sul telefono", "🔔 «Print finished» in the Alerts and, if you like, on the phone")],
+    passo: () => t("Ti chiede come collegarti: con l'account Bambu Lab, o solo in rete di casa (modalità LAN) con il numero di serie e il codice di accesso della stampante.", "It asks how to connect: with your Bambu Lab account, or only on the home network (LAN mode) with the printer's serial number and access code.") },
   { id: "twinkly", nome: "Twinkly", icona: "🎄", tipo: "ufficiale", dominio: "twinkly", guida: DOC("twinkly"),
     aCosaServe: () => [t("🎄 Natale: l'albero disegnato che si accende come quello vero, con colori, effetti e playlist", "🎄 Christmas: the drawn tree that lights up like the real one, with colours, effects and playlists")] },
 ];

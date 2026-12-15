@@ -480,6 +480,24 @@ button.tr1{width:100%;text-align:left;padding:4px 6px;margin:0 -6px;border-radiu
 .vr1 button.on{background:rgba(10,132,255,.28);border-color:#0a84ff}
 .vm1{width:100%;max-height:420px;object-fit:contain;border-radius:18px;background:rgba(0,0,0,.25);cursor:zoom-in;display:block}
 .vm1.none{display:grid;place-items:center;height:200px;font-size:40px;gap:6px;cursor:default}.vm1.none small{font-size:12px;color:var(--tx2)}
+.vm1.grande{max-height:min(72vh,720px);margin:0 0 18px}
+/* 🗺️ mappa del robot a tutto schermo (0.8.33, #25): sempre scura, nei due temi (in tools/make_light_css.py è tra le eccezioni) */
+.vmf1{position:fixed;inset:0;z-index:9990;background:#06080d;color:#f5f7fb;overflow:hidden;animation:vmf1in .18s ease-out}
+.vmf1s{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.vmf1s:active{cursor:grabbing}
+.vmf1s img{flex:none;width:calc(100vw - 24px);height:calc(100vh - 140px);height:calc(100dvh - 140px);object-fit:contain;will-change:transform;pointer-events:none;-webkit-user-drag:none}
+.vmf1.rot .vmf1s img{width:calc(100vh - 140px);width:calc(100dvh - 140px);height:calc(100vw - 24px)}
+.vmf1t{position:absolute;top:max(12px,env(safe-area-inset-top));left:16px;right:120px;display:flex;flex-direction:column;gap:2px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.vmf1t b{font-size:16px}.vmf1t span{font-size:12.5px;color:rgba(235,240,250,.72)}
+.vmf1k{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:999px;background:rgba(30,34,44,.85);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.vmf1k button{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.1);color:#f5f7fb;font-size:20px;font-weight:700;display:grid;place-items:center}
+.vmf1k button:hover{background:rgba(255,255,255,.2)}.vmf1k button:disabled{opacity:.35}
+.vmf1k .vmf1x{background:rgba(255,69,58,.85)}
+.vmf1h{position:absolute;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 66px);left:0;right:0;text-align:center;font-size:12px;color:rgba(235,240,250,.6);pointer-events:none;padding:0 16px}
+@media (max-height:480px){.vmf1h{display:none}.vmf1s img{height:calc(100vh - 80px);height:calc(100dvh - 80px)}.vmf1.rot .vmf1s img{width:calc(100vh - 80px);width:calc(100dvh - 80px)}}
+@keyframes vmf1in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.vmf1{animation:none}}
+body.rm .vmf1{animation:none}
 .vmn1{display:grid;grid-template-columns:minmax(0,1fr) 34% 44px auto;align-items:center;gap:10px;font-size:13px}
 .vmn1>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vmn1 b{text-align:right}
 /* telecamere */

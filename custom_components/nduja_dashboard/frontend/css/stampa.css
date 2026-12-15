@@ -1,0 +1,75 @@
+/* ===== 🖨️ Stampante 3D (js/pages/stampante3d.js, 0.8.33) =====
+   La scheda di ogni stampante: disegno con il pezzo che cresce, avanzamento, temperature, ventole, telecamera, velocità e bobine.
+   Testi con --tx/--tx2/--line (valgono per i due temi); le poche regole del tema chiaro sono in fondo, a mano.
+   Animazioni (il carrello che va avanti e indietro, il filo che si deposita): solo transform e opacity; ferme con «Riduci movimento»
+   (body.rm, prefers-reduced-motion) e con la grafica leggera (body.lite). */
+.p3g{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
+@media (max-width:820px){.p3g{grid-template-columns:minmax(0,1fr)}}
+.p3 .ch small{font-size:12px}
+.p3h{display:flex;gap:18px;align-items:center}
+@media (max-width:420px){.p3h{flex-direction:column;align-items:stretch}.p3h .p3d{align-self:center}}
+.p3n{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.p3p{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.p3p b{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1}.p3p span{color:var(--tx2);font-size:13px;font-weight:600}
+.p3bar{flex:none;height:8px;border-radius:4px}.p3bar i{background:linear-gradient(90deg,var(--orange),var(--yellow));transition:width .8s}
+.p3f{margin:0;color:var(--tx2);font-size:13.5px;line-height:1.45}
+.p3j{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--tx2);min-width:0}.p3j span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p3j img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;cursor:zoom-in;border:1px solid var(--line)}
+.p3ai{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px}
+.p3e{margin-top:12px}
+.p3k{gap:8px;flex-wrap:wrap;margin-top:14px}
+/* temperature e ventole */
+.p3tt{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.p3t{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.p3t>span{font-size:20px}.p3t div{display:flex;flex-direction:column;min-width:0}.p3t small{font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.p3t b{font-size:19px;font-weight:800}.p3t b i{font-style:normal;font-size:11px;color:var(--tx2);margin-left:2px}.p3t em{font-style:normal;font-size:11.5px;color:var(--tx3)}
+.p3vv{display:flex;flex-wrap:wrap;gap:8px}
+.p3v{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:12.5px;color:var(--tx2)}.p3v b{color:var(--tx)}
+.p3vi{width:14px;height:14px;border-radius:50%;border:2px dotted var(--tx3);flex:none}
+.p3v.on .p3vi{border-color:var(--teal);animation:p3gira 1.2s linear infinite}
+/* telecamera */
+.p3c{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:rgba(0,0,0,.35);border:1px solid var(--line);margin-bottom:12px}
+.p3c img{width:100%;height:100%;object-fit:cover;display:block}.p3cx{display:grid;place-items:center;height:100%;font-size:34px}
+.p3cn{position:absolute;left:10px;bottom:10px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700}
+.p3lu{margin-bottom:4px}
+.p3s button{text-transform:none}
+/* bobine */
+.p3a+.p3a{margin-top:10px}.p3ah{font-size:12.5px;font-weight:700;color:var(--tx2);margin:0 2px 6px}.p3ah small{font-weight:500;color:var(--tx3);margin-left:6px}
+.p3sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.p3b{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 10px;border-radius:16px;background:var(--glass);border:1px solid var(--line);text-align:center;min-width:0}
+.p3b b{font-size:13px}.p3b small{font-size:11px;color:var(--tx3);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p3b .bar1{width:70%;flex:none;height:4px;margin-top:3px}
+.p3b em{position:absolute;top:6px;right:6px;font-style:normal;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--orange)}
+.p3b.on{border-color:rgba(255,159,10,.6);box-shadow:0 0 0 1px rgba(255,159,10,.35) inset}
+.p3b.vuoto{opacity:.55}
+.p3bo{width:44px;height:44px;border-radius:50%;background:var(--c);display:grid;place-items:center;box-shadow:inset 0 0 0 3px rgba(0,0,0,.25),0 4px 10px -4px rgba(0,0,0,.6)}
+.p3bo i{width:14px;height:14px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.p3b.vuoto .p3bo{background:transparent;border:2px dashed var(--line2);box-shadow:none}
+.p3b.on .p3bo{animation:p3gira 3s linear infinite}
+.p3nt{margin-top:12px}
+/* il disegno della stampante */
+.p3d{width:150px;height:auto;flex:none;overflow:visible}
+.p3d .tl{fill:rgba(255,255,255,.05);stroke:var(--tx3);stroke-width:2.4}
+.p3d .vt{fill:rgba(0,0,0,.28);stroke:var(--line2);stroke-width:1.2}
+.p3d .gu{stroke:var(--tx3);stroke-width:3;stroke-linecap:round}
+.p3d .cm rect{fill:var(--tx2)}.p3d .ug{fill:var(--orange)}
+.p3d .pt{fill:var(--tx3);opacity:.8}.p3d .pd{fill:var(--tx3);opacity:.35}
+.p3d .ly path{stroke:rgba(0,0,0,.22);stroke-width:1}
+.p3d .ok circle{fill:var(--green)}.p3d .ko circle{fill:var(--red)}.p3d .ps circle{fill:var(--orange)}
+.p3d .ok path,.p3d .ko path,.p3d .ps path{stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.p3d.spenta{opacity:.45}
+.p3d.stampa .cm{animation:p3va 2.4s ease-in-out infinite}
+.p3d.stampa .fl{animation:p3filo 1.2s ease-in-out infinite}
+.p3d.errore .vt{stroke:var(--red)}.p3d.finita .vt{stroke:rgba(48,209,88,.6)}
+@keyframes p3va{0%,100%{transform:translateX(-22px)}50%{transform:translateX(22px)}}
+@keyframes p3filo{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes p3gira{to{transform:rotate(360deg)}}
+body.rm .p3d .cm,body.rm .p3d .fl,body.rm .p3v.on .p3vi,body.rm .p3b.on .p3bo,
+body.lite .p3d .cm,body.lite .p3d .fl,body.lite .p3v.on .p3vi,body.lite .p3b.on .p3bo{animation:none}
+@media (prefers-reduced-motion:reduce){.p3d .cm,.p3d .fl,.p3v.on .p3vi,.p3b.on .p3bo,.p3bar i{animation:none;transition:none}}
+/* tema chiaro (a mano) */
+body.light .p3d .tl{fill:rgba(0,0,0,.03)}
+body.light .p3d .vt{fill:rgba(0,0,0,.05);stroke:rgba(0,0,0,.15)}
+body.light .p3b .p3bo i{box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}
+body.light .p3b.on{border-color:rgba(255,159,10,.7);background:rgba(255,159,10,.08)}
+body.light .p3b em{color:#b35f00}
+body.light .p3t,body.light .p3v,body.light .p3b{background:rgba(255,255,255,.65);border-color:rgba(0,0,0,.07)}
