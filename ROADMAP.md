@@ -173,6 +173,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.37 | sab 19 dic | ♻️ Caldaia anche con la sola pompa di calore (#37) · 📊 accensioni del termostato nel Clima (#33) |
 | 0.8.38 | dom 20 dic | 📬 Badge della posta in cima alla Home (#36) |
 | 0.8.39 | lun 21 dic | 🏠 Casa 3D, gli oggetti chiesti da Fabrizio: unità esterna del condizionatore, irrigazione animata, piantana a tre luci, porta finestra a un'anta, colore a scelta… (#45) |
+| 0.8.40 | mar 22 dic | 📨 Notifiche delle tue automazioni (Telegram e altre) anche sull'app · 🔔 avvisi: cancella tutti o uno alla volta ([scheda](docs/sviluppo/0.8.40.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
