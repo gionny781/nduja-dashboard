@@ -303,7 +303,7 @@ export function casaFinta(O = {}) {
     ...(localStorage.getItem("mockAllarme2") ? { "alarm_control_panel.allarme_garage": st(localStorage.getItem("mockAllarme2") === "1" ? "armed_away" : localStorage.getItem("mockAllarme2"), { friendly_name: "Allarme garage", supported_features: 3, code_arm_required: false }) } : {}),
     "lock.porta_ingresso": st("locked", { friendly_name: "Serratura ingresso", supported_features: 1 }),
     "cover.cancello": st("closed", { friendly_name: "Cancello", device_class: "gate", supported_features: 11 }, 2*H),
-    "cover.garage": st("open", { friendly_name: "Porta garage", device_class: "garage", supported_features: 11 }, 420),
+    "cover.garage": st("open", { friendly_name: "Porta garage", device_class: "garage", supported_features: 11 }, (+localStorage.getItem("mockGarageMin") || 7) * 60),   // LS mockGarageMin: aperta da quanti minuti (riassunto 0.8.34)
     "cover.basculante_cantina": st("opening", { friendly_name: "Basculante cantina", device_class: "garage", supported_features: 3 }, 5),
     /* schede oggetto (0.7.55): «tieni aperto» della centralina del cancello; pausa, riprendi e sale della lavastoviglie (come Home Connect) */
     "switch.cancello_tieni_aperto": st("off", { friendly_name: "Cancello Tieni aperto" }),
@@ -2842,7 +2842,7 @@ export function casaFinta(O = {}) {
           ...(localStorage.getItem("mockArloNoSvc") ? {} : { aarlo: { camera_request_snapshot: {}, camera_request_snapshot_to_file: {}, camera_start_stream: {}, camera_stop_activity: {} } }),   // hass-aarlo (0.8.11)
           ...(EIS.length && !localStorage.getItem("mockEisNoSvc") ? { eisenberg: { snapshot: {}, arm: {}, disarm: {} } } : {}),
           ...(MLF.ws ? { mealie: { get_recipes: {}, get_recipe: {}, get_mealplan: {}, set_mealplan: {}, delete_mealplan: {}, import_recipe: {}, ...(localStorage.getItem("mockMealieNoRandom") ? {} : { set_random_mealplan: {} }) } } : {}),
-          ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
+          ...(ENT["ai_task.gemini_finto"] ? { ai_task: { generate_data: {} } } : {}), conversation: { process: {} }, ...(localStorage.getItem("mockNoStatistiche") ? {} : { recorder: { get_statistics: {} } }), notify: { mobile_app_telefono_demo: {}, mobile_app_iphone_di_mario: {}, mobile_app_iphone_di_anna: {}, persistent_notification: {},
           ...(localStorage.getItem("mockNoAlexaNotify") ? {} : { alexa_media: {} }), ...Object.fromEntries(Object.keys(ALEXA).filter(id => !/ultimate/.test(id)).map(id => ["alexa_media_" + id.split(".")[1], {}])), alexa_media_last_called: {} }, todo: { get_items: {}, add_item: {}, update_item: {} }, dreame_vacuum: { vacuum_clean_segment: {} }, rainbird: { start_irrigation: {} }, hydrawise: { start_watering: {}, suspend: {}, resume: {} } };
         case "energy/get_prefs": return { energy_sources: [...(TIPO_CASA === "contatore" || CASA_PRS || (CASA_SHP && localStorage.getItem("mockShellyPrefs") === "no") ? [] : CASA_SHP
             ? [{ type: "grid", flow_from: ["sensor.shelly_pro_3em_energia_oggi", ...(localStorage.getItem("mockShellyPrefs") === "oggi" ? [] : ["sensor.shelly_pro_3em_energia_mese"])].map(x => ({ stat_energy_from: x, number_energy_price: 0.28 })), flow_to: [] }] : TIPO_CASA === "contatore-w" ? [{ type: "grid", flow_from: [{ stat_energy_from: CNT_ID, number_energy_price: 0.28 }], flow_to: [] }]

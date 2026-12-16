@@ -90,6 +90,9 @@ function fonti() {
   return F;
 }
 
+/** ✨ riassunto (0.8.34): il sensore della prossima gara di F1 Sensor e i Team Tracker della F1 */
+export const perRiassunto = () => { const F = fonti(); return { next: F.next && S[F.next] ? F.next : null, tt: F.tt.slice(0, 2) }; };
+
 /* ================= sessioni ================= */
 const SESS = [["fp1", "first_practice"], ["fp2", "second_practice"], ["fp3", "third_practice"], ["sq", "sprint_qualifying"], ["s", "sprint"], ["q", "qualifying"], ["r", "race"]];
 const DUR = { fp1: 60, fp2: 60, fp3: 60, sq: 45, s: 60, q: 60, r: 120 };

@@ -305,6 +305,9 @@ async function conEnergia(a, c, P) {
   if (v == null || v < 0) v = integrale(P, c.on, c.fine);
   x.en = { k, v }; return { ...c, kwh: v };
 }
+/** ✨ riassunto (0.8.34): lavatrice, asciugatrice e lavastoviglie con il sensore di stato o della fase del produttore: [{ n, id }] */
+export const perRiassunto = () => elenco().filter(a => /lavatric|asciugatric|lavastovigl|washer|washing|dryer|dishwasher/i.test(a.id + " " + (a.nome || "")))
+  .map(a => ({ n: a.nome || nm(a.id), id: a.status && S[a.status] ? a.status : sensoreFase(famiglia(a)) })).filter(x => x.id && S[x.id]);
 /** l'ultimo ciclo finito: { on, fine, kwh? } (dai dati di Home Assistant, o appena visto finire da questo browser) o null */
 function ultimoCiclo(a) {
   if (!a.power) return null;

@@ -92,3 +92,7 @@ body.rm .ssgg7m{-webkit-mask-image:none;mask-image:none}
 body.light .rz1fa select,body.light .rz1x{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.1)}
 body.light .rz1ne{color:#b35f00}
 
+/* 0.8.34: soglie degli avvisi col tempo (4 in riga su PC, 2 sul telefono) e «come averla» degli argomenti nuovi */
+.rz1so .fld1{flex:1 1 120px}
+.rz1ca{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--glass2,rgba(127,127,127,.08))}
+.rz1ca .small{flex:1 1 220px;line-height:1.4}

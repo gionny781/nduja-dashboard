@@ -49,7 +49,7 @@ class RiassuntoSensor(SensorEntity):
     _attr_name = "'Nduja · riassunto della casa"
     _attr_icon = "mdi:creation"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _unrecorded_attributes = frozenset({"testo", "errore"})   # testi lunghi: non servono nella cronologia
+    _unrecorded_attributes = frozenset({"testo", "errore", "firme"})   # testi lunghi: non servono nella cronologia
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._attr_unique_id = f"{entry.entry_id}_riassunto"
@@ -71,6 +71,8 @@ class RiassuntoSensor(SensorEntity):
         a: dict[str, Any] = {"testo": str(d.get("testo") or "")}
         if isinstance(d.get("errore"), dict):
             a["errore"] = str(d["errore"].get("msg") or "")
+        if isinstance(d.get("firme"), dict):   # 0.8.34: le firme degli argomenti, per l'automazione «'Nduja · riassunto»
+            a["firme"] = {str(k): str(v) for k, v in d["firme"].items()}
         return a
 
     async def async_added_to_hass(self) -> None:

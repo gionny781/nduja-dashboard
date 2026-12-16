@@ -13,9 +13,13 @@
    Errori dell'IA spiegati in italiano: la scheda tiene l'ultimo testo buono.
    0.8.21 (#24, #38): anche «🕐 Ogni ora» dalle/alle (ora: true, oraDa, oraA: ore 0–23) nella stessa automazione, e «✍️ Aggiungi qualcosa per l'IA»
    (extra, al massimo 300 caratteri) in coda alle istruzioni, per «Aggiorna» e per l'automazione (le modifiche a mano all'automazione si perdono).
-   LAYOUT.riassunto = { on, modo, ent, attr, agg, ia, tono, lung, arg: { k: bool }, tmin, tmax, mattina, sera, ora, oraDa, oraA, extra, firma, lingua }
-   sezione «riassunto» = { testo, quando, fonte: "plancia"|"auto", ia, errore: { msg, quando }, chiesto } */
-import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, AREAS, VISTE, IT, t, LOC, esc, fnum, nm, nmHA, ok, val, attr, unit, watts, ents, idsDi, areasSorted,
+   0.8.34: niente ripetizioni (il riassunto di prima e una «firma» per argomento: gli argomenti uguali vanno all'IA con «(uguale a prima)»), momento del
+   giorno, avvisi col tempo (⚠️ in cima: aperti da troppo, luci, elettrodomestici finiti, consumo strano), ⚽ squadra, 🏎️ Formula 1, 🗑️ raccolta, 🎂 ricorrenze,
+   ☀️ fotovoltaico rispetto al solito, 🌡️ stazione di casa. Le stesse cose fa l'automazione (variabile nduja_dati; tools/mock/riassunto_jinja.py).
+   LAYOUT.riassunto = { on, modo, ent, attr, agg, ia, tono, lung, arg: { k: bool }, tmin, tmax, mattina, sera, ora, oraDa, oraA, extra, firma, lingua,
+     av: { aperti|luci|elettro|consumo: false }, so: { garage, cancello, porta, finestra, luci, elettro, pvW }, staz: false, pv: false }
+   sezione «riassunto» = { testo, quando, fonte: "plancia"|"auto", ia, errore: { msg, quando }, chiesto, firme: { argomento: firma } } */
+import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, AREAS, VISTE, IT, t, LOC, esc, fnum, nm, nmHA, ok, val, attr, unit, watts, W, ents, idsDi, idsArea, deviceClass, areasSorted,
   roomTemp, roomTempSrc, openings, isOn, weatherEnt, WX, tempFuori, forecast, svc, svcResp, ws, api, cached, uncache, toast, openSheet, closeSheet, render,
   isAdmin, myHA, linkBtn, etichettaNduja, hhmm, ESEMPIO } from "./core.js";
 import { casa, casaCambia, casaErrore } from "./casa.js";
@@ -23,7 +27,8 @@ import { cambia, scegli } from "./edit.js";
 import { calendari, eventi, inizio, allDay, nelGiorno, perAgenda } from "./agenda.js";
 import { avvisi } from "./avvisi.js";
 import { batterie, nomeBreve } from "./batterie.js";
-import { IA, pulsante, pulsanti } from "./integrazioni.js";
+import { IA, pulsante, pulsanti, mancaInteg } from "./integrazioni.js";
+import { fonti as fontiRaccolta } from "./raccolta.js";
 
 const SEZ = "riassunto", AUT = "nduja_riassunto", BLOCCO_MS = 60e3, AUTO_MIN = 30, TIMEOUT_MS = 90e3, MAX_TESTO = 1500;
 const C = () => LAYOUT.riassunto || {};
@@ -36,9 +41,10 @@ function modulo(nome) {
   return MOD[nome];
 }
 const prova = (f, d) => { try { const v = f(); return v ?? d; } catch { return d; } };
-const SERVONO = ["meteo", "piante", "irrigazione", "aria", "energia", "carburante"];
-/** prima di preparare i dati: tutte le pagine che servono caricate (la prima volta arrivano dopo la Home) */
-const caricaModuli = () => Promise.all(SERVONO.map(n => n in MOD && MOD[n] ? MOD[n] : import(`./pages/${n}.js`).then(m => (MOD[n] = m)).catch(() => null)));
+const SERVONO = ["meteo", "piante", "irrigazione", "aria", "energia", "carburante", "elettrodomestici", "squadra", "formula1"];
+/** prima di preparare i dati: tutte le pagine che servono caricate (la prima volta arrivano dopo la Home), e la Casa 3D per i cancelli (0.8.34) */
+const caricaModuli = () => Promise.all([...SERVONO.map(n => n in MOD && MOD[n] ? MOD[n] : import(`./pages/${n}.js`).then(m => (MOD[n] = m)).catch(() => null)),
+  MOD.c3d ? null : import("./casa3d/dati.js").then(m => { MOD.c3d = m; return m.D.caricato ? null : m.carica().catch(() => null); }).catch(() => null)]);
 
 /* ================= le IA di Home Assistant ================= */
 /** entità ai_task (Home Assistant 2025.8 e dopo): Gemini, OpenAI, Anthropic, Ollama… */
@@ -87,7 +93,7 @@ function dataInFondo(tx) {
 }
 /* emoji: un «capitoletto» comincia con un emoji all'inizio del testo, dopo la fine di una frase o (per quelli degli argomenti) dopo uno spazio */
 const EMO = /\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}️?)*/gu;
-const ARGOMENTI = new Set(["☀", "💧", "🏠", "⚡", "🔔", "📅", "👥", "⛽", "🌧", "🌦", "⛅", "🌤", "☁", "❄", "🌱", "🪴", "🌿", "🌡", "🫧", "🪟", "🚪", "🔋", "🪫", "🧺", "⚠", "✅", "🌙", "💨", "🌫", "⛈", "🔥"]);
+const ARGOMENTI = new Set(["☀", "💧", "🏠", "⚡", "🔔", "📅", "👥", "⛽", "🌧", "🌦", "⛅", "🌤", "☁", "❄", "🌱", "🪴", "🌿", "🌡", "🫧", "🪟", "🚪", "🔋", "🪫", "🧺", "⚠", "✅", "🌙", "💨", "🌫", "⛈", "🔥", "⚽", "🏎", "🗑", "🎂", "💡", "📈"]);
 /** il testo diviso in capitoletti: [{ e: emoji o "", tx }] */
 export function capitoli(tx) {
   const s = String(tx || ""), tagli = [];
@@ -128,10 +134,23 @@ function sveglia(fino) { clearTimeout(STATO.t); const ms = fino - Date.now(); if
 /* ================= i dati per l'IA ================= */
 const ARG = () => [["meteo", "☀️", t("Meteo", "Weather")], ["giardino", "💧", t("Terreno e irrigazione", "Soil and irrigation")], ["aria", "🏠", t("Aria nelle stanze", "Indoor air")],
   ["energia", "⚡", t("Energia di oggi", "Today's energy")], ["casa", "🔔", t("Porte, finestre e avvisi", "Doors, windows and alerts")], ["agenda", "📅", t("Impegni del calendario", "Calendar events")],
-  ["persone", "👥", t("Chi è in casa, con i nomi", "Who's home, with names")], ["carburante", "⛽", t("Prezzi del carburante", "Fuel prices")]];
-/* spenti finché non li scegli: agenda e persone dicono nomi e impegni; il carburante (0.8.13) interessa solo a chi lo sceglie */
-const ARG_OFF = ["agenda", "persone", "carburante"];
+  ["persone", "👥", t("Chi è in casa, con i nomi", "Who's home, with names")], ["carburante", "⛽", t("Prezzi del carburante", "Fuel prices")],
+  ["squadra", "⚽", t("Squadra del cuore", "Favourite team")], ["f1", "🏎️", t("Formula 1", "Formula 1")],
+  ["raccolta", "🗑️", t("Raccolta differenziata di domani", "Tomorrow's waste collection")], ["ricorrenze", "🎂", t("Compleanni e ricorrenze", "Birthdays and anniversaries")]];
+/* spenti finché non li scegli: agenda e persone dicono nomi e impegni; il carburante (0.8.13) e quelli della 0.8.34 interessano solo a chi li sceglie */
+const ARG_OFF = ["agenda", "persone", "carburante", "squadra", "f1", "raccolta", "ricorrenze"];
 export const argOn = k => { const a = C().arg?.[k]; return a != null ? !!a : !ARG_OFF.includes(k); };
+/* 🔔 avvisi col tempo (0.8.34): dentro l'argomento 🔔, ognuno si spegne a parte (LAYOUT.riassunto.av = { k: false }); soglie in LAYOUT.riassunto.so */
+const AV = () => [["aperti", "🚪", t("Aperti da troppo: garage, cancelli, porte e finestre", "Open too long: garage, gates, doors and windows")],
+  ["luci", "💡", t("Luci accese senza nessuno o con il sole", "Lights on with nobody around or in full sun")],
+  ["elettro", "🧺", t("Lavatrice, asciugatrice e lavastoviglie che hanno finito", "Washer, dryer and dishwasher that are done")],
+  ["consumo", "📈", t("Consumo strano (il doppio del solito a quest'ora)", "Unusual consumption (twice the usual for this hour)")]];
+export const avOn = k => C().av?.[k] !== false;
+const SO0 = { garage: 15, cancello: 15, porta: 20, finestra: 30, luci: 30, elettro: 15, pvW: 1000 };
+const SO_LIM = { pvW: [100, 20000] };
+const soglia = k => { const [a, b] = SO_LIM[k] || [1, 720], v = Math.round(+(C().so || {})[k]); return v >= a && v <= b ? v : SO0[k]; };
+/* ☀️ fotovoltaico dentro ⚡ (acceso di base) e 🌡️ meteo di oggi dalla stazione di casa (#34, acceso di base se c'è la stazione) */
+const pvOn = () => C().pv !== false, stazOn = () => C().staz !== false;
 const lim = (v, a, b, d) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? d : Math.max(a, Math.min(b, n)); };
 const tMin = () => lim(C().tmin, 5, 30, 18), tMax = () => lim(C().tmax, 15, 40, 26);
 const ariaSoglie = () => { const A = modulo("aria"); return { co2: prova(() => A.soglie("co2")[1], 1000), hum: prova(() => { const s = A.soglie("hum"); return [s[2], s[3]]; }, [35, 65]) }; };
@@ -142,13 +161,71 @@ const stessoNome = s => pulito(s).slice(0, 60);
 const testoJS = s => String(s ?? "").replace(/\s+/g, " ").trim();
 const nomeJS = s => testoJS(s).slice(0, 60);
 
+/* ---------- pezzi comuni (0.8.34): durate, giorni, momento del giorno, firme ---------- */
+const APERTO = ["on", "open", "opening"];
+const FINE_EL = ["finish", "finished", "end", "ended", "complete", "completed", "done", "fine", "finito", "programended", "cyclefinished", "cyclecomplete"];
+const RICORR = "compleann|birthday|anniversar|onomastic|ricorrenz";
+const minutiDa = iso => { const q = Date.parse(iso); return isNaN(q) ? 0 : Math.max(0, Math.floor((Date.now() - q) / 6e4)); };
+const durTx = m => m === 1 ? "1" + t(" minuto", " minute") : m < 60 ? m + t(" minuti", " minutes") : m < 120 ? t("1 ora", "1 hour") : Math.floor(m / 60) + t(" ore", " hours");
+/** quanto è grave un «aperto da»: cambia solo quando peggiora (meno di 1 ora, 1, 2, 4, 8 ore) */
+const fasciaMin = m => m < 60 ? 0 : m < 120 ? 1 : m < 240 ? 2 : m < 480 ? 3 : 4;
+const hm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const glTx = ms => { const g = giornoDi(ms), o = giornoDi(Date.now()); return g === o ? t("oggi", "today") : g === giornoDi(o + 30 * 36e5) ? t("domani", "tomorrow") : GIORNI()[(new Date(ms).getDay() + 6) % 7]; };
+const recente = ms => { const g = giornoDi(ms), o = giornoDi(Date.now()); return g === o || (g === giornoDi(o - 12 * 36e5) && new Date().getHours() < 12); };
+const isoG = ms => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const momento = h => h >= 6 && h < 11 ? "mattina" : h >= 11 && h < 18 ? "giorno" : h >= 18 && h < 23 ? "sera" : "notte";
+const MOM = () => ({ mattina: t("mattina: comincia dal meteo di oggi, dagli impegni e dalla partita se si gioca oggi", "morning: start with today's weather, the events and the match if it's today"),
+  giorno: t("giorno: prima le novità, l'energia e gli avvisi", "daytime: news first, then energy and alerts"),
+  sera: t("sera: cosa è rimasto aperto o acceso, com'è domani, la partita della sera", "evening: what's still open or on, what tomorrow looks like, tonight's match"),
+  notte: t("notte: solo gli avvisi veri, in una frase sola; se non ce ne sono, una frase tranquilla", "night: only real alerts, in a single sentence; if there are none, one calm sentence") });
+const UG = () => t(" (uguale a prima)", " (same as before)");
+/** la firma di un argomento: solo lettere (e cifre se contano), così «16,5°» e «16.5°» o un minuto in più non la cambiano */
+const firmaN = (x, cifre = true) => String(x ?? "").toLowerCase().replace(cifre ? /[^a-z0-9à-ÿ]+/g : /[^a-zà-ÿ]+/g, "").slice(0, 200);
+/* ordine nei dati: gli avvisi col tempo (⚠️) in cima. Le firme: «testo» = le righe senza numeri, «tutto» = le righe intere, le altre le scrive l'argomento */
+const ORD = ["avv", "meteo", "giardino", "aria", "energia", "casa", "agenda", "ricorrenze", "raccolta", "squadra", "f1", "persone", "carburante"];
+const FIRMA_TESTO = ["giardino", "aria", "casa", "persone", "carburante"], FIRMA_TUTTO = ["agenda", "ricorrenze", "raccolta", "f1"];
+const msDi = v => typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : Date.parse(v);
+
+/** l'apertura: garage | cancello | porta | finestra (null = non la seguo) */
+function tipoApertura(id) {
+  const d = deviceClass(id), s = id + " " + nm(id);
+  if (id.startsWith("cover.")) return d === "garage" ? "garage" : d === "gate" ? "cancello" : null;
+  if (d === "garage_door") return "garage";
+  if (/cancell|\bgate\b|pedonal/i.test(s)) return "cancello";
+  if (d === "window" || /finestr|window|lucernar/i.test(s)) return "finestra";
+  return d === "door" || d === "opening" ? "porta" : null;
+}
+/** porte, finestre, garage e cancelli da seguire (anche quelli della Casa 3D col loro sensore), in ordine di entità come expand() di Home Assistant */
+function apertiCandidati() {
+  const M = new Map();
+  for (const id of [...openings(), ...idsDi("cover")]) { if (!S[id] || REG[id]?.hidden) continue; const k = tipoApertura(id); if (k) M.set(id, k); }
+  prova(() => Object.values(MOD.c3d?.D?.dati?.piani || {}).forEach(p => (p.aperture || []).forEach(a => {
+    if (["garage", "cancello", "pedonale"].includes(a.tipo) && a.ent && S[a.ent]) M.set(a.ent, a.tipo === "garage" ? "garage" : "cancello"); })));
+  return [...M].sort((a, b) => a[0] < b[0] ? -1 : 1).slice(0, 40).map(([id, k]) => ({ id, k }));
+}
+/** stanze con le luci, e i loro sensori di movimento o presenza */
+function stanzeLuci() {
+  const L = [];
+  for (const a of areasSorted()) {
+    const ids = idsArea(a), luci = ids.filter(id => id.startsWith("light.") && S[id] && !REG[id]?.hidden && !Array.isArray(attr(id, "entity_id"))).sort().slice(0, 8);
+    if (!luci.length) continue;
+    const mov = ids.filter(id => id.startsWith("binary_sensor.") && S[id] && ["motion", "occupancy", "presence"].includes(deviceClass(id))).sort().slice(0, 4);
+    L.push({ a, n: nomeStanza(a), luci, mov });
+  }
+  return L.slice(0, 20);
+}
+
 /** cosa c'è in casa per ogni argomento (uguale per la plancia e per l'automazione) */
 function piano() {
   const P = {}, w = weatherEnt(), Me = modulo("meteo"), Pi = modulo("piante"), Ir = modulo("irrigazione"), Ar = modulo("aria"), En = modulo("energia");
   /* allerte: le stesse fonti della pagina Meteo (trovate da sole, più quelle aggiunte in ⚙️, meno quelle tolte), sì/no e sensori (0.8.8, #9);
      orarie: il meteo dà le previsioni ora per ora (per la pioggia in arrivo, con la soglia della pagina Meteo) */
-  if (argOn("meteo") && w) P.meteo = { w, allerte: prova(() => Me.fonti().filter(id => /^(binary_sensor|sensor)\./.test(id) && S[id]).slice(0, 16), []),
-    orarie: prova(() => Me.haOrarie(w), false), sp: prova(() => Me.sogliaPioggia(), 50) };
+  if (argOn("meteo") && w) {
+    P.meteo = { w, allerte: prova(() => Me.fonti().filter(id => /^(binary_sensor|sensor)\./.test(id) && S[id]).slice(0, 16), []),
+      orarie: prova(() => Me.haOrarie(w), false), sp: prova(() => Me.sogliaPioggia(), 50) };
+    /* 🌡️ la stazione di casa (#34): temperatura, minima e massima di oggi, pioggia */
+    if (stazOn() && prova(() => Me.haStazione(), false)) { const s = k => prova(() => Me.sensore(k), null); const st = { t: s("temp"), piove: s("piove"), int: s("intensita") }; if (st.t && S[st.t]) P.meteo.staz = st; }
+  }
   if (argOn("giardino")) {
     /* le piante con il sensore del terreno, poi i sensori del terreno dell'irrigazione (senza doppioni) */
     const T0 = [...prova(() => Pi.terreni(), []), ...prova(() => Ir.terreniIrr(), [])], visti = new Set(), T = T0.filter(x => !visti.has(x.id) && visti.add(x.id)).slice(0, 8);
@@ -173,14 +250,31 @@ function piano() {
     const O = UI.opt || {}, g = k => [...prova(() => En.scelti(k + "Kwh"), []), O[{ pv: "pv_today", imp: "grid_import_today", exp: "grid_export_today", casa: "home_today" }[k]]].map(giorno).find(Boolean) || null;
     P.energia = { casa: (I.casa || []).filter(id => S[id]), pv: (I.pv || []).filter(id => S[id]), rete: (I.rete || []).filter(id => S[id]), bat: (I.bat || []).filter(id => S[id]),
       gridInv: !!I.gridInv, batInv: !!I.batInv, oggi: { casa: g("casa"), pv: g("pv"), imp: g("imp"), exp: g("exp") } };
+    const soc = prova(() => En.sensori().soc, null); if (soc && S[soc]) P.energia.soc = soc;
   }
   if (argOn("casa")) {
     P.casa = { ap: openings().slice(0, 40), bt: prova(() => batterie(), []).filter(b => b.id.startsWith("sensor.") && b.soglia > 0).slice(0, 60).map(b => ({ id: b.id, n: nomeBreve(b), s: b.soglia })) };
+    /* 🔔 avvisi col tempo (0.8.34) */
+    if (avOn("aperti")) P.casa.lungo = apertiCandidati();
+    if (avOn("luci")) P.casa.luci = stanzeLuci();
+    if (avOn("elettro")) P.casa.el = prova(() => modulo("elettrodomestici").perRiassunto(), []).sort((a, b) => a.id < b.id ? -1 : 1).slice(0, 6);
+    /* consumo strano: solo con un sensore della potenza della casa (con le statistiche di Home Assistant) */
+    if (avOn("consumo") && P.energia?.casa.length === 1) P.casa.cons = P.energia.casa[0];
+    else if (avOn("consumo") && !P.energia) { const c = prova(() => En.haEnergia() ? (En.idsPotenza().casa || []).filter(id => S[id]) : [], []); if (c.length === 1) P.casa.cons = c[0]; }
   }
   if (argOn("agenda") && calendari().length) P.agenda = calendari().slice(0, 6);
   if (argOn("persone") && ents("person").length) P.persone = ents("person").slice(0, 10);
   /* ⛽ carburante (0.8.13): i carburanti della zona della scheda «Carburante»; se ne parla solo quando la tendenza esce dalla soglia della pagina */
   if (argOn("carburante")) { const x = prova(() => modulo("carburante").perRiassunto(), null); if (x?.L.length) P.carburante = x; }
+  /* ⚽ 🏎️ 🗑️ 🎂 (0.8.34) */
+  if (argOn("squadra")) { const L = prova(() => modulo("squadra").perRiassunto(), []).slice().sort(); if (L.length) P.squadra = L; }
+  if (argOn("f1")) { const x = prova(() => modulo("formula1").perRiassunto(), null); if (x && (x.next || x.tt.length)) P.f1 = { next: x.next, tt: x.tt.slice().sort() }; }
+  if (argOn("raccolta")) {
+    const F = prova(() => fontiRaccolta(), null);
+    if (F) { const R = { s: F.sensori.filter(x => x.quando === "domani").map(x => x.id).slice(0, 4), c: F.calendari.slice(0, 4), p: F.pacchetto?.ids?.length === 7 ? F.pacchetto.ids.map(id => id && S[id] ? id : "") : null };
+      if (R.s.length || R.c.length || R.p) P.raccolta = R; }
+  }
+  if (argOn("ricorrenze") && calendari().length) P.ricorrenze = calendari().slice(0, 6);
   return P;
 }
 const WX_T = () => Object.fromEntries(Object.entries(WX()).map(([k, v]) => [k, v[1]]));
@@ -200,40 +294,89 @@ function pioggiaTx(r) {
 }
 /** aspetto un valore che la plancia carica da sola (cached): fino a ~2,5 s */
 async function aspetta(f) { for (let i = 0; i < 9; i++) { const v = prova(f, undefined); if (v !== undefined && v !== null) return v; await new Promise(r => setTimeout(r, 300)); } return prova(f, null); }
+/** statistiche orarie (media e variazione) degli ultimi 8 giorni: per il consumo strano e il fotovoltaico rispetto al solito */
+async function statOra(ids) {
+  if (!ids.length) return {};
+  const da = new Date(Date.now() - 8 * 864e5); da.setMinutes(0, 0, 0);
+  try { return (await ws({ type: "recorder/statistics_during_period", start_time: da.toISOString(), statistic_ids: ids, period: "hour", types: ["mean", "change"] })) || {}; } catch { return {}; }
+}
 
-/** i dati di adesso, come righe di testo (Aggiorna dalla plancia) */
-export async function datiPlancia() {
+/* ---------- ⚽ 🏎️ righe (uguali nel modello di Home Assistant) ---------- */
+function partitaTx(id) {
+  const a = S[id]?.attributes || {}, st = String(S[id]?.state || "").toUpperCase(), d = Date.parse(a.date), now = Date.now();
+  const tm = nomeJS(a.team_name || nm(id)), op = nomeJS(a.opponent_name || ""), comp = nomeJS(a.league_name || a.league || "");
+  const dove = a.team_homeaway === "home" ? t("in casa", "at home") : a.team_homeaway === "away" ? t("in trasferta", "away") : "";
+  const ris = tm + " " + (a.team_score ?? "") + "-" + (a.opponent_score ?? "") + " " + op;
+  if (st === "IN") return { tx: t("Partita in corso: ", "Match in progress: ") + ris + (a.clock ? ", " + testoJS(a.clock) : ""), f: "in" + ris };
+  if (isNaN(d) || !op) return null;
+  if (st === "PRE" && d > now && d - now < 3 * 864e5) {
+    const g = glTx(d), tx = (g === t("oggi", "today") ? t("Partita di oggi: ", "Today's match: ") : t("Prossima partita: ", "Next match: ")) + tm + t(" contro ", " vs ") + op + ", " + g + t(" alle ", " at ") + hm(d) + (dove ? ", " + dove : "") + (comp ? ", " + comp : "");
+    return { tx, f: tx };
+  }
+  if (st === "POST" && recente(d)) {
+    const tx = t("Partita finita: ", "Match over: ") + ris + " (" + (a.team_winner === true ? t("vinta", "won") : a.opponent_winner === true ? t("persa", "lost") : t("pareggio", "draw")) + ")";
+    return { tx, f: tx };
+  }
+  return null;
+}
+function f1Righe(x) {
+  const L = [], now = Date.now(), F1 = "Formula 1, ";
+  if (x.next) {
+    const a = S[x.next].attributes || {}, q = Date.parse(a.qualifying_start || a.qualifying_start_utc), r = Date.parse(a.race_start || a.race_start_utc || S[x.next].state);
+    if (!isNaN(r) && r > now - 3 * 36e5 && r - now < 3 * 864e5) L.push(F1 + nomeJS(a.race_name) + ": " + (!isNaN(q) && q > now - 2 * 36e5 ? t("qualifiche ", "qualifying ") + glTx(q) + t(" alle ", " at ") + hm(q) + ", " : "") + t("gara ", "race ") + glTx(r) + t(" alle ", " at ") + hm(r));
+  }
+  for (const id of x.tt) {
+    const a = S[id]?.attributes || {}, st = String(S[id]?.state || "").toUpperCase(), d = Date.parse(a.date), ev = nomeJS(a.event_name || a.league_name || "");
+    if (st === "IN") L.push(F1 + ev + t(": gara in corso", ": race in progress"));
+    else if (st === "PRE" && !x.next && !isNaN(d) && d > now && d - now < 3 * 864e5) L.push(F1 + ev + ": " + t("gara ", "race ") + glTx(d) + t(" alle ", " at ") + hm(d));
+    else if (st === "POST" && !isNaN(d) && recente(d)) {
+      const v = String(a.last_play || "").split(",")[0].replace(/^ *1\. */, "").trim() || (String(a.team_score) === "1" ? nomeJS(a.team_name) : "");
+      if (v) L.push(F1 + ev + t(": ha vinto ", ": the winner is ") + nomeJS(v));
+    }
+  }
+  return [...new Set(L)];
+}
+
+/** i dati di adesso, come righe di testo (Aggiorna dalla plancia), con la firma di ogni argomento */
+export async function datiPlanciaF() {
   await caricaModuli();
-  const P = piano(), R = [], d = new Date();
-  R.push(t("Data e ora: ", "Date and time: ") + GIORNI()[(d.getDay() + 6) % 7] + " " + d.toLocaleDateString(LOC) + " " + hhmm(d));
+  const P = piano(), B = {}, FI = {}, d = new Date(), now = Date.now(), metti = (k, r) => (B[k] = B[k] || []).push(r);
+  const ctx = { p2: false };
+  const statIds = [P.casa?.cons, pvOn() && P.energia?.pv.length ? P.energia.oggi.pv : null].filter(Boolean);
+  const ST = await statOra(statIds);
   if (P.meteo) {
     const w = P.meteo.w, wx = WX_T(), u = attr(w, "temperature_unit") || "°C";
-    R.push(t("Meteo adesso: ", "Weather now: ") + (wx[S[w].state] || S[w].state) + (tempFuori(w) != null ? ", " + num(tempFuori(w)) + " " + u : ""));
+    metti("meteo", t("Meteo adesso: ", "Weather now: ") + (wx[S[w].state] || S[w].state) + (tempFuori(w) != null ? ", " + num(tempFuori(w)) + " " + u : ""));
     let F = []; try { F = (await svcResp("weather", "get_forecasts", { type: "daily" }, w))?.[w]?.forecast || []; } catch { F = forecast(w) || []; }
     for (const f of F.slice(0, 2)) {
       const p = [wx[f.condition] || f.condition];
       if (f.templow != null) p.push(t("minima ", "low ") + num(f.templow, 0) + " " + u);
       if (f.temperature != null) p.push(t("massima ", "high ") + num(f.temperature, 0) + " " + u);
       if (f.precipitation_probability != null) p.push(t("pioggia ", "rain ") + Math.round(f.precipitation_probability) + "%");
-      R.push(etichettaGiorno(Date.parse(f.datetime)) + ": " + p.join(", "));
+      metti("meteo", etichettaGiorno(Date.parse(f.datetime)) + ": " + p.join(", "));
     }
+    const fd = F.slice(0, 2).find(f => etichettaGiorno(Date.parse(f.datetime)) === t("Domani", "Tomorrow")) || {};
     /* pioggia in arrivo nelle prossime ore (0.8.8, #9): come la riga sotto la scena della pagina Meteo */
+    let r = null;
     if (P.meteo.orarie) {
       let H = []; try { H = (await svcResp("weather", "get_forecasts", { type: "hourly" }, w))?.[w]?.forecast || []; } catch { H = forecast(w, "hourly") || []; }
-      const r = prova(() => modulo("meteo").pioggiaInArrivo(S[w].state, H.filter(f => Date.parse(f.datetime) > Date.now() - 3600e3), P.meteo.sp), null);
-      if (r) R.push(pioggiaTx(r));
+      r = prova(() => modulo("meteo").pioggiaInArrivo(S[w].state, H.filter(f => Date.parse(f.datetime) > Date.now() - 3600e3), P.meteo.sp), null);
+      if (r) { metti("meteo", pioggiaTx(r)); ctx.p2 = r.k === "ora" || (r.k !== "no" && r.ms - now < 2 * 36e5); }
     }
-    const st = prova(() => modulo("meteo").datiStazione(), null);
-    if (st && st.t != null) R.push(t("Stazione meteo di casa: ", "Home weather station: ") + num(st.t) + " " + u + (st.min != null ? t(", minima di oggi ", ", today's low ") + num(st.min) + "°" : "") + (st.max != null ? t(", massima ", ", high ") + num(st.max) + "°" : "") + (st.piove ? t(", sta piovendo", ", it's raining") : ""));
+    if (P.meteo.staz) {
+      const st = prova(() => modulo("meteo").datiStazione(), null);
+      if (st && st.t != null) metti("meteo", t("Stazione meteo di casa: ", "Home weather station: ") + num(st.t) + " " + u + (st.min != null ? t(", minima di oggi ", ", today's low ") + num(st.min) + "°" : "") + (st.max != null ? t(", massima ", ", high ") + num(st.max) + "°" : "") + (st.piove ? t(", sta piovendo", ", it's raining") : ""));
+    }
     const A = prova(() => modulo("meteo").allerte(w), null);
-    if (A) R.push(t("Allerte meteo: ", "Weather alerts: ") + (A.length ? A.slice(0, 3).map(a => testoJS(a.titolo) + (a.lv >= 2 ? t(" (livello ", " (level ") + a.lv + ")" : "")).join("; ") : t("nessuna", "none")));
+    if (A) metti("meteo", t("Allerte meteo: ", "Weather alerts: ") + (A.length ? A.slice(0, 3).map(a => testoJS(a.titolo) + (a.lv >= 2 ? t(" (livello ", " (level ") + a.lv + ")" : "")).join("; ") : t("nessuna", "none")));
+    FI.meteo = firmaN((fd.condition || "") + (fd.templow != null ? Math.round(fd.templow) : "") + "|" + (fd.temperature != null ? Math.round(fd.temperature) : "") + "p" + (r ? (r.k !== "no" ? 1 : 0) : "x") + "a" + (A ? A.length : "x"));
   }
   if (P.giardino) {
-    for (const x of P.giardino.T.slice(0, 6)) { const v = val(x.id); if (v != null) R.push(t("Terreno di ", "Soil of ") + nomeJS(x.nome) + ": " + Math.round(v) + "%" + (x.min != null && x.max != null ? t(` (va bene tra ${x.min} e ${x.max}%)`, ` (fine between ${x.min} and ${x.max}%)`) : "")); }
+    for (const x of P.giardino.T.slice(0, 6)) { const v = val(x.id); if (v != null) metti("giardino", t("Terreno di ", "Soil of ") + nomeJS(x.nome) + ": " + Math.round(v) + "%" + (x.min != null && x.max != null ? t(` (va bene tra ${x.min} e ${x.max}%)`, ` (fine between ${x.min} and ${x.max}%)`) : "")); }
     const pp = prova(() => modulo("irrigazione").prossimaPartenza(), null);
-    if (pp?.da && pp.sospesa) R.push(t("Irrigazione sospesa fino a ", "Irrigation suspended until ") + etichettaGiorno(+new Date(pp.sospesa)).toLowerCase() + " " + hhmm(+new Date(pp.sospesa)) + t(": non parte ", ": it won't run ") + nomeJS(pp.titolo) + t(" di ", " of ") + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));   // 0.8.31.3 (#30)
-    else if (pp?.da) R.push(t("Prossima irrigazione: ", "Next irrigation: ") + nomeJS(pp.titolo) + ", " + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));
-    else if (P.giardino.Z) R.push(t("Prossima irrigazione: nessuna in programma", "Next irrigation: none scheduled"));
+    if (pp?.da && pp.sospesa) metti("giardino", t("Irrigazione sospesa fino a ", "Irrigation suspended until ") + etichettaGiorno(+new Date(pp.sospesa)).toLowerCase() + " " + hhmm(+new Date(pp.sospesa)) + t(": non parte ", ": it won't run ") + nomeJS(pp.titolo) + t(" di ", " of ") + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));   // 0.8.31.3 (#30)
+    else if (pp?.da) metti("giardino", t("Prossima irrigazione: ", "Next irrigation: ") + nomeJS(pp.titolo) + ", " + etichettaGiorno(+pp.da).toLowerCase() + " " + hhmm(+pp.da));
+    else if (P.giardino.Z) metti("giardino", t("Prossima irrigazione: nessuna in programma", "Next irrigation: none scheduled"));
   }
   if (P.aria) {
     const so = ariaSoglie(), fuori = []; let n = 0;
@@ -247,7 +390,7 @@ export async function datiPlancia() {
       if (x.v == null) continue; n++;
       if (x.lv >= 1) fuori.push(nomeStanza(x.a) + (x.lv === 2 ? t(": rischio muffa elevato ", ": high mould risk ") : t(": rischio muffa moderato ", ": moderate mould risk ")) + Math.round(x.v) + "%" + (prova(() => modulo("aria").pareteM(x), false) ? t(" di umidità vicino alla parete", " humidity near the wall") : ""));
     }
-    if (n) R.push(t("Aria nelle stanze: ", "Indoor air: ") + (fuori.length ? fuori.slice(0, 8).join("; ") : t("tutto nella norma (CO2, umidità e temperature)", "all normal (CO2, humidity and temperatures)")));
+    if (n) metti("aria", t("Aria nelle stanze: ", "Indoor air: ") + (fuori.length ? fuori.slice(0, 8).join("; ") : t("tutto nella norma (CO2, umidità e temperature)", "all normal (CO2, humidity and temperatures)")));
   }
   if (P.energia) {
     const En = modulo("energia"), T = await aspetta(() => { const x = En.totali(); return x && (x.casa != null || x.imp != null || x.pv != null || !x.ok) ? x : undefined; });
@@ -258,29 +401,102 @@ export async function datiPlancia() {
     const L = prova(() => En.letture(), {});
     if (L.casa != null) p.push(t("potenza adesso ", "power now ") + watts(L.casa));
     if (L.pv != null && L.pv > 0) p.push(t("sole adesso ", "sun now ") + watts(L.pv));
-    if (p.length) R.push(t("Energia oggi: ", "Energy today: ") + p.join(", "));
+    if (p.length) metti("energia", t("Energia oggi: ", "Energy today: ") + p.join(", "));
+    /* ☀️ fotovoltaico (0.8.34): oggi rispetto agli ultimi 7 giorni alla stessa ora, e «buon momento» quando il sole avanza e la batteria è carica */
+    let buon = false;
+    if (pvOn() && P.energia.pv.length) {
+      const id = P.energia.oggi.pv, oggi = id ? kwhDi(id) : null;
+      if (id && oggi != null) {
+        const h = d.getHours(), g0 = giornoDi(now), giorni = new Set(); let s = 0;
+        for (const e of ST[id] || []) { const ms = msDi(e.start); if (e.change == null || giornoDi(ms) === g0 || new Date(ms).getHours() >= h) continue; s += e.change * fKwh(id); giorni.add(giornoDi(ms)); }
+        const m = giorni.size >= 3 ? s / giorni.size : null;
+        if (m != null && m >= .5) metti("energia", t("Fotovoltaico: oggi finora ", "Solar: so far today ") + (Math.round(oggi * 10) / 10) + " kWh, " + (oggi > m * 1.2 ? t("sopra il solito", "above usual") : oggi < m * .8 ? t("sotto il solito", "below usual") : t("nella media", "about usual")) + t(" (di solito a quest'ora ", " (usually by this time ") + (Math.round(m * 10) / 10) + " kWh)");
+      }
+      const pvW = P.energia.pv.map(W).filter(v => v != null).reduce((a, v) => a + v, 0), casaW = L.casa, soc = P.energia.soc ? val(P.energia.soc) : null;
+      if (casaW != null && pvW - casaW >= soglia("pvW") && (soc == null || soc >= 90)) { buon = true; metti("energia", t("Buon momento per lavatrice o lavastoviglie: il sole avanza ", "Good time for the washer or dishwasher: the sun has ") + Math.round(pvW - casaW) + t(" W sopra i consumi della casa", " W to spare over the home's use") + (soc != null ? t(" e la batteria è carica", " and the battery is full") : "")); }
+    }
+    FI.energia = firmaN("pv" + Math.round(T?.pv || 0) + "c" + Math.round((T?.casa ?? T?.imp ?? 0) / 2) + "b" + (buon ? 1 : 0));
   }
   if (P.casa) {
+    /* ⚠️ avvisi col tempo (0.8.34): in cima, e la firma cambia solo quando peggiorano */
+    const f = [], w = weatherEnt(), tf = w ? tempFuori(w) : null, tfC = tf != null && /F/.test(attr(w, "temperature_unit") || "") ? (tf - 32) * 5 / 9 : tf;
+    const subito = ctx.p2 || (tfC != null && tfC < 8);
+    if (P.casa.lungo) {
+      const x = [];
+      for (const o of P.casa.lungo) { const s = S[o.id]; if (!s || !APERTO.includes(s.state)) continue; const m = minutiDa(s.last_changed), so = o.k === "finestra" && subito ? 0 : soglia(o.k);
+        if (m >= so) { x.push(stessoNome(nm(o.id)) + t(" da ", " for ") + durTx(m)); f.push(o.id + fasciaMin(m)); } }
+      if (x.length) metti("avv", "⚠️ " + t("Aperti da troppo: ", "Open too long: ") + x.slice(0, 6).join("; "));
+    }
+    if (P.casa.luci) {
+      const sole = (+attr("sun.sun", "elevation") || -90) > 25 && !!w && S[w]?.state === "sunny", vuote = [], solari = [];
+      for (const r of P.casa.luci) {
+        if (!r.luci.some(id => S[id]?.state === "on")) continue;
+        if (r.mov.length && r.mov.every(id => S[id]?.state === "off") && Math.min(...r.mov.map(id => minutiDa(S[id].last_changed))) >= soglia("luci")) vuote.push(stessoNome(r.n));
+        else if (sole) solari.push(stessoNome(r.n));
+      }
+      if (vuote.length) metti("avv", t(`Luci accese dove non passa nessuno da almeno ${soglia("luci")} minuti: `, `Lights on where nobody has been for at least ${soglia("luci")} minutes: `) + vuote.slice(0, 6).join(", "));
+      if (solari.length) metti("avv", t("Luci accese di giorno con il sole: ", "Lights on in daytime with full sun: ") + solari.slice(0, 6).join(", "));
+      f.push("l" + vuote.join("") + "s" + solari.join(""));
+    }
+    if (P.casa.el) {
+      const x = [];
+      for (const e of P.casa.el) { const s = S[e.id]; if (!s) continue; const st = String(s.state).toLowerCase().replace(/[^a-z]/g, ""), m = minutiDa(s.last_changed);
+        if (FINE_EL.includes(st) && m >= soglia("elettro") && m < 720) { x.push(stessoNome(e.n) + t(" ha finito da ", " finished ") + durTx(m) + t("", " ago")); f.push(e.id + fasciaMin(m)); } }
+      if (x.length) metti("avv", t("Elettrodomestici che hanno finito: ", "Appliances that are done: ") + x.join("; "));
+    }
+    if (P.casa.cons) {
+      const id = P.casa.cons, ora = W(id), h = d.getHours(), g0 = giornoDi(now); let n = 0, s = 0;
+      for (const e of ST[id] || []) { const ms = msDi(e.start); if (e.mean == null || new Date(ms).getHours() !== h || giornoDi(ms) === g0) continue; n++; s += e.mean * fW(id); }
+      if (ora != null && n >= 3 && ora >= 300 && ora > 2 * (s / n)) { metti("avv", t("Consumo strano: adesso ", "Unusual consumption: now ") + Math.round(ora) + t(" W, di solito a quest'ora ", " W, usually at this hour ") + Math.round(s / n) + " W"); f.push("c"); }
+    }
+    if (B.avv) FI.avv = firmaN(f.join("|"));
     /* senza quelli già detti sopra (allerte meteo, aria, piante con sete, porte e finestre) e senza le novità per l'amministratore */
     const gia = [P.meteo ? "mt:" : "", P.aria ? "ar:" : "", P.giardino ? "pi:sete:" : "", P.carburante ? "cb:" : ""].filter(Boolean);
     const A = prova(() => avvisi(), []).filter(a => !/^(nv|up):/.test(a.k) && !gia.some(g => a.k.startsWith(g)) && (argOn("persone") || !/^tel:/.test(a.k)));
     const ap = P.casa.ap.filter(isOn);
-    R.push(t("Porte e finestre aperte: ", "Open doors and windows: ") + (ap.length ? ap.slice(0, 6).map(id => nomeJS(nm(id))).join(", ") + (ap.length > 6 ? t(` e altre ${ap.length - 6}`, ` and ${ap.length - 6} more`) : "") : t("nessuna", "none")));
+    metti("casa", t("Porte e finestre aperte: ", "Open doors and windows: ") + (ap.length ? ap.slice(0, 6).map(id => nomeJS(nm(id))).join(", ") + (ap.length > 6 ? t(` e altre ${ap.length - 6}`, ` and ${ap.length - 6} more`) : "") : t("nessuna", "none")));
     const al = A.filter(a => !/^(ap|cl|po):/.test(a.k)).slice(0, 6).map(a => testoJS(strip(a.b) + (a.s && !a.raw ? " (" + strip(a.s) + ")" : "")).slice(0, 120));
-    R.push(t("Avvisi della plancia: ", "Dashboard alerts: ") + (al.length ? al.join("; ") : t("nessuno", "none")));
+    metti("casa", t("Avvisi della plancia: ", "Dashboard alerts: ") + (al.length ? al.join("; ") : t("nessuno", "none")));
   }
   if (P.agenda) {
     const E = perAgenda(await aspetta(() => eventi(P.agenda, 2))), oggi = new Date(), dom = new Date(Date.now() + 864e5);
     const L = (Array.isArray(E) ? E : []).filter(ev => (nelGiorno(ev, oggi) && (allDay(ev) || inizio(ev) > Date.now() - 36e5)) || nelGiorno(ev, dom)).slice(0, 4);
-    R.push(t("Impegni: ", "Events: ") + (L.length ? L.map(ev => etichettaGiorno(inizio(ev).getTime()).toLowerCase() + " " + (allDay(ev) ? t("tutto il giorno", "all day") : hhmm(inizio(ev))) + " " + testoJS(ev.summary).slice(0, 60)).join("; ") : t("nessuno oggi e domani", "none today and tomorrow")));
+    metti("agenda", t("Impegni: ", "Events: ") + (L.length ? L.map(ev => etichettaGiorno(inizio(ev).getTime()).toLowerCase() + " " + (allDay(ev) ? t("tutto il giorno", "all day") : hhmm(inizio(ev))) + " " + testoJS(ev.summary).slice(0, 60)).join("; ") : t("nessuno oggi e domani", "none today and tomorrow")));
   }
+  if (P.ricorrenze) {
+    /* 🎂 compleanni e ricorrenze di oggi e domani dai calendari dell'agenda */
+    const E = await aspetta(() => eventi(P.ricorrenze, 3)), g = [isoG(now), isoG(now + 30 * 36e5)], re = new RegExp(RICORR, "i");
+    const L = (Array.isArray(E) ? E : []).filter(ev => re.test(ev.summary || "") && g.includes(String(ev.start).slice(0, 10).length === 10 && allDay(ev) ? String(ev.start).slice(0, 10) : isoG(inizio(ev).getTime())))
+      .slice(0, 4).map(ev => glTx(inizio(ev).getTime()) + " " + testoJS(ev.summary).slice(0, 60));
+    if (L.length) metti("ricorrenze", t("Compleanni e ricorrenze: ", "Birthdays and anniversaries: ") + [...new Set(L)].join("; "));
+  }
+  if (P.raccolta && d.getHours() >= 17) {
+    /* 🗑️ la raccolta di domani, detta di sera */
+    const x = [], dom = new Date(now + 30 * 36e5);
+    P.raccolta.s.forEach(id => { if (ok(id)) x.push(testoJS(S[id].state).slice(0, 60)); });
+    if (P.raccolta.c.length) { const E = await aspetta(() => eventi(P.raccolta.c, 3)); (Array.isArray(E) ? E : []).filter(ev => nelGiorno(ev, dom)).forEach(ev => x.push(testoJS(ev.summary).slice(0, 60))); }
+    const pk = P.raccolta.p?.[(dom.getDay() + 6) % 7]; if (pk && ok(pk)) x.push(testoJS(S[pk].state).slice(0, 60));
+    const u = [...new Set(x.filter(Boolean))];
+    if (u.length) metti("raccolta", t("Raccolta di domani: ", "Tomorrow's collection: ") + u.slice(0, 5).join(", "));
+  }
+  if (P.squadra) { const f = []; for (const id of P.squadra) { const r = partitaTx(id); if (r) { metti("squadra", r.tx); f.push(r.f); } } if (f.length) FI.squadra = firmaN(f.join("|")); }
+  if (P.f1) f1Righe(P.f1).forEach(r => metti("f1", r));
   if (P.persone) {
     const a = P.persone.filter(p => S[p].state === "home").map(p => nomeJS(nm(p))), f = P.persone.filter(p => S[p].state !== "home").map(p => nomeJS(nm(p)));
-    R.push(t("In casa: ", "Home: ") + (a.join(", ") || t("nessuno", "nobody")) + (f.length ? t("; fuori: ", "; away: ") + f.join(", ") : ""));
+    metti("persone", t("In casa: ", "Home: ") + (a.join(", ") || t("nessuno", "nobody")) + (f.length ? t("; fuori: ", "; away: ") + f.join(", ") : ""));
   }
-  if (P.carburante) { const r = prova(() => modulo("carburante").rigaRiassunto(), null); if (r) R.push(testoJS(r)); }
-  return R.map(r => "- " + r).join("\n");
+  if (P.carburante) { const r = prova(() => modulo("carburante").rigaRiassunto(), null); if (r) metti("carburante", testoJS(r)); }
+  for (const k of FIRMA_TESTO) if (B[k]) FI[k] = firmaN(B[k].join(" "), false);
+  for (const k of FIRMA_TUTTO) if (B[k]) FI[k] = firmaN(B[k].join(" "));
+  /* 🔁 il riassunto di prima e le firme di prima: gli argomenti uguali (e non urgenti) con «(uguale a prima)» */
+  const pr = datiSez(), pf = pr.firme && typeof pr.firme === "object" ? pr.firme : {}, pq = Date.parse(pr.quando);
+  const R = [t("Data e ora: ", "Date and time: ") + GIORNI()[(d.getDay() + 6) % 7] + " " + d.toLocaleDateString(LOC) + " " + hhmm(d), t("Momento del giorno: ", "Time of day: ") + MOM()[momento(d.getHours())]];
+  if (pr.testo && !isNaN(pq)) R.push(t("Riassunto precedente (", "Previous summary (") + String(new Date(pq).getDate()).padStart(2, "0") + "/" + String(new Date(pq).getMonth() + 1).padStart(2, "0") + " " + hm(pq) + "): «" + testoJS(pr.testo).slice(0, 600) + "»");
+  const firme = {};
+  for (const k of ORD) { if (!B[k]?.length) continue; const uguale = !!FI[k] && pf[k] === FI[k]; if (FI[k]) firme[k] = FI[k]; B[k].forEach(r => R.push(uguale ? r + UG() : r)); }
+  return { testo: R.map(r => "- " + r).join("\n"), firme };
 }
+export async function datiPlancia() { return (await datiPlanciaF()).testo; }
 
 /* ---------- gli stessi dati con i modelli di Home Assistant (per l'automazione degli orari) ---------- */
 const J = s => JSON.stringify(String(s ?? "").replace(/[{}%#]/g, "").replace(/\s+/g, " "));   // stringa per Jinja (spazi in fondo compresi)
@@ -288,34 +504,59 @@ const jNum = (id, a) => a ? `state_attr(${JSON.stringify(id)}, ${JSON.stringify(
 /** fattore per avere i watt da un sensore (kW, MW) */
 const fW = id => ({ kw: 1000, mw: 1e6 }[unit(id).toLowerCase()] || 1);
 const fKwh = id => ({ wh: .001, mwh: 1000 }[unit(id).toLowerCase()] || 1);
-/** le azioni che servono prima (previsioni, impegni) e il testo dei dati come modello */
+/** lista per Jinja senza null (Jinja non conosce null) */
+const jList = L => JSON.stringify(L.map(x => x ?? ""));
+const ADESSO = "as_timestamp(now())";
+/** le azioni che servono prima (previsioni, impegni, statistiche) e il testo dei dati come modello: righe per argomento, poi «@@firme:» e le firme */
 function datiModello() {
   const P = piano(), pre = [], R = [];
   const riga = (cond, txt) => R.push(cond ? `{% if ${cond} %}- ${txt}\n{% endif %}` : `- ${txt}\n`);
-  R.push(`{% set gg = ${JSON.stringify(GIORNI())} %}`);
-  riga("", t("Data e ora: ", "Date and time: ") + "{{ gg[now().weekday()] }} {{ now().strftime('%d/%m/%Y %H:%M') }}");
-  if (P.meteo) {
+  const fatti = [];
+  const blocco = (k, fn) => { R.push(`{% set b_${k} %}`); fn(); R.push(`{% endset %}`); fatti.push(k); };
+  const OGGI = `now().strftime('%Y-%m-%d')`, DOMANI = `(now() + timedelta(days=1)).strftime('%Y-%m-%d')`;
+  R.push(`{% set gg = ${JSON.stringify(GIORNI())} %}{% set FI = namespace(${ORD.map(k => k + "=''").join(", ")}) %}{% set G = namespace(p2=false) %}`);
+  /* macro: durata («40 minuti», «2 ore») e giorno («oggi», «domani», «sabato») come nella plancia */
+  R.push(`{% macro dur(m) %}{{ (m ~ ${J(t(" minuto", " minute"))}) if m == 1 else (m ~ ${J(t(" minuti", " minutes"))}) if m < 60 else ${J(t("1 ora", "1 hour"))} if m < 120 else ((m // 60) ~ ${J(t(" ore", " hours"))}) }}{% endmacro %}`
+    + `{% macro fa(m) %}{{ 0 if m < 60 else 1 if m < 120 else 2 if m < 240 else 3 if m < 480 else 4 }}{% endmacro %}`
+    + `{% macro gl(ts) %}{% set g = ts | timestamp_custom('%Y-%m-%d') %}{{ ${J(t("oggi", "today"))} if g == ${OGGI} else ${J(t("domani", "tomorrow"))} if g == ${DOMANI} else ${JSON.stringify(GIORNI())}[((ts | timestamp_custom('%w')) | int + 6) % 7] }}{% endmacro %}`
+    + `{% macro rec(ts) %}{% set g = ts | timestamp_custom('%Y-%m-%d') %}{{ g == ${OGGI} or (g == (now() - timedelta(days=1)).strftime('%Y-%m-%d') and now().hour < 12) }}{% endmacro %}`);
+  const statIds = [P.casa?.cons, pvOn() && P.energia?.pv.length ? P.energia.oggi.pv : null].filter(Boolean);
+  if (statIds.length && haStatistiche()) pre.push({ action: "recorder.get_statistics", data: { start_time: "{{ (now() - timedelta(days=8)).replace(minute=0, second=0, microsecond=0).isoformat() }}", statistic_ids: statIds, period: "hour", types: ["mean", "change"] }, response_variable: "stat_ora", continue_on_error: true });
+  const statDi = id => `((stat_ora.get('statistics', {}) if stat_ora is defined and stat_ora is mapping else {}).get(${JSON.stringify(id)}, []) or [])`;
+  if (P.meteo) blocco("meteo", () => {
     const w = P.meteo.w, ws_ = JSON.stringify(w);
     pre.push({ action: "weather.get_forecasts", target: { entity_id: w }, data: { type: "daily" }, response_variable: "previsioni", continue_on_error: true });
-    R.push(`{% set wx = ${JSON.stringify(WX_T())} %}{% set u = state_attr(${ws_}, 'temperature_unit') or '°C' %}`);
+    R.push(`{% set wx = ${JSON.stringify(WX_T())} %}{% set u = state_attr(${ws_}, 'temperature_unit') or '°C' %}{% set mt = namespace(fd='', p='x', a='x') %}`);
     riga("", t("Meteo adesso: ", "Weather now: ") + `{{ wx.get(states(${ws_}), states(${ws_})) }}{% if state_attr(${ws_}, 'temperature') is not none %}, {{ state_attr(${ws_}, 'temperature') }} {{ u }}{% endif %}`);
-    R.push(`{% set f = previsioni[${ws_}].forecast if previsioni is defined and previsioni[${ws_}] is defined else [] %}`
-      + `{% for d in f[:2] %}{% set g = as_timestamp(d.datetime, 0) | timestamp_custom('%Y-%m-%d') %}- {{ ${J(t("Oggi", "Today"))} if g == now().strftime('%Y-%m-%d') else ${J(t("Domani", "Tomorrow"))} if g == (now() + timedelta(days=1)).strftime('%Y-%m-%d') else g }}: {{ wx.get(d.condition, d.condition) }}`
-      + `{% if d.templow is defined and d.templow is not none %}, ${t("minima", "low")} {{ d.templow | round(0) | int }} {{ u }}{% endif %}{% if d.temperature is defined and d.temperature is not none %}, ${t("massima", "high")} {{ d.temperature | round(0) | int }} {{ u }}{% endif %}`
-      + `{% if d.precipitation_probability is defined and d.precipitation_probability is not none %}, ${t("pioggia", "rain")} {{ d.precipitation_probability | round(0) | int }}%{% endif %}\n{% endfor %}`);
+    R.push(`{% set f = previsioni[${ws_}].forecast if previsioni is defined and previsioni is mapping and previsioni.get(${ws_}) is mapping and previsioni[${ws_}].get('forecast') else [] %}`
+      + `{% for d in f[:2] %}{% set g = as_timestamp(d.get('datetime'), 0) | timestamp_custom('%Y-%m-%d') %}- {{ ${J(t("Oggi", "Today"))} if g == ${OGGI} else ${J(t("Domani", "Tomorrow"))} if g == ${DOMANI} else g }}: {{ wx.get(d.get('condition'), d.get('condition')) }}`
+      + `{% if d.get('templow') is not none %}, ${t("minima", "low")} {{ d.templow | round(0) | int }} {{ u }}{% endif %}{% if d.get('temperature') is not none %}, ${t("massima", "high")} {{ d.temperature | round(0) | int }} {{ u }}{% endif %}`
+      + `{% if d.get('precipitation_probability') is not none %}, ${t("pioggia", "rain")} {{ d.precipitation_probability | round(0) | int }}%{% endif %}\n`
+      + `{% if g == ${DOMANI} %}{% set mt.fd = (d.get('condition') or '') ~ ((d.templow | round(0) | int) if d.get('templow') is not none else '') ~ '|' ~ ((d.temperature | round(0) | int) if d.get('temperature') is not none else '') %}{% endif %}{% endfor %}`);
     if (P.meteo.orarie) {
       /* pioggia in arrivo (0.8.8, #9): la stessa regola della pagina Meteo (pioggiaInArrivo), con la sua soglia */
       pre.push({ action: "weather.get_forecasts", target: { entity_id: w }, data: { type: "hourly" }, response_variable: "previsioni_ora", continue_on_error: true });
       const sp = +P.meteo.sp || 50, RE = "rain|pour|lightning-rainy|snow|hail", ORA = "rain|pour|snow|hail|lightning";
       const quando = x => `{{ ${J(t("domani ", "tomorrow "))} if (as_timestamp(${x}, 0) | timestamp_custom('%Y-%m-%d')) != now().strftime('%Y-%m-%d') else '' }}${t("verso le ", "around ")}{{ as_timestamp(${x}, 0) | timestamp_custom('%H:%M') }}`;
-      R.push(`{% set fo = namespace(l=[], i=-1, j=-1) %}{% for f in (previsioni_ora[${ws_}].forecast if previsioni_ora is defined and previsioni_ora[${ws_}] is defined else []) %}`
-        + `{% if f.datetime is defined and as_timestamp(f.datetime, 0) > as_timestamp(now()) - 3600 and fo.l | count < 24 %}{% set fo.l = fo.l + [f] %}{% endif %}{% endfor %}`
+      R.push(`{% set fo = namespace(l=[], i=-1, j=-1) %}{% for f in (previsioni_ora[${ws_}].forecast if previsioni_ora is defined and previsioni_ora is mapping and previsioni_ora.get(${ws_}) is mapping and previsioni_ora[${ws_}].get('forecast') else []) %}`
+        + `{% if f.get('datetime') and as_timestamp(f.get('datetime'), 0) > as_timestamp(now()) - 3600 and fo.l | count < 24 %}{% set fo.l = fo.l + [f] %}{% endif %}{% endfor %}`
         + `{% for f in fo.l %}{% if fo.i < 0 and ((f.get('precipitation_probability') | float(0)) >= ${sp} or (f.get('condition') or '') is search('${RE}')) %}{% set fo.i = loop.index0 %}{% endif %}`
         + `{% if fo.j < 0 and (f.get('precipitation_probability') | float(0)) < ${sp - 10} and not ((f.get('condition') or '') is search('${ORA}')) %}{% set fo.j = loop.index0 %}{% endif %}{% endfor %}`
-        + `{% if fo.l %}- {% if fo.i < 0 %}${t("Pioggia nelle prossime 24 ore: nessuna", "Rain in the next 24 hours: none")}`
+        + `{% if fo.l %}{% set mt.p = '1' if fo.i >= 0 else '0' %}{% set G.p2 = fo.i >= 0 and ((fo.i == 0 and states(${ws_}) is search('${ORA}')) or as_timestamp(fo.l[fo.i].datetime, 0) - ${ADESSO} < 7200) %}`
+        + `- {% if fo.i < 0 %}${t("Pioggia nelle prossime 24 ore: nessuna", "Rain in the next 24 hours: none")}`
         + `{% elif fo.i == 0 and states(${ws_}) is search('${ORA}') %}${t("Pioggia: sta piovendo adesso, ", "Rain: it's raining now, ")}{% if fo.j > 0 %}${t("dovrebbe smettere ", "it should stop ")}${quando("fo.l[fo.j].datetime")}{% else %}${t("continua per tutto il giorno", "it keeps going all day")}{% endif %}`
         + `{% else %}{% set f = fo.l[fo.i] %}{{ ${J(t("Neve in arrivo: probabile ", "Snow on the way: likely "))} if (f.get('condition') or '') is search('snow') else ${J(t("Pioggia in arrivo: probabile ", "Rain on the way: likely "))} }}${quando("f.datetime")}`
-        + `{% if f.precipitation_probability is defined and f.precipitation_probability is not none %} ({{ f.precipitation_probability | float(0) | round(0) | int }}%){% endif %}{% endif %}\n{% endif %}`);
+        + `{% if f.get('precipitation_probability') is not none %} ({{ f.precipitation_probability | float(0) | round(0) | int }}%){% endif %}{% endif %}\n{% endif %}`);
+    }
+    if (P.meteo.staz) {
+      /* 🌡️ stazione di casa (#34): adesso, minima e massima di oggi dalle statistiche (se Home Assistant ha recorder.get_statistics), pioggia */
+      const st = P.meteo.staz, T = jNum(st.t);
+      if (haStatistiche()) pre.push({ action: "recorder.get_statistics", data: { start_time: "{{ today_at().isoformat() }}", statistic_ids: [st.t], period: "hour", types: ["min", "max"] }, response_variable: "stat_staz", continue_on_error: true });
+      R.push(`{% set sz = namespace(mn=none, mx=none) %}{% if ${T} | is_number %}{% set sz.mn = ${T} | float %}{% set sz.mx = ${T} | float %}{% endif %}`
+        + `{% for e in ((stat_staz.get('statistics', {}) if stat_staz is defined and stat_staz is mapping else {}).get(${JSON.stringify(st.t)}, []) or []) %}`
+        + `{% if e.get('min') is number and (sz.mn is none or e.min < sz.mn) %}{% set sz.mn = e.min %}{% endif %}{% if e.get('max') is number and (sz.mx is none or e.max > sz.mx) %}{% set sz.mx = e.max %}{% endif %}{% endfor %}`);
+      const piove = [st.piove ? `is_state(${JSON.stringify(st.piove)}, 'on')` : "", st.int ? `(${jNum(st.int)} | float(0)) > 0` : ""].filter(Boolean).join(" or ") || "false";
+      riga(`${T} | is_number`, t("Stazione meteo di casa: ", "Home weather station: ") + `{{ ${T} | float | round(1) }} {{ u }}{% if sz.mn is not none %}${t(", minima di oggi ", ", today's low ")}{{ sz.mn | round(1) }}°{% endif %}{% if sz.mx is not none %}${t(", massima ", ", high ")}{{ sz.mx | round(1) }}°{% endif %}{% if ${piove} %}${t(", sta piovendo", ", it's raining")}{% endif %}`);
     }
     if (P.meteo.allerte.length) {
       /* allerte (0.8.8, #9): le stesse fonti della pagina Meteo. Sì/no acceso = allerta (gialla se non dice il livello); sensore = livello
@@ -327,18 +568,19 @@ function datiModello() {
         + `{% if s.domain == 'binary_sensor' %}{% set lv = ([${LV("tx")}, 2] | max) if st == 'on' else 0 %}{% else %}{% set lv = ${LV("tx")} or ${LV("st")} %}{% endif %}`
         + `{% if lv >= 2 and not (fine and as_timestamp(fine, 0) > 0 and as_timestamp(fine, 0) < as_timestamp(now())) %}`
         + `{% set al.l = al.l + [((a.headline or a.event or a.title or a.titolo or s.name) | string) ~ ${J(t(" (livello ", " (level "))} ~ lv ~ ')'] %}{% endif %}{% endif %}{% endfor %}`
-        + `{% if is_state(${ws_}, 'exceptional') %}{% set al.l = al.l + [${J(t("Condizioni eccezionali (livello 3)", "Exceptional conditions (level 3)"))}] %}{% endif %}`);
+        + `{% if is_state(${ws_}, 'exceptional') %}{% set al.l = al.l + [${J(t("Condizioni eccezionali (livello 3)", "Exceptional conditions (level 3)"))}] %}{% endif %}{% if al.n > 0 %}{% set mt.a = al.l | unique | list | count %}{% endif %}`);
       riga("al.n > 0", t("Allerte meteo: ", "Weather alerts: ") + `{{ (al.l | unique | list)[:3] | join('; ') if al.l else ${J(t("nessuna", "none"))} }}`);
     }
-  }
-  if (P.giardino) {
+    R.push(`{% set FI.meteo = ((mt.fd ~ 'p' ~ mt.p ~ 'a' ~ mt.a) | lower | regex_replace('[^a-z0-9à-ÿ]+', ''))[:200] %}`);
+  });
+  if (P.giardino) blocco("giardino", () => {
     for (const x of P.giardino.T.slice(0, 6)) riga(`${jNum(x.id)} | is_number`, t("Terreno di ", "Soil of ") + `${stessoNome(x.nome)}: {{ ${jNum(x.id)} | float(0) | round(0) | int }}%` + (x.min != null && x.max != null ? t(` (va bene tra ${x.min} e ${x.max}%)`, ` (fine between ${x.min} and ${x.max}%)`) : ""));
     for (const x of P.giardino.X) riga(`as_timestamp(${jNum(x.id)}, 0) > as_timestamp(now())`, t("Prossima irrigazione: ", "Next irrigation: ") + `${stessoNome(x.zona)}, {{ as_timestamp(${jNum(x.id)}) | timestamp_custom('%d/%m %H:%M') }}`);
     /* irrigazione sospesa dalla plancia (0.8.31.3, #30): lo dico, così non si legge solo «prossima irrigazione domani» */
     const sf = `state_attr('sensor.nduja_irrigazione', 'sospesa_fino')`;
     riga(`as_timestamp(${sf}, 0) > as_timestamp(now())`, t("Irrigazione sospesa fino al ", "Irrigation suspended until ") + `{{ as_timestamp(${sf}) | timestamp_custom('%d/%m %H:%M') }}` + t(": le partenze di prima non partono", ": earlier starts won't run"));
-  }
-  if (P.aria) {
+  });
+  if (P.aria) blocco("aria", () => {
     const so = ariaSoglie();
     R.push(`{% set ns = namespace(a=[], n=0) %}`);
     const ids = P.aria.L.flatMap(r => [...r.co2.slice(0, 1), ...r.hum].map(id => jNum(id)).concat(r.tp ? [jNum(r.tp[0], r.tp[1])] : []));
@@ -362,14 +604,15 @@ function datiModello() {
       }
     }
     riga("ns.n > 0", t("Aria nelle stanze: ", "Indoor air: ") + `{{ ns.a[:8] | join('; ') if ns.a else ${J(t("tutto nella norma (CO2, umidità e temperature)", "all normal (CO2, humidity and temperatures)"))} }}`);
-  }
-  if (P.energia) {
+  });
+  if (P.energia) blocco("energia", () => {
     /* ogni parte solo se i suoi sensori hanno un numero (niente «0 W» da un sensore che non risponde) */
     const E = P.energia, somma = (L, f) => L.map(id => `(${jNum(id)} | float(0)) * ${f(id)}`).join(" + "), numeri = L => "(" + L.map(id => `${jNum(id)} | is_number`).join(" or ") + ")";
     const parte = (L, txt) => R.push(`{% if ${numeri(L)} %}{% set en.l = en.l + [${J(txt + " ")} ~ ${valore(L)}] %}{% endif %}`);
     let valore = () => "";
-    R.push(`{% set en = namespace(l=[]) %}`);
+    R.push(`{% set en = namespace(l=[], pv=0, c=0, b=0) %}`);
     const kwh = (id, txt) => { valore = () => `(${jNum(id)} | float(0) * ${fKwh(id)}) | round(1) ~ ' kWh'`; parte([id], txt); };
+    const consumo = E.oggi.casa || E.oggi.imp;
     if (E.oggi.casa) kwh(E.oggi.casa, t("consumati", "used")); else if (E.oggi.imp) kwh(E.oggi.imp, t("presi dalla rete", "from the grid"));
     if (E.oggi.pv) kwh(E.oggi.pv, t("prodotti dal sole", "made by the sun"));
     if (E.oggi.exp) kwh(E.oggi.exp, t("ceduti alla rete", "sent to the grid"));
@@ -379,27 +622,126 @@ function datiModello() {
     if (casaW) { valore = () => `((${casaW}) | round(0) | int) ~ ' W'`; parte(casaL, t("potenza adesso", "power now")); }
     if (E.pv.length) { valore = () => `((${somma(E.pv, fW)}) | round(0) | int) ~ ' W'`; parte(E.pv, t("sole adesso", "sun now")); }
     riga("en.l", t("Energia oggi: ", "Energy today: ") + "{{ en.l | join(', ') }}");
-  }
-  if (P.casa) {
+    if (pvOn() && E.pv.length) {
+      /* ☀️ fotovoltaico (0.8.34): come nella plancia, con le statistiche orarie di Home Assistant */
+      if (E.oggi.pv) {
+        const id = E.oggi.pv, O = `(${jNum(id)} | float(0) * ${fKwh(id)})`;
+        R.push(`{% set pv = namespace(s=0, g=[]) %}{% for e in ${statDi(id)} %}{% set ts = as_timestamp(e.get('start'), 0) %}{% if e.get('change') is number and ts > 0 and (ts | timestamp_custom('%Y-%m-%d')) != ${OGGI} and (ts | timestamp_custom('%H') | int) < now().hour %}`
+          + `{% set pv.s = pv.s + e.change * ${fKwh(id)} %}{% if (ts | timestamp_custom('%Y-%m-%d')) not in pv.g %}{% set pv.g = pv.g + [ts | timestamp_custom('%Y-%m-%d')] %}{% endif %}{% endif %}{% endfor %}`
+          + `{% set m = (pv.s / (pv.g | count)) if pv.g | count >= 3 else 0 %}`);
+        riga(`${jNum(id)} | is_number and m >= 0.5`, t("Fotovoltaico: oggi finora ", "Solar: so far today ") + `{{ ${O} | round(1) }} kWh, {{ ${J(t("sopra il solito", "above usual"))} if ${O} > m * 1.2 else ${J(t("sotto il solito", "below usual"))} if ${O} < m * 0.8 else ${J(t("nella media", "about usual"))} }}` + t(" (di solito a quest'ora ", " (usually by this time ") + "{{ m | round(1) }} kWh)");
+      }
+      if (casaW) {
+        const soc = E.soc ? jNum(E.soc) : null, pvW = `(${somma(E.pv, fW)})`, cond = `${numeri(casaL)} and (${pvW} - (${casaW})) >= ${soglia("pvW")}` + (soc ? ` and (not (${soc} | is_number) or (${soc} | float) >= 90)` : "");
+        R.push(`{% if ${cond} %}{% set en.b = 1 %}{% endif %}`);
+        riga("en.b", t("Buon momento per lavatrice o lavastoviglie: il sole avanza ", "Good time for the washer or dishwasher: the sun has ") + `{{ (${pvW} - (${casaW})) | round(0) | int }}` + t(" W sopra i consumi della casa", " W to spare over the home's use") + (soc ? `{% if ${soc} | is_number %}${t(" e la batteria è carica", " and the battery is full")}{% endif %}` : ""));
+      }
+    }
+    const pvK = E.oggi.pv ? `(${jNum(E.oggi.pv)} | float(0) * ${fKwh(E.oggi.pv)}) | round(0) | int` : "0", cK = consumo ? `((${jNum(consumo)} | float(0) * ${fKwh(consumo)}) / 2) | round(0) | int` : "0";
+    R.push(`{% set FI.energia = ('pv' ~ (${pvK}) ~ 'c' ~ (${cK}) ~ 'b' ~ en.b) | lower %}`);
+  });
+  if (P.casa) blocco("avv", () => {
+    /* ⚠️ avvisi col tempo (0.8.34): aperti da troppo, luci, elettrodomestici, consumo strano */
+    const w = weatherEnt(), C_ = P.casa;
+    R.push(`{% set av = namespace(f=[], x=[]) %}`);
+    if (C_.lungo?.length) {
+      const K = Object.fromEntries(C_.lungo.map(o => [o.id, [stessoNome(nm(o.id)), o.k, soglia(o.k)]]));
+      const fr = w ? `(state_attr(${JSON.stringify(w)}, 'temperature') | float(99))` : "99", frC = w ? `((${fr} - 32) * 5 / 9 if (state_attr(${JSON.stringify(w)}, 'temperature_unit') or '') is search('F') else ${fr})` : "99";
+      R.push(`{% set K = ${JSON.stringify(K)} %}{% set subito = G.p2 or ${frC} < 8 %}{% set av.x = [] %}`
+        + `{% for s in expand(${JSON.stringify(C_.lungo.map(o => o.id))}) %}{% if s.state in ['on', 'open', 'opening'] and s.entity_id in K %}{% set k = K[s.entity_id] %}`
+        + `{% set m = ((${ADESSO} - as_timestamp(s.last_changed, ${ADESSO})) / 60) | int %}{% set so = 0 if (k[1] == 'finestra' and subito) else k[2] %}`
+        + `{% if m >= so %}{% set av.x = av.x + [k[0] ~ ${J(t(" da ", " for "))} ~ dur(m) | trim] %}{% set av.f = av.f + [s.entity_id ~ fa(m) | trim] %}{% endif %}{% endif %}{% endfor %}`);
+      riga("av.x", "⚠️ " + t("Aperti da troppo: ", "Open too long: ") + "{{ av.x[:6] | join('; ') }}");
+    }
+    if (C_.luci?.length) {
+      const sole = w ? `((state_attr('sun.sun', 'elevation') | float(-90)) > 25 and is_state(${JSON.stringify(w)}, 'sunny'))` : "false";
+      R.push(`{% set lu = namespace(v=[], s=[]) %}`);
+      for (const r of C_.luci) {
+        const on = `(expand(${JSON.stringify(r.luci)}) | selectattr('state', 'eq', 'on') | list | count > 0)`, n = J(stessoNome(r.n));
+        const vuota = r.mov.length ? `(expand(${JSON.stringify(r.mov)}) | count > 0 and expand(${JSON.stringify(r.mov)}) | rejectattr('state', 'eq', 'off') | list | count == 0 and (${ADESSO} - (expand(${JSON.stringify(r.mov)}) | map(attribute='last_changed') | map('as_timestamp') | max)) / 60 >= ${soglia("luci")})` : "false";
+        R.push(`{% if ${on} %}{% if ${vuota} %}{% set lu.v = lu.v + [${n}] %}{% elif ${sole} %}{% set lu.s = lu.s + [${n}] %}{% endif %}{% endif %}`);
+      }
+      riga("lu.v", t(`Luci accese dove non passa nessuno da almeno ${soglia("luci")} minuti: `, `Lights on where nobody has been for at least ${soglia("luci")} minutes: `) + "{{ lu.v[:6] | join(', ') }}");
+      riga("lu.s", t("Luci accese di giorno con il sole: ", "Lights on in daytime with full sun: ") + "{{ lu.s[:6] | join(', ') }}");
+      R.push(`{% set av.f = av.f + ['l' ~ lu.v | join('') ~ 's' ~ lu.s | join('')] %}`);
+    }
+    if (C_.el?.length) {
+      const N = Object.fromEntries(C_.el.map(e => [e.id, stessoNome(e.n)]));
+      R.push(`{% set el = namespace(x=[]) %}{% set NE = ${JSON.stringify(N)} %}{% for s in expand(${JSON.stringify(C_.el.map(e => e.id))}) %}{% set m = ((${ADESSO} - as_timestamp(s.last_changed, ${ADESSO})) / 60) | int %}`
+        + `{% if (s.state | string | lower | regex_replace('[^a-z]', '')) in ${JSON.stringify(FINE_EL)} and ${soglia("elettro")} <= m < 720 %}{% set el.x = el.x + [NE.get(s.entity_id, s.name) ~ ${J(t(" ha finito da ", " finished "))} ~ dur(m) | trim ~ ${J(t("", " ago"))}] %}{% set av.f = av.f + [s.entity_id ~ fa(m) | trim] %}{% endif %}{% endfor %}`);
+      riga("el.x", t("Elettrodomestici che hanno finito: ", "Appliances that are done: ") + "{{ el.x | join('; ') }}");
+    }
+    if (C_.cons) {
+      const id = C_.cons;
+      R.push(`{% set co = namespace(n=0, s=0) %}{% for e in ${statDi(id)} %}{% set ts = as_timestamp(e.get('start'), 0) %}{% if e.get('mean') is number and ts > 0 and (ts | timestamp_custom('%H') | int) == now().hour and (ts | timestamp_custom('%Y-%m-%d')) != ${OGGI} %}{% set co.n = co.n + 1 %}{% set co.s = co.s + e.mean * ${fW(id)} %}{% endif %}{% endfor %}`
+        + `{% set ora = ${jNum(id)} | float(-1) * ${fW(id)} %}{% set strano = co.n >= 3 and ora >= 300 and ora > 2 * co.s / co.n %}{% if strano %}{% set av.f = av.f + ['c'] %}{% endif %}`);
+      riga("strano", t("Consumo strano: adesso ", "Unusual consumption: now ") + `{{ ora | round(0) | int }}` + t(" W, di solito a quest'ora ", " W, usually at this hour ") + "{{ (co.s / co.n) | round(0) | int }} W");
+    }
+    R.push(`{% set FI.avv = (av.f | join('|') | lower | regex_replace('[^a-z0-9à-ÿ]+', ''))[:200] %}`);
+  });
+  if (P.casa) blocco("casa", () => {
     if (P.casa.ap.length) {
       R.push(`{% set nomi = ${JSON.stringify(Object.fromEntries(P.casa.ap.map(id => [id, stessoNome(nm(id))])))} %}{% set ap = expand(${JSON.stringify(P.casa.ap)}) | selectattr('state', 'eq', 'on') | map(attribute='entity_id') | list %}`);
-      riga("", t("Porte e finestre aperte: ", "Open doors and windows: ") + `{% if ap %}{% for x in ap[:6] %}{{ nomi[x] }}{{ ', ' if not loop.last }}{% endfor %}{% if ap | count > 6 %} ${t("e altre", "and")} {{ ap | count - 6 }}${t("", " more")}{% endif %}{% else %}${t("nessuna", "none")}{% endif %}`);
+      riga("", t("Porte e finestre aperte: ", "Open doors and windows: ") + `{% if ap %}{% for x in ap[:6] %}{{ nomi.get(x, x) }}{{ ', ' if not loop.last }}{% endfor %}{% if ap | count > 6 %} ${t("e altre", "and")} {{ ap | count - 6 }}${t("", " more")}{% endif %}{% else %}${t("nessuna", "none")}{% endif %}`);
     }
     if (P.casa.bt.length) {
       R.push(`{% set bt = namespace(l=[]) %}` + P.casa.bt.map(b => `{% if ${jNum(b.id)} | is_number and ${jNum(b.id)} | float < ${b.s} %}{% set bt.l = bt.l + [${J(stessoNome(b.n))} ~ ' ' ~ (${jNum(b.id)} | float | round(0) | int) ~ '%'] %}{% endif %}`).join(""));
       riga("bt.l", t("Pile scariche: ", "Low batteries: ") + "{{ bt.l[:6] | join(', ') }}");
     }
-  }
-  if (P.agenda) {
+  });
+  if (P.agenda) blocco("agenda", () => {
     pre.push({ action: "calendar.get_events", target: { entity_id: P.agenda }, data: { duration: { hours: 36 } }, response_variable: "impegni", continue_on_error: true });
-    R.push(`{% set ev = namespace(l=[]) %}{% if impegni is defined %}{% for v in impegni.values() %}{% for e in v.events %}{% set ev.l = ev.l + [e] %}{% endfor %}{% endfor %}{% endif %}`);
+    R.push(`{% set ev = namespace(l=[]) %}{% if impegni is defined and impegni is mapping %}{% for v in impegni.values() %}{% for e in (v.get('events') or []) %}{% set ev.l = ev.l + [e] %}{% endfor %}{% endfor %}{% endif %}`);
     riga("", t("Impegni: ", "Events: ") + `{% for e in (ev.l | sort(attribute='start'))[:4] %}{{ (as_timestamp(e.start) | timestamp_custom('%d/%m %H:%M')) if 'T' in e.start else e.start }} {{ e.summary | truncate(60) }}{{ '; ' if not loop.last }}{% else %}${t("nessuno oggi e domani", "none today and tomorrow")}{% endfor %}`);
-  }
-  if (P.persone) {
+  });
+  if (P.ricorrenze) blocco("ricorrenze", () => {
+    pre.push({ action: "calendar.get_events", target: { entity_id: P.ricorrenze }, data: { duration: { hours: 48 } }, response_variable: "ricorrenze", continue_on_error: true });
+    R.push(`{% set rc = namespace(l=[]) %}{% if ricorrenze is defined and ricorrenze is mapping %}{% for v in ricorrenze.values() %}{% for e in (v.get('events') or []) %}`
+      + `{% set g = (e.get('start') or '') | string %}{% set ts = as_timestamp(g, 0) if 'T' in g else as_timestamp(g[:10] ~ 'T12:00:00', 0) %}`
+      + `{% if (e.get('summary') or '') is search('${RICORR}', ignorecase=True) and g[:10] in [${OGGI}, ${DOMANI}] and ts > 0 %}{% set rc.l = rc.l + [gl(ts) | trim ~ ' ' ~ (e.summary | string)[:60]] %}{% endif %}{% endfor %}{% endfor %}{% endif %}`);
+    riga("rc.l", t("Compleanni e ricorrenze: ", "Birthdays and anniversaries: ") + "{{ (rc.l | unique | list)[:4] | join('; ') }}");
+  });
+  if (P.raccolta) blocco("raccolta", () => {
+    const Rc = P.raccolta;
+    if (Rc.c.length) pre.push({ action: "calendar.get_events", target: { entity_id: Rc.c }, data: { duration: { hours: 54 } }, response_variable: "raccolta", continue_on_error: true });
+    R.push(`{% set rf = namespace(l=[]) %}{% if now().hour >= 17 %}`
+      + Rc.s.map(id => `{% if states(${JSON.stringify(id)}) not in ['unknown', 'unavailable', ''] %}{% set rf.l = rf.l + [states(${JSON.stringify(id)})[:60]] %}{% endif %}`).join("")
+      + (Rc.c.length ? `{% if raccolta is defined and raccolta is mapping %}{% for v in raccolta.values() %}{% for e in (v.get('events') or []) %}{% if ((e.get('start') or '') | string)[:10] == ${DOMANI} %}{% set rf.l = rf.l + [(e.summary | string)[:60]] %}{% endif %}{% endfor %}{% endfor %}{% endif %}` : "")
+      + (Rc.p ? `{% set pk = ${jList(Rc.p)}[(now() + timedelta(days=1)).weekday()] %}{% if pk and states(pk) not in ['unknown', 'unavailable', ''] %}{% set rf.l = rf.l + [states(pk)[:60]] %}{% endif %}` : "")
+      + `{% endif %}`);
+    riga("rf.l", t("Raccolta di domani: ", "Tomorrow's collection: ") + "{{ (rf.l | unique | list)[:5] | join(', ') }}");
+  });
+  if (P.squadra) blocco("squadra", () => {
+    R.push(`{% set sq = namespace(f=[]) %}{% for s in expand(${JSON.stringify(P.squadra)}) %}{% set a = s.attributes %}{% set st = s.state | string | upper %}{% set d = as_timestamp(a.get('date'), 0) if a.get('date') else 0 %}`
+      + `{% set tm = (a.get('team_name') or s.name) | string %}{% set op = (a.get('opponent_name') or '') | string %}{% set comp = (a.get('league_name') or a.get('league') or '') | string %}`
+      + `{% set dove = ${J(t("in casa", "at home"))} if a.get('team_homeaway') == 'home' else ${J(t("in trasferta", "away"))} if a.get('team_homeaway') == 'away' else '' %}`
+      + `{% set ris = tm ~ ' ' ~ (a.get('team_score') if a.get('team_score') is not none else '') ~ '-' ~ (a.get('opponent_score') if a.get('opponent_score') is not none else '') ~ ' ' ~ op %}`
+      + `{% if st == 'IN' %}- ${t("Partita in corso: ", "Match in progress: ")}{{ ris }}{{ (', ' ~ a.clock) if a.get('clock') else '' }}\n{% set sq.f = sq.f + ['in' ~ ris] %}`
+      + `{% elif d > 0 and op %}{% if st == 'PRE' and d > ${ADESSO} and d - ${ADESSO} < 259200 %}{% set g = gl(d) | trim %}`
+      + `{% set tx = (${J(t("Partita di oggi: ", "Today's match: "))} if g == ${J(t("oggi", "today"))} else ${J(t("Prossima partita: ", "Next match: "))}) ~ tm ~ ${J(t(" contro ", " vs "))} ~ op ~ ', ' ~ g ~ ${J(t(" alle ", " at "))} ~ (d | timestamp_custom('%H:%M')) ~ ((', ' ~ dove) if dove else '') ~ ((', ' ~ comp) if comp else '') %}- {{ tx }}\n{% set sq.f = sq.f + [tx] %}`
+      + `{% elif st == 'POST' and rec(d) | trim == 'True' %}{% set tx = ${J(t("Partita finita: ", "Match over: "))} ~ ris ~ ' (' ~ (${J(t("vinta", "won"))} if a.get('team_winner') == true else ${J(t("persa", "lost"))} if a.get('opponent_winner') == true else ${J(t("pareggio", "draw"))}) ~ ')' %}- {{ tx }}\n{% set sq.f = sq.f + [tx] %}{% endif %}{% endif %}{% endfor %}`
+      + `{% set FI.squadra = (sq.f | join('|') | lower | regex_replace('[^a-z0-9à-ÿ]+', ''))[:200] %}`);
+  });
+  if (P.f1) blocco("f1", () => {
+    const F1 = J("Formula 1, ");
+    R.push(`{% set fu = namespace(l=[]) %}`);
+    if (P.f1.next) {
+      const a = k => `state_attr(${JSON.stringify(P.f1.next)}, '${k}')`;
+      R.push(`{% set q = as_timestamp(${a("qualifying_start")} or ${a("qualifying_start_utc")} or '', 0) %}{% set r = as_timestamp(${a("race_start")} or ${a("race_start_utc")} or states(${JSON.stringify(P.f1.next)}), 0) %}`
+        + `{% if r > ${ADESSO} - 10800 and r - ${ADESSO} < 259200 %}{% set fu.l = fu.l + [${F1} ~ (${a("race_name")} | string) ~ ': ' ~ ((${J(t("qualifiche ", "qualifying "))} ~ gl(q) | trim ~ ${J(t(" alle ", " at "))} ~ (q | timestamp_custom('%H:%M')) ~ ', ') if q > ${ADESSO} - 7200 else '') ~ ${J(t("gara ", "race "))} ~ gl(r) | trim ~ ${J(t(" alle ", " at "))} ~ (r | timestamp_custom('%H:%M'))] %}{% endif %}`);
+    }
+    if (P.f1.tt.length) R.push(`{% for s in expand(${JSON.stringify(P.f1.tt)}) %}{% set a = s.attributes %}{% set st = s.state | string | upper %}{% set d = as_timestamp(a.get('date'), 0) if a.get('date') else 0 %}{% set ev = (a.get('event_name') or a.get('league_name') or '') | string %}`
+      + `{% if st == 'IN' %}{% set fu.l = fu.l + [${F1} ~ ev ~ ${J(t(": gara in corso", ": race in progress"))}] %}`
+      + (P.f1.next ? "" : `{% elif st == 'PRE' and d > ${ADESSO} and d - ${ADESSO} < 259200 %}{% set fu.l = fu.l + [${F1} ~ ev ~ ': ' ~ ${J(t("gara ", "race "))} ~ gl(d) | trim ~ ${J(t(" alle ", " at "))} ~ (d | timestamp_custom('%H:%M'))] %}`)
+      + `{% elif st == 'POST' and d > 0 and rec(d) | trim == 'True' %}{% set v = (((a.get('last_play') or '') | string).split(',')[0] | regex_replace('^ *1\\\\. *', '') | trim) or (a.get('team_name') if (a.get('team_score') | string) == '1' else '') %}`
+      + `{% if v %}{% set fu.l = fu.l + [${F1} ~ ev ~ ${J(t(": ha vinto ", ": the winner is "))} ~ v] %}{% endif %}{% endif %}{% endfor %}`);
+    R.push(`{% for x in fu.l | unique %}- {{ x }}\n{% endfor %}`);
+  });
+  if (P.persone) blocco("persone", () => {
     R.push(`{% set pp = expand(${JSON.stringify(P.persone)}) %}`);
     riga("", t("In casa: ", "Home: ") + `{{ pp | selectattr('state', 'eq', 'home') | map(attribute='name') | join(', ') or ${J(t("nessuno", "nobody"))} }}`);
-  }
-  if (P.carburante) {
+  });
+  if (P.carburante) blocco("carburante", () => {
     /* ⛽ (0.8.13): come rigaRiassunto della pagina Carburante, solo i carburanti con la tendenza oltre la soglia; il distributore dal sensore del minimo
        (cheapest_station) o, senza, dal primo della classifica (stations) */
     const so = +P.carburante.soglia || 2;
@@ -412,7 +754,18 @@ function datiModello() {
         + ` ~ ((${J(t(" da ", " at "))} ~ st ~ ((', ' ~ ind) if ind else '') ~ ((${J(t(", a ", ", "))} ~ (d | round(1)) ~ ${J(t(" km", " km away"))}) if d is number else '')) if st else '')] %}{% endif %}`);
     }
     riga("cb.l", t("Carburante: ", "Fuel: ") + "{{ cb.l | join('; ') }}");
-  }
+  });
+  /* firme fatte dal testo (senza numeri o intere), poi tutto in ordine: data, momento, riassunto di prima, argomenti (⚠️ in cima) */
+  for (const k of fatti) if (FIRMA_TESTO.includes(k)) R.push(`{% set FI.${k} = (b_${k} | lower | regex_replace('[^a-zà-ÿ]+', ''))[:200] %}`);
+  for (const k of fatti) if (FIRMA_TUTTO.includes(k)) R.push(`{% set FI.${k} = (b_${k} | lower | regex_replace('[^a-z0-9à-ÿ]+', ''))[:200] %}`);
+  const RS = "'sensor.nduja_riassunto'";
+  R.push(`{% set pf = state_attr(${RS}, 'firme') %}{% set pf = pf if pf is mapping else {} %}{% set pt = (state_attr(${RS}, 'testo') or '') | string %}`);
+  riga("", t("Data e ora: ", "Date and time: ") + "{{ gg[now().weekday()] }} {{ now().strftime('%d/%m/%Y %H:%M') }}");
+  const M = MOM();
+  riga("", t("Momento del giorno: ", "Time of day: ") + `{% set hh = now().hour %}{{ ${J(M.mattina)} if 6 <= hh < 11 else ${J(M.giorno)} if 11 <= hh < 18 else ${J(M.sera)} if 18 <= hh < 23 else ${J(M.notte)} }}`);
+  riga(`pt | trim and as_timestamp(states(${RS}), 0) > 0`, t("Riassunto precedente (", "Previous summary (") + `{{ as_timestamp(states(${RS})) | timestamp_custom('%d/%m %H:%M') }}): «{{ (pt | replace('\\n', ' '))[:600] }}»`);
+  for (const k of ORD) if (fatti.includes(k)) R.push(`{% if FI.${k} and pf.get('${k}') == FI.${k} and b_${k} | trim %}{{ b_${k} | replace('\\n', ${J(UG())} ~ '\\n') }}{% else %}{{ b_${k} }}{% endif %}`);
+  R.push(`@@firme:v1` + ORD.filter(k => fatti.includes(k)).map(k => `{{ ('¦${k}=' ~ FI.${k}) if FI.${k} and b_${k} | trim else '' }}`).join(""));
   return { pre, testo: R.join("") };
 }
 
@@ -434,13 +787,15 @@ function istruzioni0() {
     simpatico: t("simpatico e caldo, con un pizzico di ironia ma senza esagerare", "friendly and warm, with a touch of humour but not too much"),
     essenziale: t("essenziale: solo i fatti e i consigli, frasi corte", "essential: just facts and advice, short sentences") }[tono()];
   return t(`Sei l'assistente di una casa. Scrivi in italiano un riassunto per chi ci vive, usando solo i dati qui sotto.
-Regole: al massimo ${n} frasi${n === 3 ? " brevi" : ""}; un argomento per frase, che comincia con il suo emoji (☀️ meteo, 💧 terreno e irrigazione, 🏠 aria e casa, ⚡ energia, 🔔 avvisi, 📅 impegni, 👥 persone, ⛽ carburante); nella frase del meteo di' sempre com'è domani con la minima e la massima, se sono nei dati, e la pioggia in arrivo con l'orario, se c'è; consigli pratici (per esempio arieggiare, chiudere una finestra, rimandare l'irrigazione); niente dati inventati: se un dato manca non parlarne; niente saluti, titoli, elenchi o markdown. Tono ${T}.
+Regole: al massimo ${n} frasi${n === 3 ? " brevi" : ""}; un argomento per frase, che comincia con il suo emoji (⚠️ avvisi urgenti, ☀️ meteo, 💧 terreno e irrigazione, 🏠 aria e casa, ⚡ energia, 🔔 avvisi, 📅 impegni, 🎂 compleanni, 🗑️ raccolta, ⚽ squadra, 🏎️ Formula 1, 👥 persone, ⛽ carburante); comincia dalle novità e da quello che c'è da fare adesso, e le righe con ⚠️ vanno all'inizio; segui il «Momento del giorno»; nei dati c'è il riassunto precedente: non ripetere quello che è uguale a prima (le righe con «(uguale a prima)»), a meno che sia urgente, e se lo ripeti usa parole diverse; se non è cambiato niente basta una frase (per esempio «Tutto tranquillo…»); nella frase del meteo, se il meteo è cambiato, di' com'è domani con la minima e la massima, se sono nei dati, e la pioggia in arrivo con l'orario, se c'è; consigli pratici (per esempio arieggiare, chiudere una finestra, rimandare l'irrigazione); niente dati inventati: se un dato manca non parlarne; niente saluti, titoli, elenchi o markdown. Tono ${T}.
 Dati della casa:`, `You are a home's assistant. Write in English a summary for the people who live there, using only the data below.
-Rules: at most ${n}${n === 3 ? " short" : ""} sentences; one topic per sentence, starting with its emoji (☀️ weather, 💧 soil and irrigation, 🏠 air and home, ⚡ energy, 🔔 alerts, 📅 events, 👥 people, ⛽ fuel); in the weather sentence always say what tomorrow looks like with the low and the high, if they are in the data, and the incoming rain with its time, if there is any; practical advice (e.g. air a room, close a window, postpone watering); no made-up data: if something is missing don't mention it; no greetings, titles, lists or markdown. Tone: ${T}.
+Rules: at most ${n}${n === 3 ? " short" : ""} sentences; one topic per sentence, starting with its emoji (⚠️ urgent alerts, ☀️ weather, 💧 soil and irrigation, 🏠 air and home, ⚡ energy, 🔔 alerts, 📅 events, 🎂 birthdays, 🗑️ waste collection, ⚽ team, 🏎️ Formula 1, 👥 people, ⛽ fuel); start with what's new and what needs doing now, and lines with ⚠️ go first; follow the «Time of day»; the previous summary is in the data: don't repeat what's the same as before (lines marked «(same as before)») unless it's urgent, and if you repeat it use different words; if nothing changed one sentence is enough (e.g. «All quiet…»); in the weather sentence, if the weather changed, say what tomorrow looks like with the low and the high, if they are in the data, and the incoming rain with its time, if there is any; practical advice (e.g. air a room, close a window, postpone watering); no made-up data: if something is missing don't mention it; no greetings, titles, lists or markdown. Tone: ${T}.
 Home data:`);
 }
 /** il messaggio completo per l'IA (anteprima in ⚙️ e Aggiorna) */
 export async function richiesta() { return istruzioni() + "\n" + await datiPlancia(); }
+/** il messaggio e le firme degli argomenti (per «Aggiorna»: le firme si salvano con il testo) */
+async function richiestaF() { const D = await datiPlanciaF(); return { msg: istruzioni() + "\n" + D.testo, firme: D.firme }; }
 
 /* ================= chiedere all'IA ================= */
 /** errore dell'IA in parole semplici */
@@ -491,11 +846,11 @@ async function aggiorna() {
   const casaOk = sez()?.stato === "ok";
   if (casaOk) casaCambia(SEZ, d => { d.chiesto = new Date().toISOString(); }).catch(() => {});
   try {
-    const msg = await richiesta();
+    const { msg, firme } = await richiestaF();
     window.ndujaRiassuntoUltimo = msg;   // per le prove (tools/mock): l'ultima richiesta mandata
     const tx = pulisci(await chiediIA(ia, msg));
     if (!tx) throw new Error("empty");
-    const salvato = casaOk && await casaCambia(SEZ, d => { d.testo = tx; d.quando = new Date().toISOString(); d.fonte = "plancia"; d.ia = ia; delete d.errore; });
+    const salvato = casaOk && await casaCambia(SEZ, d => { d.testo = tx; d.quando = new Date().toISOString(); d.fonte = "plancia"; d.ia = ia; d.firme = firme; delete d.errore; });
     if (!salvato) MEM.testo = { testo: tx, quando: Date.now() };   // dati della casa non disponibili (Home Assistant da riavviare): lo mostro almeno qui
     toast("✨ " + t("Riassunto aggiornato", "Summary updated"));
   } catch (e) {
@@ -599,7 +954,23 @@ function foglio() {
   const c = C(), m = modo(), I = iaDisponibili(), ia = iaScelta(), ck = (on, act, k, n, sub = "", dis = false) => `<button class="ck1 ${on ? "on" : ""}" data-act="${act}" data-k="${esc(k)}" ${dis ? "disabled" : ""} aria-pressed="${on}"><span class="bx"></span><span class="tx"><b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
   const seg = (L, cur, act) => `<div class="seg">${L.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${n}</button>`).join("")}</div>`;
   const P = piano(), disp = { meteo: !!weatherEnt(), giardino: !!P.giardino || !argOn("giardino"), aria: !!P.aria || !argOn("aria"), energia: !!P.energia || !argOn("energia"), casa: true, agenda: calendari().length > 0, persone: ents("person").length > 0,
-    carburante: !!prova(() => modulo("carburante").principale(), null) };
+    carburante: !!prova(() => modulo("carburante").principale(), null),
+    squadra: prova(() => modulo("squadra").perRiassunto().length > 0, false), f1: prova(() => { const x = modulo("formula1").perRiassunto(); return !!(x.next || x.tt.length); }, false),
+    raccolta: prova(() => { const F = fontiRaccolta(); return F.sensori.length + F.calendari.length > 0 || !!F.pacchetto; }, false), ricorrenze: calendari().length > 0 };
+  /* come averla (0.8.34): gli argomenti che dipendono da un'integrazione che manca */
+  const INT_ARG = { squadra: ["teamtracker"], f1: ["f1_sensor", "teamtracker"], raccolta: ["waste_collection_schedule"] };
+  const comeAverla = Object.entries(INT_ARG).filter(([k, L]) => !disp[k] && prova(() => mancaInteg(L), false)).map(([k, L]) => { const a = ARG().find(x => x[0] === k);
+    return `<div class="rz1ca"><span class="small">${a[1]} ${esc(a[2])}: ${k === "squadra" ? t("serve Team Tracker (dal Marketplace/HACS, vasqued2/ha-teamtracker) con la tua squadra.", "needs Team Tracker (from the Marketplace/HACS, vasqued2/ha-teamtracker) with your team.") : k === "f1" ? t("serve F1 Sensor oppure Team Tracker con la Formula 1 (Marketplace/HACS).", "needs F1 Sensor or Team Tracker with Formula 1 (Marketplace/HACS).") : t("serve Waste Collection Schedule (Marketplace/HACS) o un calendario della raccolta (pagina ♻️).", "needs Waste Collection Schedule (Marketplace/HACS) or a collection calendar (♻️ page).")}</span><span class="rz1b">${pulsanti(L, false)}</span></div>`; }).join("");
+  const minuti_ = (k, n) => `<label class="fld1"><span>${n}</span><input type="number" inputmode="numeric" min="1" max="720" step="1" value="${soglia(k)}" data-chg="rsSo" data-k="${k}"></label>`;
+  const opzMeteo = argOn("meteo") && disp.meteo && prova(() => modulo("meteo").haStazione(), false) ? `${ck(stazOn(), "rsStaz", "staz", "🌡️ " + t("Meteo di oggi dalla stazione di casa", "Today's weather from your home station"), t("temperatura, minima e massima di oggi, pioggia", "temperature, today's low and high, rain"))}` : "";
+  const conPv = argOn("energia") && P.energia?.pv.length;
+  const opzPv = conPv ? `${ck(pvOn(), "rsPv", "pv", "☀️ " + t("Fotovoltaico: rispetto al solito e «buon momento»", "Solar: compared with usual and «good time»"), t("produzione di oggi rispetto agli ultimi 7 giorni alla stessa ora; «buon momento per lavatrice o lavastoviglie» quando il sole avanza e la batteria è carica", "today's production vs the last 7 days at the same time; «good time for the washer or dishwasher» when there's spare sun and the battery is full"))}` : "";
+  const opzPvW = conPv && pvOn() ? `<div class="row rz1tm"><label class="fld1"><span>☀️ ${t("«Buon momento» se il sole avanza almeno (W)", "«Good time» if spare sun is at least (W)")}</span><input type="number" inputmode="numeric" min="100" max="20000" step="100" value="${soglia("pvW")}" data-chg="rsSo" data-k="pvW"></label></div>` : "";
+  const opzAvv = argOn("casa") ? `<div class="fl1">🔔 ${t("Avvisi col tempo", "Alerts over time")}</div>
+    <div class="cks1">${AV().map(([k, e, n]) => ck(avOn(k), "rsAv", k, e + " " + n)).join("")}</div>
+    ${avOn("aperti") ? `<div class="row rz1tm rz1so">${minuti_("garage", "🚗 " + t("Garage (min)", "Garage (min)"))}${minuti_("cancello", "🚧 " + t("Cancello (min)", "Gate (min)"))}${minuti_("porta", "🚪 " + t("Porte (min)", "Doors (min)"))}${minuti_("finestra", "🪟 " + t("Finestre (min)", "Windows (min)"))}</div>` : ""}
+    ${avOn("luci") || avOn("elettro") ? `<div class="row rz1tm rz1so">${avOn("luci") ? minuti_("luci", "💡 " + t("Nessuno passa da (min)", "Nobody around for (min)")) : ""}${avOn("elettro") ? minuti_("elettro", "🧺 " + t("Finito da (min)", "Done for (min)")) : ""}</div>` : ""}
+    <p class="small muted rz1n">${t("Dopo quanti minuti un'apertura è «aperta da troppo» (con la pioggia in arrivo entro 2 ore o fuori sotto gli 8 °C le finestre si dicono subito); luci accese dove i sensori di movimento non vedono nessuno da quei minuti, o di giorno con il sole alto e il cielo sereno; elettrodomestici col sensore di stato del produttore. Ogni avviso si ripete solo se peggiora.", "After how many minutes an opening is «open too long» (with rain within 2 hours or below 8 °C outside, windows are reported straight away); lights on where motion sensors haven't seen anyone for those minutes, or in daytime with high sun and clear sky; appliances with the maker's status sensor. Each alert is repeated only if it gets worse.")}</p>` : "";
   const nessuna = t("non c'è in casa", "not in your home");
   const corpoIA = !I.length ? `<div class="note1">${t("In Home Assistant non c'è ancora un'IA. Aggiungine una (Google Gemini ha un piano gratuito; anche OpenAI, Anthropic o Ollama sul tuo computer) da Impostazioni → Dispositivi e servizi → ＋ Aggiungi integrazione. Poi torna qui.", "There's no AI in Home Assistant yet. Add one (Google Gemini has a free tier; also OpenAI, Anthropic or Ollama on your own computer) from Settings → Devices & services → ＋ Add integration. Then come back here.")}
       <div class="rz1b" style="margin-top:8px">${pulsanti(IA)}</div></div>`
@@ -607,7 +978,8 @@ function foglio() {
     <div class="fl1">🗣️ ${t("Tono", "Tone")}</div>${seg(TONI(), tono(), "rsTono")}
     <div class="fl1">📏 ${t("Lunghezza", "Length")}</div>${seg(LUNG(), lung(), "rsLung")}
     <p class="small muted rz1n">${lung() === "medio" ? t("Fino a 4 frasi.", "Up to 4 sentences.") : t("Fino a 3 frasi brevi.", "Up to 3 short sentences.")}</p>
-    <div class="fl1">📋 ${t("Di cosa parla", "What it covers")}</div><div class="cks1">${ARG().map(([k, e, n]) => ck(argOn(k) && disp[k], "rsArg", k, e + " " + n, !disp[k] ? nessuna : k === "agenda" || k === "persone" ? t("spento se non lo scegli", "off unless you choose it") : k === "carburante" ? t(`spento se non lo scegli · solo quando costa più o meno del solito (oltre il ${fnum(prova(() => modulo("carburante").sogliaTrend(), 2), 1)}%)`, `off unless you choose it · only when it costs more or less than usual (beyond ${fnum(prova(() => modulo("carburante").sogliaTrend(), 2), 1)}%)`) : "", !disp[k])).join("")}</div>
+    <div class="fl1">📋 ${t("Di cosa parla", "What it covers")}</div><div class="cks1">${ARG().map(([k, e, n]) => ck(argOn(k) && disp[k], "rsArg", k, e + " " + n, !disp[k] ? nessuna : k === "agenda" || k === "persone" || k === "squadra" || k === "f1" || k === "ricorrenze" ? t("spento se non lo scegli", "off unless you choose it") : k === "raccolta" ? t("spento se non lo scegli · detta la sera", "off unless you choose it · said in the evening") : k === "carburante" ? t(`spento se non lo scegli · solo quando costa più o meno del solito (oltre il ${fnum(prova(() => modulo("carburante").sogliaTrend(), 2), 1)}%)`, `off unless you choose it · only when it costs more or less than usual (beyond ${fnum(prova(() => modulo("carburante").sogliaTrend(), 2), 1)}%)`) : "", !disp[k])).join("")}</div>
+    ${comeAverla}${opzMeteo || opzPv ? `<div class="cks1">${opzMeteo}${opzPv}</div>` : ""}${opzPvW}${opzAvv}
     ${argOn("aria") && P.aria ? `<div class="row rz1tm"><label class="fld1"><span>🌡️ ${t("Stanze fredde sotto (°C)", "Rooms cold below (°C)")}</span><input type="number" inputmode="decimal" min="5" max="30" step="0.5" value="${tMin()}" data-chg="rsTmin"></label>
       <label class="fld1"><span>🌡️ ${t("Stanze calde sopra (°C)", "Rooms warm above (°C)")}</span><input type="number" inputmode="decimal" min="15" max="40" step="0.5" value="${tMax()}" data-chg="rsTmax"></label></div>
       <p class="small muted rz1n">${t(`Racconta solo quello che è fuori posto: temperature fuori da questo intervallo, CO2 sopra ${ariaSoglie().co2} ppm e umidità fuori da ${ariaSoglie().hum[0]}–${ariaSoglie().hum[1]}% (le soglie della pagina Aria).`, `It only mentions what's off: temperatures outside this range, CO2 above ${ariaSoglie().co2} ppm and humidity outside ${ariaSoglie().hum[0]}–${ariaSoglie().hum[1]}% (the Air page thresholds).`)}</p>` : ""}
@@ -646,7 +1018,8 @@ const autId = () => { const L = idsDi("automation"); return L.find(e => attr(e, 
 const vuoleAut = () => accesa() && modo() === "ia" && !!iaScelta() && automatico();
 /** la configurazione dell'automazione «'Nduja · riassunto» */
 function automazione() {
-  const ia = iaScelta(), D = datiModello(), msg = istruzioni() + "\n" + D.testo;
+  /* 0.8.34: i dati si preparano in una variabile (nduja_dati: testo, poi «@@firme:» e le firme degli argomenti), così le firme si salvano con il testo */
+  const ia = iaScelta(), D = datiModello(), msg = istruzioni() + "\n" + "{{ nduja_dati.split('@@firme:')[0] }}";
   const chiedi = ia.startsWith("ai_task.") ? { action: "ai_task.generate_data", data: { task_name: "'Nduja · " + t("riassunto", "summary"), instructions: msg, entity_id: ia }, response_variable: "risposta", continue_on_error: true }
     : { action: "conversation.process", data: { text: msg, agent_id: ia, language: IT ? "it" : "en" }, response_variable: "risposta", continue_on_error: true };
   const TX = ia.startsWith("ai_task.") ? "(risposta.data | default('') | string)" : "((risposta.response.speech.plain.speech | default('')) if risposta.response.response_type | default('') != 'error' else '')";
@@ -660,15 +1033,17 @@ function automazione() {
       /* la fascia vale solo per l'ora piena (mattina e sera, se fuori fascia, passano lo stesso); «before» è escluso: :01 tiene l'ultima ora */
       ...(oraOn() ? [{ condition: "or", conditions: [{ condition: "not", conditions: [{ condition: "trigger", id: "ogni_ora" }] },
         { condition: "time", after: hh(oraDa()) + ":00:00", before: hh(oraA()) + ":00:01" }] }] : [])],
-    actions: [...D.pre, chiedi,
+    actions: [...D.pre, { variables: { nduja_dati: D.testo } }, chiedi,
       { if: [{ condition: "template", value_template: `{{ risposta is defined and ${TX} | trim != '' }}` }],
-        then: [{ action: "nduja_dashboard.salva_riassunto", data: { testo: `{{ ${TX} | trim }}` } }],
+        then: [{ action: "nduja_dashboard.salva_riassunto", data: { testo: `{{ ${TX} | trim }}`, firme: "{{ (nduja_dati.split('@@firme:') + [''])[1] }}" } }],
         else: [{ action: "nduja_dashboard.salva_riassunto", data: { errore: `{{ ${ERR} }}` } }] }],
     mode: "single", max_exceeded: "silent" };
 }
 /** impronta dell'automazione, per sapere se va riscritta */
 const firma = cfg => { let h = 7; for (const ch of JSON.stringify([cfg.triggers, cfg.conditions, cfg.actions])) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return h.toString(36); };
-let scrivendo = false, provato = 0, ancora = false;
+let scrivendo = false, provato = 0, ancora = false, SV_ULT = null;
+/** c'è recorder.get_statistics? (Home Assistant 2025.8 e dopo): senza, l'automazione si fermerebbe, quindi niente statistiche */
+const haStatistiche = () => !!(SV_ULT || servizi())?.recorder?.get_statistics;
 /** scrive, aggiorna o toglie l'automazione quando cambiano le scelte o le entità della casa (solo amministratori, nella loro lingua) */
 export async function allinea(forza = false) {
   if (scrivendo && forza) ancora = true;   // una scelta cambiata mentre scrivo: riallineo appena finisco
@@ -688,6 +1063,7 @@ async function allinea0(forza) {
   }
   if (!forza && c.lingua && c.lingua !== (IT ? "it" : "en")) return;   // l'ha salvata un amministratore in un'altra lingua: non la cambio io
   const sv = (forza ? null : servizi()) || await ws({ type: "get_services" }).catch(() => null);
+  SV_ULT = sv;
   if (!sv?.nduja_dashboard?.salva_riassunto) return;   // Home Assistant non ancora riavviato dopo l'aggiornamento
   await caricaModuli();
   const cfg = automazione(), f = firma(cfg);
@@ -745,6 +1121,13 @@ CHG.rsOraA = el => { const v = oreN(el.value, ORA_A); if (v === oraDa()) { el.va
 CHG.rsExtra = el => { const v = String(el.value || "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_EXTRA);
   if (v === (C().extra || "")) return;
   scelta(r => { if (v) r.extra = v; else delete r.extra; }, "✍️ " + (v ? t("Richiesta in più salvata", "Extra request saved") : t("Richiesta in più tolta", "Extra request removed"))); };
+/* 0.8.34: avvisi col tempo, soglie, stazione meteo e fotovoltaico */
+ACT.rsAv = el => { const k = el.dataset.k; scelta(r => { const a = r.av = { ...(r.av || {}) }; if (avOn(k)) a[k] = false; else delete a[k]; if (!Object.keys(a).length) delete r.av; }); };
+ACT.rsStaz = () => scelta(r => { if (stazOn()) r.staz = false; else delete r.staz; });
+ACT.rsPv = () => scelta(r => { if (pvOn()) r.pv = false; else delete r.pv; });
+CHG.rsSo = el => { const k = el.dataset.k, [a, b] = SO_LIM[k] || [1, 720], v = Math.round(+String(el.value).replace(",", "."));
+  if (!(v >= a && v <= b)) { el.value = soglia(k); return toast(t(`Scegli un numero tra ${a} e ${b}`, `Pick a number between ${a} and ${b}`), true); }
+  scelta(r => { const o = r.so = { ...(r.so || {}) }; if (v === SO0[k]) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete r.so; }, "🔔 " + v + (k === "pvW" ? " W" : " min")); };
 CHG.rsAttr = el => scelta(r => { if (el.value) r.attr = el.value; else delete r.attr; });
 CHG.rsTmin = el => { const v = lim(el.value, 5, 30, 18); if (v >= tMax()) return toast(t("Deve essere sotto la temperatura «calda»", "It must be below the «warm» temperature"), true); scelta(r => { if (v === 18) delete r.tmin; else r.tmin = v; }, "🌡️ " + fnum(v) + "°"); };
 CHG.rsTmax = el => { const v = lim(el.value, 15, 40, 26); if (v <= tMin()) return toast(t("Deve essere sopra la temperatura «fredda»", "It must be above the «cold» temperature"), true); scelta(r => { if (v === 26) delete r.tmax; else r.tmax = v; }, "🌡️ " + fnum(v) + "°"); };

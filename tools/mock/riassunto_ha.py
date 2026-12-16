@@ -18,6 +18,7 @@ from pathlib import Path
 
 from homeassistant import loader
 from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.util import dt as dt_util
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import EntityPlatform
 from homeassistant.setup import async_setup_component
@@ -90,7 +91,7 @@ async def main():
 
     async def meteo(call):
         chiamate["meteo"] += 1
-        return {e: {"forecast": [{"datetime": "2026-11-29T12:00:00+01:00", "condition": "rainy", "temperature": 20, "templow": 12, "precipitation_probability": 80}]} for e in call.data["entity_id"]}
+        return {e: {"forecast": [{"datetime": dt_util.now().replace(hour=12, minute=0, second=0, microsecond=0).isoformat(), "condition": "rainy", "temperature": 20, "templow": 12, "precipitation_probability": 80}]} for e in call.data["entity_id"]}
 
     async def ia(call):
         chiamate["ia"] += 1
@@ -101,6 +102,17 @@ async def main():
 
     hass.services.async_register("weather", "get_forecasts", meteo, supports_response=SupportsResponse.ONLY)
     hass.services.async_register("ai_task", "generate_data", ia, supports_response=SupportsResponse.ONLY)
+
+    async def statistiche(call):   # recorder.get_statistics (0.8.34): qui senza statistiche
+        chiamate["stat"] = chiamate.get("stat", 0) + 1
+        return {"statistics": {}}
+
+    hass.services.async_register("recorder", "get_statistics", statistiche, supports_response=SupportsResponse.ONLY)
+
+    async def eventi(call):        # calendar.get_events (impegni, ricorrenze, raccolta): nessun evento
+        return {e: {"events": []} for e in call.data.get("entity_id", [])}
+
+    hass.services.async_register("calendar", "get_events", eventi, supports_response=SupportsResponse.ONLY)
     for e, st, a in [("weather.forecast_casa", "rainy", {"temperature": 19, "temperature_unit": "°C"}), ("binary_sensor.finestra_soggiorno", "on", {"friendly_name": "Finestra soggiorno"}),
                      ("sensor.aria_corridoio_co2", "1650", {"unit_of_measurement": "ppm"}), ("person.anna", "home", {"friendly_name": "Anna"})]:
         hass.states.async_set(e, st, a)
@@ -112,13 +124,24 @@ async def main():
     await hass.async_block_till_done()
     await asyncio.sleep(0.2)
     d = hass.data[DOMAIN]["casa"]["riassunto"]["dati"]
-    ok(chiamate["ia"] == 1 and chiamate["meteo"] == 1, "partita: previsioni e IA chiamate una volta")
+    ok(chiamate["ia"] == 1 and chiamate["meteo"] >= 1, "partita: previsioni (giornaliere e orarie) e IA chiamate una volta")
     istr = chiamate.get("ultima", {}).get("instructions", "")
     if "-v" in sys.argv:
         print(istr)
     ok("Oggi: Pioggia, minima 12" in istr and "Finestra soggiorno" in istr and "{{" not in istr and "{%" not in istr, "dati per l'IA disegnati dai modelli (previsioni, aperture)")
     ok(d.get("testo", "").startswith("☀️ Oggi pioggia") and "errore" not in d, "il testo dell'IA è salvato per tutti")
     ok(hass.states.get("sensor.nduja_riassunto").attributes.get("testo", "").startswith("☀️ Oggi pioggia"), "…e il sensore lo mostra")
+    fi = hass.states.get("sensor.nduja_riassunto").attributes.get("firme") or {}
+    ok(isinstance(fi, dict) and fi.get("meteo"), "0.8.34: le firme degli argomenti salvate con il testo (%s)" % ", ".join(fi))
+    ok("- Momento del giorno: " in istr and "(uguale a prima)\n" not in istr, "0.8.34: momento del giorno; la prima volta niente «(uguale a prima)»")
+    await hass.services.async_call("automation", "trigger", {"entity_id": eid, "skip_condition": True}, blocking=True)
+    await hass.async_block_till_done()
+    await asyncio.sleep(0.2)
+    istr2 = chiamate.get("ultima", {}).get("instructions", "")
+    ok("- Riassunto precedente (" in istr2 and "(uguale a prima)" in istr2, "0.8.34: la seconda volta il riassunto precedente e «(uguale a prima)»")
+    if "-v" in sys.argv:
+        print(istr2)
+    chiamate["ia"] = 1
     await hass.services.async_call("automation", "trigger", {"entity_id": eid, "skip_condition": False}, blocking=True)
     await hass.async_block_till_done()
     ok(chiamate["ia"] == 1, "ripartita subito: la condizione dei 30 minuti la ferma (niente seconda richiesta)")

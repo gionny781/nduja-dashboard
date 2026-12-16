@@ -4,6 +4,8 @@ Legge l'automazione scritta da tools/mock/riassunto.mjs (/tmp/nduja-riassunto-au
 ambiente simile a quello di Home Assistant (sandbox immutabile, states, state_attr, expand, now, as_timestamp,
 timestamp_custom, is_number, timedelta, namespace): condizione dei 30 minuti, dati per l'IA, testo da salvare ed errore.
 Gli stati sono inventati: qui conta che i modelli non abbiano errori e diano un testo sensato.
+0.8.34: i dati stanno nella variabile «nduja_dati» (testo, poi «@@firme:» e le firme); provo anche le firme (la seconda volta
+«(uguale a prima)»), gli avvisi col tempo, la squadra, la F1 e la stessa automazione con TUTTE le entità che mancano (MANCA=1).
 Uso: python3 tools/mock/riassunto_jinja.py [file.json]
 """
 import json
@@ -17,15 +19,40 @@ cfg = json.load(open(sys.argv[1] if len(sys.argv) > 1 else "/tmp/nduja-riassunto
 ADESSO = datetime.now(timezone.utc).astimezone()
 
 
+MANCA = False          # tutte le entità mancano (dati che non ci sono)
+FIRME = {}             # le firme salvate (attributo del sensore del riassunto)
+
+
 class Stato:
-    def __init__(self, eid, state, attrs=None):
+    def __init__(self, eid, state, attrs=None, minuti=10):
         self.entity_id, self.state, self.attributes = eid, state, attrs or {}
+        self.last_changed = ADESSO - timedelta(minutes=minuti)
         self.domain = eid.split(".")[0]
         self.name = self.attributes.get("friendly_name", eid.split(".")[1].replace("_", " "))
 
 
 def stato(eid):
     d = eid.split(".")[0]
+    if MANCA:
+        return Stato(eid, "unavailable", {})
+    if eid == "sensor.nduja_riassunto":
+        return Stato(eid, (ADESSO - timedelta(hours=1)).isoformat(), {"testo": "☀️ Oggi pioggia.\n🏠 Arieggia.", "firme": dict(FIRME)})
+    if eid == "sun.sun":
+        return Stato(eid, "above_horizon", {"elevation": 30})
+    if d == "cover":
+        return Stato(eid, "open" if "garage" in eid else "closed", {"device_class": "garage"}, 40)
+    if d == "light":
+        return Stato(eid, "on", {})
+    if d == "binary_sensor" and ("movimento" in eid or "motion" in eid or "occupancy" in eid):
+        return Stato(eid, "off", {"device_class": "motion"}, 45)
+    if "real_borgo" in eid:     # Team Tracker finto: partita in corso
+        return Stato(eid, "IN", {"team_name": "Real Borgo", "opponent_name": "Atletico Collina", "team_score": "2", "opponent_score": "1", "clock": "67'",
+                                 "date": (ADESSO - timedelta(minutes=67)).isoformat(), "team_homeaway": "home", "league_name": "Lega Demo"})
+    if "f1_next_race" in eid:
+        return Stato(eid, (ADESSO + timedelta(days=1)).isoformat(), {"race_name": "Gran Premio di Valle Demo", "qualifying_start": (ADESSO + timedelta(hours=3)).isoformat(),
+                                                                  "race_start": (ADESSO + timedelta(days=1)).isoformat()})
+    if "avanzamento" in eid or "machine_state" in eid or "job_state" in eid:
+        return Stato(eid, "finish", {}, 25)
     if d == "weather":
         return Stato(eid, "rainy", {"temperature": 19, "temperature_unit": "°C"})
     if d == "binary_sensor" and "dpc" in eid:   # DPC (0.8.8): sì/no senza attributi, acceso = allerta
@@ -67,7 +94,7 @@ def expand(*ids):
     out = []
     for x in ids:
         out += [stato(i) for i in (x if isinstance(x, list) else [x])]
-    return out
+    return sorted(out, key=lambda s: s.entity_id)   # come Home Assistant
 
 
 def as_timestamp(v, default=None):
@@ -89,6 +116,11 @@ def is_number(v):
         return False
 
 
+def rimpiazza(v, find="", replace="", ignorecase=False):
+    import re
+    return re.sub(find, replace, str(v), flags=re.I if ignorecase else 0)
+
+
 def cerca(v, re_, ignorecase=False):
     import re
     return bool(re.search(re_, str(v), re.I if ignorecase else 0))
@@ -101,7 +133,9 @@ def combacia(v, re_, ignorecase=False):
 
 env = ImmutableSandboxedEnvironment(undefined=Undefined)
 env.globals.update(states=states, state_attr=state_attr, expand=expand, now=lambda: ADESSO, as_timestamp=as_timestamp, timedelta=timedelta,
-                   is_state=lambda eid, v: states(eid) == v)
+                   is_state=lambda eid, v: states(eid) == v, today_at=lambda t="00:00": ADESSO.replace(hour=0, minute=0, second=0, microsecond=0))
+env.filters["regex_replace"] = rimpiazza
+env.filters["as_timestamp"] = as_timestamp
 env.tests["search"] = cerca
 env.tests["match"] = combacia
 env.filters["timestamp_custom"] = lambda ts, fmt: datetime.fromtimestamp(float(ts)).strftime(fmt)
@@ -146,22 +180,64 @@ h0 = ADESSO.replace(minute=0, second=0, microsecond=0)
 ora = {"weather.forecast_casa": {"forecast": [
     {"datetime": (h0 + timedelta(hours=i)).isoformat(), "condition": "rainy" if 3 <= i < 6 else "partlycloudy", "temperature": 12, "precipitation_probability": 70 if 3 <= i < 6 else 10}
     for i in range(48)]}}
-testo = disegna("dati per l'IA (con le previsioni)", ia["data"][campo], previsioni=prev, impegni=imp, previsioni_ora=ora)
+var = next((a["variables"]["nduja_dati"] for a in cfg["actions"] if "variables" in a), None)
+assert var, "manca la variabile nduja_dati (0.8.34)"
+
+
+def dati(nome, **v):
+    """la variabile nduja_dati, poi le istruzioni come le manda l'automazione"""
+    nd = disegna(nome + " · nduja_dati", var, **v)
+    if nd is None:
+        return None, ""
+    assert "{{" not in nd and "{%" not in nd and "@@firme:" in nd, "nduja_dati senza resti dei modelli e con le firme"
+    return disegna(nome, ia["data"][campo], nduja_dati=nd), nd
+
+
+h_ = ADESSO.replace(minute=0, second=0, microsecond=0)
+stat = {"statistics": {}}
+for i in range(8 * 24):   # statistiche orarie finte: potenza della casa 400 W di media, sole 0,3 kWh all'ora
+    st_ = (h_ - timedelta(hours=8 * 24 - i)).isoformat()
+    for sid in ("sensor.potenza_casa", "sensor.casa_power", "sensor.consumo_casa"):
+        stat["statistics"].setdefault(sid, []).append({"start": st_, "mean": 400.0})
+stat_any = type("S", (dict,), {})(stat)
+testo, nd = dati("dati per l'IA (con le previsioni)", previsioni=prev, impegni=imp, previsioni_ora=ora, stat_ora=stat, stat_staz={"statistics": {}})
 quando = (h0 + timedelta(hours=3)).strftime("%H:%M")
 assert "Domani:" in testo and "minima 12" in testo and "massima 21" in testo, "domani con minima e massima"
-if "previsioni_ora" in ia["data"][campo]:
+if "previsioni_ora" in var:
     assert f"in arrivo: probabile " in testo and f"verso le {quando} (70%)" in testo, "pioggia in arrivo tra 3 ore"
     secco = {"weather.forecast_casa": {"forecast": [{"datetime": (h0 + timedelta(hours=i)).isoformat(), "condition": "sunny", "precipitation_probability": 0} for i in range(30)]}}
-    t2 = disegna("dati per l'IA (niente pioggia)", ia["data"][campo], previsioni=prev, impegni=imp, previsioni_ora=secco)
+    t2, _ = dati("dati per l'IA (niente pioggia)", previsioni=prev, impegni=imp, previsioni_ora=secco)
     assert "24 ore: nessuna" in t2 or "24 hours: none" in t2
     piove = {"weather.forecast_casa": {"forecast": [{"datetime": (h0 + timedelta(hours=i)).isoformat(), "condition": "rainy" if i < 4 else "sunny", "precipitation_probability": 80 if i < 4 else 5} for i in range(30)]}}
-    t3 = disegna("dati per l'IA (sta piovendo)", ia["data"][campo], previsioni=prev, impegni=imp, previsioni_ora=piove)
+    t3, _ = dati("dati per l'IA (sta piovendo)", previsioni=prev, impegni=imp, previsioni_ora=piove)
     assert "sta piovendo adesso" in t3 and "smettere" in t3 and (h0 + timedelta(hours=4)).strftime("%H:%M") in t3
-if "Allerte meteo" in ia["data"][campo]:
+if "Allerte meteo" in var:
     assert "Allerte meteo:" in testo and "(livello" in testo, "allerte"
-disegna("dati per l'IA (previsioni non riuscite)", ia["data"][campo])
+dati("dati per l'IA (previsioni non riuscite)")
 assert testo and "{{" not in testo and "{%" not in testo
-assert len(testo) < 4000, len(testo)
+assert len(testo) < 6000, len(testo)
+assert "- Momento del giorno: " in testo and "- Riassunto precedente (" in testo, "momento del giorno e riassunto di prima"
+assert "uguale a prima)\n" not in testo, "senza firme di prima niente «uguale a prima»"
+if "cover.garage" in var:
+    assert "⚠️ " in testo and "da 40 minuti" in testo, "garage aperto da 40 minuti"
+    righe = [r for r in testo.split("Dati della casa:")[1].strip().split("\n") if not r.startswith(("- Data e ora", "- Momento", "- Riassunto precedente"))]
+    assert righe[0].startswith("- ⚠️ Aperti da troppo:"), righe[0]
+if "real_borgo" in var:
+    assert "- Partita in corso: Real Borgo 2-1 Atletico Collina, 67'" in testo, "partita in corso"
+if "f1_next_race" in var:
+    assert "- Formula 1, Gran Premio di Valle Demo: qualifiche oggi alle" in testo or "qualifiche domani alle" in testo, "F1: qualifiche e gara"
+# 🔁 firme: quelle salvate dall'automazione, la volta dopo «(uguale a prima)»
+fs = disegna("firme salvate", next(a for a in cfg["actions"] if "if" in a)["then"][0]["data"]["firme"], nduja_dati=nd)
+assert fs.startswith("v1¦") and "meteo=" in fs, fs
+FIRME.update({k: v for k, _, v in (x.partition("=") for x in fs.split("¦")[1:])})
+t4, _ = dati("dati per l'IA (seconda volta, stessi dati)", previsioni=prev, impegni=imp, previsioni_ora=ora, stat_ora=stat, stat_staz={"statistics": {}})
+assert "(uguale a prima)" in t4, "la seconda volta gli argomenti uguali hanno «(uguale a prima)»"
+FIRME.clear()
+# 🕳️ tutte le entità mancano, nessuna risposta: zero errori
+MANCA = True
+t5, _ = dati("dati per l'IA (tutte le entità mancano)")
+t6, _ = dati("dati per l'IA (entità mancano, risposte vuote)", previsioni={}, impegni={}, previsioni_ora={"weather.forecast_casa": {}}, stat_ora={}, stat_staz=None, ricorrenze={}, raccolta={})
+MANCA = False
 
 se = next(a for a in cfg["actions"] if "if" in a)
 ok_r = {"data": "☀️ Oggi pioggia. 🏠 Arieggia il corridoio."} if campo == "instructions" else \

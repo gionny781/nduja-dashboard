@@ -185,6 +185,8 @@ function unisci(L) {
   return out.sort((a, b) => a.data - b.data);
 }
 
+/** ✨ riassunto (0.8.34): il sensore di Team Tracker (calcio) di ogni squadra, al massimo due */
+export const perRiassunto = () => squadre().map(q => q.tt.find(ttCalcio)).filter(Boolean).slice(0, 2);
 let memoD = { k: "", L: [] };
 /** le squadre con le partite: { key, nome, tt, cl, cal, partite, live, prossima, ultimi, finita, cfg } */
 export function squadre() {

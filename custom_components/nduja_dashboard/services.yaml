@@ -31,6 +31,13 @@ salva_riassunto:
       required: false
       selector:
         text:
+    firme:
+      name: Firme
+      description: >-
+        Le firme degli argomenti («v1¦meteo=…¦casa=…»), scritte dall'automazione: il riassunto successivo non ripete quello che è uguale.
+      required: false
+      selector:
+        text:
 distacco:
   name: Distacco dei carichi
   description: >-

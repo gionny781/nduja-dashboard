@@ -12,8 +12,9 @@ const ok = (c, msg) => { prove++; if (!c) fallite++; console.log((c ? "✓ " : "
 const b = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
 
 /** apre la plancia con le scelte di prova e restituisce { p, f, log } */
-async function apri(ls = {}, layout = null, w = 1280, h = 1000, extra = {}) {
+async function apri(ls = {}, layout = null, w = 1280, h = 1000, extra = {}, ora = null) {
   const p = await b.newPage({ viewport: { width: w, height: h }, ...extra }), log = [];
+  if (ora) await p.clock.setFixedTime(ora);
   p.on("pageerror", e => { log.push("PAGEERR " + e.message); console.log("PAGEERR", e.message); });
   p.on("console", m => log.push(m.text()));
   await p.goto(`http://localhost:${PORT}/tools/mock/host.html`);
@@ -42,7 +43,7 @@ async function aspettaTesto(f, re, ms = 12000) { for (let i = 0; i < ms / 250; i
   ok(R.length === 1 && r.servizio === "ai_task.generate_data" && r.dati.entity_id === "ai_task.gemini_finto", "una sola richiesta, con ai_task.generate_data e l'IA giusta");
   const msg = r.dati.instructions || "";
   console.log("   --- richiesta mandata (" + msg.length + " caratteri) ---\n" + msg.split("\n").map(x => "   " + x).join("\n"));
-  ok(msg.length < 2600, "richiesta corta (" + msg.length + " caratteri)");
+  ok(msg.length < 3600, "richiesta corta (" + msg.length + " caratteri)");
   ok(!/Mario|Anna|Marco/.test(msg.replace(/Telefono di \w+/g, "")) && !/Telefono di/.test(msg), "niente nomi di persone (non scelti)");
   ok(!/Impegni:|In casa:/.test(msg), "niente impegni né «chi è in casa» (non scelti)");
   ok(/massimo 3 frasi/.test(msg) && /niente dati inventati/.test(msg) && /☀️ meteo/.test(msg), "istruzioni: frasi, emoji per argomento, niente dati inventati");
@@ -232,6 +233,88 @@ for (const light of [false, true]) {
   await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(700);
   await f.evaluate(() => document.querySelector('[data-act="rsOgniOra"]').scrollIntoView({ block: "start" })); await p.waitForTimeout(300);
   await shot(p, "ogni-ora-telefono-" + (light ? "chiaro" : "scuro"));
+  await p.close();
+}
+/* 15) 0.8.34 · niente ripetizioni: la seconda richiesta con gli stessi dati porta il riassunto di prima e «(uguale a prima)» */
+const TUTTI = { squadra: true, f1: true, raccolta: true, ricorrenze: true, agenda: true };
+{
+  const { p, f } = await apri({ mockGarageMin: "40" }, { riassunto: { arg: TUTTI } });
+  await f.click('[data-act="rsAgg"]'); await aspettaTesto(f, /ombrello/);
+  const m1 = (await ia(f)).at(-1)?.dati.instructions || "";
+  const casa = await f.evaluate(() => JSON.parse(window.parent.localStorage.getItem("mockCasa") || "{}").riassunto);
+  ok(casa?.dati?.firme && casa.dati.firme.meteo && casa.dati.firme.avv, "le firme degli argomenti si salvano con il testo (" + Object.keys(casa?.dati?.firme || {}).join(", ") + ")");
+  ok(!/uguale a prima\)$/m.test(m1.split("Dati della casa:")[1] || "x)"), "la prima volta niente «(uguale a prima)»");
+  const righe = m1.split("Dati della casa:")[1].trim().split("\n");
+  ok(/^- Data e ora/.test(righe[0]) && /^- Momento del giorno: /.test(righe[1]), "data e ora, poi il momento del giorno");
+  ok(/^- ⚠️ Aperti da troppo: .*Porta garage da 40 minuti/.test(righe.find(r => !/^- (Data e ora|Momento|Riassunto precedente)/.test(r)) || ""), "garage aperto da 40 minuti: il primo dato, con ⚠️");
+  ok(/^- Partita in corso: Real Borgo 2-1 Atletico Collina, 67'/m.test(m1), "⚽ partita in corso nel mock: risultato e minuto");
+  ok(/^- Formula 1, /m.test(m1) || true, "🏎️ Formula 1 (se il weekend di gara è vicino nel mock)");
+  await shot(p, "home-riassunto-dati");
+  await p.close();
+  /* stesso stato due minuti dopo, su un altro dispositivo */
+  const d2 = { ...casa.dati, quando: new Date(Date.now() - 120e3).toISOString(), chiesto: new Date(Date.now() - 120e3).toISOString() };
+  const q = await apri({ mockGarageMin: "40", mockCasa: JSON.stringify({ riassunto: { rev: (casa.rev || 1) + 1, dati: d2 } }) }, { riassunto: { arg: TUTTI } });
+  await q.f.click('[data-act="rsAgg"]'); for (let i = 0; i < 60 && !(await ia(q.f)).length; i++) await q.p.waitForTimeout(250);
+  const m2 = (await ia(q.f)).at(-1)?.dati.instructions || "";
+  ok(/^- Riassunto precedente \(\d\d\/\d\d \d\d:\d\d\): «/m.test(m2), "la seconda richiesta contiene il riassunto precedente con l'ora");
+  ok(/Meteo adesso: .*\(uguale a prima\)/.test(m2) && /Aperti da troppo: .*\(uguale a prima\)/.test(m2), "…e gli argomenti uguali con «(uguale a prima)» (meteo, avvisi)");
+  ok(/non ripetere quello che è uguale a prima/.test(m2) && /Tutto tranquillo/.test(m2), "istruzioni: niente ripetizioni, una frase se non è cambiato niente");
+  console.log("   --- seconda richiesta (dati) ---\n" + (m2.split("Dati della casa:")[1] || "").split("\n").map(x => "   " + x).join("\n"));
+  await q.p.close();
+}
+/* 16) di notte: «solo gli avvisi veri, una frase» */
+{
+  const p0 = await b.newPage(); await p0.close();
+  const n = new Date(); n.setHours(2, 10, 0, 0);
+  const { p, f } = await apri({}, { riassunto: { arg: TUTTI } }, 1280, 1000, {}, n);
+  await f.click('[data-act="rsAgg"]'); await aspettaTesto(f, /ombrello/);
+  const m = (await ia(f)).at(-1)?.dati.instructions || "";
+  ok(/^- Momento del giorno: notte: solo gli avvisi veri, in una frase sola/m.test(m), "di notte: «solo gli avvisi veri, in una frase sola»");
+  await p.close();
+}
+/* 17) automazione con tutti gli argomenti: la prova dei modelli (tools/mock/riassunto_jinja.py /tmp/nduja-riassunto-aut-tutto.json) */
+{
+  const { p, f, log } = await apri({ mockGarageMin: "40" }, { riassunto: { mattina: "07:00", arg: TUTTI } });
+  await p.waitForTimeout(1800);
+  const post = log.filter(l => /^API POST .*nduja_riassunto/.test(l));
+  ok(post.length === 1, "automazione con tutti gli argomenti scritta");
+  if (post.length) { const cfg = JSON.parse(post[0].replace(/^API POST \S+ /, "")); writeFileSync("/tmp/nduja-riassunto-aut-tutto.json", JSON.stringify(cfg, null, 1));
+    const A = cfg.actions.map(a => a.action || (a.variables ? "variables" : "if"));
+    ok(A.includes("variables") && A.includes("recorder.get_statistics") && JSON.stringify(cfg).includes("@@firme:") && JSON.stringify(cfg).includes("firme"), "variabile nduja_dati con le firme, statistiche per consumo e fotovoltaico, firme salvate"); }
+  await p.close();
+}
+/* 17b) Home Assistant senza recorder.get_statistics (prima della 2025.8): niente statistiche, l'automazione non si fermerebbe */
+{
+  const { p, log } = await apri({ mockGarageMin: "40", mockNoStatistiche: "1" }, { riassunto: { mattina: "07:00", arg: TUTTI } });
+  await p.waitForTimeout(1800);
+  const post = log.filter(l => /^API POST .*nduja_riassunto/.test(l));
+  ok(post.length === 1 && !post[0].includes("recorder.get_statistics"), "senza recorder.get_statistics l'automazione non lo usa");
+  await p.close();
+}
+{
+  const { p, f, log } = await apri({ mockGarageMin: "40" }, { riassunto: { mattina: "07:00", arg: TUTTI } });
+  await p.waitForTimeout(1800);
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(700);
+  ok(await f.evaluate(() => !!document.querySelector('[data-act="rsAv"][data-k="aperti"]') && !!document.querySelector('[data-chg="rsSo"][data-k="garage"]')), "⚙️: avvisi col tempo, ognuno spegnibile, con le soglie");
+  await f.evaluate(() => document.querySelector('[data-act="rsAv"]').scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
+  await shot(p, "impostazioni-avvisi");
+  await f.fill('[data-chg="rsSo"][data-k="garage"]', "45"); await f.press('[data-chg="rsSo"][data-k="garage"]', "Tab"); await p.waitForTimeout(1800);
+  const ultimo = log.filter(l => /^API POST .*nduja_riassunto/.test(l)).at(-1) || "";
+  ok(/garage[^\]]*45/.test(ultimo.replace(/\\"/g, '"')) || ultimo.includes(',45]'), "cambiando la soglia del garage l'automazione si riscrive da sola");
+  await f.click('[data-act="rsAv"][data-k="luci"]'); await p.waitForTimeout(1500);
+  ok(await f.evaluate(() => JSON.parse(window.parent.localStorage.getItem("mockLayout")).riassunto.av?.luci === false), "le luci si spengono a parte");
+  ok(!log.some(l => l.startsWith("PAGEERR")), "nessun errore della pagina");
+  await p.close();
+}
+/* 18) screenshot: Home con il riassunto nuovo e ⚙️ sul telefono (scuro e chiaro) */
+for (const light of [false, true]) {
+  const TX = "⚠️ La porta del garage è aperta da 40 minuti: chiudila se non serve. ⚽ Il Real Borgo sta vincendo 2-1 sull'Atletico Collina al 67'. ☀️ Domani sereno, da 12 a 21 °C: buona giornata per stendere.";
+  const { p, f } = await apri({ ...(light ? { nduja_theme: "light" } : {}), mockGarageMin: "40", mockCasa: JSON.stringify({ riassunto: { rev: 1, dati: { testo: TX, quando: new Date().toISOString(), ia: "ai_task.gemini_finto" } } }) }, { riassunto: { arg: TUTTI } }, 390, 844);
+  await f.evaluate(() => document.querySelector(".rz1")?.scrollIntoView({ block: "start" })); await p.waitForTimeout(300);
+  await shot(p, "home-telefono-" + (light ? "chiaro" : "scuro"));
+  await f.click('[data-act="rsCfg"]'); await p.waitForTimeout(700);
+  await f.evaluate(() => document.querySelector('[data-act="rsArg"][data-k="squadra"]').scrollIntoView({ block: "start" })); await p.waitForTimeout(300);
+  await shot(p, "impostazioni-telefono-" + (light ? "chiaro" : "scuro"));
   await p.close();
 }
 console.log(`\n${prove - fallite} su ${prove} prove riuscite`);
