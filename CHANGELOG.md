@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.34.1
+- 🇮🇹 🎙️ **Assistente a voce nell'app «Nduja Casa».** Nell'app per iPhone il microfono lo apre l'app (non il browser interno), quindi si parla all'assistente anche quando in casa usi l'indirizzo `http://` di Home Assistant. Serve l'app 0.12.0 o successiva; nel browser non cambia niente. Prova: `tools/mock/micapp.mjs`.
+- 🇬🇧 🎙️ **Voice assistant in the «Nduja Casa» app.** In the iPhone app the microphone is opened by the app (not the built-in browser), so you can talk to the assistant even when at home you use Home Assistant's `http://` address. Needs app 0.12.0 or later; nothing changes in the browser. Test: `tools/mock/micapp.mjs`.
+
 ## 0.8.34
 ⚠️ Dopo l'aggiornamento **riavvia Home Assistant** (c'è Python nuovo) · After updating **restart Home Assistant** (there's new Python).
 - 🇮🇹 🔁 **Riassunto della casa senza ripetizioni.** All'IA va anche il riassunto di prima (con l'ora) e, per ogni argomento, una «firma» dei suoi dati: gli argomenti uguali all'ultima volta arrivano con «(uguale a prima)» e l'IA li salta o li dice con parole diverse; si comincia dalle novità e da quello che c'è da fare, e se non è cambiato niente basta una frase («Tutto tranquillo…»). La firma si salva con il testo (attributo «firme» di `sensor.nduja_riassunto`). Il riassunto segue anche il **momento del giorno**: la mattina meteo di oggi, impegni e partita; di giorno novità, energia e avvisi; la sera cosa è rimasto aperto e com'è domani; di notte solo gli avvisi veri, in una frase.

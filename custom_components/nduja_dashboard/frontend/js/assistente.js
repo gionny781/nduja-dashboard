@@ -105,7 +105,18 @@ async function codiceOk(testo) {
 /* ================= parlare ================= */
 const stretto = () => matchMedia("(max-width:860px)").matches;
 /** si può usare il microfono qui? (serve HTTPS: i browser lo danno solo alle pagine sicure) */
-const micPossibile = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+/** nell'app «Nduja Casa» il microfono lo apre l'app (funziona anche su http:// in casa): manda qui pezzi PCM 16 kHz mono */
+const micApp = () => !!(window.NDUJA_APP?.microfono && window.webkit?.messageHandlers?.nduja);
+const micPossibile = () => micApp() || !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+/** registratore dell'app: l'app chiama window.ndujaMicPCM(base64 di Int16 little-endian) e window.ndujaMicErrore(motivo) */
+function registratoreApp(pezzo, errore) {
+  window.ndujaMicPCM = b64 => {
+    try { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); pezzo(new Int16Array(u.buffer, 0, u.length >> 1)); } catch {}
+  };
+  window.ndujaMicErrore = motivo => errore(motivo);
+  window.webkit.messageHandlers.nduja.postMessage("mic:avvia");
+  return () => { window.ndujaMicPCM = window.ndujaMicErrore = null; try { window.webkit.messageHandlers.nduja.postMessage("mic:ferma"); } catch {} };
+}
 function perchéNoMic() {
   if (!window.isSecureContext) return t("Per parlare serve l'indirizzo sicuro di Home Assistant (https://, per esempio con Home Assistant Cloud o un certificato): su http:// il browser non dà il microfono. Intanto puoi scrivere.",
     "Speaking needs Home Assistant's secure address (https://, e.g. with Home Assistant Cloud or a certificate): on http:// the browser won't give access to the microphone. You can type meanwhile.");
@@ -168,12 +179,26 @@ async function ascolta() {
   if (!p.stt_engine) { V.nota = t(`La pipeline «${esc(p.name)}» non ha il riconoscimento vocale: aggiungilo in Home Assistant (Impostazioni → Assistenti vocali) o scegline un'altra in ⚙️ Impostazioni. Intanto puoi scrivere.`, `The «${esc(p.name)}» pipeline has no speech-to-text: add it in Home Assistant (Settings → Voice assistants) or pick another one in ⚙️ Settings. You can type meanwhile.`); render(); return; }
   /* nel tocco: audio sbloccato (iPhone) e contesto creato subito */
   sblocca();
-  let ctx; try { ctx = new (AC())(); } catch { V.nota = perchéNoMic(); render(); return; }
+  const app = micApp();
+  let ctx = null; if (!app) { try { ctx = new (AC())(); } catch { V.nota = perchéNoMic(); render(); return; } }
   /* con il codice per aprire acceso Home Assistant per ora trascrive soltanto: la frase la mando dopo, se si può (dopoStt) */
   const run = R = { id: null, buf: [], fine: false, ctx, stop: null, unsub: null, lv: 0, voce: asVoce() && !!p.tts_engine, pipe: p, soloStt: codiceAttivo() };
   V.stato = "avvio"; render();
+  if (app) {
+    run.stop = registratoreApp(pcm => {
+      if (R !== run || run.fine) return;
+      livello(pcm);
+      if (run.id == null) run.buf.push(pcm); else manda(pcm);
+    }, motivo => {
+      if (R !== run) return;
+      chiudi(run); V.stato = "";
+      V.nota = motivo === "negato" ? t("Il microfono non è permesso: consentilo in Impostazioni → Nduja Casa → Microfono. Intanto puoi scrivere.", "Microphone not allowed: enable it in Settings → Nduja Casa → Microphone. You can type meanwhile.")
+        : t("Il microfono non si apre: puoi scrivere.", "The microphone won't open: you can type.");
+      render();
+    });
+  }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  if (!app) try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
   catch (e) {
     chiudi(run);
     V.stato = "";
@@ -182,17 +207,19 @@ async function ascolta() {
       : t("Il microfono non si apre (", "The microphone won't open (") + esc(e?.name || e?.message || "?") + t("). Puoi scrivere.", "). You can type.");
     render(); return;
   }
-  if (R !== run || run.fine) { stream.getTracks().forEach(x => x.stop()); return; }   // annullato nel frattempo
-  run.stream = stream;
+  if (R !== run || run.fine) { stream?.getTracks().forEach(x => x.stop()); return; }   // annullato nel frattempo
+  run.stream = stream || null;
   try {
-    if (ctx.state === "suspended") await ctx.resume().catch(() => {});
-    /* senza un tocco (riapertura automatica) alcuni browser tengono l'audio fermo: allora aspetto il tocco */
-    if (ctx.state === "suspended") { chiudi(run); V.stato = ""; V.nota = t("Tocca 🎙️ per rispondere.", "Tap 🎙️ to answer."); render(); return; }
-    run.stop = await registratore(ctx, stream, pcm => {
-      if (R !== run || run.fine) return;
-      livello(pcm);
-      if (run.id == null) run.buf.push(pcm); else manda(pcm);
-    });
+    if (!app) {
+      if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+      /* senza un tocco (riapertura automatica) alcuni browser tengono l'audio fermo: allora aspetto il tocco */
+      if (ctx.state === "suspended") { chiudi(run); V.stato = ""; V.nota = t("Tocca 🎙️ per rispondere.", "Tap 🎙️ to answer."); render(); return; }
+      run.stop = await registratore(ctx, stream, pcm => {
+        if (R !== run || run.fine) return;
+        livello(pcm);
+        if (run.id == null) run.buf.push(pcm); else manda(pcm);
+      });
+    }
     run.unsub = await conn.subscribeMessage(ev => evento(run, ev), {
       type: "assist_pipeline/run", start_stage: "stt", end_stage: run.soloStt ? "stt" : run.voce ? "tts" : "intent",
       input: { sample_rate: 16000 }, pipeline: p.id, conversation_id: filo(),
