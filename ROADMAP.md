@@ -224,6 +224,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 - **#45 · Sicurezza: accendere e spegnere le telecamere** (laurafabry 13 dic): come per Verisure (in casa, fuori, disarmato), poter abilitare e disabilitare le telecamere dalla pagina Sicurezza.
 - **#47 · Agenda, faccende e scadenze: promemoria qualche ora prima** (laurafabry 14 dic): un messaggio di ricordo X ore prima della scadenza o dell'evento.
 - **#48 · Ore di lavoro: chi lavora in giro** (laurafabry 15 dic, per la moglie in ambulanza): oggi l'uscita si conta quando si lascia la zona «Lavoro», quindi chi esce col mezzo durante il turno (ambulanza, autisti, tecnici esterni) risulta uscito. Idea: un'opzione per persona «durante il turno non contare le uscite» (l'uscita vale solo dopo la fine del turno, o all'ultima uscita della giornata).
+- **#51 · Sicurezza: avviso di allagamento ripetuto** (bug, laurafabry 17 dic; Giovanni: «lo sistemo»): quando un sensore d'acqua umido continua ad accendersi e spegnersi, l'avviso riparte ogni volta. Da fare: un solo avviso per sensore finché non torna asciutto. Vale per tutti, non solo per lui.
 
 ## Dopo
 - 0.8.0 ✅ pubblicata (30 novembre 2026) — versione ufficiale con tutte le anteprime e ritocchi (la guida [COME_INSTALLARE](COME_INSTALLARE.md) con le immagini è pronta; cosa resta: [VERSO-0.8.0](docs/sviluppo/VERSO-0.8.0.md))
