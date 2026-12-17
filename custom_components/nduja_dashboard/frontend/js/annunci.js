@@ -46,7 +46,7 @@ export async function parlaTts(testo, ids) {
 /* ================= le parti che servono anche alle automazioni ================= */
 const servizi = () => cached("services", 3600e3, () => ws({ type: "get_services" })) || null;
 /** azioni che fanno dire «messaggio» (un modello, es. "{{ testo }}") a una lista di altoparlanti (Alexa e non) */
-function azioniParla(ids, messaggio, tipo) {
+export function azioniParla(ids, messaggio, tipo) {
   const al = ids.filter(id => isAlexa(id) && S[id]), al0 = ids.filter(id => !isAlexa(id) && S[id]), A = [], sv = servizi()?.notify || {};
   if (al.length) {
     const data = { type: tipo === "tts" ? "tts" : "announce" };

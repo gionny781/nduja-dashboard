@@ -852,6 +852,7 @@ body:where(.light).light .cd1k.hp b{color:#0063c7}
 :where(body.light) .cd1el .cd1g.cop b{color:#1a7631}
 :where(body.light) .nav.nvx1 .nvs1{color:#0063c7}
 :where(body.light) .pillv.bd1.on{color:#006b93}
+:where(body.light) .pillv.bd1.ok{color:#167337}
 :where(body.light) .pillv.bd1.at,:where(body.light) .pillv.pw1.at{color:#925800}
 :where(body.light) .pillv.pw1ds{color:#cc1000}
 :where(body.light) .pillv.bd1cfg{color:#8f5700}
@@ -1225,6 +1226,7 @@ body.light .rm1 .ri i.pr1{background:rgba(175,82,222,.16)!important;color:#7a2fa
 body.light .rc1f{background:linear-gradient(180deg,transparent,rgba(255,255,255,.94) 35%)!important}
 /* badge in alto (0.8.8): allarme, telecamere, potenza con le soglie */
 body.light .pillv.bd1.on{color:#00639e!important;background:rgba(100,210,255,.2)!important;border-color:rgba(0,120,190,.3)!important}
+body.light .pillv.bd1.ok{color:#1d7a3a!important;background:rgba(48,209,88,.16)!important;border-color:rgba(30,150,70,.35)!important}
 body.light .pillv.bd1.at,body.light .pillv.pw1.at{color:#a35400!important;background:rgba(255,159,10,.2)!important;border-color:rgba(200,110,0,.45)!important}
 body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#fff!important;background:linear-gradient(160deg,#ff453a,#d70015)!important;border-color:transparent!important}
 body.light .pillv.pw1ds{color:#c4001a!important;background:rgba(255,69,58,.14)!important;border-color:rgba(215,0,21,.4)!important}

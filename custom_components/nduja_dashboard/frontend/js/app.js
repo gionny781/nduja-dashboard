@@ -14,6 +14,7 @@ import "./fluido.js";
 import "./assistente.js";
 import "./codice.js";
 import "./badge.js";
+import "./posta.js";
 import "./raccoltacrea.js";
 import "./grafici.js";
 import "./plance.js";

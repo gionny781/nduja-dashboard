@@ -37,6 +37,8 @@ def stato(eid):
         return Stato(eid, "unavailable", {})
     if eid == "sensor.nduja_riassunto":
         return Stato(eid, (ADESSO - timedelta(hours=1)).isoformat(), {"testo": "☀️ Oggi pioggia.\n🏠 Arieggia.", "firme": dict(FIRME)})
+    if eid == "sensor.nduja_posta":   # 📬 posta (0.8.38): arrivata 40 minuti fa
+        return Stato(eid, "arrivata", {"arrivata_alle": (ADESSO - timedelta(minutes=40)).isoformat(), "volte": 1})
     if eid == "sun.sun":
         return Stato(eid, "above_horizon", {"elevation": 30})
     if d == "cover":

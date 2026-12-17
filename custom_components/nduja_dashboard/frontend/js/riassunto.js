@@ -261,6 +261,8 @@ function piano() {
     /* consumo strano: solo con un sensore della potenza della casa (con le statistiche di Home Assistant) */
     if (avOn("consumo") && P.energia?.casa.length === 1) P.casa.cons = P.energia.casa[0];
     else if (avOn("consumo") && !P.energia) { const c = prova(() => En.haEnergia() ? (En.idsPotenza().casa || []).filter(id => S[id]) : [], []); if (c.length === 1) P.casa.cons = c[0]; }
+    /* 📬 posta arrivata (0.8.38, posta.js): solo col sensore della cassetta scelto e se non l'hai tolta dal riassunto */
+    if (prova(() => VISTE.postaRiassunto?.(), false)) P.casa.posta = VISTE.postaEnt;
   }
   if (argOn("agenda") && calendari().length) P.agenda = calendari().slice(0, 6);
   if (argOn("persone") && ents("person").length) P.persone = ents("person").slice(0, 10);
@@ -452,11 +454,14 @@ export async function datiPlanciaF() {
     if (B.avv) FI.avv = firmaN(f.join("|"));
     /* senza quelli già detti sopra (allerte meteo, aria, piante con sete, porte e finestre) e senza le novità per l'amministratore */
     const gia = [P.meteo ? "mt:" : "", P.aria ? "ar:" : "", P.giardino ? "pi:sete:" : "", P.carburante ? "cb:" : ""].filter(Boolean);
-    const A = prova(() => avvisi(), []).filter(a => !/^(nv|up):/.test(a.k) && !gia.some(g => a.k.startsWith(g)) && (argOn("persone") || !/^tel:/.test(a.k)));
+    const A = prova(() => avvisi(), []).filter(a => !/^(nv|up):/.test(a.k) && !gia.some(g => a.k.startsWith(g)) && (argOn("persone") || !/^tel:/.test(a.k)) && !/^posta:/.test(a.k));
     const ap = P.casa.ap.filter(isOn);
     metti("casa", t("Porte e finestre aperte: ", "Open doors and windows: ") + (ap.length ? ap.slice(0, 6).map(id => nomeJS(nm(id))).join(", ") + (ap.length > 6 ? t(` e altre ${ap.length - 6}`, ` and ${ap.length - 6} more`) : "") : t("nessuna", "none")));
     const al = A.filter(a => !/^(ap|cl|po):/.test(a.k)).slice(0, 6).map(a => testoJS(strip(a.b) + (a.s && !a.raw ? " (" + strip(a.s) + ")" : "")).slice(0, 120));
     metti("casa", t("Avvisi della plancia: ", "Dashboard alerts: ") + (al.length ? al.join("; ") : t("nessuno", "none")));
+    /* 📬 posta (0.8.38): una riga sua, come nell'automazione (sensor.nduja_posta) */
+    const po = P.casa.posta ? prova(() => VISTE.postaAvvisi?.() || [], [])[0] : null;
+    if (po) metti("casa", t("È arrivata la posta (alle ", "The mail is here (at ") + hhmm(new Date(po.k.slice(6))) + ")");
   }
   if (P.agenda) {
     const E = perAgenda(await aspetta(() => eventi(P.agenda, 2))), oggi = new Date(), dom = new Date(Date.now() + 864e5);
@@ -688,6 +693,8 @@ function datiModello() {
       R.push(`{% set bt = namespace(l=[]) %}` + P.casa.bt.map(b => `{% if ${jNum(b.id)} | is_number and ${jNum(b.id)} | float < ${b.s} %}{% set bt.l = bt.l + [${J(stessoNome(b.n))} ~ ' ' ~ (${jNum(b.id)} | float | round(0) | int) ~ '%'] %}{% endif %}`).join(""));
       riga("bt.l", t("Pile scariche: ", "Low batteries: ") + "{{ bt.l[:6] | join(', ') }}");
     }
+    /* 📬 posta (0.8.38): le stesse parole dell'avviso della plancia */
+    if (P.casa.posta) riga(`is_state('${P.casa.posta}', 'arrivata')`, t("È arrivata la posta (alle ", "The mail is here (at ") + `{{ as_timestamp(state_attr('${P.casa.posta}', 'arrivata_alle'), 0) | timestamp_custom('%H:%M') }})`);
   });
   if (P.agenda) blocco("agenda", () => {
     pre.push({ action: "calendar.get_events", target: { entity_id: P.agenda }, data: { duration: { hours: 36 } }, response_variable: "impegni", continue_on_error: true });

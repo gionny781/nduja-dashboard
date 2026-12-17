@@ -30,7 +30,7 @@ export const PAGINE = [
         "**Tocco su una stanza**: si apre la sua finestra con luci, clima, tapparelle, prese, porte e sensori, tutto comandabile.",
         "**Tocco su un Momento** («Esco», «Notte», «Film»…): fa più cose insieme.",
         "**«Dettagli ›»** e i titoli delle schede portano alla pagina completa.",
-        "In **Avvisi**, ⚙️ (amministratori) sceglie le regole: dopo quanti minuti una porta è «rimasta aperta», da che ora ricordare la raccolta, quali avvisi mostrare; 📱 li manda anche sul telefono.",
+        "In **Avvisi**, ⚙️ (amministratori) sceglie le regole; 📱 li manda sul telefono. **📬 Posta** in alto (sensore nella cassetta, ✏️ → 🏷️ Badge): toccala e rispondi «Sì, ritirata».",
       ],
       sola: "Stanze e piani arrivano dalle aree di Home Assistant; temperatura e umidità di ogni stanza dal sensore più adatto. Quando compaiono dispositivi nuovi, un amministratore vede «N dispositivi nuovi trovati».",
       consigli: [
@@ -45,7 +45,7 @@ export const PAGINE = [
         "**Tap a room**: its window opens with lights, climate, covers, plugs, doors and sensors, all controllable.",
         "**Tap a Moment** («Leaving», «Night», «Movie»…): it does several things at once.",
         "**«Details ›»** and card titles take you to the full page.",
-        "In **Alerts**, ⚙️ (admins) sets the rules: after how many minutes a door is «left open», from what time to remind the waste collection, which alerts to show; 📱 sends them to the phone too.",
+        "In **Alerts**, ⚙️ (admins) sets the rules; 📱 sends them to the phone. **📬 Mail** at the top (mailbox sensor, ✏️ → 🏷️ Badges): tap it and answer «Yes, collected».",
       ],
       sola: "Rooms and floors come from your Home Assistant areas; each room's temperature and humidity from the most suitable sensor. When new devices show up, an admin sees «N new devices found».",
       consigli: [

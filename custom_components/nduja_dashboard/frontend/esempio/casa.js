@@ -1376,6 +1376,8 @@ export function casaFinta(O = {}) {
     ENT["sensor.radar_lavanderia_presence_state"] = st("presence", { friendly_name: "Radar lavanderia Presence state", options: ["none", "presence", "move"], device_class: "enum" }, 120);
     ENT["binary_sensor.movimento_lavanderia"] = st("off", { friendly_name: "Movimento lavanderia", device_class: "motion" }, 3600);
   }
+  /* 📬 posta (0.8.38, #36): mockPosta = un sensore di presenza inventato nella cassetta; "arrivata" = la posta c'è già (da 25 minuti, il sensore è scattato 2 volte) */
+  if (localStorage.getItem("mockPosta")) ENT["binary_sensor.cassetta_posta_occupancy"] = st("off", { friendly_name: "Cassetta della posta", device_class: "occupancy" }, 1500);
   /* 🔌 wallbox (0.8.11, #20), dati inventati: una Easee in garage che carica la Model 3 e una go-e al posto auto con un'auto collegata in pausa
      (ricarica forzata «non caricare»). I comandi (abilita, pausa e riprendi, corrente, modalità, forza) cambiano davvero lo stato finto (mockWallbox).
      mockNoWallbox: niente wallbox; mockWbGoe = "libera" | "carica": la go-e senza auto o in carica */
@@ -2532,6 +2534,25 @@ export function casaFinta(O = {}) {
     movSalva(C, x, L); console.log("MOV scelta", d.azione, d.id || "tutte"); return { ok: true };
   }
   window.mockMov = (sensore, camera = "") => mockFotoMov({ sensore, camera });
+  /* 📬 posta (0.8.38): come posta.py (servizio nduja_dashboard.posta, sezione «posta», sensor.nduja_posta). window.mockPosta("arrivata" | "ritirata") */
+  function postaSensore(d) { return st(d?.stato === "arrivata" ? "arrivata" : "vuota", { friendly_name: "'Nduja · posta", icon: "mdi:mailbox", device_class: "enum", options: ["arrivata", "vuota"],
+    arrivata_alle: d?.arrivata || null, ritirata_alle: d?.ritirata || null, da: d?.da || "", volte: d?.volte || 0 }, 0); }
+  function mockPosta(azione, da = "") {
+    const C = JSON.parse(localStorage.getItem("mockCasa") || "{}"), x = C.posta || { rev: 0, dati: {} }, d = { ...x.dati }, ora = new Date().toISOString(), L = (d.storia || []).slice();
+    if (azione === "arrivata") { if (d.stato === "arrivata") { d.volte = (d.volte || 1) + 1; if (L[0]) L[0] = { ...L[0], v: d.volte }; } else { Object.assign(d, { stato: "arrivata", arrivata: ora, volte: 1, ritirata: null, da }); L.unshift({ a: ora, v: 1 }); } }
+    else if (d.stato === "arrivata") { if (L[0] && !L[0].r) L[0] = { ...L[0], r: ora, d: da }; Object.assign(d, { stato: "vuota", ritirata: ora, da }); }
+    d.storia = L.slice(0, 20); C.posta = { rev: x.rev + 1, dati: d }; localStorage.setItem("mockCasa", JSON.stringify(C)); console.log("POSTA", azione, da);
+    ENT["sensor.nduja_posta"] = postaSensore(d);
+    setTimeout(() => { window.mockStati?.({ a: { "sensor.nduja_posta": ENT["sensor.nduja_posta"] } }); window.mockCasaEv?.({ sezione: "posta", rev: x.rev + 1 }); }, 30);
+    return { stato: d.stato || "vuota", arrivata: d.arrivata || null, ritirata: d.ritirata || null, volte: d.volte || 0 };
+  }
+  window.mockPosta = mockPosta;
+  if (localStorage.getItem("mockPosta")) { const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");
+    if (!C.posta) { const q = k => new Date(Date.now() - k * 60e3).toISOString(), arr = localStorage.getItem("mockPosta") === "arrivata";
+      const storia = [{ a: q(26 * 60 + 18), r: q(24 * 60 + 5), d: "Anna Demo", v: 1 }, { a: q(3 * 1440 + 200), r: q(3 * 1440 + 90), d: "sensore", v: 1 }];
+      C.posta = { rev: 1, dati: arr ? { stato: "arrivata", arrivata: q(25), volte: 2, ritirata: null, da: "sensore", storia: [{ a: q(25), v: 2 }, ...storia] } : { stato: "vuota", arrivata: storia[0].a, volte: 1, ritirata: storia[0].r, da: "Anna Demo", storia } };
+      localStorage.setItem("mockCasa", JSON.stringify(C)); }
+    ENT["sensor.nduja_posta"] = postaSensore(C.posta.dati); }
   if (localStorage.getItem("mockMovimento")) { const [C, x] = movCasa(); if (!(x.dati.foto || []).length) { const q1 = new Date(Date.now() - 47 * 60e3), q2 = new Date(Date.now() - 12 * 60e3);
     C.movimento = { rev: 1, dati: { foto: [
       { id: "porta_ingresso_" + movTs(q2) + ".jpg", file: "porta_ingresso_" + movTs(q2) + ".jpg", dove: "nuove", media: "media-source://media_source/local/nduja/movimento/porta_ingresso_" + movTs(q2) + ".jpg", mime: "image/jpeg",
@@ -2586,7 +2607,7 @@ export function casaFinta(O = {}) {
       finestre: [A(3, 0, 1.6), A(8.1, 0, 1.2), A(13, 2.2, .8), A(2.6, 10, 1.4), A(0, 7.8, 1), A(6.6, 10, .6), A(10.5, 10, 1.4), A(13, 7.8, 1)],
       quota: { da: N(6, -.4), a: N(10.2, -.4), metri: 4.2 } }) + "\n```";
   }
-  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto", "garage"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
+  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto", "garage", "posta"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
   const copieLeggi = () => { const d = JSON.parse(localStorage.getItem("mockCopie") || "{}"); return { versione: d.versione ?? null, copie: d.copie || [], dati: d.dati || {}, chi: d.chi || [] }; };
   const copieScrivi = d => localStorage.setItem("mockCopie", JSON.stringify(d));
   const ordJ = x => Array.isArray(x) ? x.map(ordJ) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ordJ(x[k])])) : x;
@@ -2947,7 +2968,7 @@ export function casaFinta(O = {}) {
             return { change: acs ? (mese ? (g ? 4.1 : 9.8) : (g ? 0.8 : 1.1)) : g ? (mese ? 21.5 : (localStorage.getItem("mockIbrida") === "hp" ? 0 : 9.4)) : (mese ? 96.4 : hp ? 6.2 : 0) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
         case "config/auth/list": return [{ id: "u1", name: "Mario", is_owner: true, is_active: true, group_ids: ["system-admin"] }, { id: "u2", name: "Anna", is_active: true, group_ids: ["system-users"] }];
-        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }), ...(localStorage.getItem("mockNoServGarage") ? {} : { controlla_garage: {} }), ...(localStorage.getItem("mockNoServMov") ? {} : { foto_movimento: {}, scelta_movimento: {} }) } }),
+        case "get_services": return { ...(localStorage.getItem("mockNoServPiante") ? {} : { nduja_dashboard: { leggi_casa: {}, ...(localStorage.getItem("mockNoServRiassunto") ? {} : { salva_riassunto: {} }), ...(localStorage.getItem("mockNoServDistacco") ? {} : { distacco: {} }), ...(localStorage.getItem("mockNoServIrr") ? {} : { irrigazione: {} }), ...(localStorage.getItem("mockNoServGarage") ? {} : { controlla_garage: {} }), ...(localStorage.getItem("mockNoServMov") ? {} : { foto_movimento: {}, scelta_movimento: {} }), ...(localStorage.getItem("mockNoServPosta") ? {} : { posta: {} }) } }),
           ...(Object.keys(ENT).some(id => id.startsWith("tts.")) ? { tts: { speak: {}, clear_cache: {} } } : {}),
           ...(localStorage.getItem("mockArloNoSvc") ? {} : { aarlo: { camera_request_snapshot: {}, camera_request_snapshot_to_file: {}, camera_start_stream: {}, camera_stop_activity: {} } }),   // hass-aarlo (0.8.11)
           ...(EIS.length && !localStorage.getItem("mockEisNoSvc") ? { eisenberg: { snapshot: {}, arm: {}, disarm: {} } } : {}),
@@ -3193,6 +3214,8 @@ export function casaFinta(O = {}) {
           /* 🚨 movimento con la casa vuota (0.8.31): come movimento.py. mockMovIA = "gatto" (predefinita) | "persona" | "errore" */
           if (m.domain === "nduja_dashboard" && m.service === "foto_movimento") return { response: await mockFotoMov(m.service_data || {}) };
           if (m.domain === "nduja_dashboard" && m.service === "scelta_movimento") return { response: mockSceltaMov(m.service_data || {}) };
+          if (m.domain === "nduja_dashboard" && m.service === "posta") { if (localStorage.getItem("mockNoServPosta")) throw { code: "not_found", message: "Service nduja_dashboard.posta not found." };
+            return { response: mockPosta(m.service_data?.azione, m.service_data?.da || (localStorage.getItem("mockNoAdmin") ? "Anna Demo" : "Mario Demo")) }; }
           if (m.domain === "nduja_dashboard" && m.service === "distacco") { mockDistacco(m.service_data || {}); return { response: null }; }
           if (m.domain === "nduja_dashboard" && m.service === "irrigazione") { mockIrrigazione(m.service_data || {}); return { response: null }; }
           if (m.domain === "script" && m.service === "turn_on" && [].concat(m.target?.entity_id).includes("script.nduja_irrigazione_programmi")) { mockProgramma(m.service_data?.variables); return { response: null }; }

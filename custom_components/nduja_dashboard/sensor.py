@@ -14,6 +14,10 @@ Sensore «'Nduja · sanificazione» (0.8.32, #40): quanti elettrodomestici aspet
 Lo scrive la plancia nei dati della casa (sezione «elettro», chiave «dovute») quando conta i lavaggi e lo azzera «✓ Fatto»;
 lo legge l'automazione «'Nduja · annuncio · sanificazione» prima di farlo dire alle casse.
 
+Sensore «'Nduja · posta» (0.8.38, #36): «arrivata» o «vuota», con l'ora dell'arrivo e del ritiro (posta.py, sezione «posta»).
+C'è solo da quando un amministratore sceglie il sensore della cassetta (Home → ✏️ → 🏷️ Badge → 📬 Posta): chi non lo usa non lo vede.
+Lo usano l'automazione «'Nduja · posta» (notifica e annuncio), il riassunto della casa e chi vuole nelle sue automazioni.
+
 Sensore «'Nduja · distacco carichi» (0.8.3): quante prese ha staccato il distacco automatico (distacco.py) e quali, in ordine,
 con il loro consumo. Lo leggono l'automazione «'Nduja · distacco carichi» (per riattaccarle in ordine inverso) e la plancia.
 """
@@ -30,15 +34,28 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .irrigazione import SEZ as SEZ_IRRIGAZIONE, leggi_dati as irrigazione_dati, pausa_attiva
+from .posta import SEZ as SEZ_POSTA, scelte as posta_scelte
 
 SEZ = "riassunto"
 SEZ_DISTACCO = "distacco"
 SEZ_ELETTRO = "elettro"
 EVENT_CASA = f"{DOMAIN}_casa_updated"
+EVENT_LAYOUT = f"{DOMAIN}_layout_updated"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     async_add_entities([RiassuntoSensor(entry), DistaccoSensor(entry), IrrigazioneSensor(entry), SanificazioneSensor(entry)])
+    posta: list[PostaSensor] = []
+
+    @callback
+    def forse_posta(_ev: Event | None = None) -> None:
+        """sensor.nduja_posta solo quando c'è il sensore della cassetta (una volta: poi resta, «non disponibile» se lo togli)."""
+        if not posta and posta_scelte(hass):
+            posta.append(PostaSensor(entry))
+            async_add_entities(posta)
+
+    forse_posta()
+    entry.async_on_unload(hass.bus.async_listen(EVENT_LAYOUT, forse_posta))
 
 
 class RiassuntoSensor(SensorEntity):
@@ -221,3 +238,50 @@ class SanificazioneSensor(SensorEntity):
                 self.async_write_ha_state()
 
         self.async_on_remove(self.hass.bus.async_listen(EVENT_CASA, cambiato))
+
+
+class PostaSensor(SensorEntity):
+    """Posta nella cassetta: stato = arrivata | vuota, attributi = ore dell'arrivo e del ritiro, chi l'ha ritirata, quante volte."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = False
+    _attr_name = "'Nduja · posta"
+    _attr_icon = "mdi:mailbox"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["arrivata", "vuota"]
+    _unrecorded_attributes = frozenset({"arrivata_alle", "ritirata_alle", "da", "volte"})
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._attr_unique_id = f"{entry.entry_id}_posta"
+        self.entity_id = "sensor.nduja_posta"
+
+    def _dati(self) -> dict[str, Any]:
+        s = self.hass.data.get(DOMAIN, {}).get("casa", {}).get(SEZ_POSTA) or {}
+        d = s.get("dati")
+        return d if isinstance(d, dict) else {}
+
+    @property
+    def available(self) -> bool:
+        return bool(posta_scelte(self.hass))
+
+    @property
+    def native_value(self) -> str:
+        return "arrivata" if self._dati().get("stato") == "arrivata" else "vuota"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        d = self._dati()
+        return {"arrivata_alle": d.get("arrivata"), "ritirata_alle": d.get("ritirata"), "da": d.get("da") or "", "volte": int(d.get("volte") or 0)}
+
+    async def async_added_to_hass(self) -> None:
+        @callback
+        def cambiato(event: Event) -> None:
+            if event.data.get("sezione") == SEZ_POSTA:
+                self.async_write_ha_state()
+
+        @callback
+        def scelte(_event: Event) -> None:
+            self.async_write_ha_state()   # sensore della cassetta tolto o rimesso: disponibile o no
+
+        self.async_on_remove(self.hass.bus.async_listen(EVENT_CASA, cambiato))
+        self.async_on_remove(self.hass.bus.async_listen(EVENT_LAYOUT, scelte))

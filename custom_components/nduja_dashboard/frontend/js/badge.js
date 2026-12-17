@@ -9,7 +9,7 @@
       (switch «privacy» sullo stesso dispositivo della telecamera, acceso). Tocco → Telecamere.
    Scelte della casa (solo amministratori, Home → ✏️ Modifica → 🏷️ Badge): LAYOUT.badge = { allarme: bool, telecamere: bool };
    senza scelta: allarme sì se c'è una centrale, telecamere sì se c'è una modalità. */
-import { S, REG, ACT, LAYOUT, UI, STRIP_PRIMA, t, esc, nm, ok, ents, idsDispositivo, isAdmin, visible, go, moreInfo, openSheet } from "./core.js";
+import { S, REG, ACT, LAYOUT, UI, STRIP_PRIMA, VISTE, t, esc, nm, ok, ents, idsDispositivo, isAdmin, visible, go, moreInfo, openSheet } from "./core.js";
 import { cambia } from "./edit.js";
 
 const B = () => LAYOUT.badge || {};
@@ -114,8 +114,10 @@ function foglio() {
   return `<div class="sh-head"><div><h3>🏷️ ${t("Badge in alto", "Top badges")}</h3><div class="small muted">${t("Le pillole accanto al meteo e alle persone. Valgono per tutta la casa.", "The pills next to the weather and people. They apply to the whole home.")}</div></div><button class="x" data-act="sheetClose">×</button></div>
     <div class="cks1">${ck("allarme", "🛡️ " + t("Allarme", "Alarm"), A.length ? (A.length === 1 ? t("1 centrale", "1 panel") : t(`${A.length} centrali`, `${A.length} panels`)) : t("nessuna centrale", "no panel"), !A.length)}
       ${ck("telecamere", "📷 " + t("Telecamere", "Cameras"), M.length ? (M.length === 1 ? t("1 modalità", "1 mode") : t(`${M.length} modalità`, `${M.length} modes`)) : t("nessuna modalità", "no mode"), !M.length && !ents("camera").length)}</div>
+    ${VISTE.postaBadge?.() || ""}
     <p class="small muted" style="margin:8px 0 0;line-height:1.45">${t("🛡️ Lo stato della centrale; con più centrali il più importante (scattato, in inserimento, inserito, disinserito) e quante sono. Tocca per aprire Sicurezza.", "🛡️ The panel's state; with several panels the most important one (triggered, arming, armed, disarmed) and how many. Tap to open Security.")}<br>
-      ${t("📷 La modalità delle telecamere (in casa, fuori casa, disattivate…), quante registrano (⏺️) e quante sono in privacy (🙈). Tocca per aprire Telecamere. Senza modalità, se lo accendi, compare solo quando una telecamera registra o è in privacy.", "📷 The camera mode (home, away, off…), how many are recording (⏺️) and how many are in privacy (🙈). Tap to open Cameras. Without a mode, if you turn it on, it shows only when a camera is recording or in privacy.")}</p>
+      ${t("📷 La modalità delle telecamere (in casa, fuori casa, disattivate…), quante registrano (⏺️) e quante sono in privacy (🙈). Tocca per aprire Telecamere. Senza modalità, se lo accendi, compare solo quando una telecamera registra o è in privacy.", "📷 The camera mode (home, away, off…), how many are recording (⏺️) and how many are in privacy (🙈). Tap to open Cameras. Without a mode, if you turn it on, it shows only when a camera is recording or in privacy.")}<br>
+      ${t("📬 La posta nella cassetta: giallo con l'ora quando arriva, tocca per dire che l'hai ritirata. Serve un sensore nella cassetta.", "📬 Mail in the mailbox: yellow with the time when it arrives, tap to say you collected it. It needs a sensor in the mailbox.")}</p>
     ${A.length ? `<div class="fl1">🛡️ ${t("Centrali d'allarme", "Alarm panels")}</div>${elenco(A, statoAllarme)}` : ""}
     ${M.length ? `<div class="fl1">📷 ${t("Modalità delle telecamere", "Camera modes")}</div>${elenco(M, statoCam)}` : ""}
     <p class="small muted" style="margin:10px 0 0;line-height:1.45">${t("Le modalità delle telecamere (Arlo, Blink, Eufy, Ring) le riconosco da sola dall'integrazione: non compaiono nel badge dell'allarme. La potenza cambia colore con le soglie: le scegli in Energia → ⚙️ Contatore e bolletta.", "Camera modes (Arlo, Blink, Eufy, Ring) are recognised from their integration: they don't show in the alarm badge. The power pill changes colour with the thresholds: set them in Energy → ⚙️ Meter and bill.")}</p>`;

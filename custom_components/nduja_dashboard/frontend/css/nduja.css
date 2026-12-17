@@ -4477,6 +4477,12 @@ body.lite .cd1s.pd *{animation:none!important}
 .pillv.bd1{cursor:pointer;color:var(--tx);gap:5px}
 .pillv.bd1.on{color:#7fdcff;border-color:rgba(100,210,255,.4);background:linear-gradient(180deg,rgba(100,210,255,.16),rgba(100,210,255,.06))}
 .pillv.bd1.off{color:var(--tx2)}.pillv.bd1.na{opacity:.6}
+.pillv.bd1.ok{color:#5be08a;border-color:rgba(48,209,88,.42);background:linear-gradient(180deg,rgba(48,209,88,.16),rgba(48,209,88,.06))}
+/* 📬 posta (0.8.38): foglio «l'hai ritirata?» e scelte */
+.po1q{display:flex;gap:14px;align-items:center;margin:4px 0 14px}.po1q .po1i{font-size:40px;line-height:1}.po1q b{display:block;font-size:17px}.po1q span{color:var(--tx2);font-size:13px}
+.po1b{display:flex;gap:8px;flex-wrap:wrap}.po1b .btn{flex:1 1 140px;justify-content:center}
+.po1s{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:12.5px;color:var(--tx2)}.po1s li{display:flex;gap:8px}.po1s li b{color:var(--tx);font-weight:600;min-width:84px}
+.po1e{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.po1e .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pillv.bd1.at,.pillv.pw1.at{color:#ffb340;border-color:rgba(255,159,10,.55);background:linear-gradient(180deg,rgba(255,159,10,.2),rgba(255,159,10,.08))}
 .pillv.bd1.ko,.pillv.pw1.ko{color:#fff;border-color:transparent;background:linear-gradient(160deg,#ff453a,#d70015);box-shadow:0 0 0 3px rgba(255,69,58,.25)}
 .pillv.pw1ds{cursor:pointer;color:#ff8a80;border-color:rgba(255,69,58,.5);background:linear-gradient(180deg,rgba(255,69,58,.2),rgba(255,69,58,.08))}

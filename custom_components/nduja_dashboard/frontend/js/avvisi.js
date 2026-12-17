@@ -53,6 +53,7 @@ const TIPI_HOME = () => [
   ["backup", "🛟 " + t("Backup non riuscito o vecchio", "Backup failed or old")],
   ["pacchi", "📦 " + t("Pacchi in arrivo oggi", "Parcels arriving today")],
   ["stampa", "🖨️ " + t("Stampa 3D finita o con errore", "3D print finished or failed")],
+  ...(LAYOUT.posta?.sensore ? [["posta", "📬 " + t("Posta arrivata", "Mail arrived")]] : []),   // 0.8.38: solo con il sensore della cassetta (posta.js)
   ["aggiungi", "✨ " + t("«Puoi aggiungere… a 'Nduja» (in cima)", "«You can add… to 'Nduja» (at the top)")],
 ];
 const inHome = k => !(LAYOUT.avvisi?.off || []).includes(k);
@@ -166,6 +167,7 @@ export function avvisi() {
   if (inHome("telefoni")) ents("person").map(info).filter(p => p.bat != null && p.bat < R.telBatt && !p.carica).forEach(p => A.push({ k: "tel:" + p.pid, ic: "📱", b: t("Telefono di ", "Phone of ") + esc(p.nome), s: `${t("batteria al", "battery at")} ${Math.round(p.bat)}%`, id: p.pid }));
   if (inHome("pile")) daCambiare().forEach(x => A.push({ k: "bt:" + x.k, ic: "🪫", b: esc(x.nome), s: (x.pct != null ? `${t("pila al", "battery at")} ${Math.round(x.pct)}%` : t("pila scarica", "battery low")) + (x.tipo ? " · " + esc(tTipo(x)) : ""), ...(pagBatt ? { go: "batterie" } : { id: x.id }) }));
   if (inHome("stampa")) try { A.push(...(VISTE.stampaAvvisi?.() || [])); } catch {}   // 🖨️ stampa 3D finita ed errori della stampante (pages/stampante3d.js, 0.8.33)
+  if (inHome("posta")) try { A.push(...(VISTE.postaAvvisi?.() || [])); } catch {}   // 📬 posta arrivata nella cassetta (posta.js, 0.8.38)
   if (inHome("pacchi")) try { A.push(...(VISTE.pacchiAvvisi?.() || [])); } catch {}   // 📦 pacchi in arrivo oggi da Mail and Packages (pacchi.js, 0.8.32)
   try { A.push(...(VISTE.distaccoAvvisi?.() || [])); } catch {}   // prese staccate dal distacco dei carichi (distacco.js)
   if (inHome("backup")) try { A.push(...(VISTE.backupAvvisi?.(R.backupGiorni) || [])); } catch {}   // backup di Home Assistant non riuscito o vecchio (backup.js, solo amministratori)

@@ -295,3 +295,25 @@ notifica_app:
           domain: notify
           integration: nduja_dashboard
           multiple: true
+posta:
+  name: Posta nella cassetta
+  description: >-
+    Segna la posta come arrivata o ritirata (il badge 📬 in cima alla plancia e il sensore «'Nduja · posta»). Di solito lo fa da sola
+    col sensore della cassetta che scegli nella plancia (Home → ✏️ Modifica → 🏷️ Badge → 📬 Posta); lo usano anche il tasto «Ritirata»
+    della notifica e le tue automazioni.
+  fields:
+    azione:
+      name: Azione
+      description: arrivata oppure ritirata.
+      required: true
+      example: ritirata
+      selector:
+        select:
+          options: [arrivata, ritirata]
+    da:
+      name: Chi
+      description: Chi l'ha ritirata (facoltativo; dalla plancia c'è già il nome dell'utente).
+      required: false
+      example: Laura
+      selector:
+        text:

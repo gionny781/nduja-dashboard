@@ -35,6 +35,7 @@ from .movimento import async_remove_movimento, async_setup_movimento
 from .irrigazione import async_remove_irrigazione, async_setup_irrigazione
 from .notizie import async_remove_notizie, async_setup_notizie
 from .piante import async_remove_piante, async_setup_piante
+from .posta import async_remove_posta, async_setup_posta
 from .radio import async_remove_radio, async_setup_radio
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_setup_jellyfin
@@ -44,7 +45,7 @@ from .zigbeemappa import async_setup_zigbeemappa, async_unload_zigbeemappa
 from .telecamere import async_setup_telecamere
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-PLATFORMS = ["sensor", "notify"]   # sensor.nduja_riassunto (0.7.67), sensor.nduja_distacco_carichi (0.8.3) e sensor.nduja_irrigazione (0.8.4): sensor.py
+PLATFORMS = ["sensor", "notify"]   # sensor.nduja_riassunto (0.7.67), sensor.nduja_distacco_carichi (0.8.3), sensor.nduja_irrigazione (0.8.4), sensor.nduja_posta (0.8.38): sensor.py
 # notify.nduja_<telefono> (0.8.33.1): un'entità per ogni telefono con l'app «Nduja Casa» (notify.py); senza app nessuna
 
 
@@ -156,6 +157,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_app(hass)   # 🔔 notifiche dell'app «Nduja Casa» ad app chiusa: telefoni, servizio, ponte (app_notifiche.py, 0.8.33.1)
     await async_setup_attivita(hass)   # ⏱️ attività in corso sull'iPhone (Live Activity, app 0.13.0): lavatrice, auto, garage, stampa (attivita.py, 0.8.35.1)
     async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
+    async_setup_posta(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 📬 posta nella cassetta: arrivata e ritirata anche a plancia chiusa (posta.py, 0.8.38)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
@@ -222,6 +224,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_radio(hass)
     await async_remove_notizie(hass)
     async_remove_lavoro(hass)
+    async_remove_posta(hass)
     await async_remove_app(hass)
     await async_remove_assistente(hass)
 
