@@ -1611,6 +1611,7 @@ export const PAGINE = [
         "**🗑 Togli**: dimentica il telefono (tocca due volte). Se riapri l'app si registra di nuovo.",
         "**🌙 Ore di silenzio** (amministratori): in quelle ore le notifiche arrivano senza suono; allarme, fumo, gas e acqua suonano sempre.",
         "Per ricevere gli avvisi della Home: Home → Avvisi → **📱** e scegli i telefoni **🌶️**, poi 💾. Toccando la notifica si apre la pagina giusta.",
+        "**⏱️ Attività in corso** (app 0.13.0 o successiva): lavatrice, auto in carica, garage o cancello aperto e stampa 3D compaiono da sole sulla schermata di blocco e nella Dynamic Island, e si chiudono alla fine. Qui vedi cosa c'è in corso, scegli i tipi per tutta la casa (amministratori) e con **Spegni** le togli da un telefono; nell'app, ⚙️ → Attività in corso, ognuno sceglie le sue.",
       ],
       sola: "Senza l'app non cambia niente. Dopo l'aggiornamento alla 0.8.33.1 serve un riavvio di Home Assistant.",
       consigli: [
@@ -1626,6 +1627,7 @@ export const PAGINE = [
         "**🗑 Remove**: forgets the phone (tap twice). Reopening the app registers it again.",
         "**🌙 Quiet hours** (admins): during those hours notifications arrive silently; alarm, smoke, gas and water always sound.",
         "To get the Home alerts: Home → Alerts → **📱**, pick the **🌶️** phones, then 💾. Tapping the notification opens the right page.",
+        "**⏱️ Live activities** (app 0.13.0 or later): washer, car charging, garage or gate left open and 3D print show up by themselves on the lock screen and in the Dynamic Island, and close at the end. Here you see what's running, pick the types for the whole home (admins) and **Turn off** removes them from one phone; in the app, ⚙️ → Live activities, everyone picks their own.",
       ],
       sola: "Without the app nothing changes. After updating to 0.8.33.1 Home Assistant needs a restart.",
       consigli: [

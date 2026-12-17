@@ -56,6 +56,8 @@ ORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 ID = vol.All(str, vol.Match(r"^[0-9a-f]{12}$"))
 PAGINA = vol.All(str, vol.Match(r"^[a-z0-9_]{1,40}$"))
 SILENZIO_DEF = {"on": False, "da": "23:00", "a": "07:00"}
+# ⏱️ attività in corso (attivita.py, 0.8.35.1): i tipi che l'app «Nduja Casa» 0.13.0 conosce
+TIPI_ATTIVITA = ("lavatrice", "auto", "garage", "stampa", "generico")
 
 
 def _dati(hass: HomeAssistant) -> dict[str, Any] | None:
@@ -65,6 +67,10 @@ def _dati(hass: HomeAssistant) -> dict[str, Any] | None:
 def telefoni(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     d = _dati(hass)
     return d["telefoni"] if d else {}
+
+
+def salva(hass: HomeAssistant) -> None:
+    _salva(hass)
 
 
 def _salva(hass: HomeAssistant) -> None:
@@ -86,7 +92,9 @@ async def async_setup_app(hass: HomeAssistant) -> None:
         tel = {k: v for k, v in (dati.get("telefoni") or {}).items()
                if isinstance(v, dict) and TOKEN.match(str(v.get("token") or ""))}
         sil = {**SILENZIO_DEF, **(dati.get("silenzio") or {})}
-        data["app"] = {"telefoni": tel, "silenzio": sil}
+        att = dati.get("attivita") if isinstance(dati.get("attivita"), dict) else {}
+        att = {"tipi_off": [x for x in att.get("tipi_off") or [] if x in TIPI_ATTIVITA]}
+        data["app"] = {"telefoni": tel, "silenzio": sil, "attivita": att}
     if not data.get("app_comandi"):
         data["app_comandi"] = True
         hass.http.register_view(NdujaAppTokenView())
@@ -167,6 +175,16 @@ def registra(hass: HomeAssistant, uid: str, token: str, b: dict[str, Any]) -> st
         "ambiente": "sandbox" if b.get("ambiente") == "sandbox" else "production",
         "utente": uid, "visto": ora,
     })
+    # ⏱️ attività in corso (app 0.13.0): token push-to-start e tipi accesi nell'app. Se i campi mancano l'app è più vecchia:
+    # niente attività per questo telefono (e nessun cambiamento per chi non ha la 0.13.0)
+    if "attivita_tipi" in b or "attivita_start" in b:
+        avvio = str(b.get("attivita_start") or "").lower()
+        tipi = b.get("attivita_tipi")
+        tel[pid]["attivita_start"] = avvio if TOKEN.match(avvio) else None
+        tel[pid]["attivita_tipi"] = [x for x in dict.fromkeys(tipi) if x in TIPI_ATTIVITA] if isinstance(tipi, list) else []
+    else:
+        for k in ("attivita_start", "attivita_tipi", "attivita"):
+            tel[pid].pop(k, None)
     _salva(hass)
     if nuovo:
         async_dispatcher_send(hass, SEGNALE, "nuovo", pid)
@@ -282,9 +300,14 @@ async def ws_app_telefoni(hass: HomeAssistant, connection, msg) -> None:
             continue
         out.append({"id": pid, "nome": v.get("nome"), "modello": v.get("modello"), "versione": v.get("versione"),
                     "ambiente": v.get("ambiente"), "utente": nomi.get(v.get("utente"), ""), "mio": v.get("utente") == connection.user.id,
-                    "creato": v.get("creato"), "visto": v.get("visto"), "ultimo": v.get("ultimo"), "entita": ent.get(pid)})
+                    "creato": v.get("creato"), "visto": v.get("visto"), "ultimo": v.get("ultimo"), "entita": ent.get(pid),
+                    # ⏱️ attività in corso: None = app più vecchia della 0.13.0 (mai i token)
+                    "attivita": None if not isinstance(v.get("attivita_tipi"), list) else {
+                        "on": not v.get("attivita_no"), "remoto": bool(v.get("attivita_start")), "tipi": v["attivita_tipi"],
+                        "in_corso": sum(1 for r in (v.get("attivita") or {}).values() if not r.get("chiusa"))}})
     out.sort(key=lambda x: (not x["mio"], str(x["nome"]).lower()))
-    connection.send_result(msg["id"], {"telefoni": out, "silenzio": (_dati(hass) or {}).get("silenzio")})
+    from .attivita import riassunto   # qui per non legare i due moduli all'avvio
+    connection.send_result(msg["id"], {"telefoni": out, "silenzio": (_dati(hass) or {}).get("silenzio"), "attivita": riassunto(hass)})
 
 
 @callback
