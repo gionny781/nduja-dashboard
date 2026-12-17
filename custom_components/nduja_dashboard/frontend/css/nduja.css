@@ -3678,6 +3678,35 @@ body.lite .vc1b{animation:none}
 @media (max-width:560px){.vc1b{max-width:90%}.vc1m{max-height:44vh}.vc1c{margin:10px -20px 0}}
 @media (hover:hover) and (pointer:fine){.vc1c{flex-wrap:wrap;overflow:visible}}
 .vc1set .vc1pw{grid-column:1/-1}
+/* 0.8.35: conferma, chip dei dispositivi, ↶ annulla, ✨ riassunto, ⏱️ in programma, regole e ricordi */
+.vc1q{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 2px;font-weight:600;font-size:13px}
+.vc1b.rz{max-width:92%}
+.vc1rz{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--tx2)}
+.vc1k{align-self:flex-start;display:flex;flex-wrap:wrap;gap:6px;max-width:94%;margin:-1px 0 4px 2px}
+.vc1ch{display:flex;flex-direction:column;gap:4px;min-width:0;padding:4px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);transition:background .2s,border-color .2s}
+.vc1ch.on{background:rgba(255,204,0,.12);border-color:rgba(255,204,0,.32)}
+.vc1cb{display:flex;align-items:center;gap:7px;padding:5px 9px 5px 6px;border-radius:12px;text-align:left;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.vc1cb .i{font-size:17px;line-height:1}
+.vc1cb .n{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.vc1cb small{font-size:11.5px;color:var(--tx2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.vc1ch input[type=range]{width:100%;min-width:120px;margin:0 2px 2px;accent-color:var(--orange)}
+.vc1u{align-self:center;padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--teal);background:rgba(100,210,255,.1);border:1px solid rgba(100,210,255,.3)}
+.vc1c button.vc1ca,.vc1c button.vc1ca:hover{color:#fff;background:linear-gradient(150deg,#ff9f0a,#ff5e3a);border-color:transparent}
+.vc1c button.vc1ca:hover{filter:brightness(1.08)}
+.vc1pr{margin:8px 0 0;padding:9px 12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:13px}
+.vc1pr>b{display:block;font-size:12px;color:var(--tx2);margin-bottom:4px}
+.vc1pi{display:flex;align-items:center;gap:10px;padding:4px 0}
+.vc1pi+.vc1pi{border-top:1px solid rgba(255,255,255,.06)}
+.vc1pi .q{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.vc1pi .f{flex:1;min-width:0;overflow-wrap:anywhere}.vc1pi .f i{font-style:normal;color:var(--tx3);font-size:12px}
+.vc1pi .x{flex:none;width:30px;height:30px;border-radius:50%;font-size:12px;background:rgba(255,255,255,.07)}
+.vc1fl{margin:18px 0 10px}
+.vc1rgv{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);font-size:13.5px;line-height:1.5}
+.vc1rl{display:flex;flex-direction:column;gap:6px;margin:2px 0 4px}
+.vc1ri{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vc1rin{flex:1;min-width:160px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13.5px}
+.vc1rt{flex:1;min-width:160px;font-size:13.5px}
+.vc1ri small{flex:none}
 .vc1pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}
 .vc1pl .li{text-align:left;width:100%;min-width:0}.vc1pl .li .tx{min-width:0}.vc1pl .li .tx span{white-space:normal;line-height:1.35}
 /* ===== piante e giardino (0.7.46) ===== */

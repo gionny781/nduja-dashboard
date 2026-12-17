@@ -169,7 +169,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.33.2 ✅ | mar 15 dic (sera) | 🔔 notifiche dell'app: errori in parole chiare; il ponte legge la chiave Apple anche con gli a capo persi |
 | 0.8.34 ✅ | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, momento del giorno, avvisi col tempo (garage aperto da…, luci, elettrodomestici, consumo strano), ⚽ squadra del cuore e 🏎️ F1, fotovoltaico, differenziata, compleanni, meteo di oggi dalla stazione (#34). Restano fuori: «non ancora aperto» per gli elettrodomestici, chi ha segnato, umidità alta «da un'ora» (c'è quella fuori soglia dell'argomento 🏠) |
 | 0.8.34.1 ✅ | mer 16 dic | 🎙️ assistente a voce anche nell'app «Nduja Casa» (microfono dell'app, va anche su http:// in casa) |
-| 0.8.35 | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
+| 0.8.35 ✅ | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
 | 0.8.36 | ven 18 dic | 🏠 Casa 3D per tutti: niente icona doppia sugli oggetti collegati, 📐 ridimensiona la casa, ✋ sposta la stanza con quello che c'è dentro (#45) |
 | 0.8.37 | sab 19 dic | ♻️ Caldaia anche con la sola pompa di calore (#37) · 📊 accensioni del termostato nel Clima (#33) |
 | 0.8.38 | dom 20 dic | 📬 Badge della posta in cima alla Home (#36) |

@@ -422,6 +422,13 @@ body.light .vc1c button{background:rgba(0,0,0,0.040)!important;border:1px solid 
 body.light .vc1c button:hover{background:rgba(0,0,0,0.070)!important}
 body.light .vc1in input{background:rgba(0,0,0,0.040)!important}
 body.light .vc1fr{background:rgba(0,0,0,0.040)!important}
+body.light .vc1rz{border-top:1px solid rgba(0,0,0,0.056)!important}
+body.light .vc1ch{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0,0,0,0.063)!important}
+body.light .vc1pr{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.056)!important}
+body.light .vc1pi+.vc1pi{border-top:1px solid rgba(0,0,0,0.042)!important}
+body.light .vc1pi .x{background:rgba(0,0,0,0.035)!important}
+body.light .vc1rgv{background:rgba(0,0,0,0.025)!important}
+body.light .vc1rin{background:rgba(0,0,0,0.040)!important}
 body.light .pi1t{background:rgba(0,0,0,0.025)!important;border:1px solid rgba(0,0,0,0.063)!important}
 body.light .pi1f{background:rgba(0,0,0,0.020)!important;background:radial-gradient(90% 80% at 50% 70%,color-mix(in srgb,var(--pc) 22%,transparent),transparent 70%),rgba(0,0,0,0.020)!important}
 body.light .pi1e{background:rgba(0,0,0,0.040)!important}
@@ -788,6 +795,7 @@ body.light .fc1n em{background:rgba(0,0,0,0.050)!important}
 :where(body.light) .aq1hr.k-gas .tx b em{color:#8f5700}
 :where(body.light) .aq1hr.on .aq1hf{color:#006b97}
 :where(body.light) .vc1mk.no .tx span{color:#8f5700}
+:where(body.light) .vc1u{color:#006b97}
 :where(body.light) .pi1w .pw{color:#1a7631}
 :where(body.light) .pi1w .pw.s-fare{color:#8f5700}
 :where(body.light) .pi1w .pw.s-basso,:where(body.light) .pi1w .pw.s-alto{color:#ce0b00}
@@ -1277,4 +1285,5 @@ body.light .hero1f .nz1{background:rgba(0,0,0,.32)!important;border-color:rgba(2
 body.light .hero1f .nz1,body.light .hero1f .nz1 *{color:#fff!important}
 body.light .hero1f .btn{background:rgba(0,0,0,.34)!important;border-color:rgba(255,255,255,.2)!important;color:#fff!important}
 body.light .hero1f .hs1 span[style]{color:#ffb35c!important}
+body.light .vc1c .vc1ca{background:linear-gradient(150deg,#ff9f0a,#ff5e3a)!important;border-color:transparent!important;color:#fff!important}
 

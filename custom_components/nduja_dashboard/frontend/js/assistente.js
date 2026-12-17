@@ -6,12 +6,17 @@
      16 kHz, mono (microfono.js); un messaggio con il solo numero vuol dire «ho finito».
      Home Assistant capisce da solo quando hai smesso di parlare; si può anche toccare ■.
    - La risposta compare scritta e, se la pipeline ha una voce e l'utente lo vuole, si sente.
+   0.8.35: 📜 regole della casa e 🧠 ricordi salvati in Home Assistant (assistente.py) e mandati all'IA come istruzioni in più
+   (assistente_chiedi → conversation.async_converse con extra_system_prompt); 🔒 conferma prima di aprire, sbloccare, disinserire;
+   🎛️ chip dei dispositivi toccati con ↶ Annulla per 60 s; ✨ «Com'è la casa?» (riassunto.js); ⏱️ comandi a tempo che parte Home Assistant.
+   Anche le frasi dette passano dalla plancia: Home Assistant trascrive (stt), poi la frase segue la stessa strada di quelle scritte.
    Niente servizi esterni aggiunti dalla plancia: si parla solo con Home Assistant (che usa le pipeline
    configurate lì, anche con Gemini o OpenAI). Tutte le scelte sono di questo dispositivo:
    ⚙️ Impostazioni → Assistente vocale. */
 import { S, ACT, CHG, UI, STRIP, FISSI, PAGES, AREAS, t, LOC, esc, sGet, sSet, ws, conn, toast, openSheet, render, sicuro,
-  areasSorted, roomTemp, luci, allEnts, nmHA, hhmm } from "./core.js";
-import { codicePerFrase, codiceAttivo } from "./codice.js";
+  areasSorted, roomTemp, luci, allEnts, nmHA, nm, hhmm, svc, moreInfo, domain, isAdmin, attr, isOn } from "./core.js";
+import { codicePerFrase, codiceVuole } from "./codice.js";
+import { apri as apriLuce, dimmerabile } from "./luce.js";
 
 /* ================= scelte (di questo dispositivo) ================= */
 const BTN = ["tutti", "alto", "no"];
@@ -19,6 +24,7 @@ const asPipe = () => sGet("asPipe") || "";                                  // "
 const asLang = () => sGet("asLang") || "";                                  // "" = automatica (quella della pipeline)
 const asBtn = () => BTN.includes(sGet("asBtn")) ? sGet("asBtn") : "tutti";  // tutti | alto | no
 const asVoce = () => sGet("asVoce") !== "0";                                // risposta letta ad alta voce
+const asConf = () => sGet("asConf") !== "0";                               // 🔒 conferma prima di aprire e sbloccare (0.8.35)
 const asFrasi = () => String(sGet("asFrasi") || "").split("\n").map(s => s.trim()).filter(Boolean).slice(0, 12);
 const MAX_STORIA = 30;                 // messaggi tenuti sul dispositivo
 const FILO = 5 * 60000;                // dopo 5 minuti di silenzio si ricomincia un discorso nuovo
@@ -67,31 +73,243 @@ function leggiStoria() { try { const L = JSON.parse(sGet("asStoria") || "[]"); r
 const V = { stato: "", msg: leggiStoria(), conv: null, convT: 0, nota: "", scrive: "", attesa: "" };
 // stato: "" | "avvio" (accendo il microfono) | "ascolto" | "penso" | "attendo" (risposta scritta, arriva la voce) | "parla"
 function salvaStoria() { V.msg = V.msg.slice(-MAX_STORIA); while (V.msg[0]?.sep) V.msg.shift(); sSet("asStoria", JSON.stringify(V.msg)); }
-function aggiungi(da, testo, x = {}) { if (!String(testo || "").trim()) return; V.msg.push({ da, testo: String(testo).trim(), ts: Date.now(), ...x }); salvaStoria(); }
+/* ts è anche l'identità del messaggio (✅ Sì / ↶ Annulla): mai due uguali, anche se arrivano nello stesso millisecondo */
+function aggiungi(da, testo, x = {}) { if (!String(testo || "").trim()) return; const ts = Math.max(Date.now(), (V.msg[V.msg.length - 1]?.ts || 0) + 1); V.msg.push({ da, testo: String(testo).trim(), ts, ...x }); salvaStoria(); }
 /** il discorso di adesso (null = nuovo) */
 const filo = () => V.conv && Date.now() - V.convT < FILO ? V.conv : null;
 function tieniFilo(id) { if (id) { V.conv = id; V.convT = Date.now(); } }
 const testoRisposta = r => r?.speech?.plain?.speech || r?.speech?.ssml?.speech || "";
 
+/* ================= regole, memoria e comandi a tempo: in Home Assistant (assistente.py, 0.8.35) ================= */
+/* AS.v = { regole, ricordi: [{id, testo, data, chi}], comandi: [{id, frase, quando, pipeline, chi}] }; AS.manca = Home Assistant da riavviare */
+const AS = { v: null, manca: false, carica: false, sub: false, t: 0 };
+function casaAs(forza) {
+  if (!AS.carica && conn && (forza || (!AS.v && !AS.manca) || (AS.manca && Date.now() - AS.t > 60000))) {
+    AS.carica = true;
+    ws({ type: "nduja_dashboard/assistente_get" })
+      .then(r => { AS.v = r; AS.manca = false; abbonati(); })
+      .catch(() => { AS.manca = true; })
+      .finally(() => { AS.carica = false; AS.t = Date.now(); render(); });
+  }
+  return AS.v;
+}
+function abbonati() {
+  if (AS.sub) return; AS.sub = true;
+  conn.subscribeMessage(() => casaAs(true), { type: "nduja_dashboard/assistente_subscribe" }, { resubscribe: true }).catch(() => { AS.sub = false; });
+}
+async function asCmd(cmd, dati) { const r = await ws({ type: "nduja_dashboard/assistente_" + cmd, ...dati }); if (r?.ricordi) AS.v = r; render(); return r; }
+const RICORDI_MAX = 50, COMANDI_MAX = 20, REGOLE_MAX = 2000;
+/** l'agente della pipeline ha un'IA? (quello di Home Assistant capisce solo i comandi: regole e ricordi non gli servono) */
+const agenteIA = p => { const e = p?.conversation_engine || ""; return !!e && e !== "homeassistant" && e !== "conversation.home_assistant"; };
+const serveRegole = p => agenteIA(p) && !!AS.v && (!!String(AS.v.regole || "").trim() || (AS.v.ricordi || []).length > 0);
+
+/* ================= capire la frase prima di mandarla ================= */
+const nrm = s => String(s || "").toLowerCase().replace(/’/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9':.]+/g, " ").trim();
+/* 🧠 memoria: «ricordati che…», «ricorda…», «dimentica…» (anche in inglese) */
+const RICORDA = /^(?:ehi[,\s]+|hey[,\s]+)?(?:ricordati|ricorda|ricordatelo|tieni a mente|remember)\b\s*(?:che\b|that\b)?\s*[:,]?\s*(.{3,})$/i;
+const DIMENTICA = /^(?:ehi[,\s]+|hey[,\s]+)?(?:dimentica|dimenticati|scordati|forget)\b\s*(?:quello che\b|che\b|di\b|that\b|about\b)?\s*[:,]?\s*(.{2,})$/i;
+const VUOTE = new Set("il lo la i gli le un uno una di del della dei delle che e a al alla in con per su da the a an of that is to and my our".split(" "));
+const parole = s => nrm(s).replace(/[':.]/g, " ").split(" ").filter(w => w.length > 2 && !VUOTE.has(w));
+/** il ricordo più simile a quello che si vuole dimenticare (null se nessuno ha parole in comune) */
+function piùSimile(q) {
+  const P = parole(q), L = AS.v?.ricordi || []; if (!P.length || !L.length) return null;
+  let best = null, pt = 0;
+  L.forEach((r, i) => {
+    const W = parole(r.testo); let n = 0;
+    for (const w of P) if (W.some(x => x === w || (w.length > 4 && x.startsWith(w.slice(0, -1))) || (x.length > 4 && w.startsWith(x.slice(0, -1))))) n++;
+    const v = n / P.length + i * 1e-4;   // a parità, il più recente
+    if (n && v > pt) { pt = v; best = r; }
+  });
+  return best;
+}
+
+/* 🔒 frasi delicate: aprire, sbloccare, disinserire (parole + nomi di serrature, cancelli, garage, porte e allarmi) */
+const SEMPRE = /\b(sblocc\w*|disinser\w*|unlock\w*|unlatch\w*|disarm\w*)\b/;
+const APRE = /\b(apri|aprire|aprimi|apra|aprite|open|let me in|fammi entrare)\b/;
+const SPEGNE = /\b(disattiva|disattivare|spegni|togli|turn off|switch off|deactivate)\b/;
+const COSE = /\b(cancell\w*|portone|porton\w*|garage|box|basculant\w*|serratur\w*|porta|porte|ingresso|gate|gates|door|doors|lock|locks|entrance)\b/;
+const ALLARME = /\b(allarm\w*|antifurto|alarm\w*)\b/;
+const accessiDelicati = () => [...allEnts("lock"), ...allEnts("cover", id => ["gate", "garage", "door"].includes(attr(id, "device_class")))];
+function delicata(f) {
+  const x = " " + nrm(f).replace(/'/g, " ") + " ";
+  if (SEMPRE.test(x)) return true;
+  const apre = APRE.test(x), spegne = SPEGNE.test(x);
+  if (!apre && !spegne) return false;
+  const nomina = L => L.map(id => nrm(nm(id)).replace(/'/g, " ")).filter(n => n.length > 2).some(n => x.includes(" " + n + " "));
+  if (apre && (COSE.test(x) || nomina(accessiDelicati()))) return true;
+  return spegne && (ALLARME.test(x) || nomina(allEnts("alarm_control_panel")));
+}
+
+/* ⏱️ comandi a tempo: «tra 10 minuti…», «fra mezz'ora…», «alle 23…», «stasera alle 9…», «domani alle 7…» (anche in inglese) */
+const NUM = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, quindici: 15, venti: 20, trenta: 30, quaranta: 40,
+  quarantacinque: 45, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30 };
+const N_RE = "\\d+|un|uno|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|quindici|venti|trenta|quaranta|quarantacinque|an|a|one|two|three|four|five|ten|fifteen|twenty|thirty";
+const REL = new RegExp(`(?:^|[\\s,])(?:tra|fra|entro|in)\\s+(?:(mezz'?\\s?ora|un quarto d'?\\s?ora|half an hour|a quarter of an hour)|(${N_RE})\\s*'?\\s*(minut[oi]|min|or[ae]|second[oi]|minutes?|mins?|hours?|hrs?|seconds?)(?:\\s+e\\s+(mezz[ao]|un quarto|(\\d+)\\s*minut[oi])|\\s+and\\s+a\\s+half)?)(?=$|[\\s,.!?])`, "i");
+const ABS = /(?:^|[\s,])(?:(stasera|stanotte|domani(?: mattina| sera)?|oggi|tonight|tomorrow(?: morning| evening)?)\s+)?(?:alle|all'|verso le|at)\s*(\d{1,2})(?:[:.](\d{2}))?(?!\s*(?:%|°|gradi|percento|per cento|percent|degrees))(?:\s*(am|pm|di sera|di notte|del pomeriggio|di mattina|in the evening|in the morning))?(?:\s+(stasera|stanotte|domani|tonight|tomorrow))?(?=$|[\s,.!?])/i;
+const MEZZA = /(?:^|[\s,])(?:(stasera|stanotte|domani|tonight|tomorrow)\s+)?(?:a|at)\s+(mezzanotte|mezzogiorno|midnight|noon)(?=$|[\s,.!?])/i;
+const VERBI = /\b(accendi|spegni|apri|chiudi|alza|abbassa|imposta|metti|avvia|ferma|attiva|disattiva|porta|regola|fai partire|suona|riproduci|aumenta|diminuisci|blocca|sblocca|inserisci|disinserisci|manda|annuncia|ricordami|aggiungi|pausa|riprendi|turn|switch|open|close|set|start|stop|play|pause|lock|unlock|arm|disarm|raise|lower|dim|send|announce|add|activate|run)\b/;
+/** { quando: Date, resto } se la frase chiede di fare qualcosa più tardi; null altrimenti */
+export function tempoDi(testo, adesso = new Date()) {
+  const s0 = String(testo || "").replace(/’/g, "'").trim();
+  let m = s0.match(REL), quando = null;
+  if (m) {
+    let ms;
+    if (m[1]) ms = /quart/i.test(m[1]) ? 15 * 60e3 : 30 * 60e3;
+    else {
+      const n = /^\d+$/.test(m[2]) ? +m[2] : NUM[m[2].toLowerCase()], u = m[3].toLowerCase();
+      const unita = /^(or|hour|hr)/.test(u) ? 3600e3 : /^sec/.test(u) ? 1e3 : 60e3;
+      ms = n * unita;
+      if (/mezz|and a half/i.test(m[0])) ms += unita / 2;
+      else if (/un quarto/i.test(m[4] || "")) ms += unita / 4;
+      else if (m[5]) ms += +m[5] * 60e3;
+    }
+    quando = new Date(adesso.getTime() + ms);
+  } else if ((m = s0.match(MEZZA)) || (m = s0.match(ABS))) {
+    let h, mm = 0, giorno = "", pm = false, am = false;
+    if (/mezzanotte|midnight/i.test(m[2]) && m.length < 7) { h = 0; giorno = (m[1] || "").toLowerCase(); }
+    else if (/mezzogiorno|noon/i.test(m[2]) && m.length < 7) { h = 12; giorno = (m[1] || "").toLowerCase(); am = true; }
+    else {
+      h = +m[2]; mm = m[3] ? +m[3] : 0; giorno = ((m[1] || "") + " " + (m[5] || "")).toLowerCase();
+      const suf = (m[4] || "").toLowerCase();
+      pm = /pm|sera|pomeriggio|evening/.test(suf) || /stasera|tonight|domani sera|tomorrow evening/.test(giorno) || (/notte/.test(suf) && h >= 9);
+      am = /am|mattina|morning/.test(suf) || /mattina|morning/.test(giorno);
+    }
+    if (h > 23 || mm > 59) return null;
+    if (pm && h < 12) h += 12;
+    if (/mezzanotte|midnight/i.test(m[2] || "") && h === 0 && !/domani|tomorrow/.test(giorno)) giorno += " domani";
+    const d = new Date(adesso); d.setSeconds(0, 0); d.setHours(h, mm);
+    if (/domani|tomorrow/.test(giorno)) d.setDate(d.getDate() + 1);
+    else if (d <= adesso) {
+      if (!am && !pm && h < 12 && new Date(d.getTime() + 12 * 3600e3) > adesso) d.setHours(h + 12);   // «alle 11» detto il pomeriggio: le 23
+      else d.setDate(d.getDate() + 1);
+    }
+    quando = d;
+  }
+  if (!quando) return null;
+  const resto = s0.replace(m[0], " ").replace(/\s+/g, " ").replace(/^[\s,.;:]+|[\s,;:]+$/g, "").trim();
+  const diff = quando - adesso;
+  if (resto.length < 3 || /\?\s*$/.test(resto) || !VERBI.test(" " + nrm(resto) + " ") || diff < 5000 || diff > 7 * 864e5) return null;
+  return { quando, resto: resto[0].toUpperCase() + resto.slice(1) };
+}
+/** «alle 23:00», «domani alle 7:00», «lun alle 8:00» */
+function quandoTx(ms) {
+  const d = new Date(ms), oggi = new Date(), dom = new Date(Date.now() + 864e5);
+  const g = d.toDateString() === oggi.toDateString() ? "" : d.toDateString() === dom.toDateString() ? t("domani ", "tomorrow ") : d.toLocaleDateString(LOC, { weekday: "short", day: "numeric" }) + " ";
+  return g + t("alle ", "at ") + hhmm(d);
+}
+
+/* ================= 🎛️ dispositivi toccati dalla risposta ================= */
+const CONTROLLA = /^(light|switch|cover|fan|climate|media_player|input_boolean|lock|humidifier|valve|vacuum|siren|alarm_control_panel)$/;
+const ANNULLA_MS = 60000;
+const statoBreve = s => s ? { s: s.state, b: s.attributes?.brightness ?? null, p: s.attributes?.current_position ?? null, tt: s.attributes?.temperature ?? null } : null;
+/** gli id toccati: quelli che Home Assistant dice (success/targets) oppure, con gli agenti con IA che non lo dicono, quelli cambiati intanto */
+function toccati(resp, prima) {
+  if (!resp || resp.response_type === "error") return [];
+  const d = resp.data || {};
+  let ids = [...(d.success || []), ...(d.targets || [])].filter(x => x?.type === "entity" && x.id && S[x.id]).map(x => x.id);
+  if (!ids.length) ids = Object.keys(S).filter(id => CONTROLLA.test(domain(id)) && prima[id] && prima[id] !== S[id]
+    && JSON.stringify(statoBreve(prima[id])) !== JSON.stringify(statoBreve(S[id])));
+  return [...new Set(ids)].slice(0, 8);
+}
+function conComandi(resp, prima) {
+  const ids = toccati(resp, prima); if (!ids.length) return {};
+  const pr = {}; ids.forEach(id => { const x = statoBreve(prima[id]); if (x) pr[id] = x; });
+  return { ids, prima: pr, fino: Date.now() + ANNULLA_MS };
+}
+/** l'agente con IA a volte risponde prima che arrivi lo stato nuovo: ricontrollo poco dopo e aggiungo i chip */
+function ricontrolla(m, resp, prima) {
+  if (!m || m.ids?.length) return;
+  setTimeout(() => { const x = conComandi(resp, prima); if (x.ids) { Object.assign(m, x); salvaStoria(); render(); } }, 1200);
+}
+const portaApre = id => domain(id) === "cover" && ["gate", "garage", "door"].includes(attr(id, "device_class"));
+/** si può rimettere com'era? Non serrature, allarmi, cancelli, garage e porte (annullare potrebbe aprirli) */
+const annullabile = id => !!S[id] && /^(light|switch|cover|fan|climate|media_player|input_boolean|humidifier|valve)$/.test(domain(id)) && !portaApre(id);
+async function ripristina(id, p) {
+  const d = domain(id), e = { entity_id: id };
+  if (d === "light") return p.s === "on" ? svc("light", "turn_on", p.b != null ? { brightness: p.b } : {}, e) : svc("light", "turn_off", {}, e);
+  if (d === "cover") return p.p != null ? svc("cover", "set_cover_position", { position: p.p }, e) : svc("cover", /^(closed|closing)$/.test(p.s) ? "close_cover" : "open_cover", {}, e);
+  if (d === "valve") return svc("valve", /^(closed|closing)$/.test(p.s) ? "close_valve" : "open_valve", {}, e);
+  if (d === "climate") { await svc("climate", "set_hvac_mode", { hvac_mode: p.s }, e); if (p.tt != null && p.s !== "off") await svc("climate", "set_temperature", { temperature: p.tt }, e); return; }
+  if (d === "media_player") return svc(d, p.s === "off" || p.s === "standby" ? "turn_off" : "turn_on", {}, e);
+  return svc(d, p.s === "on" ? "turn_on" : "turn_off", {}, e);
+}
+
 /* ================= scrivere ================= */
 const occupato = () => ["avvio", "ascolto", "penso", "attendo"].includes(V.stato);
-async function scrivi(testo) {
+const fermo = () => { if (V.stato === "penso") V.stato = ""; render(); };
+/** una risposta della plancia (non di Home Assistant): scritta e, se serve, detta */
+function rispondi(testo, x = {}, o = {}) {
+  aggiungi("casa", testo, { ...x, ...(o.voce ? { voce: 1 } : {}) });
+  const m = V.msg[V.msg.length - 1];
+  if (o.voce) parlaTesto(o.parla || testo, !!o.continua); else fermo();
+  return m;
+}
+/** frase scritta, toccata o detta: o = { gia (già nella cronologia), voce (rispondi a voce), mic (detta al microfono), confermato (🔒 già confermata) } */
+async function scrivi(testo, o = {}) {
   testo = String(testo || "").trim();
   if (!testo) return;
-  if (occupato()) { toast(t("Un attimo: sto ancora rispondendo", "Just a moment: still answering")); return; }
-  zitto();
-  V.nota = ""; aggiungi("io", testo); V.stato = "penso"; render();
-  if (!(await codiceOk(testo))) return;
-  const p = pipeScelta(), msg = { type: "conversation/process", text: testo, conversation_id: filo(), language: lingua(p) };
+  if (occupato() && !o.gia) { toast(t("Un attimo: sto ancora rispondendo", "Just a moment: still answering")); return; }
+  if (!o.gia) zitto();
+  V.nota = ""; if (!o.gia) aggiungi("io", testo); V.stato = "penso"; render();
+  casaAs();
+  /* 🧠 ricordati / dimentica: restano nella plancia, non vanno all'assistente */
+  let m = testo.match(RICORDA);
+  if (m) return ricorda(m[1], o);
+  if ((m = testo.match(DIMENTICA))) return dimentica(m[1], o);
+  const tm = tempoDi(testo), frase = tm ? tm.resto : testo;
+  /* 🔒 aprire, sbloccare, disinserire: prima la conferma (se il codice non la chiede già) */
+  if (!o.confermato && asConf() && delicata(frase) && !(await codiceVuole(frase))) {
+    const q = frase[0].toLowerCase() + frase.slice(1).replace(/[.!]+$/, "");
+    return rispondi(t(`Confermi: ${q}?`, `Confirm: ${q}?`), { chiedi: { k: "apri", frase: testo, mic: !!o.mic } }, o);
+  }
+  if (!(await codiceOk(frase))) return;
+  if (tm) return programma(tm, o);
+  return invia(frase, o);
+}
+async function ricorda(testo, o) {
+  testo = testo.trim().replace(/[.!]+$/, "");
+  if (AS.manca || !AS.v && !(await attesaAs())) return rispondi(t("🧠 Per ricordare le cose serve riavviare Home Assistant dopo l'aggiornamento di 'Nduja.", "🧠 To remember things, restart Home Assistant after updating 'Nduja."), { err: 1 }, o);
+  if ((AS.v.ricordi || []).length >= RICORDI_MAX) return rispondi(t(`🧠 Ho già ${RICORDI_MAX} ricordi: togline qualcuno («dimentica…» o ⚙️ → Assistente).`, `🧠 I already have ${RICORDI_MAX} memories: remove some («forget…» or ⚙️ → Assistant).`), { err: 1 }, o);
+  try { await asCmd("ricordo", { azione: "aggiungi", testo: testo.slice(0, 300) }); }
+  catch (e) { return rispondi(t("🧠 Non sono riuscito a salvarlo: ", "🧠 I couldn't save it: ") + (e?.message || e?.code || "?"), { err: 1 }, o); }
+  const ia = agenteIA(pipeScelta());
+  rispondi(t(`🧠 Me lo ricordo: «${testo}».`, `🧠 I'll remember: «${testo}».`) + (ia ? "" : t(" Lo uso con un assistente con IA (Claude, Gemini, OpenAI, Ollama…): questa pipeline usa Home Assistant, che capisce solo i comandi.", " I use it with an AI assistant (Claude, Gemini, OpenAI, Ollama…): this pipeline uses Home Assistant, which only understands commands.")), { ric: 1 }, o);
+}
+async function dimentica(q, o) {
+  if (AS.manca || !AS.v && !(await attesaAs())) return rispondi(t("🧠 Per la memoria serve riavviare Home Assistant dopo l'aggiornamento di 'Nduja.", "🧠 Memory needs a Home Assistant restart after updating 'Nduja."), { err: 1 }, o);
+  const r = piùSimile(q);
+  if (!r) return rispondi(t("🧠 Non trovo niente di simile tra i ricordi.", "🧠 I can't find anything like that in my memories."), {}, o);
+  rispondi(t(`🧠 Tolgo questo ricordo? «${r.testo}»`, `🧠 Remove this memory? «${r.testo}»`), { chiedi: { k: "dim", id: r.id } }, o);
+}
+/** aspetta i dati dell'assistente (al massimo 3 secondi) */
+async function attesaAs() { casaAs(); for (let i = 0; i < 15 && !AS.v && !AS.manca; i++) await new Promise(r => setTimeout(r, 200)); return !!AS.v; }
+async function programma(tm, o) {
+  if (AS.manca || !AS.v && !(await attesaAs())) return rispondi(t("⏱️ Per i comandi a tempo serve riavviare Home Assistant dopo l'aggiornamento di 'Nduja.", "⏱️ Scheduled commands need a Home Assistant restart after updating 'Nduja."), { err: 1 }, o);
+  if ((AS.v.comandi || []).length >= COMANDI_MAX) return rispondi(t(`⏱️ Ci sono già ${COMANDI_MAX} comandi in programma: annullane qualcuno.`, `⏱️ There are already ${COMANDI_MAX} scheduled commands: cancel some.`), { err: 1 }, o);
+  const p = pipeScelta();
+  try {
+    await asCmd("comando", { azione: "aggiungi", frase: tm.resto, quando: tm.quando.toISOString(), agent_id: p?.conversation_engine || null, language: lingua(p), pipeline: p?.name || "" });
+  } catch (e) { return rispondi(t("⏱️ Non sono riuscito a programmarlo: ", "⏱️ I couldn't schedule it: ") + (e?.message || e?.code || "?"), { err: 1 }, o); }
+  rispondi(t(`⏱️ Va bene: ${quandoTx(tm.quando)} «${tm.resto}». Lo fa Home Assistant anche a plancia chiusa.`, `⏱️ OK: ${quandoTx(tm.quando)} «${tm.resto}». Home Assistant does it even with the dashboard closed.`), { tmp: 1 }, o);
+}
+/** la frase a Home Assistant: con regole e ricordi (assistente_chiedi) se l'agente è un'IA, altrimenti conversation/process come prima */
+async function invia(frase, o) {
+  const p = pipeScelta(), prima = { ...S };
+  if (o.mic && p && !serveRegole(p)) return corsaIntento(frase, p, prima, !!o.voce);   // detta, senza regole: la pipeline (con le sue preferenze, es. comandi locali) fa intento e voce in una corsa
+  let regole = serveRegole(p), r;
+  const msg = { text: frase, conversation_id: filo(), language: lingua(p) };
   if (p?.conversation_engine) msg.agent_id = p.conversation_engine;
   try {
-    const r = await ws(msg);
+    try { r = await ws(regole ? { type: "nduja_dashboard/assistente_chiedi", ...msg } : { type: "conversation/process", ...msg }); }
+    catch (e) { if (!regole || e?.code !== "unknown_command") throw e; AS.manca = true; regole = false; r = await ws({ type: "conversation/process", ...msg }); }
+    window.ndujaAssistUltimo = { tipo: regole ? "assistente_chiedi" : "conversation/process", msg };   // per le prove (tools/mock)
     tieniFilo(r?.conversation_id);
-    aggiungi("casa", testoRisposta(r?.response) || t("Fatto.", "Done."), r?.response?.response_type === "error" ? { err: 1 } : {});
+    const resp = r?.response, err = resp?.response_type === "error";
+    const m = rispondi(testoRisposta(resp) || t("Fatto.", "Done."), { ...(err ? { err: 1 } : {}), ...conComandi(resp, prima) }, { voce: o.voce, continua: !!r?.continue_conversation });
+    if (!err) ricontrolla(m, resp, prima);
   } catch (e) {
-    aggiungi("casa", t("L'assistente non risponde: ", "The assistant isn't answering: ") + (e?.message || e?.code || "?"), { err: 1 });
+    rispondi(t("L'assistente non risponde: ", "The assistant isn't answering: ") + (e?.message || e?.code || "?"), { err: 1 }, o);
   }
-  V.stato = ""; render();
 }
 
 /* codice per aprire gli accessi (codice.js, 0.8.6): se la frase apre un cancello, una porta o un garage protetti,
@@ -100,6 +318,22 @@ async function codiceOk(testo) {
   let ok = true; try { ok = await codicePerFrase(testo); } catch (e) { console.error(e); }
   if (!ok) { aggiungi("casa", t("🔐 Per aprire serve il codice: non ho fatto niente.", "🔐 Opening needs the code: I didn't do anything."), { err: 1 }); V.stato = ""; render(); }
   return ok;
+}
+
+/* ================= ✨ «Com'è la casa?» ================= */
+async function casaOra(nuova) {
+  if (occupato()) return toast(t("Un attimo: sto ancora rispondendo", "Just a moment: still answering"));
+  zitto(); V.nota = "";
+  aggiungi("io", nuova ? "✨ " + t("Fammi il riassunto nuovo", "Make a new summary") : "✨ " + t("Com'è la casa?", "How's the home?"));
+  V.stato = "penso"; render();
+  const o = { voce: asVoce() };
+  let M; try { M = await import("./riassunto.js"); } catch { return rispondi(t("Il riassunto non si carica: riprova.", "The summary won't load: try again."), { err: 1 }); }
+  let r = M.riassuntoChat();
+  for (let i = 0; i < 15 && r.stato === "caricando"; i++) { await new Promise(x => setTimeout(x, 200)); r = M.riassuntoChat(); }
+  if ((nuova || r.stato === "vuoto") && r.puoAgg && !r.lavora) { await M.aggiornaRiassunto(); r = M.riassuntoChat(); }
+  if (r.stato === "ok") return rispondi(r.testo, { rz: 1, q: r.quando || null }, { ...o, parla: r.voce });
+  if (r.stato === "spento") return rispondi(t("✨ Il riassunto della casa non è acceso: lo trovi nella Home (serve un'IA in Home Assistant, come Claude, Gemini, OpenAI o Ollama, oppure un testo scritto da una tua automazione).", "✨ The home summary isn't on: you'll find it on Home (it needs an AI in Home Assistant, like Claude, Gemini, OpenAI or Ollama, or a text written by one of your automations)."), {}, o);
+  rispondi(t("✨ Non c'è ancora un riassunto: riprova tra poco.", "✨ There's no summary yet: try again shortly."), {}, o);
 }
 
 /* ================= parlare ================= */
@@ -181,8 +415,9 @@ async function ascolta() {
   sblocca();
   const app = micApp();
   let ctx = null; if (!app) { try { ctx = new (AC())(); } catch { V.nota = perchéNoMic(); render(); return; } }
-  /* con il codice per aprire acceso Home Assistant per ora trascrive soltanto: la frase la mando dopo, se si può (dopoStt) */
-  const run = R = { id: null, buf: [], fine: false, ctx, stop: null, unsub: null, lv: 0, voce: asVoce() && !!p.tts_engine, pipe: p, soloStt: codiceAttivo() };
+  /* Home Assistant per ora trascrive soltanto: la frase passa poi dalla plancia come quella scritta (dopoStt), così valgono anche
+     codice per aprire, conferma, memoria, comandi a tempo e regole della casa (0.8.35; prima della 0.8.35 solo col codice) */
+  const run = R = { id: null, buf: [], fine: false, ctx, stop: null, unsub: null, lv: 0, voce: asVoce() && !!p.tts_engine, pipe: p, soloStt: true };
   V.stato = "avvio"; render();
   if (app) {
     run.stop = registratoreApp(pcm => {
@@ -234,23 +469,40 @@ async function ascolta() {
   run.timer = setTimeout(() => { if (R === run) finisci(); }, MAX_ASCOLTO);
   render();
 }
-/** dopo la sola trascrizione (codice acceso): controllo la frase e la mando a Home Assistant con una seconda corsa,
-    che parte dall'intento e finisce con la voce, come se fosse stata detta in una volta sola */
-async function dopoStt(prima, testo) {
+/** dopo la sola trascrizione: la frase passa dalla plancia come quella scritta, e la risposta torna a voce */
+function dopoStt(prima, testo) {
   if (!testo.trim()) { V.stato = ""; render(); return; }
-  if (!(await codiceOk(testo))) return;
-  const p = prima.pipe, run = R = { id: null, buf: [], fine: true, ctx: null, stop: null, unsub: null, lv: 0, voce: prima.voce, pipe: p };
+  scrivi(testo, { gia: true, voce: prima.voce, mic: true });
+}
+/** a voce, senza regole: una seconda corsa della pipeline che parte dall'intento e finisce con la voce, come se fosse stata detta in una volta sola */
+async function corsaIntento(testo, p, prima, voce) {
+  const run = R = { id: null, buf: [], fine: true, ctx: null, stop: null, unsub: null, lv: 0, voce: voce && !!p?.tts_engine, pipe: p, prima };
   V.stato = "penso"; render();
   try {
     run.unsub = await conn.subscribeMessage(ev => evento(run, ev), {
       type: "assist_pipeline/run", start_stage: "intent", end_stage: run.voce ? "tts" : "intent",
-      input: { text: testo }, pipeline: p.id, conversation_id: filo(),
+      input: { text: testo }, pipeline: p?.id, conversation_id: filo(),
     }, { resubscribe: false });
   } catch (e) {
     chiudi(run); V.stato = "";
     aggiungi("casa", t("L'assistente non risponde: ", "The assistant isn't answering: ") + (e?.message || e?.code || "?"), { err: 1 });
     render();
   }
+}
+/** legge ad alta voce una risposta già scritta: con la voce della pipeline (solo la fase tts), altrimenti con quella del browser */
+async function parlaTesto(testo, continua) {
+  const p = pipeScelta();
+  if (!p?.tts_engine) {
+    V.stato = "";
+    try { const u = new SpeechSynthesisUtterance(testo); u.lang = lingua(p); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+    render(); return;
+  }
+  sblocca();
+  const run = R = { id: null, buf: [], fine: true, ctx: null, stop: null, unsub: null, lv: 0, voce: true, pipe: p, continua };
+  V.stato = "attendo"; render();
+  try {
+    run.unsub = await conn.subscribeMessage(ev => evento(run, ev), { type: "assist_pipeline/run", start_stage: "tts", end_stage: "tts", input: { text: testo }, pipeline: p.id }, { resubscribe: false });
+  } catch { chiudi(run); V.stato = ""; render(); }
 }
 /** smetto di ascoltare: chiudo il microfono e dico a Home Assistant che ho finito */
 function finisci() {
@@ -308,7 +560,9 @@ function evento(run, e) {
       const o = d.intent_output || {};
       tieniFilo(o.conversation_id);
       V.scrive = "";
-      aggiungi("casa", testoRisposta(o.response) || t("Fatto.", "Done."), o.response?.response_type === "error" ? { err: 1, voce: 1 } : { voce: 1 });
+      const err = o.response?.response_type === "error";
+      aggiungi("casa", testoRisposta(o.response) || t("Fatto.", "Done."), err ? { err: 1, voce: 1 } : { voce: 1, ...(run.prima ? conComandi(o.response, run.prima) : {}) });
+      if (run.prima && !err) ricontrolla(V.msg[V.msg.length - 1], o.response, run.prima);
       run.continua = !!o.continue_conversation;
       if (run.voce) V.stato = "attendo";
       else { chiudi(run); V.stato = ""; if (run.continua && UI.sheet === foglio) setTimeout(() => { if (!V.stato && UI.sheet === foglio) ascolta(); }, 400); }
@@ -383,6 +637,7 @@ function frasi() {
   for (let i = V.msg.length - 1; i >= 0; i--) {
     const m = V.msg[i];
     if (m.da !== "io" || V.msg[i + 1]?.err || visti.has(m.testo.toLowerCase()) || m.testo.length > 60) continue;   // non ripropongo frasi non capite
+    if (/^✨/.test(m.testo) || RICORDA.test(m.testo) || DIMENTICA.test(m.testo) || V.msg[i + 1]?.tmp) continue;   // né ✨, né ricordi e comandi a tempo (0.8.35)
     visti.add(m.testo.toLowerCase()); recenti.push(m.testo); if (recenti.length === 3) break;
   }
   return [...es.map(x => [x, ""]), ...recenti.map(x => [x, "rec"])];
@@ -415,9 +670,46 @@ function messaggi() {
     if (m.sep) { prima = 0; return `<div class="vc1sep"><span>${t("Nuova conversazione", "New conversation")}</span></div>`; }
     const stacco = prima && m.ts - prima > FILO ? `<div class="vc1sep"><span>${esc(quando(m.ts))}</span></div>` : !prima ? `<div class="vc1sep"><span>${esc(quando(m.ts))}</span></div>` : "";
     prima = m.ts;
-    return `${stacco}<div class="vc1b ${m.da === "io" ? "io" : "casa"} ${m.err ? "err" : ""}">${formatta(m.testo)}<small>${m.voce && m.da === "io" ? "🎙️ " : ""}${hhmm(m.ts)}</small></div>`;
+    return `${stacco}<div class="vc1b ${m.da === "io" ? "io" : "casa"} ${m.err ? "err" : ""} ${m.rz ? "rz" : ""}">${formatta(m.testo)}${domanda(m)}${m.rz ? piedeRz(m) : ""}<small>${m.voce && m.da === "io" ? "🎙️ " : ""}${hhmm(m.ts)}</small></div>${chip(m)}`;
   }).join("");
   return righe + (V.scrive ? `<div class="vc1b casa vivo">${formatta(V.scrive)}<i class="vc1cur"></i></div>` : "");
+}
+/** 🔒 / 🧠 domanda con ✅ Sì / ✖️ No (una volta risposto restano scritte) */
+function domanda(m) {
+  const c = m.chiedi; if (!c) return "";
+  if (c.fatto) return `<div class="vc1q">${c.fatto === "si" ? "✅ " + t("Sì", "Yes") : "✖️ No"}</div>`;
+  return `<div class="vc1q"><button class="btn sm pri" data-act="vcSi" data-ts="${m.ts}">✅ ${t("Sì", "Yes")}</button><button class="btn sm" data-act="vcNo" data-ts="${m.ts}">✖️ No</button></div>`;
+}
+function piedeRz(m) {
+  return `<div class="vc1rz">${m.q ? `<span>🕒 ${esc(hhmm(m.q))}</span>` : ""}<button class="btn sm" data-act="vcCasaNuova" ${occupato() ? "disabled" : ""}>↻ ${t("Fallo nuovo", "Make a new one")}</button></div>`;
+}
+/* chip dei dispositivi toccati: tocco = acceso/spento, tocco lungo = scheda, cursore per luci e tapparelle, ↶ Annulla per 60 secondi */
+const ICONE = { light: "💡", switch: "🔌", cover: "🪟", fan: "🌀", climate: "🌡️", media_player: "🔊", lock: "🔒", input_boolean: "🔘", humidifier: "💧", valve: "🚰", vacuum: "🧹", siren: "🚨", alarm_control_panel: "🛡️" };
+function statoChip(id) {
+  const x = S[id], d = domain(id), s = x?.state;
+  if (!x || s === "unavailable" || s === "unknown") return t("non disponibile", "unavailable");
+  if (d === "light") return s === "on" ? (attr(id, "brightness") != null ? Math.round(attr(id, "brightness") / 2.55) + " %" : t("accesa", "on")) : t("spenta", "off");
+  if (d === "cover") { const p = attr(id, "current_position"); return s === "closed" ? t("chiusa", "closed") : s === "opening" ? t("si apre", "opening") : s === "closing" ? t("si chiude", "closing") : p != null ? t(`aperta ${p} %`, `open ${p} %`) : t("aperta", "open"); }
+  if (d === "climate") return s === "off" ? t("spento", "off") : (attr(id, "temperature") != null ? attr(id, "temperature") + "°" : s);
+  if (d === "lock") return s === "locked" ? t("chiusa", "locked") : s === "unlocked" ? t("aperta", "unlocked") : s;
+  if (d === "media_player") return s === "off" || s === "standby" ? t("spento", "off") : s === "playing" ? t("suona", "playing") : t("acceso", "on");
+  return s === "on" ? t("acceso", "on") : s === "off" ? t("spento", "off") : s;
+}
+const chipAcceso = id => isOn(id) || (domain(id) === "climate" && S[id]?.state !== "off") || (domain(id) === "cover" && S[id]?.state !== "closed") || (domain(id) === "media_player" && !["off", "standby"].includes(S[id]?.state));
+function chip(m) {
+  const L = (m.ids || []).filter(id => S[id]); if (!L.length) return "";
+  const und = !m.annullato && m.fino > Date.now() && Object.keys(m.prima || {}).some(annullabile);
+  return `<div class="vc1k">${L.map(id => {
+    const d = domain(id), on = chipAcceso(id);
+    const liv = d === "light" && dimmerabile(id) && S[id].state === "on" ? Math.round((attr(id, "brightness") || 0) / 2.55)
+      : d === "cover" && attr(id, "current_position") != null && !portaApre(id) ? +attr(id, "current_position") : null;
+    return `<div class="vc1ch ${on ? "on" : ""}"><button class="vc1cb" data-act="vcChip" data-id="${esc(id)}" data-vchold="${esc(id)}" title="${esc(t("Tocca: acceso/spento · tieni premuto: scheda", "Tap: on/off · press and hold: details"))}"><span class="i" aria-hidden="true">${ICONE[d] || "•"}</span><span class="n">${esc(nm(id))}</span><small>${esc(statoChip(id))}</small></button>${liv != null ? `<input type="range" min="${d === "light" ? 1 : 0}" max="100" value="${liv}" data-chg="vcLiv" data-id="${esc(id)}" aria-label="${esc(nm(id))}">` : ""}</div>`;
+  }).join("")}${und ? `<button class="vc1u" data-act="vcAnnulla" data-ts="${m.ts}">↶ ${t("Annulla", "Undo")}</button>` : ""}</div>`;
+}
+/** ⏱️ In programma: i comandi a tempo, con ✖️ per annullarli */
+function programmati() {
+  const L = AS.v?.comandi || []; if (!L.length) return "";
+  return `<div class="vc1pr"><b>⏱️ ${t("In programma", "Scheduled")}</b>${L.map(c => `<div class="vc1pi"><span class="q">${esc(quandoTx(Date.parse(c.quando)))}</span><span class="f">${esc(c.frase)}${c.chi ? ` <i>· ${esc(c.chi)}</i>` : ""}</span><button class="x" data-act="vcTogliCmd" data-id="${esc(c.id)}" aria-label="${t("Annulla il comando", "Cancel the command")}">✖️</button></div>`).join("")}</div>`;
 }
 function statoRiga() {
   const s = V.stato;
@@ -437,7 +729,8 @@ function foglio() {
     <div class="vc1m" id="vc1m" aria-live="polite">${messaggi()}</div>
     ${statoRiga()}
     ${V.nota ? `<div class="note1 vc1n">${V.nota}</div>` : ""}
-    <div class="vc1c">${frasi().map(([f, k]) => `<button class="${k ? "rec" : ""}" data-act="vcFrase" data-v="${esc(f)}" ${occupato() ? "disabled" : ""}>${k ? "↺ " : ""}${esc(f)}</button>`).join("")}</div>
+    ${programmati()}
+    <div class="vc1c"><button class="vc1ca" data-act="vcCasa" ${occupato() ? "disabled" : ""}>✨ ${t("Com'è la casa?", "How's the home?")}</button>${frasi().map(([f, k]) => `<button class="${k ? "rec" : ""}" data-act="vcFrase" data-v="${esc(f)}" ${occupato() ? "disabled" : ""}>${k ? "↺ " : ""}${esc(f)}</button>`).join("")}</div>
     <div class="vc1in"><input id="vc1q" type="text" enterkeyhint="send" autocomplete="off" placeholder="${t("Scrivi alla casa…", "Type to your home…")}" value="${esc(V.attesa)}" aria-label="${t("Messaggio per l'assistente", "Message for the assistant")}">
       <button class="vc1s" data-act="vcInvia" aria-label="${t("Invia", "Send")}">${INVIA}</button>
       <button class="vc1mic ${ascolto ? "on" : ""} ${puo ? "" : "no"}" data-act="vcMic" aria-pressed="${ascolto}" aria-label="${ascolto ? t("Ho finito di parlare", "I'm done talking") : t("Parla", "Talk")}">${ascolto ? STOP : MIC}</button></div>`;
@@ -458,6 +751,8 @@ function fissi() {
   }
   /* foglio aperto: scorro in fondo quando arriva qualcosa di nuovo; chiuso: smetto di ascoltare */
   if (UI.sheet === foglio) {
+    const sc = V.msg.filter(m => m.fino > Date.now() && !m.annullato).map(m => m.fino).sort((a, b) => a - b)[0];
+    clearTimeout(fissi.tAnn); if (sc) fissi.tAnn = setTimeout(() => render(), sc - Date.now() + 50);
     const k = V.msg.length + ":" + V.scrive.length + ":" + V.stato, box = document.getElementById("vc1m");
     if (box && k !== ultimi) box.scrollTop = box.scrollHeight;
     ultimi = k;
@@ -473,6 +768,7 @@ try { matchMedia("(max-width:860px)").addEventListener("change", () => render())
 Object.assign(ACT, {
   vcApri: () => {
     pipeline(Date.now() - PL.t > 60000);   // pipeline nuove in Home Assistant: le rileggo
+    casaAs();
     V.nota = ""; openSheet(foglio);
     if (matchMedia("(pointer:fine)").matches) setTimeout(() => document.getElementById("vc1q")?.focus(), 450);   // sul telefono niente tastiera da sola
   },
@@ -482,6 +778,64 @@ Object.assign(ACT, {
   vcZitto: () => { zitto(); render(); },
   vcNuova: () => { if (R) chiudi(R); zitto(); V.conv = null; V.scrive = ""; V.stato = ""; V.nota = ""; if (V.msg.length && !V.msg[V.msg.length - 1].sep) { V.msg.push({ sep: 1, ts: Date.now() }); salvaStoria(); } render(); },
 });
+const msgDi = el => V.msg.find(m => String(m.ts) === el.dataset.ts);
+Object.assign(ACT, {
+  vcSi: async el => {
+    const m = msgDi(el), c = m?.chiedi; if (!c || c.fatto) return;
+    if (occupato()) return toast(t("Un attimo: sto ancora rispondendo", "Just a moment: still answering"));
+    c.fatto = "si"; salvaStoria(); render();
+    const voce = !!m.voce;
+    if (c.k === "apri") return scrivi(c.frase, { gia: true, confermato: true, voce, mic: !!c.mic });
+    if (c.k === "dim") {
+      try { await asCmd("ricordo", { azione: "togli", ricordo: c.id }); rispondi(t("🧠 Fatto: non me lo ricordo più.", "🧠 Done: I've forgotten it."), {}, { voce }); }
+      catch (e) { rispondi(t("🧠 Non sono riuscito a toglierlo: ", "🧠 I couldn't remove it: ") + (e?.message || e?.code || "?"), { err: 1 }, { voce }); }
+    }
+  },
+  vcNo: el => {
+    const m = msgDi(el), c = m?.chiedi; if (!c || c.fatto) return;
+    c.fatto = "no"; salvaStoria();
+    aggiungi("casa", c.k === "apri" ? t("Va bene, non faccio niente.", "OK, I won't do anything.") : t("Va bene, lo tengo.", "OK, I'll keep it."));
+    render();
+  },
+  vcChip: el => {
+    if (Date.now() - mangia < 900) return;
+    const id = el.dataset.id, d = domain(id); if (!S[id]) return;
+    if (d === "lock" || d === "alarm_control_panel" || portaApre(id) || !/^(light|switch|cover|fan|input_boolean|media_player|humidifier|siren|climate|valve)$/.test(d)) return tieni(id);
+    if (d === "climate") return svc("climate", S[id].state === "off" ? "turn_on" : "turn_off", {}, { entity_id: id }).catch(() => {});
+    if (d === "valve") return svc("valve", S[id].state === "closed" ? "open_valve" : "close_valve", {}, { entity_id: id }).catch(() => {});
+    ACT.toggle(el);
+  },
+  vcAnnulla: async el => {
+    const m = msgDi(el); if (!m || m.annullato || !(m.fino > Date.now())) return render();
+    m.annullato = 1; salvaStoria(); render();
+    const L = Object.entries(m.prima || {}).filter(([id]) => annullabile(id));
+    const esiti = await Promise.allSettled(L.map(([id, p]) => ripristina(id, p)));
+    toast(esiti.some(x => x.status === "rejected") ? "↶ " + t("Rimesso in parte com'era", "Partly put back") : "↶ " + t("Rimesso com'era", "Put back as it was"));
+  },
+  vcCasa: () => casaOra(false),
+  vcCasaNuova: () => casaOra(true),
+  vcTogliCmd: async el => {
+    try { await asCmd("comando", { azione: "togli", comando: el.dataset.id }); toast("⏱️ " + t("Comando annullato", "Command cancelled")); }
+    catch (e) { toast(t("Non annullato: ", "Not cancelled: ") + (e?.message || e?.code || "?"), true); casaAs(true); }
+  },
+});
+CHG.vcLiv = el => {
+  const id = el.dataset.id, v = +el.value;
+  if (domain(id) === "light") svc("light", "turn_on", { brightness_pct: v }, { entity_id: id }).catch(() => {});
+  else svc("cover", "set_cover_position", { position: v }, { entity_id: id }).catch(() => {});
+};
+/* tocco lungo su un chip: la scheda della luce di 'Nduja, per gli altri la finestra dei dettagli */
+const tieni = id => domain(id) === "light" ? apriLuce(id) : moreInfo(id);
+let mangia = 0, premi = null;
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest?.("[data-vchold]"); if (!el || e.button > 0) return;
+  clearTimeout(premi); const x = e.clientX, y = e.clientY, id = el.dataset.vchold;
+  premi = setTimeout(() => { premi = null; mangia = Date.now(); try { navigator.vibrate?.(12); } catch {} tieni(id); }, 550);
+  el._vcxy = [x, y];
+});
+document.addEventListener("pointermove", e => { if (!premi) return; const el = e.target.closest?.("[data-vchold]"), p = el?._vcxy; if (!p || Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 12) { clearTimeout(premi); premi = null; } }, { passive: true });
+for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => { clearTimeout(premi); premi = null; }, true);
+document.addEventListener("contextmenu", e => { if (e.target.closest?.("[data-vchold]")) e.preventDefault(); });
 document.addEventListener("input", e => { if (e.target.id === "vc1q") V.attesa = e.target.value; });
 document.addEventListener("keydown", e => { if (e.target.id === "vc1q" && e.key === "Enter" && !e.isComposing) { e.preventDefault(); ACT.vcInvia(); } });
 
@@ -515,7 +869,7 @@ export function assistenteCard() {
     : `<div class="vc1pl">${voce("", "✨", t("Predefinita", "Preferred"), pref ? t("di Home Assistant: ", "Home Assistant's: ") + pref.name + (asLang() && pipeScelta(true)?.id !== pref.id ? t(` (in ${nomeLingua(asLang())}: ${pipeScelta(true).name})`, ` (in ${nomeLingua(asLang())}: ${pipeScelta(true).name})`) : "") : "—")}
         ${L.map(x => voce(x.id, x.stt_engine ? "🎙️" : "⌨️", x.name, dett(x))).join("")}</div>`;
   return `<section class="card vc1set"><div class="ch"><h2>🎙️ ${t("Assistente vocale", "Voice assistant")}</h2><button class="btn sm" data-act="vcApri">▶ ${t("Prova", "Try")}</button></div>
-    <p class="small muted" style="margin:-6px 0 14px;position:relative">${t("Parli o scrivi alla casa con Assist di Home Assistant. Queste scelte valgono solo per questo dispositivo.", "Talk or type to your home with Home Assistant's Assist. These choices apply to this device only.")}</p>
+    <p class="small muted" style="margin:-6px 0 14px;position:relative">${t("Parli o scrivi alla casa con Assist di Home Assistant. Queste prime scelte valgono solo per questo dispositivo; regole e ricordi, in fondo, per tutta la casa.", "Talk or type to your home with Home Assistant's Assist. These first choices apply to this device only; rules and memories, at the bottom, to the whole home.")}</p>
     <div class="dev1g">
       <div class="vc1pw"><b>${t("Pipeline", "Pipeline")}</b>${pipeBox}
         <small class="muted">${t("Chi capisce e chi risponde (anche Gemini o OpenAI). Le pipeline si creano in Home Assistant → Impostazioni → Assistenti vocali.", "Who understands and who answers (Gemini or OpenAI too). Pipelines are created in Home Assistant → Settings → Voice assistants.")}</small></div>
@@ -535,7 +889,29 @@ export function assistenteCard() {
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="small muted">${nMsg ? t(`${nMsg} messaggi su questo dispositivo`, `${nMsg} messages on this device`) : t("Nessun messaggio salvato", "No saved messages")}</span>
           ${nMsg ? `<button class="btn sm bad" data-act="vcCancella">🗑 ${t("Cancella", "Clear")}</button>` : ""}</div>
         <small class="muted">${t(`Restano solo qui, gli ultimi ${MAX_STORIA}.`, `Kept only here, the last ${MAX_STORIA}.`)}</small></div>
-    </div></section>`;
+      <div><b>${t("Chiedi conferma per aprire e sbloccare", "Ask to confirm opening and unlocking")}</b>${seg("vcConf", asConf() ? "1" : "0", [["1", "🔒 " + t("Sì", "Yes")], ["0", "No"]])}
+        <small class="muted">${t("Prima di aprire un cancello, un portone o il garage, sbloccare una serratura o disinserire l'allarme, l'assistente chiede «Confermi?». Se c'è il codice per aprire, chiede solo quello.", "Before opening a gate, door or garage, unlocking a lock or disarming the alarm, the assistant asks «Confirm?». If the opening code is on, it asks only for that.")}</small></div>
+    </div>${casaCard()}</section>`;
+}
+/** ⚙️ → Assistente, per tutta la casa: 📜 regole (le cambia un amministratore) e 🧠 ricordi (li corregge e li cancella un amministratore) */
+function casaCard() {
+  const v = casaAs(), adm = isAdmin();
+  const testa = `<div class="fl1 vc1fl">🏠 ${t("Per tutta la casa", "For the whole home")}</div>`;
+  if (AS.manca) return testa + `<div class="note1" style="margin:0">${t("Regole della casa, memoria e comandi a tempo stanno in Home Assistant: dopo l'aggiornamento di 'Nduja riavvia Home Assistant (Impostazioni → Sistema → ⏻ Riavvia).", "House rules, memory and scheduled commands live in Home Assistant: after updating 'Nduja restart Home Assistant (Settings → System → ⏻ Restart).")}</div>`;
+  if (!v) return testa + `<div class="small muted">${t("Leggo regole e ricordi da Home Assistant…", "Loading rules and memories from Home Assistant…")}</div>`;
+  const R = v.ricordi || [], dataTx = d => { try { return new Date(d + "T12:00").toLocaleDateString(LOC, { day: "numeric", month: "short" }); } catch { return d; } };
+  const ia = (pipeline()?.pipelines || []).some(agenteIA);
+  return testa + `<div class="dev1g">
+    <div class="vc1pw"><b>📜 ${t("Regole della casa", "House rules")}</b>
+      ${adm ? `<textarea class="vc1fr vc1rg" data-chg="vcRegole" rows="4" maxlength="${REGOLE_MAX}" placeholder="${esc(t("Una per riga, per esempio:\nDi notte non accendere le luci oltre il 30 %\nQuando dico buonanotte spegni tutte le luci e chiudi le tapparelle", "One per line, for example:\nAt night don't turn the lights above 30 %\nWhen I say good night turn off all the lights and close the shutters"))}" aria-label="${t("Regole della casa", "House rules")}">${esc(v.regole || "")}</textarea>`
+        : v.regole ? `<div class="vc1rgv">${formatta(v.regole)}</div>` : `<div class="small muted">${t("Nessuna regola.", "No rules.")}</div>`}
+      <small class="muted">${t(`Valgono per tutti i dispositivi e arrivano all'assistente con ogni domanda, se la pipeline usa un'IA (Claude, Gemini, OpenAI, Ollama…). Con l'assistente di Home Assistant senza IA non servono. Fino a ${REGOLE_MAX} caratteri.`, `They apply to every device and reach the assistant with every question, if the pipeline uses an AI (Claude, Gemini, OpenAI, Ollama…). Home Assistant's assistant without AI doesn't need them. Up to ${REGOLE_MAX} characters.`)}${ia ? "" : " " + t("⚠️ Nessuna pipeline usa un'IA in questo momento.", "⚠️ No pipeline uses an AI right now.")}</small></div>
+    <div class="vc1pw"><b>🧠 ${t("Ricordi", "Memories")} <span class="muted small">${R.length}/${RICORDI_MAX}</span></b>
+      ${R.length ? `<div class="vc1rl">${R.map(r => `<div class="vc1ri">${adm ? `<input class="vc1rin" value="${esc(r.testo)}" maxlength="300" data-chg="vcRic" data-id="${esc(r.id)}" aria-label="${t("Ricordo", "Memory")}">` : `<span class="vc1rt">${esc(r.testo)}</span>`}
+          <small class="muted">${esc(dataTx(r.data))}${r.chi ? " · " + esc(r.chi) : ""}</small>${adm ? `<button class="btn sm bad" data-act="vcRicTogli" data-id="${esc(r.id)}" aria-label="${t("Cancella", "Delete")}">🗑</button>` : ""}</div>`).join("")}</div>`
+        : `<div class="small muted">${t("Ancora niente.", "Nothing yet.")}</div>`}
+      <small class="muted">${t("Chiunque in chat: «ricordati che il gatto si chiama Micio» lo salva con la data, «dimentica il gatto» lo toglie (dopo un ✅). Qui un amministratore li corregge o li cancella.", "Anyone in the chat: «remember that the cat is called Micio» saves it with the date, «forget the cat» removes it (after a ✅). Here an admin can fix or delete them.")}</small></div>
+  </div>`;
 }
 Object.assign(ACT, {
   vcPipe: el => { sSet("asPipe", el.dataset.v); V.conv = null; render(); toast("🎙️ " + (pipeScelta()?.name || "")); },
@@ -544,5 +920,21 @@ Object.assign(ACT, {
   vcCancella: el => { if (!sicuro(el, t("Tocca ancora per cancellare", "Tap again to clear"))) return;
     V.msg = []; V.conv = null; salvaStoria(); toast("🗑 " + t("Cronologia cancellata", "History cleared")); render(true); },
 });
+Object.assign(ACT, {
+  vcConf: el => { sSet("asConf", el.dataset.v); render(); },
+  vcRicTogli: async el => { if (!sicuro(el, t("Tocca ancora", "Tap again"))) return;
+    try { await asCmd("ricordo", { azione: "togli", ricordo: el.dataset.id }); toast("🧠 " + t("Ricordo cancellato", "Memory deleted")); } catch (e) { toast(t("Non cancellato: ", "Not deleted: ") + (e?.message || e?.code || "?"), true); } },
+});
+CHG.vcRegole = el => {
+  const v = el.value.split("\n").map(x => x.trim()).filter(Boolean).join("\n").slice(0, REGOLE_MAX);
+  if (v === (AS.v?.regole || "")) return;
+  asCmd("regole", { regole: v }).then(() => toast("📜 " + t("Regole salvate", "Rules saved"))).catch(e => toast(t("Regole non salvate: ", "Rules not saved: ") + (e?.message || e?.code || "?"), true));
+};
+CHG.vcRic = el => {
+  const v = el.value.replace(/\s+/g, " ").trim().slice(0, 300), r = (AS.v?.ricordi || []).find(x => x.id === el.dataset.id);
+  if (!r || v === r.testo) return;
+  if (!v) { el.value = r.testo; return toast(t("Per cancellarlo usa 🗑", "Use 🗑 to delete it"), true); }
+  asCmd("ricordo", { azione: "cambia", ricordo: r.id, testo: v }).then(() => toast("🧠 " + t("Ricordo corretto", "Memory updated"))).catch(e => toast(t("Non salvato: ", "Not saved: ") + (e?.message || e?.code || "?"), true));
+};
 CHG.vcLang = el => { sSet("asLang", el.value); V.conv = null; render(); };
 CHG.vcFrasi = el => { sSet("asFrasi", el.value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 12).join("\n")); render(); toast("💾 " + t("Frasi salvate", "Phrases saved")); };

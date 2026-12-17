@@ -175,13 +175,21 @@ const APRI = /\b(apri|aprire|aprimi|apra|sblocca|sbloccare|sbloccami|alza|fammi 
 const CHIUDI = /\b(chiudi|chiudere|blocca|abbassa|close|lock|shut|lower)\b/;
 const PAROLE = /\b(cancell\w*|garage|box|basculant\w*|portone|porta|porte|serratur\w*|ingresso|gate|gates|door|doors|lock|locks|entrance|wicket|tutto|tutti|everything)\b/;
 /** la frase chiede di aprire (o chiudere) un accesso protetto? Allora prima il codice. Restituisce true = si può mandare. */
-export async function codicePerFrase(testo) {
-  await leggi(); if (!codiceAttivo()) return true;
-  await caricaSic(); const P = protetti(); if (!P.length) return true;
+/** la frase tocca un accesso protetto dal codice? (null = no; altrimenti { P, x, apre }) */
+async function fraseProtetta(testo) {
+  await leggi(); if (!codiceAttivo()) return null;
+  await caricaSic(); const P = protetti(); if (!P.length) return null;
   const x = " " + norm(testo) + " ", apre = APRI.test(x), chiude = cfg().chiudi && CHIUDI.test(x);
-  if (!apre && !chiude) return true;
+  if (!apre && !chiude) return null;
   const nomi = P.flatMap(a => [SIC.nomeDi(a), nm(a.id)]).map(norm).filter(n => n.length > 2);
-  if (!PAROLE.test(x) && !nomi.some(n => x.includes(" " + n + " "))) return true;
+  if (!PAROLE.test(x) && !nomi.some(n => x.includes(" " + n + " "))) return null;
+  return { P, x, apre };
+}
+/** per la conferma dell'assistente (0.8.35): se questa frase la protegge già il codice, niente doppia domanda */
+export async function codiceVuole(testo) { try { return !!(await fraseProtetta(testo)); } catch { return false; } }
+export async function codicePerFrase(testo) {
+  const f = await fraseProtetta(testo); if (!f) return true;
+  const { P, x, apre } = f;
   if (sbloccato()) return true;
   const a = P.find(a => x.includes(" " + norm(SIC.nomeDi(a)) + " ")) || P[0];
   return chiedi({ a: P.length === 1 || x.includes(" " + norm(SIC.nomeDi(a)) + " ") ? a : { ...a, nome: t("Accessi", "Access") }, cosa: apre ? "apri" : "chiudi" });

@@ -2294,9 +2294,16 @@ export function casaFinta(O = {}) {
   let CONV_N = 0;
   async function mockCervello(testo, lingua) {
     const x = String(testo).toLowerCase(), it = !/^en/.test(lingua || "it"), r = (speech, tipo = "action_done") => ({ response_type: tipo, language: lingua, data: { targets: [], success: [], failed: [] }, speech: { plain: { speech, extra_data: null } } });
+    const ok = (L, speech) => ({ ...r(speech), data: { targets: [], success: L.map(id => ({ name: ENT[id].a.friendly_name, type: "entity", id })), failed: [] } });
+    /* 0.8.35: le luci di una stanza («accendi le luci della cucina»), con l'elenco «success» come Home Assistant */
+    const st = x.match(/(accend|spegn|turn on|turn off)\w*\s+(?:le |la |the )?(?:luc[ei]|lights?)\s+(?:del|della|dello|in|nel|nella|in the|of the)\s+([a-z]+)/);
+    if (st) { const on = /accend|turn on/.test(st[1]), L = Object.keys(ENT).filter(id => id.startsWith("light.") && id.includes(st[2]) && ENT[id].s !== "unavailable");
+      if (!L.length) return { ...r(it ? "Non trovo luci lì." : "No lights there.", "error"), data: { code: "no_valid_targets" } };
+      await conn.sendMessagePromise({ type: "call_service", domain: "light", service: on ? "turn_on" : "turn_off", service_data: {}, target: { entity_id: L } });
+      return ok(L, it ? `Ho ${on ? "acceso" : "spento"} ${L.length} luci.` : `Turned ${on ? "on" : "off"} ${L.length} lights.`); }
     if (/(spegn|turn off).*(luc|light)/.test(x)) { const L = Object.keys(ENT).filter(id => id.startsWith("light.") && ENT[id].s === "on");
       if (L.length) await conn.sendMessagePromise({ type: "call_service", domain: "light", service: "turn_off", service_data: {}, target: { entity_id: L } });
-      return r(it ? `Ho spento ${L.length} luci.` : `Turned off ${L.length} lights.`); }
+      return ok(L, it ? `Ho spento ${L.length} luci.` : `Turned off ${L.length} lights.`); }
     const tm = x.match(/temperatur\w*.*?(?:in|nel|nella|the)\s+([a-zà-ù ]+?)\??$/);
     if (tm) { const nome = tm[1].trim(), id = Object.keys(ENT).find(e => e.startsWith("sensor.temp_") && e.includes(nome.split(" ").pop()));
       return id ? r((it ? `In ${nome} ci sono ${String(ENT[id].s).replace(".", ",")} °C.` : `It's ${ENT[id].s} °C in the ${nome}.`), "query_answer") : r(it ? `Non trovo la temperatura di ${nome}.` : `No temperature for ${nome}.`, "error"); }
@@ -2307,6 +2314,50 @@ export function casaFinta(O = {}) {
       return r(it ? "Apro il cancello." : "Opening the gate."); }
     if (/ore sono|what time/.test(x)) return r(new Date().toLocaleTimeString(it ? "it-IT" : "en-US", { hour: "2-digit", minute: "2-digit" }), "query_answer");
     return { ...r(it ? "Scusa, non ho capito." : "Sorry, I couldn't understand that.", "error"), data: { code: "no_intent_match" } };
+  }
+  /* ---- 🗣️ assistente (0.8.35, come assistente.py): regole, ricordi e comandi a tempo in mockAssistente; mockNoAssistente = Home Assistant non riavviato.
+     assistente_chiedi mette in window.mockAssistChiedi l'ultima domanda con le istruzioni in più (extra_system_prompt) che il vero manderebbe all'IA.
+     mockComandiX = quante volte più veloce passa il tempo dei comandi a tempo (60: un minuto in un secondo) ---- */
+  const AS_EV = new Set(), AS_T = {};
+  const asDati = () => { const d = JSON.parse(localStorage.getItem("mockAssistente") || "null") || {}; return { regole: d.regole || "", ricordi: d.ricordi || [], comandi: d.comandi || [] }; };
+  const asSalva = d => { localStorage.setItem("mockAssistente", JSON.stringify(d)); setTimeout(() => AS_EV.forEach(cb => { try { cb({}); } catch (e) { console.error(e); } }), 20); };
+  const asVista = d => ({ regole: d.regole, ricordi: d.ricordi, comandi: d.comandi.map(({ id, frase, quando, pipeline, chi }) => ({ id, frase, quando, pipeline, chi })) });
+  const asIstr = d => { const R = d.regole.split("\n").map(x => x.trim()).filter(Boolean), M = d.ricordi;
+    return [R.length ? "Regole della casa, da rispettare sempre quando comandi i dispositivi o rispondi:" + R.map(x => "\n- " + x).join("") : "",
+      M.length ? "Cose da ricordare, dette da chi vive in casa (con la data):" + M.map(x => `\n- ${x.data}: ${x.testo}`).join("") : ""].filter(Boolean).join("\n\n"); };
+  const asChi = () => localStorage.getItem("mockNoAdmin") ? "Anna Demo" : "Mario Demo";
+  function asProgramma(c) {
+    clearTimeout(AS_T[c.id]); const x = +(localStorage.getItem("mockComandiX") || 1);
+    AS_T[c.id] = setTimeout(async () => { const d = asDati(); if (!d.comandi.some(y => y.id === c.id)) return;
+      d.comandi = d.comandi.filter(y => y.id !== c.id); asSalva(d);
+      const res = await mockCervello(c.frase, c.language || "it"); (window.mockComandiFatti = window.mockComandiFatti || []).push({ frase: c.frase, risposta: res.speech.plain.speech });
+      console.log("COMANDO a tempo eseguito", c.frase, "→", res.speech.plain.speech); }, Math.max(50, (Date.parse(c.quando) - Date.now()) / x));
+  }
+  setTimeout(() => asDati().comandi.forEach(asProgramma), 500);
+  async function mockAssistente(m) {
+    if (localStorage.getItem("mockNoAssistente")) throw { code: "unknown_command", message: "Unknown command." };
+    const d = asDati(), admin = !localStorage.getItem("mockNoAdmin"), cmd = m.type.split("/")[1].replace("assistente_", "");
+    switch (cmd) {
+      case "get": return asVista(d);
+      case "regole": if (!admin) throw { code: "unauthorized", message: "Unauthorized" }; d.regole = String(m.regole || "").slice(0, 2000); asSalva(d); console.log("ASSISTENTE regole", JSON.stringify(d.regole)); return asVista(d);
+      case "ricordo": {
+        if (m.azione === "aggiungi") { if (d.ricordi.length >= 50) throw { code: "too_many", message: "max 50" };
+          d.ricordi.push({ id: Math.random().toString(16).slice(2, 12), testo: m.testo, data: new Date().toISOString().slice(0, 10), chi: asChi() }); }
+        else { const r = d.ricordi.find(x => x.id === m.ricordo); if (!r) throw { code: "not_found", message: m.ricordo };
+          if (m.azione === "cambia") { if (!admin) throw { code: "unauthorized", message: "solo amministratori" }; r.testo = m.testo; } else d.ricordi = d.ricordi.filter(x => x !== r); }
+        asSalva(d); console.log("ASSISTENTE ricordo", m.azione, JSON.stringify(d.ricordi)); return asVista(d); }
+      case "chiedi": { const ia = m.agent_id && m.agent_id !== "conversation.home_assistant", extra = ia ? asIstr(d) : "";
+        window.mockAssistChiedi = { msg: m, extra_system_prompt: extra }; console.log("ASSIST chiedi", JSON.stringify(m), "istruzioni:", JSON.stringify(extra));
+        await new Promise(r => setTimeout(r, 400));
+        return { response: await mockCervello(m.text, m.language), conversation_id: m.conversation_id || "conv" + (++CONV_N), continue_conversation: false, nduja_regole: extra ? "istruzioni" : "" }; }
+      case "comando": {
+        if (m.azione === "togli") { if (!d.comandi.some(c => c.id === m.comando)) throw { code: "not_found", message: m.comando }; clearTimeout(AS_T[m.comando]); d.comandi = d.comandi.filter(c => c.id !== m.comando); asSalva(d); return asVista(d); }
+        const q = Date.parse(m.quando); if (!(q > Date.now()) || q - Date.now() > 7 * 864e5) throw { code: "invalid_time", message: "tra adesso e 7 giorni" };
+        if (d.comandi.length >= 20) throw { code: "too_many", message: "max 20" };
+        const c = { id: Math.random().toString(16).slice(2, 12), frase: m.frase, quando: new Date(q).toISOString(), agent_id: m.agent_id || null, language: m.language || null, pipeline: m.pipeline || "", chi: asChi() };
+        d.comandi = [...d.comandi, c].sort((a, b) => a.quando < b.quando ? -1 : 1); asSalva(d); asProgramma(c); console.log("ASSISTENTE comando", JSON.stringify(c)); return { ...asVista(d), nuovo: c.id }; }
+    }
+    throw { code: "unknown_command", message: "Unknown command." };
   }
   /* ---- codice per aprire gli accessi (0.8.6): stessa logica di codice.py (hash con sale, attese crescenti per utente, avviso dal terzo errore) ---- */
   const CD_DEF = { on: false, solo: null, chiudi: false, sec: 30 };
@@ -2380,6 +2431,10 @@ export function casaFinta(O = {}) {
         await new Promise(r => setTimeout(r, 300)); ev("tts-end", { tts_output: { media_id: "media-source://tts/finto", url: VOCE_FINTA, mime_type: "audio/wav" } }); }
       ev("run-end");
     };
+    if (m.start_stage === "tts") { setTimeout(async () => { ev("run-start", { pipeline: P.id, language: P.language, runner_data: { timeout: 300 } });   // 0.8.35: solo la voce di una risposta già scritta
+        ev("tts-start", { engine: P.tts_engine, tts_input: m.input?.text || "" }); await new Promise(r => setTimeout(r, 200));
+        ev("tts-end", { tts_output: { media_id: "media-source://tts/finto", url: VOCE_FINTA, mime_type: "audio/wav" } }); ev("run-end"); }, 60);
+      return Promise.resolve(() => { if (RUN === run) RUN = null; }); }
     if (m.start_stage === "intent") { setTimeout(() => { ev("run-start", { pipeline: P.id, language: P.language, conversation_id: conv, runner_data: { timeout: 300 } }); run.dopoFine(); }, 80);
       return Promise.resolve(() => { console.log("ASSIST unsub"); if (RUN === run) RUN = null; }); }
     setTimeout(() => { ev("run-start", { pipeline: P.id, language: P.language, conversation_id: conv, runner_data: { stt_binary_handler_id: 7, timeout: 300 } }); ev("stt-start", { engine: P.stt_engine, metadata: { language: P.stt_language, sample_rate: 16000, channel: 1, bit_rate: 16, codec: "pcm", format: "wav" } }); }, 80);
@@ -2635,6 +2690,7 @@ export function casaFinta(O = {}) {
         (TODO_SUB[m.entity_id] = TODO_SUB[m.entity_id] || new Set()).add(cb); setTimeout(() => todoInvia(m.entity_id), 40); console.log("TODO sub", m.entity_id);
         return Promise.resolve(() => { TODO_SUB[m.entity_id].delete(cb); console.log("TODO unsub", m.entity_id); }); }
       if (m?.type === "assist_pipeline/run") return assistRun(cb, m);
+      if (m?.type === "nduja_dashboard/assistente_subscribe") { if (localStorage.getItem("mockNoAssistente")) return Promise.reject({ code: "unknown_command" }); AS_EV.add(cb); return Promise.resolve(() => AS_EV.delete(cb)); }
       if (m?.type === "backup/subscribe_events") return BKM.sub(cb);
       if (m?.type === "nduja_dashboard/chat_subscribe") { if (localStorage.getItem("mockNoCasa")) return Promise.reject({ code: "unknown_command" }); window.mockChatEv = cb; return Promise.resolve(() => {}); }
       if (m?.type === "nduja_dashboard/casa3d_subscribe") { if (localStorage.getItem("mockNoCasa3d")) return Promise.reject({ code: "unknown_command" }); window.mockCasa3dEv = cb; return Promise.resolve(() => {}); }
@@ -2698,6 +2754,8 @@ export function casaFinta(O = {}) {
         /* pausa di un'automazione: spengo e salvo la scadenza nella sezione «pause» (il vero lo fa Home Assistant) */
         /* codice per aprire gli accessi (0.8.6, come codice.py): mockCodice = { segreto: {sale, hash}, cfg, tentativi, avviso } (hash, mai il codice);
            mockCodiceDemo = un codice di prova messo all'avvio (es. "1234"); mockNoCodice = Home Assistant non riavviato */
+        case "nduja_dashboard/assistente_get": case "nduja_dashboard/assistente_regole": case "nduja_dashboard/assistente_ricordo":
+        case "nduja_dashboard/assistente_chiedi": case "nduja_dashboard/assistente_comando": return mockAssistente(m);
         case "nduja_dashboard/codice_stato": case "nduja_dashboard/codice_verifica": case "nduja_dashboard/codice_imposta":
         case "nduja_dashboard/codice_config": case "nduja_dashboard/codice_avviso_letto": return mockCodice(m);
         /* foto di «Cosa vede?» (0.8.11, come telecamere.py): l'immagine di adesso della telecamera «salvata» in Media › nduja › telecamere

@@ -1828,9 +1828,10 @@ export const PAGINE = [
       sotto: "Parla o scrivi alla casa, da qualsiasi pagina.",
       serve: "Il pulsante **🎙️** in alto (sul telefono anche quello rotondo in basso) apre la conversazione con **Assist** di Home Assistant: scrivi o parla, vedi il testo riconosciuto e la risposta, e la senti se la tua pipeline ha una voce.",
       tocchi: [
-        "**🎙️**: parla; Home Assistant capisce da solo quando hai finito (oppure ■).",
-        "**Frasi da toccare**: «Spegni tutte le luci», «Aggiungi latte alla spesa»…",
-        "**⚙️ Impostazioni → Assistente vocale**: pipeline, lingua, pulsante, risposta a voce, frasi tue (per dispositivo).",
+        "**🎙️** parla (Home Assistant capisce da solo quando hai finito); **✨ Com'è la casa?** e le frasi da toccare.",
+        "Sotto la risposta i **chip** dei dispositivi toccati (tocco = acceso/spento) e **↶ Annulla** per 60 s. **🔒** Prima di aprire o sbloccare chiede «Confermi?».",
+        "**⏱️** «tra 10 minuti spegni la luce»: lo fa Home Assistant anche a plancia chiusa. **🧠** «ricordati che…» / «dimentica…».",
+        "**⚙️ → Assistente**: pipeline, lingua, voce, frasi (per dispositivo); **📜 regole della casa** e ricordi (per tutti, servono con un'IA).",
       ],
       sola: "Usa l'assistente di Home Assistant, senza servizi esterni aggiunti dalla plancia.",
       consigli: [
@@ -1842,9 +1843,10 @@ export const PAGINE = [
       sotto: "Talk or type to your home, from any page.",
       serve: "The **🎙️** button at the top (on phones also the round one at the bottom) opens a conversation with Home Assistant's **Assist**: type or talk, see the recognised text and the answer, and hear it if your pipeline has a voice.",
       tocchi: [
-        "**🎙️**: talk; Home Assistant knows when you've finished (or ■).",
-        "**Tap-to-send phrases**: «Turn off all the lights», «Add milk to the shopping list»…",
-        "**⚙️ Settings → Voice assistant**: pipeline, language, button, spoken reply, your own phrases (per device).",
+        "**🎙️** talk (Home Assistant knows when you've finished); **✨ How's the home?** and the tap-to-send phrases.",
+        "Under the answer, **chips** of the devices it touched (tap = on/off) and **↶ Undo** for 60 s. **🔒** Before opening or unlocking it asks «Confirm?».",
+        "**⏱️** «in 10 minutes turn off the light»: Home Assistant does it even with the dashboard closed. **🧠** «remember that…» / «forget…».",
+        "**⚙️ → Assistant**: pipeline, language, voice, phrases (per device); **📜 house rules** and memories (for everyone, they need an AI).",
       ],
       sola: "It uses Home Assistant's assistant, with no external services added by the dashboard.",
       consigli: [

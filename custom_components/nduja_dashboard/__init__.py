@@ -19,6 +19,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .app_notifiche import async_remove_app, async_setup_app
+from .assistente import async_remove_assistente, async_setup_assistente
 from .casa3d import async_remove_casa3d, async_setup_casa3d
 from .chat import async_remove_chat, async_setup_chat
 from .fotocasa import async_remove_fotocasa, async_setup_fotocasa
@@ -150,6 +151,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
     async_setup_radio(hass, _casa_leggi, EVENT_CASA)   # ⏰ radio sveglia: suona anche a plancia chiusa (radio.py, 0.8.26)
     await async_setup_notizie(hass)   # 📰 notizie di Feedreader per il saluto della Home (notizie.py, 0.8.26)
+    await async_setup_assistente(hass)   # 🗣️ assistente: regole della casa, memoria e comandi a tempo (assistente.py, 0.8.35)
     await async_setup_app(hass)   # 🔔 notifiche dell'app «Nduja Casa» ad app chiusa: telefoni, servizio, ponte (app_notifiche.py, 0.8.33.1)
     async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
     if not data.get("pause_avviate"):
@@ -219,6 +221,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_remove_notizie(hass)
     async_remove_lavoro(hass)
     await async_remove_app(hass)
+    await async_remove_assistente(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/config"})

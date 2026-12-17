@@ -924,6 +924,20 @@ export function scheda() {
   return `<section class="card rz1 ${STATO.lavora ? "lavora" : ""}">${testa}${corpo}${err}${piede}</section>`;
 }
 
+/* ---------- ✨ «Com'è la casa?» nella chat dell'assistente (0.8.35) ---------- */
+/** il riassunto di adesso per la chat: { stato: "ok" | "spento" | "vuoto" | "caricando", testo (con gli emoji, un capitolo per riga), voce, quando, puoAgg, lavora } */
+export function riassuntoChat() {
+  if (!prova(() => attiva() && pronta(), false)) return { stato: "spento" };
+  const c = contenuto(); if (c.stato === "caricando") return { stato: "caricando" };
+  const vero = MEM.testo && (!c.quando || MEM.testo.quando > c.quando) ? { ...c, testo: MEM.testo.testo, quando: MEM.testo.quando } : c;
+  const { tx, q } = dataInFondo(pulisci(vero.testo || "")), cap = capitoli(tx);
+  const puoAgg = modo() === "ia" ? !!iaScelta() : !!(C().agg && S[C().agg]);
+  if (!cap.length) return { stato: "vuoto", puoAgg, lavora: !!STATO.lavora };
+  return { stato: "ok", testo: cap.map(k => (k.e ? k.e + " " : "") + k.tx).join("\n"), voce: perVoce(tx), quando: q || vero.quando, puoAgg, lavora: !!STATO.lavora };
+}
+/** «fallo nuovo»: come ↻ Aggiorna della scheda (stesso blocco anti-ripetizione) */
+export const aggiornaRiassunto = () => aggiorna();
+
 /* ---------- salvaschermo «La giornata»: la riga che scorre piano ---------- */
 /** il testo per il salvaschermo (senza capitoli, con gli emoji): "" se non c'è */
 export function testoSalvaschermo() {
