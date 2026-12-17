@@ -170,13 +170,13 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.34 ✅ | mer 16 dic | ✨ Riassunto più vivo: niente ripetizioni, momento del giorno, avvisi col tempo (garage aperto da…, luci, elettrodomestici, consumo strano), ⚽ squadra del cuore e 🏎️ F1, fotovoltaico, differenziata, compleanni, meteo di oggi dalla stazione (#34). Restano fuori: «non ancora aperto» per gli elettrodomestici, chi ha segnato, umidità alta «da un'ora» (c'è quella fuori soglia dell'argomento 🏠) |
 | 0.8.34.1 ✅ | mer 16 dic | 🎙️ assistente a voce anche nell'app «Nduja Casa» (microfono dell'app, va anche su http:// in casa) |
 | 0.8.35 ✅ | gio 17 dic | 🗣️ Assistente: regole della casa e memoria, conferma per aprire, risposte con i comandi, «com'è la casa» in un tocco, comandi a tempo |
+| 0.8.35.1 | gio 17 dic | ⏱️ Live Activity sulla Dynamic Island: lavatrice, auto in carica, garage aperto, stampa 3D (con l'app 0.13.0) ([scheda](docs/sviluppo/0.8.35.1.md)) |
 | 0.8.36 | ven 18 dic | 🏠 Casa 3D per tutti: niente icona doppia sugli oggetti collegati, 📐 ridimensiona la casa, ✋ sposta la stanza con quello che c'è dentro (#45) |
 | 0.8.37 | sab 19 dic | ♻️ Caldaia anche con la sola pompa di calore (#37) · 📊 accensioni del termostato nel Clima (#33) |
 | 0.8.38 | dom 20 dic | 📬 Badge della posta in cima alla Home (#36) |
 | 0.8.39 | lun 21 dic | 🏠 Casa 3D, gli oggetti chiesti da Fabrizio: unità esterna del condizionatore, irrigazione animata, piantana a tre luci, porta finestra a un'anta, colore a scelta… (#45) |
 | 0.8.40 | mar 22 dic | 📨 Notifiche delle tue automazioni (Telegram e altre) anche sull'app · 🔔 avvisi: cancella tutti o uno alla volta ([scheda](docs/sviluppo/0.8.40.md)) |
-| 0.8.41 | mer 23 dic | ⏱️ Live Activity sulla Dynamic Island: lavatrice, auto in carica, garage aperto, stampa 3D (con l'app 0.13.0) ([scheda](docs/sviluppo/0.8.41.md)) |
-| 0.8.42 | gio 24 dic | 🔔 notifiche ricche sull'app: foto del citofono e pulsanti «Apri cancello», «Chiudi garage» (con l'app 0.15.0) ([scheda](docs/sviluppo/0.8.42.md)) |
+| 0.8.41 | mer 23 dic | 🔔 notifiche ricche sull'app: foto del citofono e pulsanti «Apri cancello», «Chiudi garage» (con l'app 0.15.0) ([scheda](docs/sviluppo/0.8.41.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
