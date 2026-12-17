@@ -702,3 +702,10 @@ La chat finta conosce anche `chat_pulisci`, `chat_scheda` e `chat_regole`.
 ```bash
 node tools/mock/v0832.mjs /tmp/v0832        # L=1 per il tema chiaro
 ```
+
+**0.8.36 · 🏠 Casa 3D per tutti (#45)**: sulla casa di esempio (`mockCasa3dDemo`, con `mockPiani` per i due piani) la lampada da terra è collegata a
+`light.lampada_soggiorno` e il mobile TV a `media_player.tv_soggiorno`: nel 3D niente pulsante sopra, il tocco li comanda (`SVC` di `light.toggle`, l'evento
+`hass-more-info` col tocco lungo). `copie_crea` scrive in console `COPIA chiesta <motivo>` (anche quando la copia è uguale all'ultima).
+```bash
+node tools/mock/casa3d_sposta.mjs /tmp/c3sp tutti   # anche: icone | scala | sposta | foto (separati da virgole); L=1 tema chiaro; W=390 H=844
+```

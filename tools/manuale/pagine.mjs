@@ -154,7 +154,7 @@ export const PAGINE = [
       sotto: "La tua casa disegnata sulla planimetria vera, in 3D e dal vivo. Ha un manuale tutto suo.",
       serve: "La casa in **metri veri**, piano per piano, ricalcata sulla planimetria (anche partendo da una **bozza fatta dall'IA**): più piani con le **scale**, terrazzi, **sottotetto** con il soffitto inclinato e i lucernari, **mobili**. In 3D è viva: luci accese col loro colore, porte e finestre che si aprono col sensore, tapparelle, temperatura, CO₂ e chi c'è.",
       tocchi: [
-        "**Un dito** gira, **due dita** avvicinano; **tocco su una stanza**: i suoi comandi; **tocco lungo**: la inquadra.",
+        "**Un dito** gira, **due dita** avvicinano; **tocco su una stanza**: i suoi comandi; **tocco lungo**: la inquadra. **Tocco su un oggetto collegato** (la lampada, la TV): lo comanda.",
         "In alto un piano, **▦ Piani** (staccati) o **🏠 Completa** (con il tetto); **3D / 2D** a destra.",
         "📷 fotografa la vista; 🛋️ **Arreda** (amministratori) mette i mobili.",
       ],
@@ -169,7 +169,7 @@ export const PAGINE = [
       sotto: "Your home drawn over the real floor plan, in 3D and live. It has a manual of its own.",
       serve: "The home in **real metres**, floor by floor, traced over the floor plan (even starting from a **draft made by the AI**): several floors with **stairs**, terraces, an **attic** with sloping ceiling and roof windows, **furniture**. In 3D it's alive: lights on in their colour, doors and windows opening with their sensor, covers, temperature, CO₂ and who's there.",
       tocchi: [
-        "**One finger** turns, **two fingers** zoom; **tap a room**: its controls; **long press**: frames it.",
+        "**One finger** turns, **two fingers** zoom; **tap a room**: its controls; **long press**: frames it. **Tap a linked object** (the lamp, the TV): it controls it.",
         "At the top one floor, **▦ Floors** (pulled apart) or **🏠 Whole** (with the roof); **3D / 2D** on the right.",
         "📷 takes a picture of the view; 🛋️ **Furnish** (admins) places furniture.",
       ],

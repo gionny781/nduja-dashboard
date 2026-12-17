@@ -60,7 +60,9 @@ ok(m?.ent === "climate.soggiorno" && Math.abs(m.y - .26) < .05, `condizionatore 
 await V(() => { localStorage.setItem("nduja_c3q", "alta"); location.hash = "home"; }); await pausa(1000); await V(() => { location.hash = "casa3d"; }); await pausa(4000);
 const led = () => V(async id => { const v = await import("./js/casa3d/vista3d.js"), it = v.V.arr.items.get(id); const e = it.acc.led[0].emissive; return { r: e.r, g: e.g, b: e.b, i: it.acc.led[0].emissiveIntensity }; }, m.id);
 let x = await led(); ok(x.i > 1 && x.b > x.r, `3D: la spia del condizionatore è azzurra (raffresca)`);
-ok(await f.locator('.c33d[data-id="climate.soggiorno"]').count() === 1, "3D: l'icona del clima sta dove l'ho messo");
+ok(await f.locator('.c33d[data-id="climate.soggiorno"]').count() === 0, "3D: il clima collegato al condizionatore non ha l'icona doppia (0.8.36: si tocca il condizionatore)");
+await V(async id => { const d = await import("./js/casa3d/dati.js"); d.muta(dd => { Object.values(dd.piani)[0].mobili.find(m => m.id === id).icona = 1; }); }, m.id); await pausa(1500);
+ok(await f.locator('.c33d[data-id="climate.soggiorno"]').count() === 1, "3D: con «Mostra anche l'icona sopra» l'icona del clima sta dove l'ho messo");
 ok(await f.locator('.c33c.cl[data-id="climate.soggiorno"]').count() === 0, "…e non è più ripetuta sul nome della stanza");
 await V(() => window.parent.mockStati({ c: { "climate.soggiorno": { "+": { s: "heat", a: { hvac_action: "heating" } } } } })); await pausa(900);
 x = await led(); ok(x.i > 1 && x.r > x.b, "scalda: la spia diventa arancione");

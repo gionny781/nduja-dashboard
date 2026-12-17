@@ -19,7 +19,7 @@ import { S, ACT, UI, AREAS, VERS, isAdmin, t, esc, fnum, sGet, sSet, toast, patc
 import { coloreDi, iconaPiccola } from "../luce.js";
 import { momentiBottoni } from "../momenti.js";
 import * as G from "./geometria.js";
-import { D, piano, cfg, muta } from "./dati.js";
+import { D, piano, cfg, muta, VISTA } from "./dati.js";
 import { costruisci, materiali, liberaMateriali, apriAnte, bagliore, VARCHI } from "./modello.js";
 import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta, dispPiano, attivoDisp, testoDisp } from "./icone.js";
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
@@ -52,6 +52,7 @@ export function monta(el, f) {
   const q = qualita();
   if (V.arreda) A.ridisegna = ridisegnaArreda;
   if (V.el !== el || V.q !== q || !V.renderer) { smonta(); if (!avvia(el, q)) return false; }
+  if (V.gen !== VISTA.gen) { if (V.gen != null) V.camPronta = false; V.gen = VISTA.gen; }   // 0.8.36: casa ridimensionata o spostata: si riparte dalla casa intera
   if (V.f !== f || V.dati !== D.dati || V.modo !== modoMuri()) { if (V.f !== f) V.camPronta = false; V.f = f; if ((f === "*" || f === "#") && V.arreda) { V.arreda = false; A.sel = null; } ricostruisci(); }
   statiCambiati();
   return true;
@@ -493,21 +494,31 @@ function tastiEtichette() {
 ACT.c3nomiSw = () => { sSet("c3nomi", nomiAccesi() ? "0" : "1"); tastiEtichette(); if (V.mod) { icone(); chiedi(); } };
 ACT.c3chipSw = () => { sSet("c3chip", chipAccesi() ? "0" : "1"); tastiEtichette(); if (V.mod) { icone(); chiedi(); } };
 
+/** gli entity_id collegati a un oggetto dei piani mostrati (m.ent, m.ent2), tranne quelli col pulsante voluto (m.icona) */
+function collegati() {
+  const L = new Set();
+  for (const pz of V.parti || []) for (const it of pz.arr.items.values()) if (!it.m.icona) for (const e of [it.m.ent, it.m.ent2]) if (e && e.includes(".")) L.add(e);
+  return L;
+}
 function icone() {
   const ov = V.el.querySelector(".c33ov"), ANC = [], out = [];
   tastiEtichette();
   /* la casa completa si guarda da fuori: niente icone sopra il tetto */
   if (V.completa) { pulsantiVarchi(ANC, out); chipEnergia(ANC, out); V.ancore = ANC; OCC.key = ""; patch(ov, out.join("")); return; }   // da fuori solo garage e cancelli (0.8.28.3)
   scritteMisure(ANC, out);   // per prime: le icone stanno sopra
+  /* 0.8.36 (#45): una luce o un dispositivo collegato a un oggetto si comanda toccando l'oggetto: niente icona in più sopra.
+     Si rimette dal pannello del mobile («Mostra anche l'icona sopra», m.icona). */
+  const nasc = collegati();
   for (const l of V.luci) {
     if (l.no || nascosta(V.mod.stanze.get(l.st)?.s, "luci")) continue;
+    if (l.lampada ? !V.arr?.items.get(l.lampada)?.m.icona : nasc.has(l.id)) continue;
     ANC.push({ v: v3(l.p[0], l.hh + l.y + .24, l.p[1]), st: l.st, y: l.y });
     out.push(`<button class="c3li c33l ${isOn(l.id) ? "on" : ""} ${ok(l.id) ? "" : "dis"}" data-k="${ANC.length - 1}" data-act="c3luce" data-id="${l.id}" data-c3lp="${l.id}" title="${esc(nm(l.id))}" aria-label="${esc(nm(l.id))}: ${isOn(l.id) ? t("accesa", "on") : t("spenta", "off")}">${iconaPiccola(l.id)}</button>`);
   }
   /* 📍 i dispositivi messi dove stanno (0.8.20.10), all'altezza scelta, su ogni piano mostrato */
   const messi = new Set();
   for (const pz of V.parti || []) for (const x of dispPiano(piano(pz.f))) {
-    messi.add(x.id); const v = testoDisp(x.id), hh = Math.min(x.h, (pz.mod?.H ?? 2.7) + .15);
+    messi.add(x.id); if (nasc.has(x.id)) continue; const v = testoDisp(x.id), hh = Math.min(x.h, (pz.mod?.H ?? 2.7) + .15);
     ANC.push({ v: v3(x.p[0], hh + (pz.y || 0), x.p[1]), st: x.st, y: pz.y || 0 });
     out.push(`<button class="c33d ${attivoDisp(x.id) ? "on" : ""} ${ok(x.id) ? "" : "dis"} ${x.id.startsWith("climate.") ? "cl-" + (x.ic === "🔥" ? "caldo" : x.ic === "❄️" ? "freddo" : "aria") : ""}" data-k="${ANC.length - 1}" data-act="c3mi" data-id="${esc(x.id)}" data-c3lp="${esc(x.id)}" title="${esc(nm(x.id))}" aria-label="${esc(nm(x.id))}${v ? " " + esc(v) : ""}"><i>${x.ic}</i>${v ? `<b>${esc(v)}</b>` : ""}</button>`);
   }
@@ -519,7 +530,7 @@ function icone() {
     const ch = [];
     if (d.T != null || d.H != null) { const src = roomTempSrc(d.a)?.[0]; ch.push(`<button class="c33c" data-act="room" data-id="${d.a}" ${src ? `data-c3lp="${src}"` : ""}>${d.T != null ? `🌡️ ${fnum(d.T)}°` : ""}${d.T != null && d.H != null ? " · " : ""}${d.H != null ? `💧 ${Math.round(d.H)}%` : ""}</button>`); }
     if (d.C?.v != null) ch.push(`<button class="c33c co2 ${livelloCo2(d.C.v)}" data-act="c3mi" data-id="${d.C.id}" data-c3lp="${d.C.id}">CO₂ ${Math.round(d.C.v)}</button>`);
-    if (d.clima && !messi.has(d.clima)) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
+    if (d.clima && !messi.has(d.clima) && !nasc.has(d.clima)) ch.push(`<button class="c33c cl" data-act="c3mi" data-id="${d.clima}" data-c3lp="${d.clima}" title="${esc(nm(d.clima))}">${["cool", "dry"].includes(S[d.clima]?.state) ? "❄️" : "🔥"}</button>`);
     if (d.pres) ch.push(`<button class="c33c pr" data-act="c3mi" data-id="${d.pres.on[0]}" data-c3lp="${d.pres.on[0]}" title="${esc(d.pres.on.map(nm).join(", "))}">${d.pres.ic || "🚶"}</button>`);
     if (d.tapp) ch.push(`<button class="c33c tp" data-act="c3tapp" data-ids="${d.tapp.L.join(",")}" data-c3lp="${d.tapp.L[0]}" title="${t("Tapparelle", "Covers")}: ${d.tapp.media}%" aria-label="${t("Tapparelle", "Covers")} ${d.tapp.media}%">🪟 ${d.tapp.media}%</button>`);
     if (!vediChip) ch.length = 0;
@@ -802,7 +813,10 @@ function toccoStanze(cv) {
     if (g) { via(); return; }   // due dita: niente tocchi
     if (e.pointerType === "mouse" && e.button !== 0) return;
     g = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
-    g.lungo = setTimeout(() => { if (!g || V.completa) return; const s = stanzaSotto({ clientX: g.x, clientY: g.y }); g.fatto = true; if (s) { try { navigator.vibrate?.(14); } catch {} inquadraStanza(s); } }, 560);
+    g.lungo = setTimeout(() => { if (!g || V.completa) return; g.fatto = true;
+      /* 0.8.36: tocco lungo su un oggetto collegato = la sua scheda; altrove inquadra la stanza */
+      const it = V.arreda ? null : collegatoSotto(g.x, g.y); if (it) { try { navigator.vibrate?.(14); } catch {} moreInfo(it.m.ent); return; }
+      const s = stanzaSotto({ clientX: g.x, clientY: g.y }); if (s) { try { navigator.vibrate?.(14); } catch {} inquadraStanza(s); } }, 560);
   });
   cv.addEventListener("pointermove", e => { if (g && e.pointerId === g.id && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) via(); });
   cv.addEventListener("pointerup", e => {
@@ -810,6 +824,8 @@ function toccoStanze(cv) {
     if (x.fatto || Date.now() - x.t > 500) return;
     if (V.arreda) { if (A.sel) { A.sel = null; ridisegnaArreda(); } return; }   // arredando, un tocco sul pavimento lascia il mobile scelto
     if (V.completa) return;
+    /* 0.8.36 (#45): un tocco sull'oggetto collegato lo comanda (la luce si accende o si spegne, il resto apre la sua scheda) */
+    const it = collegatoSotto(e.clientX, e.clientY); if (it) { V.el.querySelector(".c33st").hidden = true; return comandaOggetto(it.m.ent, it.D?.lega === "luce"); }
     const s = stanzaSotto(e), a = V.mod?.stanze.get(s)?.s.area;
     V.el.querySelector(".c33st").hidden = true;
     if (a && AREAS[a]) ACT.room?.({ dataset: { id: a } });
@@ -818,6 +834,29 @@ function toccoStanze(cv) {
   cv.addEventListener("contextmenu", e => e.preventDefault());
 }
 
+/** 0.8.36: l'oggetto con un dispositivo collegato sotto il dito: quello colpito dal raggio o, se il raggio non ne prende uno,
+    il più vicino entro 22 px (abat-jour e faretti sul telefono si prendono male) */
+const PW = new THREE.Vector3();
+function collegatoSotto(cx, cy) {
+  if (!V.arr || !V.renderer) return null;
+  const vivo = it => it && it.m.ent && S[it.m.ent] ? it : null;
+  const id = mobileSotto3d(cx, cy), su = vivo(id && V.arr.items.get(id)); if (su) return su;
+  const r = V.renderer.domElement.getBoundingClientRect(); let best = null;
+  for (const it of V.arr.items.values()) {
+    if (!vivo(it) || !it.g?.visible) continue;
+    it.g.getWorldPosition(PW); PW.y += Math.min(misure(it.m).h, 2.4) / 2;
+    const [sx, sy, z] = aSchermo(PW); if (z > 1) continue;
+    const d = Math.hypot(r.left + sx - cx, r.top + sy - cy); if (d < 22 && (!best || d < best.d)) best = { it, d };
+  }
+  return best?.it || null;
+}
+/** le lampade si accendono e si spengono; gli altri oggetti (TV, clima, termosifoni, tende, robot…) aprono la scheda del dispositivo */
+export function comandaOggetto(id, luce) {
+  if (!id || !S[id]) return;
+  const dom = id.split(".")[0];
+  if (luce && ["light", "switch"].includes(dom)) { if (ok(id)) svc(dom, "toggle", {}, { entity_id: id }); return; }
+  moreInfo(id);
+}
 /* un gesto che parte da un'icona: un tocco resta all'icona; se il dito si muove (o è la rotellina) passa alla casa, che gira o ingrandisce.
    Tocco lungo sul nome di una stanza = la inquadra (come sulla stanza: con la casa intera sul telefono il nome la copre quasi tutta) */
 function inoltraGesti(ov, cv) {

@@ -9,7 +9,8 @@
    Parte 4 (0.8.20): più piani (piani.js: quota e altezza di ognuno, solaio), «▦ Tutti» i piani nella 3D, il terreno intorno alla casa. */
 import { ACT, CHG, UI, AREAS, FLOORS, LAYOUT, HOOKS, isAdmin, t, esc, fnum, sGet, sSet, toast, render, openSheet, closeSheet } from "../core.js";
 import { D, carica, piano, pianoVuoto, cfg, muta, nuovoId, CFG0, tettoDi } from "../casa3d/dati.js";
-import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome } from "../casa3d/editor.js";
+import { E, monta, smonta, statiCambiati, inquadra, angoli, passoGriglia, pavDalNome, trasparenza } from "../casa3d/editor.js";
+import { apriRidimensiona, apriSposta } from "../casa3d/ridimensiona.js";
 import { webgl, qualita, qualitaScelta, autoIniziale, modoMuri, riquadroAcceso, cieloAcceso } from "../casa3d/livello.js";
 import { PL, bottoneFile } from "../casa3d/planimetria.js";
 import * as G from "../casa3d/geometria.js";
@@ -156,8 +157,13 @@ function schedaCfg() {
     <small class="muted">${t("I muri e le forme libere vanno dritti a questi angoli; «Liberi» per le pareti storte.", "Walls and free shapes snap to these angles; «Free» for slanted walls.")}</small>
     <div class="c3cf"><span>${t("Aggancio", "Snap")}</span><div class="seg">${[["1", "1 cm"], ["5", "5 cm"], ["10", "10 cm"]].map(([k, n]) => `<button class="${Pg === k ? "act" : ""}" data-act="c3passo" data-v="${k}">${n}</button>`).join("")}</div></div>
     <small class="muted">${t("I punti si fermano a questi passi (e sugli angoli e i muri vicini).", "Points stop at these steps (and on nearby corners and walls).")}</small>
+    <div class="c3cf"><span>${t("In trasparenza", "See-through")}</span><div class="seg">${[["auto", t("Automatico", "Automatic")], ["sotto", t("Piano sotto", "Floor below")], ["sopra", t("Piano sopra", "Floor above")], ["no", t("Niente", "None")]].map(([k, n]) => `<button class="${trasparenza() === k ? "act" : ""}" data-act="c3trasp" data-v="${k}">${n}</button>`).join("")}</div></div>
+    <small class="muted">${t("L'altro piano disegnato sotto il tuo, per ricalcarlo o allinearti. Automatico: quello di sotto; se non c'è (la taverna), quello di sopra.", "The other floor drawn under yours, to trace or line up with it. Automatic: the one below; if there isn't one (a basement), the one above.")}</small>
+    ${isAdmin() ? `<div class="fl1">${t("Tutta la casa insieme", "The whole home at once")}</div>
+    <button class="btn sm" data-act="c3ridim">📐 ${t("Ridimensiona la casa…", "Resize the home…")}</button>
+    <small class="muted" style="display:block;margin-top:6px">${t("Più grande o più piccola senza ridisegnarla, con l'anteprima: anche da una misura vera, se la scala era sbagliata.", "Bigger or smaller without redrawing it, with a preview: also from a real measure, if the scale was wrong.")}</small>` : ""}
     ${mappa ? `<div class="fl1">${t("Vecchia Mappa", "Old Map")}</div><button class="btn sm" data-act="c3mappa">🗺️ ${t("Parti dalla vecchia Mappa", "Start from the old Map")}</button>` : ""}
-    ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div><button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre, mobili, scale e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows, furniture, stairs and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
+    ${pianoVuoto(f) ? "" : `<div class="fl1">${esc(nomePiano(f))}</div>${isAdmin() ? `<button class="btn sm" data-act="c3spostaPiano">✋ ${t("Sposta tutto il piano…", "Move the whole floor…")}</button><small class="muted" style="display:block;margin:6px 0 10px">${t("Con la planimetria e tutto quello che c'è: per allinearlo al piano di sopra o di sotto.", "With the floor plan and everything on it: to line it up with the floor above or below.")}</small>` : ""}<button class="btn sm bad" data-act="c3svuota">🗑 ${t("Cancella il disegno di questo piano", "Delete this floor's drawing")}</button><small class="muted" style="display:block;margin-top:6px">${t("Stanze, muri, porte, finestre, mobili, scale e planimetria. ↶ Annulla lo rimette.", "Rooms, walls, doors, windows, furniture, stairs and floor plan. ↶ Undo puts it back.")}</small>`}` : ""}`;
 }
 /* il sottotetto (0.8.20.3): il soffitto segue le falde del tetto */
 function sottotetto(f, T) {
@@ -191,6 +197,10 @@ const nordOk = v => muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const n =
 ACT.c3nordV = el => nordOk(+el.dataset.v);
 CHG.c3nord = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v)) return render(true); nordOk(v); };
 ACT.c3cfg = () => openSheet(schedaCfg);
+/* 0.8.36 (#45): 📐 ridimensiona la casa e ✋ sposta tutto il piano (ridimensiona.js) */
+ACT.c3ridim = () => apriRidimensiona(pianoScelto());
+ACT.c3spostaPiano = () => apriSposta(pianoScelto());
+ACT.c3trasp = el => { sSet("c3trasp", el.dataset.v); render(true); };
 /* scegliere un tetto «di sempre» toglie le falde su misura (0.8.21.1; ↶ Annulla le rimette) */
 ACT.c3tetto = el => { const via = el.dataset.k === "tipo" && !!tettoDi(cfg()).falde;
   if (muta(d => { d.cfg = { ...CFG0, ...(d.cfg || {}) }; const x = { ...tettoDi(d.cfg) }; if (x[el.dataset.k] === el.dataset.v && !(via && el.dataset.k === "tipo")) return false; x[el.dataset.k] = el.dataset.v; if (el.dataset.k === "tipo") delete x.falde; d.cfg.tetto = x; }) && via)

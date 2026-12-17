@@ -396,6 +396,8 @@ body.lite .c33pan .c3ins{backdrop-filter:none;-webkit-backdrop-filter:none}
 .c3h150{fill:none;stroke:#ff9f0a;stroke-width:1.6;stroke-dasharray:7 4;pointer-events:none}
 body.light .c3h150{stroke:#c56a00}
 .c3sotto{fill:none;stroke:#bf5af2;stroke-width:1.4;stroke-dasharray:6 5;opacity:.55;pointer-events:none}
+.c3sopra{fill:rgba(255,159,10,.05);stroke:#ff9f0a;stroke-width:1.6;stroke-dasharray:2 4;stroke-linecap:round;opacity:.75;pointer-events:none}
+.c3sopra.buco{fill:rgba(255,159,10,.12);stroke-dasharray:none;stroke-width:1.2}
 .c3sc .c3scf{fill:rgba(160,170,190,.22);stroke:var(--c3linea);stroke-width:1.4}
 .c3sc .c3scg{fill:none;stroke:var(--c3linea);stroke-width:1.1;opacity:.85}
 .c3sc .c3scg.tr{stroke-dasharray:4 3;opacity:.6}
@@ -419,6 +421,7 @@ body.light .c3h150{stroke:#c56a00}
 .c33fo{display:block;width:100%;max-height:56vh;object-fit:contain;border-radius:14px;margin:4px 0 12px;background:#101826}
 .c33esp[aria-pressed="true"]{background:rgba(10,132,255,.3);border-color:rgba(10,132,255,.7)}
 body.light .c3sotto{stroke:#8a2fc2}
+body.light .c3sopra{stroke:#c26a00}
 body.light .c3sc .c3scf{fill:rgba(60,70,90,.08)}
 body.light .c3sc.giu .c3scf{fill:rgba(60,70,90,.16)}
 body.light .c3bzt{fill:#5b1b80;stroke:rgba(255,255,255,.9)}
@@ -528,3 +531,18 @@ body.light .c3szm .st{fill:rgba(0,0,0,.04);stroke:rgba(0,0,0,.3)}
 .c3mcu.on circle{fill:#0a84ff;stroke:#fff}.c3mcu.on text{fill:#fff}
 .pv-st{fill:#bfb6a5}.pv-sg{fill:none;stroke:#6c6459;stroke-width:1.6;stroke-linejoin:round}
 .c3sw.p-stampato{background:linear-gradient(118deg,transparent 38%,#6c6459 38% 42%,transparent 42%),linear-gradient(28deg,transparent 58%,#6c6459 58% 62%,transparent 62%),linear-gradient(160deg,transparent 70%,#6c6459 70% 73%,transparent 73%),#c3b9a6}
+/* 0.8.36 (#45): ✋ frecce per spostare la stanza o tutto il piano, 📐 anteprima del ridimensionamento */
+.c3frecce{display:grid;grid-template-columns:repeat(3,48px);grid-template-areas:". u ." "l d r";gap:6px;justify-content:center;margin:8px 0 10px}
+.c3frecce .btn{min-width:0;padding:0;height:40px;font-size:18px;justify-content:center}
+.c3frecce .btn:nth-child(1){grid-area:u}.c3frecce .btn:nth-child(2){grid-area:l}.c3frecce .btn:nth-child(3){grid-area:r}.c3frecce .btn:nth-child(4){grid-area:d}
+.c3frecce.sm{grid-template-columns:repeat(3,42px);justify-content:start}.c3frecce.sm .btn{height:34px;font-size:16px}
+.c3nr.c3nr3{grid-template-columns:minmax(0,1fr) 84px 24px}
+.c3rzsvg{display:block;width:100%;height:220px;margin:12px 0 4px;border-radius:14px;background:rgba(127,127,127,.08);border:1px solid var(--line,rgba(127,127,127,.2))}
+.c3rzsvg .prima{fill:none;stroke:#8e8e93;opacity:.9}
+.c3rzsvg .dopo{fill:rgba(10,132,255,.16);stroke:#0a84ff}
+.c3rzsvg .altro{fill:rgba(255,159,10,.06);stroke:#ff9f0a}
+.c3rzsvg .scala{fill:rgba(191,90,242,.22);stroke:#bf5af2}
+.c3rzleg{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.c3rzleg i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+.c3rzleg i.prima{border-color:#8e8e93;border-top-style:dashed}.c3rzleg i.dopo{border-color:#0a84ff}.c3rzleg i.altro{border-color:#ff9f0a;border-top-style:dotted}
+@media (max-width:600px){.c3rzsvg{height:180px}}

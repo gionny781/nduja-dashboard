@@ -1,8 +1,8 @@
 {
- "versione": "0.8.35.1",
+ "versione": "0.8.36",
  "data": "2026-12-17",
  "it": {
-  "byte": 5988668,
+  "byte": 5986633,
   "pagine": 81,
   "indice": [
    "Benvenuto",
@@ -15,7 +15,7 @@
   ]
  },
  "en": {
-  "byte": 5927885,
+  "byte": 5927252,
   "pagine": 81,
   "indice": [
    "Welcome",
@@ -28,10 +28,10 @@
   ]
  },
  "casa3d": {
-  "versione": "0.8.29.3",
-  "data": "2026-12-11",
+  "versione": "0.8.36",
+  "data": "2026-12-17",
   "it": {
-   "byte": 1728962,
+   "byte": 1742037,
    "pagine": 20,
    "indice": [
     "Cos'è la Casa 3D",
@@ -47,7 +47,7 @@
    ]
   },
   "en": {
-   "byte": 1690042,
+   "byte": 1703404,
    "pagine": 20,
    "indice": [
     "What the 3D home is",

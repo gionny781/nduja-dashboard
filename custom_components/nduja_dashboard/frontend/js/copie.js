@@ -39,6 +39,7 @@ function motivo(c) {
     case "predefiniti": return ["🔄", t("Prima di ricominciare dal benvenuto", "Before restarting from the welcome screen")];
     case "giorno": return ["📅", t("Copia di ogni giorno", "Daily copy")];
     case "stanze": return ["🏠", t("Prima di unire o eliminare una stanza", "Before merging or deleting a room")];
+    case "casa3d": return ["📐", t("Prima di ridimensionare o spostare la Casa 3D", "Before resizing or moving the 3D home")];
     default: return ["💾", c.motivo || t("Copia", "Copy")];
   }
 }

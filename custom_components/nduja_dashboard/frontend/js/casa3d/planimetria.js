@@ -8,7 +8,8 @@
    Il disegno già fatto sopra la planimetria la segue (si può scegliere di no). */
 import { ACT, CHG, t, esc, fnum, toast, render } from "../core.js";
 import * as G from "./geometria.js";
-import { D, piano, muta, provvisorio, istantanea, passo, rimetti, caricaFile, urlFile, fileMancante } from "./dati.js";
+import { D, piano, cfg, muta, provvisorio, istantanea, passo, rimetti, caricaFile, urlFile, fileMancante } from "./dati.js";
+import { trasformaPiano, trasformaTetto, pianoTettoDi } from "./ridimensiona.js";
 import { pannelloBozza } from "./bozza.js";
 
 /** stato del pannello: modo = null | "raddrizza" | "ritaglia"; sposta = trascinare la planimetria; sc = la scala che si sta segnando (pixel dell'immagine) */
@@ -45,7 +46,7 @@ export function disegnoImg(g, img, mod, E, aSchermo) {
   EE = E;
   const url = img && mod && img.vedi !== false ? urlFile(img.file) : null;
   E.svg.classList.toggle("c3conimg", !!(img && mod && img.vedi !== false));
-  if (!url || url === "x") { if (g.firstChild) g.innerHTML = ""; return; }
+  if (!url || url === "x") { if (g.firstChild) g.innerHTML = ""; delete g.dataset.k; return; }   // 0.8.36: senza la chiave, tornando al piano l'immagine si rifà
   const T = aSchermo([img.x, img.y]), k = E.v.k * img.s;
   const tr = `translate(${T[0].toFixed(2)} ${T[1].toFixed(2)}) rotate(${(+img.rot || 0).toFixed(3)}) scale(${k.toFixed(5)}) translate(${-img.w / 2} ${-img.h / 2})`;
   const op = Math.max(.15, Math.min(1, img.op ?? .9)), taglio = PL.modo === "ritaglia" && E.tool === "img";
@@ -229,7 +230,8 @@ Object.assign(ACT, {
     const s1 = m / px, r = s1 / img.s, adatta = PL.adatta && (P.stanze.length || P.muri.length || P.aperture.length), C = [img.x, img.y];
     const sc = q => G.pulito(G.add(C, G.mul(G.sub(q, C), r)));
     muta(d => { const Q = d.piani[E.f], im = Q.img; im.s = s1; im.scala = { a: a.map(v => Math.round(v * 10) / 10), b: b.map(v => Math.round(v * 10) / 10), m: Math.round(m * 1000) / 1000 };
-      if (adatta) { (Q.stanze || []).forEach(s => { s.pts = s.pts.map(sc); }); (Q.muri || []).forEach(w => { w.a = sc(w.a); w.b = sc(w.b); }); (Q.aperture || []).forEach(ap => { [ap.x, ap.y] = sc([ap.x, ap.y]); }); } });
+      /* 0.8.36: col disegno si spostano anche mobili, luci, dispositivi, scale, lucernari, lati curvi e icone (ridimensiona.js); la planimetria no: ha già la scala nuova */
+      if (adatta) { const { img: _, ...resto } = Q; trasformaPiano(resto, sc, r, { c: d.cfg || cfg() }); if (pianoTettoDi(d) === E.f) trasformaTetto(d.cfg, sc, r); } });
     PL.sc = { a: null, b: null }; PL.m = "";
     toast("📏 " + t("Scala segnata: adesso le misure sono quelle vere.", "Scale set: measurements are now the real ones."), false, [t("Annulla", "Undo"), () => ACT.c3annulla()]);
     ACT.c3dopoScala?.(!P.stanze.length);

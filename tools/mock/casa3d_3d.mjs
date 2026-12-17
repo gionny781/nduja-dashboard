@@ -33,7 +33,7 @@ const vai = async id => { await f.evaluate(id => location.hash = id, id); await 
 await vai("casa3d"); await pausa(3500);
 const V = (fn, arg) => f.evaluate(fn, arg);
 const stato = () => V(async () => { const m = await import("./js/casa3d/vista3d.js"), v = m.V;
-  return { q: v.q, modo: v.modo, luci: v.luci.length, pool: v.pool.length, ombre: v.renderer?.shadowMap.enabled, mobili: v.mod?.mobili.length, sensori: v.mod?.sensori.length, muri: v.mod?.muri.length,
+  return { q: v.q, modo: v.modo, luci: v.luci.length, lamp: v.luci.filter(l => l.lampada).length, pool: v.pool.length, ombre: v.renderer?.shadowMap.enabled, mobili: v.mod?.mobili.length, sensori: v.mod?.sensori.length, muri: v.mod?.muri.length,
     stanze: v.mod?.stanze.size, H: v.mod?.H, canvas: !!document.querySelector(".c33cv"), sf: m.prova.sfera(), via: v.mod?.muri.filter(w => w.via).length, fps: v.fps }; });
 const tela = () => f.locator(".c33tela").boundingBox();
 /* da metri della pianta (x, y) e altezza h allo schermo */
@@ -89,7 +89,7 @@ await foto("30-casa3d-iso");
 if (PASSI === "foto") { await b.close(); process.exit(errori ? 1 : 0); }
 
 ok(await f.locator(".c33s").count() === 7, "un gruppo di icone per stanza (7)");
-ok(await f.locator(".c33l").count() === x.luci, "un'icona per luce");
+ok(await f.locator(".c33l").count() === x.luci - x.lamp, `un'icona per luce, tranne quelle nelle lampade (0.8.36: ${x.lamp} si comandano toccando la lampada)`);
 ok(await f.locator(".c33a").count() === 2, "porta d'ingresso e portafinestra aperte: due icone arancioni");
 const anta = id => V(async id => { const m = await import("./js/casa3d/vista3d.js"); return m.V.mod.mobili.find(x => x.ap.ent === id)?.f; }, id);
 ok(Math.abs(await anta("binary_sensor.porta_ingresso") - 1) < .01, "la porta d'ingresso (sensore aperto) è aperta nel modello");

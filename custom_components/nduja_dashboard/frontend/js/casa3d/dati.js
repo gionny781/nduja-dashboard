@@ -32,6 +32,8 @@
 import { ws, conn, t, toast, render, tokenHA } from "../core.js";
 
 export const CFG0 = { muroEst: .3, muroInt: .1, alt: 2.7, nord: 0, solaio: .3, terreno: "no" };
+/** 0.8.36: cambia quando la casa è stata ridimensionata o spostata tutta insieme: le viste salvate (2D e 3D) ripartono dalla casa intera */
+export const VISTA = { gen: 0 };
 export const D = { dati: null, rev: 0, caricato: false, errore: null, stato: "ok", modificato: 0 };   // stato: ok | salvo | errore
 const PRIMA = [], DOPO = [], MAX = 80;
 let attesa = null, inVolo = false, ancora = false, sub = null;

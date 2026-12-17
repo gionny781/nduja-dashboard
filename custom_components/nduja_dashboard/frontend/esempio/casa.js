@@ -2584,7 +2584,7 @@ export function casaFinta(O = {}) {
       case "copie_lista": { const recenti = new Set(d.copie.slice(0, COPIE_ULTIME).map(c => c.id));
         return { copie: d.copie.map(({ h, ...c }) => ({ ...c, byte: d.dati[h]?.byte || 0, grezzi: d.dati[h]?.grezzi || 0, tenuta: !recenti.has(c.id) })),
           byte: Object.values(d.dati).reduce((a, x) => a + x.byte, 0), ultime: COPIE_ULTIME, versioni: COPIE_VERSIONI, versione: VER }; }
-      case "copie_crea": { const c = await copiaCrea(m.motivo, null, io); return { id: c?.id || null }; }
+      case "copie_crea": { console.log("COPIA chiesta", m.motivo); const c = await copiaCrea(m.motivo, null, io); return { id: c?.id || null }; }
       case "copie_get": { const c = trova(m.copia); if (!c) throw { code: "not_found", message: m.copia }; const { h, ...x } = c; return { ...x, ...JSON.parse(d.dati[h].j) }; }
       case "copie_elimina": { if (!trova(m.copia)) throw { code: "not_found", message: m.copia }; d.copie = d.copie.filter(c => c.id !== m.copia); copiePota(d); copieScrivi(d); console.log("COPIA elimina", m.copia); return { ok: true }; }
       case "copie_ripristina": {

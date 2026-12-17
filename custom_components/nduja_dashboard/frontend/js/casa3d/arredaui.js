@@ -244,8 +244,17 @@ function legame(m, Dm, P) {
         <p class="small muted">${Dm.opz?.().some(o => o[0] === "modo2") ? t("Per i punti luce con due accensioni: scegli sopra «Luci della seconda luce» (per esempio faretti + LED in gola), oppure «Metà e metà».", "For fittings with two switches: choose «Second light's lights» above (e.g. spots + cove LED), or «Half and half».")
           : t("Per i lampadari e i punti luce con due accensioni: le lampadine si dividono a metà, una sì e una no, e ognuna si accende col colore della sua luce.", "For chandeliers and fittings with two switches: the bulbs are split in half, every other one, and each lights up with its own light's colour.")}</p>`; }
   }
-  return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>`;
+  return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>${swIcona(m, Dm)}`;
 }
+/** 0.8.36 (#45): l'oggetto collegato non ha il pulsante sopra nella casa in 3D (si tocca l'oggetto); chi lo vuole lo rimette qui */
+function swIcona(m, Dm) {
+  if (![m.ent, m.ent2].some(x => typeof x === "string" && x.includes(".") && S[x])) return "";
+  const n = t("Mostra anche l'icona sopra", "Also show the icon on top"), on = !!m.icona;
+  return `<div class="li c3sw1"><div class="tx"><b>${n}</b><span style="white-space:normal">${Dm.lega === "luce" ? t("Di solito non serve: nel 3D tocchi l'oggetto e si accende (tocco lungo: la scheda della luce).", "Usually not needed: in 3D tap the object and it turns on (long press: the light's card).")
+    : t("Di solito non serve: nel 3D tocchi l'oggetto e si apre la sua scheda.", "Usually not needed: in 3D tap the object and its card opens.")}</span></div>
+    <button class="sw ${on ? "on" : ""}" data-act="c3mobIcona" role="switch" aria-checked="${on}" aria-label="${esc(n)}"><i></i></button></div>`;
+}
+ACT.c3mobIcona = () => mod(m => { if (m.icona) delete m.icona; else m.icona = 1; });
 
 /* ⚡ 0.8.29.3: pannelli, inverter, batteria e wallbox: due sensori al massimo (m.ent, m.ent2), con la proposta ✨ */
 function legameEnergia(m, Dm, P) {
@@ -338,7 +347,7 @@ ACT.c3mobLega = () => {
 ACT.c3mobDup = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel); if (!m) return;
   const x = misure(m), id = nuovoId(), p = inPianta(m, x.w + .05, 0);
-  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.ent; delete c.ent2;   // la copia non prende il dispositivo (una TV accesa non diventa due)
+  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.ent; delete c.ent2; delete c.icona;   // la copia non prende il dispositivo (una TV accesa non diventa due)
     d.piani[A.f].mobili.push({ ...c, id, x: +p[0].toFixed(3), y: +p[1].toFixed(3) }); })) { A.sel = id; toast("⧉ " + t("Duplicato", "Duplicated")); }
 };
 ACT.c3mobDel = () => elimina(A.sel);
