@@ -384,3 +384,8 @@ body.light .hero1f .nz1,body.light .hero1f .nz1 *{color:#fff!important}
 body.light .hero1f .btn{background:rgba(0,0,0,.34)!important;border-color:rgba(255,255,255,.2)!important;color:#fff!important}
 body.light .hero1f .hs1 span[style]{color:#ffb35c!important}
 body.light .vc1c .vc1ca{background:linear-gradient(150deg,#ff9f0a,#ff5e3a)!important;border-color:transparent!important;color:#fff!important}
+/* pompa di calore e accensioni (0.8.37) */
+body.light .cd1s .cry path{stroke:#2f9be6}body.light .cd1s.pd.cool .fx.m{stroke:#0a84ff}body.light .cd1s.pd.cool .et.m{fill:#0a6fd1}
+body.light .cd1row .tx span.cd1cold,body.light .cd1hb.cold .tx b{color:#0a6fd1}body.light .cd1el .cd1g.cop b{color:#1f9a45}
+body.light .ak1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.7)}body.light .ak1h.sel i{box-shadow:inset 0 0 0 2px #c26a00}
+body.light .ak1h i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}body.light .ak1h.nd i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}body.light .ak1h.sel i{box-shadow:inset 0 0 0 2px #c26a00}

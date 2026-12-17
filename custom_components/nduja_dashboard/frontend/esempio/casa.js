@@ -174,6 +174,42 @@ export function casaFinta(O = {}) {
           }; })(),
       };
     })(),
+    /* pompa di calore da sola (0.8.37, #37), dati inventati. mockPdc: "daikin" (idronica con mandata, acqua calda, potenza, COP, elettricità, calore prodotto,
+       sbrinamento), "ariston" (una pompa di calore pura di una marca «da caldaia», senza fiamma né gas), "split" (solo uno split aria-aria di una marca di pompe di calore).
+       mockPdcStato: "off" (ferma), "cool" (raffresca), "sbrina", "acs" (acqua calda). Di solito insieme a mockNoCaldaia. */
+    ...(() => { const P = localStorage.getItem("mockPdc"), Z = localStorage.getItem("mockPdcStato") || "";
+      if (!P) return {};
+      const on = Z !== "off", cool = Z === "cool", sb = Z === "sbrina", acs = Z === "acs";
+      const T = (v, n) => st(String(v), { device_class: "temperature", unit_of_measurement: "°C", state_class: "measurement", friendly_name: n }, 300);
+      const E = (v, n) => st(String(v), { device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing", friendly_name: n }, 600);
+      if (P === "split") return { "climate.split_studio": st("heat", { friendly_name: "Split studio", current_temperature: 19.4, temperature: 21, min_temp: 16, max_temp: 31, target_temp_step: 0.5, hvac_modes: ["off", "heat", "cool", "dry", "fan_only", "heat_cool"], hvac_action: "heating", fan_mode: "auto", fan_modes: ["auto", "1", "2", "3"] }),
+        "sensor.split_studio_temperatura_esterna": T(9, "Split studio temperatura esterna") };
+      if (P === "ariston") return {
+        "water_heater.nimbus_acqua_calda": st("eco", { friendly_name: "Nimbus Acqua calda", current_temperature: 46, temperature: 48, min_temp: 35, max_temp: 55, target_temp_step: 1, operation_list: ["off", "eco", "heat_pump", "boost"], operation_mode: "eco", supported_features: 3 }),
+        "climate.nimbus_zona_giorno": st("heat", { friendly_name: "Nimbus Zona giorno", current_temperature: 20.2, temperature: 20.5, min_temp: 5, max_temp: 30, target_temp_step: 0.5, hvac_modes: ["off", "heat", "cool"], hvac_action: on ? "heating" : "idle" }),
+        "binary_sensor.nimbus_heat_pump": st(on ? "on" : "off", { friendly_name: "Nimbus Heat pump on" }, 1200),
+        "sensor.nimbus_heat_pump_power": st(on ? "980" : "0", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "Nimbus Heat pump power" }),
+        "sensor.nimbus_ch_flow_temp": T(on ? 36 : 27, "Nimbus CH flow"),
+        "sensor.nimbus_outside_temperature": T(8.5, "Nimbus Outside temperature"),
+        "sensor.nimbus_ch_pressure": st("1.5", { device_class: "pressure", unit_of_measurement: "bar", state_class: "measurement", friendly_name: "Nimbus CH pressure" }),
+      };
+      return {
+        "climate.altherma_mandata": st(cool ? "cool" : on ? "heat" : "off", { friendly_name: "Altherma mandata", current_temperature: cool ? 18 : on ? 38 : 27, temperature: cool ? 18 : 40, min_temp: 7, max_temp: 55, target_temp_step: 1, hvac_modes: ["off", "heat", "cool"],
+          hvac_action: sb ? "defrosting" : cool ? "cooling" : on && !acs ? "heating" : "idle" }),
+        "water_heater.altherma_acqua_calda": st("heat_pump", { friendly_name: "Altherma acqua calda", current_temperature: acs ? 44 : 47, temperature: 48, min_temp: 30, max_temp: 60, target_temp_step: 1, operation_list: ["off", "heat_pump", "performance"], operation_mode: "heat_pump", supported_features: 3 }),
+        "binary_sensor.altherma_dhw_attiva": st(acs ? "on" : "off", { friendly_name: "Altherma DHW attiva" }),
+        "binary_sensor.altherma_sbrinamento": st(sb ? "on" : "off", { friendly_name: "Altherma sbrinamento" }, 120),
+        "sensor.altherma_potenza": st(on ? (cool ? "850" : sb ? "300" : "1180") : "0", { device_class: "power", unit_of_measurement: "W", state_class: "measurement", friendly_name: "Altherma potenza" }),
+        "sensor.altherma_cop": st(on && !sb ? (cool ? "4.1" : "3.4") : "0", { state_class: "measurement", friendly_name: "Altherma COP" }),
+        "sensor.altherma_temperatura_mandata": T(cool ? 18 : on ? 38 : 27, "Altherma temperatura mandata"),
+        "sensor.altherma_temperatura_ritorno": T(cool ? 22 : on ? 33 : 26, "Altherma temperatura ritorno"),
+        "sensor.altherma_temperatura_esterna": T(sb ? 1.5 : 7, "Altherma temperatura esterna"),
+        "sensor.altherma_pressione": st("1.6", { device_class: "pressure", unit_of_measurement: "bar", state_class: "measurement", friendly_name: "Altherma pressione" }),
+        "sensor.altherma_consumo_elettrico": E(2841.6, "Altherma consumo elettrico"),
+        "sensor.altherma_calore_prodotto": E(9395.2, "Altherma calore prodotto"),
+        "climate.split_studio": st("off", { friendly_name: "Split studio", current_temperature: 19.4, temperature: 21, min_temp: 16, max_temp: 31, target_temp_step: 0.5, hvac_modes: ["off", "heat", "cool", "dry", "fan_only"] }),
+      };
+    })(),
     ...(localStorage.getItem("mockNoGas") ? {} : { "sensor.contatore_gas": st("1834.512", { device_class: "gas", unit_of_measurement: "m³", state_class: "total_increasing", friendly_name: "Contatore gas" }, 180) }),
     /* acqua e gas (0.7.44), dati inventati: contatore dell'acqua in m³ e portata in L/min (mockAcqua = perdita | doccia | ferma) */
     ...(localStorage.getItem("mockNoAcqua") ? {} : { "sensor.contatore_acqua": st("1284.637", { device_class: "water", unit_of_measurement: "m³", state_class: "total_increasing", friendly_name: "Contatore acqua" }, 40),
@@ -1705,6 +1741,9 @@ export function casaFinta(O = {}) {
   /* caldaia (0.7.37): integrazione, dispositivo e categoria «diagnostica» (OpenTherm Gateway) come in Home Assistant */
   for (const e of REG.entities) {
     if (/ariston|^climate\.caldaia_/.test(e.ei)) { e.di = "dev_a"; e.pl = "ariston"; if (e.ei === "climate.ariston_zona_1") e.ai = "soggiorno"; }
+    if (/^[a-z_]+\.altherma_/.test(e.ei)) { e.di = "dev_pdc"; e.pl = "daikin_onecta"; e.ai = null; }
+    if (/^[a-z_]+\.nimbus_/.test(e.ei)) { e.di = "dev_nimbus"; e.pl = "ariston"; e.ai = e.ei.startsWith("climate.") ? "soggiorno" : null; }
+    if (/^[a-z_]+\.split_studio/.test(e.ei)) { e.di = "dev_split_studio"; e.pl = "melcloud"; e.ai = "studio"; }
     if (/^[a-z_]+\.otgw_/.test(e.ei)) { e.di = "dev_otgw"; e.pl = "opentherm_gw"; e.ai = e.ei.startsWith("climate.") ? "soggiorno" : "corridoio"; if (!/^climate\.|flame|boiler_water|return_water|ch_water_pressure|hot_water$/.test(e.ei)) e.ec = 1; }
   }
   for (const e of REG.entities) if (WF.unifi[e.ei]) { e.pl = "unifi"; e.di = WF.unifi[e.ei]; e.ai = null; if (e.ei.startsWith("sensor.")) e.ec = 1; }
@@ -2868,7 +2907,7 @@ export function casaFinta(O = {}) {
           return m.domain === "fuel_prices_italy" && CB ? [{ entry_id: "fpi_casa", domain: "fuel_prices_italy", title: "Prezzi carburante (5 km)", state: "loaded" },
           { entry_id: "fpi_lavoro", domain: "fuel_prices_italy", title: "Lavoro", state: "loaded" }] : [];
         case "config/entity_registry/list": return REG_FULL();
-        case "config/device_registry/list": return DEV_EXTRA().concat(WF.devices, JFF.devices || [], MLF.devices || [], BBF.devices, ZB.devices, EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
+        case "config/device_registry/list": return DEV_EXTRA().concat(WF.devices, JFF.devices || [], MLF.devices || [], BBF.devices, ZB.devices, EIS.map(k => ({ id: "dev_eis_" + k, name: "Arlo " + k, manufacturer: "Arlo", model: "VMC4060P", area_id: "esterno" })), [...(localStorage.getItem("mockBrowserMod") ? [0, 1, 2, 3, 4, 5].map(i => ({ id: "dev_bm_" + i, name: "Browser " + i, manufacturer: "Browser Mod", model: "Chrome" })).concat([{ id: "dev_fully", name: "Tablet ingresso", manufacturer: "Fully Kiosk Browser", model: "SM-T290", area_id: "corridoio" }]) : []), { id: "dev_arlo", name: "Arlo Cancello", manufacturer: "Arlo", model: "Pro 5S" }, { id: "dev_arlo_base", name: "Base Arlo", manufacturer: "Arlo", model: "VMB5000" }, ...Object.entries(ALEXA).map(([id, model]) => ({ id: "dev_ax_" + id.split(".")[1], name: ENT[id]?.a.friendly_name || id, manufacturer: "Amazon", model })), { id: "dev_twinkly", name: "Albero di Natale", manufacturer: "LEDWORKS", model: "Twinkly Strings" }, { id: "dev_cgrp", name: "Tutta la casa", manufacturer: "Google Inc.", model: "Google Cast Group" }, { id: "dev_g", name: "iPhone di Mario" }, { id: "dev_c", name: "iPhone di Anna" }, ...(localStorage.getItem("mockPersone") ? [{ id: "dev_tel_giulia", name: "Galaxy di Giulia", manufacturer: "samsung", model: "SM-S911B" }, { id: "dev_tel_sara", name: "Pixel di Sara", manufacturer: "Google", model: "Pixel 8" }] : []), { id: "dev_a", name: "Ariston", manufacturer: "Ariston", model: "Caldaia demo" }, { id: "dev_otgw", name: "OpenTherm Gateway", manufacturer: "Demo", model: "OpenTherm Gateway" }, { id: "dev_pdc", name: "Altherma", manufacturer: "Demo", model: "Altherma demo" }, { id: "dev_nimbus", name: "Nimbus", manufacturer: "Demo", model: "Nimbus demo" }, { id: "dev_split_studio", name: "Split studio", manufacturer: "Demo", model: "Split demo" }, { id: "dev_tv", name: "TV soggiorno", manufacturer: "Samsung", model: "QE55 demo" }, { id: "dev_atv", name: "Apple TV soggiorno", manufacturer: "Apple", model: "Apple TV 4K" },
           { id: "dev_gtv", name: "Google TV cucina", manufacturer: "Google", model: "Chromecast with Google TV" }, { id: "dev_lg", name: "TV camera", manufacturer: "LG", model: "OLED demo" }, { id: "dev_rb", name: "Rain Bird", manufacturer: "Rain Bird", model: "ESP-ME demo" }, { id: "dev_hw", name: "Prato dietro", manufacturer: "Hunter", model: "Hydrawise zona" }, ...(localStorage.getItem("mockNoCar") ? [] : [{ id: "dev_car", name: "Model 3", manufacturer: "Tesla", model: "Model 3" }]),
           ...[["trv_soggiorno", "Termostatica soggiorno"], ["movimento_corridoio", "Sensore movimento corridoio"], ["fumo_cucina", "Rilevatore fumo cucina"], ["telecomando_ikea", "Telecomando IKEA"],
             ["serratura_ingresso", "Serratura ingresso"], ["allagamento_lavanderia", "Sensore allagamento lavanderia"], ["valvola_bagno", "Valvola termostatica bagno"], ["finestra", "Sensore finestra soggiorno"]].map(([k, name]) => ({ id: "dev_b_" + k, name })),
@@ -2902,6 +2941,8 @@ export function casaFinta(O = {}) {
             return { change: +(tratto(PUNTI(pw), d0.getTime(), Date.now()).wh / k).toFixed(4) }; }   // elettrodomestici (0.8.11): kWh di oggi dalla potenza finta
           if (SHP_IDS[m.statistic_id]) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); if (m.calendar?.period === "month") d0.setDate(1); return { change: shpStat(m.statistic_id, d0.getTime(), Date.now()).change }; } if (FU_IDS[m.statistic_id]) return { change: FU_IDS._oggi };   // fulmini di oggi (0.8.2)
           if (m.statistic_id === CNT_ID) { const n = Date.now(), d0 = new Date(n).setHours(0, 0, 0, 0); let c = 0; for (let x = d0; x < n; x += 3600e3) c += (kwhOra(x) || 0) * Math.min(1, (n - x) / 3600e3); return { change: +c.toFixed(3) }; }
+          if (/^sensor\.altherma_(consumo_elettrico|calore_prodotto)$/.test(m.statistic_id)) { const mese = m.calendar?.period === "month", el = /elettric/.test(m.statistic_id);
+            return { change: mese ? (el ? 318.4 : 1021.7) : (el ? 11.6 : 36.9) }; }   // pompa di calore (0.8.37): COP 3,2 oggi e del mese
           if (/^sensor\.ariston_(ch|dhw)_(electricity|gas)_consumption$/.test(m.statistic_id)) { const mese = m.calendar?.period === "month", hp = localStorage.getItem("mockIbrida") !== "gas", g = /gas/.test(m.statistic_id), acs = /dhw/.test(m.statistic_id);
             return { change: acs ? (mese ? (g ? 4.1 : 9.8) : (g ? 0.8 : 1.1)) : g ? (mese ? 21.5 : (localStorage.getItem("mockIbrida") === "hp" ? 0 : 9.4)) : (mese ? 96.4 : hp ? 6.2 : 0) }; }
           return { change: /gas/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 61.3 : 2.84) : /acqua/.test(m.statistic_id) ? (m.calendar?.period === "month" ? 1.482 : 0.214) : 1.23 };
@@ -2999,7 +3040,9 @@ export function casaFinta(O = {}) {
               const R = [], fine = Date.now(); let on = false;
               for (let x = Math.ceil(t0 / 300) * 300 * 1000; x <= fine; x += 300e3) { const d = new Date(x), h = d.getHours() + d.getMinutes() / 60, g = Math.floor(x / 864e5);
                 const fascia = (h >= 6 && h < 8.5) || (h >= 17 + (g + k) % 3 * .5 && h < 22.5), ciclo = Math.floor((x / 6e4 + k * 3) / 25) % 2 === 0, v = fascia && ciclo && (g + k) % 7 !== 3;
-                if (v !== on || !R.length) { R.push({ s: e.s, a: { ...e.a, hvac_action: v ? "heating" : "idle" }, lu: x / 1000 }); on = v; } }
+                if (v !== on || !R.length) { R.push({ s: e.s, a: { ...e.a, hvac_action: v ? "heating" : "idle" }, lu: x / 1000 }); on = v; }
+                /* 0.8.37: il radiatore della lavanderia stacca per un minuto e mezzo a metà ciclo (si unisce sotto i 3 minuti nelle accensioni del Clima) */
+                else if (v && k === 7 && Math.floor(x / 300e3) % 5 === 2 && x + 90e3 < fine) R.push({ s: e.s, a: { ...e.a, hvac_action: "idle" }, lu: x / 1000 }, { s: e.s, a: { ...e.a, hvac_action: "heating" }, lu: (x + 90e3) / 1000 }); }
               out[id] = R; }
             for (const id of m.entity_ids || []) { const e = ENT[id], c = C[id]; if (!e || !c) continue;
               out[id] = Array.from({ length: 7 }, (_, i) => ({ s: e.s, a: { ...e.a, current_temperature: Math.round((c[0] + (c[1] - c[0]) * i / 6) * 10) / 10 }, lu: ora - (6 - i) * 300 })); }

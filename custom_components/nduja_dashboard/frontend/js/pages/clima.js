@@ -9,6 +9,7 @@ import { schede, attrSchede, scelteSchede, rqDi, rqCls, rqBtn, rqAvvolgi } from 
 import { vistaClima, momentoClima, cosaFa, consumiClima, barraVivo, energiaClima, minutiStima, ICO_FA } from "../climadisegni.js";
 import { stufe } from "../stufa.js";
 import { extraScheda } from "../crono.js";
+import { sottoTermostato, grande, schedaPagina, sceltaTermostato, sceltePagina } from "../accensioni.js";
 
 /* l'ordine si sceglie trascinando in ✏️ Modifica (LAYOUT.ordine.clima e .ventilatori); i nuovi vanno in fondo */
 /* le stufe a pellet WiFi hanno la loro scheda «Stufa» (stufa.js): qui non le ripeto */
@@ -41,6 +42,9 @@ function riquadro(tipo, id) {
 }
 const griglia = (tipo, L, coda = "") => `<div class="rqc"><div class="rq1"${UI.edit ? ` data-tr="${tipo}"` : ""}>${L.map(id => riquadro(tipo, id)).join("")}${coda}</div></div>`;
 
+/* 📊 accensioni del riscaldamento sotto ogni termostato (0.8.37, #33): accensioni.js, solo nella pagina Clima */
+VISTE.climaStoria = sottoTermostato;
+
 /* la caldaia ha la sua pagina (pages/caldaia.js): se non la trovo da sola, in ✏️ la si aggiunge da qui */
 const caldaiaManca = () => isAdmin() && !!VISTE.caldaiaTrovata && !VISTE.caldaiaTrovata();
 function pagina() {
@@ -53,6 +57,8 @@ function pagina() {
   const S1 = [
     ...(VISTE.stufeSchede?.() || []),
     ...zone.map(a => ["z:" + a, "🌡️ " + nomeZona(a), card(esc(nomeZona(a)), griglia("clima", C.filter(id => (areaOf(id) || "_") === a), addBtn(["climate"], { area: a === "_" ? "" : a })), { right: UI.edit && a !== "_" ? `<button class="btn sm" data-act="rmEdit" data-id="${a}">✏️ ${t("Stanza", "Room")}</button>` : "" })]),
+    ["acc", "🔥 " + t("Accensioni del riscaldamento", "Heating cycles"), (() => { const h = schedaPagina(C, { L: VISTE.termoCaldaia?.() || [], nome: VISTE.caldaiaPartita?.() || "🔥 " + t("La caldaia è partita", "The boiler ran") });
+      return h ? card("🔥 " + t("Accensioni del riscaldamento", "Heating cycles"), h, { cls: "span2 ak1card" }) : ""; })()],
     ["temp", "🌡️ " + t("Temperature in casa", "Indoor temperatures"), stanze.length ? card("🌡️ " + t("Temperature in casa", "Indoor temperatures"), `<div class="stack">${stanze.map(r => {
       const w = r.T == null || tmax === tmin ? 0 : (r.T - tmin) / (tmax - tmin);
       return `<${adm ? `button data-act="rmEdit" data-id="${r.a}"` : "div"} class="row between tr1 ${adm ? "tap1" : ""}"><span>${esc(AREAS[r.a].name)}${UI.edit ? " ✏️" : ""}</span><span class="bar1"><i style="width:${(15 + w * 85).toFixed(0)}%;background:${w > .66 ? "var(--orange)" : w < .33 ? "var(--teal)" : "var(--green)"}"></i></span>
@@ -62,10 +68,11 @@ function pagina() {
   return `<div class="g g3"${attrSchede("clima")}>
     ${schede("clima", S1)}
     ${VISTE.stufeAggiungi?.() || ""}
-    ${!C.length && !stufe().length ? card("🌡️ " + t("Clima", "Climate"), (UI.edit ? "" : empty(t("Nessun climatizzatore: premi ✏️ Modifica in alto per aggiungerne uno.", "No climate devices: press ✏️ Edit at the top to add one."))) + addBtn(["climate"], { big: true }) + (UI.edit && caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥 ${t("Non trovo la caldaia: aggiungila a mano", "I can't find the boiler: add it by hand")}</button>` : "")) : UI.edit ? `<section class="card" data-trfine>${addBtn(["climate"], { big: true, label: t("Aggiungi climatizzatore", "Add climate device") })}<p class="small muted" style="margin-top:10px;line-height:1.45">${t("✏️ su un climatizzatore: nome, stanza e 🎞️ aspetto (animazioni della plancia, le tue immagini o GIF, oppure l'icona).", "✏️ on a climate device: name, room and 🎞️ look (dashboard animations, your images or GIFs, or the icon).")}</p>
+    ${!C.length && !stufe().length ? card("🌡️ " + t("Clima", "Climate"), (UI.edit ? "" : empty(t("Nessun climatizzatore: premi ✏️ Modifica in alto per aggiungerne uno.", "No climate devices: press ✏️ Edit at the top to add one."))) + addBtn(["climate"], { big: true }) + (UI.edit && caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥♻️ ${t("Non trovo la caldaia o la pompa di calore: aggiungila a mano", "I can't find the boiler or heat pump: add it by hand")}</button>` : "")) : UI.edit ? `<section class="card" data-trfine>${addBtn(["climate"], { big: true, label: t("Aggiungi climatizzatore", "Add climate device") })}<p class="small muted" style="margin-top:10px;line-height:1.45">${t("✏️ su un climatizzatore: nome, stanza e 🎞️ aspetto (animazioni della plancia, le tue immagini o GIF, oppure l'icona).", "✏️ on a climate device: name, room and 🎞️ look (dashboard animations, your images or GIFs, or the icon).")}</p>
       <p class="small muted" style="margin-top:8px;line-height:1.45">📐 ${t("Su ogni termostato e ventilatore P, M, G cambia la misura: piccolo (si affiancano, un tocco per accendere o spegnere), medio o grande. Le schede si allargano con ↔, si abbassano con ↕ e si trascinano dalla barra arancione, anche di lato.", "On each thermostat and fan S, M, L changes the size: small (they sit side by side, one tap to turn on or off), medium or large. Cards widen with ↔, shrink with ↕ and are dragged by their orange bar, sideways too.")}</p>
       ${scelteSchede("clima") || LAYOUT.riquadri?.clima || LAYOUT.riquadri?.ventilatori ? `<button class="btn sm" data-act="skReset" data-p="clima" data-t="clima,ventilatori" style="margin-top:10px">↺ ${t("Ordine, schede e misure di partenza", "Default order, cards and sizes")}</button>` : ""}
-      ${caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥 ${t("Non trovo la caldaia: aggiungila a mano", "I can't find the boiler: add it by hand")}</button>` : ""}
+      ${sceltePagina()}
+      ${caldaiaManca() ? `<button class="btn" data-act="cdAggiungi" style="margin-top:10px">🔥♻️ ${t("Non trovo la caldaia o la pompa di calore: aggiungila a mano", "I can't find the boiler or heat pump: add it by hand")}</button>` : ""}
       ${VISTE.caldaiaTermoSpenta?.() ? `<button class="btn" data-act="cdTermoRimetti" style="margin-top:10px">🔥 ${t("Rimetti la pagina Caldaia (dal termostato)", "Bring back the Boiler page (from the thermostat)")}</button>` : ""}</section>` : ""}
   </div>`;
 }
@@ -136,6 +143,7 @@ registra("clima", {
   extra: id => { const M = modi(id), m = S[id].state, H = HVAC(), F = attr(id, "fan_modes") || [], fm = attr(id, "fan_mode"), off = !ok(id);
     return `${barraVivo(id)}${M.length > 1 ? `<div class="fl1">${t("Modalità", "Mode")}</div><div class="og1md">${M.map(x => `<button class="${x === m ? "act" : ""} m-${x}" data-act="cmode" data-id="${id}" data-v="${x}" ${off ? "disabled" : ""}><i>${ICO_M[x] || "•"}</i>${esc(H[x] || x)}</button>`).join("")}</div>` : ""}
       ${F.length > 1 && m !== "off" ? `<div class="fl1">${t("Ventola", "Fan")}</div><div class="seg og1fn">${F.map(x => `<button class="${x === fm ? "act" : ""}" data-act="ogClFan" data-id="${id}" data-v="${esc(x)}" ${off ? "disabled" : ""}>${esc(String(x).replace(/_/g, " "))}</button>`).join("")}</div>` : ""}
+      ${grande(id)}
       ${extraScheda(id)}`; },
   gesti: id => conSpegni(id) && ok(id) ? { tocco: () => ACT.cpower({ dataset: { id } }),
     aiuto: S[id].attributes.temperature != null || S[id].attributes.target_temp_low != null ? t("Trascina il cerchio per cambiare la temperatura · tocca il disegno per accendere o spegnere", "Drag the ring to change the temperature · tap the drawing to turn it on or off") : t("Tocca il disegno per accendere o spegnere", "Tap the drawing to turn it on or off") } : {},
@@ -171,6 +179,7 @@ VISTE.climaPot = id => {
     ${(() => { const e = energiaClima(id); return `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
       <button class="btn sm" data-act="cpEnergia" data-id="${id}">📊 ${e ? esc(nm(e)) : t("Contatore di energia (kWh)", "Energy meter (kWh)")}</button>${e && !P.e ? `<span class="small muted">✨ ${t("trovato da solo", "found automatically")}</span>` : ""}</div>
       <div class="small muted" style="margin-top:4px;line-height:1.45">${t("Per i kWh e i costi di oggi e del mese (col prezzo della pagina Energia). Senza contatore li calcolo dalla potenza.", "For today's and this month's kWh and costs (with the Energy page price). With no meter I work them out from power.")}</div>`; })()}
+    ${sceltaTermostato(id)}
   </div>`;
 };
 ACT.cpSensore = el => { const id = el.dataset.id; scegli({ titolo: "⚡ " + t("Sensore di potenza", "Power sensor"), sotto: esc(nm(id)), area: areaOf(id),

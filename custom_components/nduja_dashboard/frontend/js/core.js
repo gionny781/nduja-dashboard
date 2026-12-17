@@ -431,6 +431,7 @@ export function climateCard(id, label) {
       <button class="step" data-act="cstep" data-id="${id}" data-d="1" aria-label="+">+</button></div>` : ""}
     ${modes.length > 1 ? `<div class="seg">${modes.map(x => `<button class="${x === m ? "act" : ""}" data-act="cmode" data-id="${id}" data-v="${x}">${H[x] || x}</button>`).join("")}</div>` : ""}
     ${VISTE.climaProg ? VISTE.climaProg(id) : ""}
+    ${VISTE.climaStoria ? VISTE.climaStoria(id) : ""}
   </div>`;
 }
 /** riga generica per interruttori, prese, tapparelle, ventole, serrature */

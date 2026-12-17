@@ -499,6 +499,9 @@ body.light .vb2s button{background:rgba(0,0,0,0.025)!important;border:1px solid 
 body.light .cd1gen{background:rgba(0,0,0,0.025)!important}
 body.light .cd1qt{background:rgba(0,0,0,0.035)!important}
 body.light .cd1per>div{background:rgba(0,0,0,0.025)!important}
+body.light .ak1h i{background:rgba(0,0,0,0.025)!important}
+body.light .ak1h.nd i{background:repeating-linear-gradient(135deg,rgba(0,0,0,0.035) 0 2px,transparent 2px 5px)!important}
+body.light .ak1r.ak1u{border-top:1px dashed rgba(0,0,0,0.098)!important}
 body.light .nvh1{border:1px solid rgba(0,0,0,0.126)!important}
 body.light .pillv.bd1.ko,body.light .pillv.pw1.ko{color:#1c1c1e!important}
 body.light .bd1n,body.light .bd1x{background:rgba(0,0,0,0.070)!important}
@@ -844,6 +847,9 @@ body.light .fc1n em{background:rgba(0,0,0,0.050)!important}
 :where(body.light) .av5w{color:#8f5700}
 :where(body.light) .cd1k.hp b{color:#006b97}
 body:where(.light).light .cd1k.hp b{color:#0063c7}
+:where(body.light) .cd1row .tx span.cd1cold{color:#006b97}
+:where(body.light) .cd1hb.cold .tx b{color:#006b97}
+:where(body.light) .cd1el .cd1g.cop b{color:#1a7631}
 :where(body.light) .nav.nvx1 .nvs1{color:#0063c7}
 :where(body.light) .pillv.bd1.on{color:#006b93}
 :where(body.light) .pillv.bd1.at,:where(body.light) .pillv.pw1.at{color:#925800}
@@ -1286,4 +1292,9 @@ body.light .hero1f .nz1,body.light .hero1f .nz1 *{color:#fff!important}
 body.light .hero1f .btn{background:rgba(0,0,0,.34)!important;border-color:rgba(255,255,255,.2)!important;color:#fff!important}
 body.light .hero1f .hs1 span[style]{color:#ffb35c!important}
 body.light .vc1c .vc1ca{background:linear-gradient(150deg,#ff9f0a,#ff5e3a)!important;border-color:transparent!important;color:#fff!important}
+/* pompa di calore e accensioni (0.8.37) */
+body.light .cd1s .cry path{stroke:#2f9be6}body.light .cd1s.pd.cool .fx.m{stroke:#0a84ff}body.light .cd1s.pd.cool .et.m{fill:#0a6fd1}
+body.light .cd1row .tx span.cd1cold,body.light .cd1hb.cold .tx b{color:#0a6fd1}body.light .cd1el .cd1g.cop b{color:#1f9a45}
+body.light .ak1now{background:#1c1c1e;box-shadow:0 0 0 1px rgba(255,255,255,.7)}body.light .ak1h.sel i{box-shadow:inset 0 0 0 2px #c26a00}
+body.light .ak1h i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}body.light .ak1h.nd i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}body.light .ak1h.sel i{box-shadow:inset 0 0 0 2px #c26a00}
 

@@ -4424,6 +4424,47 @@ body.lite .cd1s.hp .ari path{opacity:.5}
 @media (max-width:420px){.cd1ib{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:no-preference){.cd1s.hp.ch:not(.acs) .ond path{animation:cdSale 2.6s ease-out infinite}}
 .cd1k.hp b{color:#64d2ff}body.light .cd1k.hp b{color:#0a84ff}
+/* ♻️ pompa di calore da sola (0.8.37, #37): modulo interno con lo scambiatore, raffrescamento azzurro, sbrinamento con il cristallo */
+.cd1s .svc{fill:#ff7a45;opacity:0;transition:opacity 1.2s,fill .8s}.cd1s.pd.hp .svc{opacity:.16}.cd1s.pd.cool .svc{fill:#64d2ff}.cd1s.pd.sb .svc{opacity:0}
+.cd1s .sv{fill:none;stroke:var(--cds);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.55;transition:stroke .8s,opacity .8s}
+.cd1s.pd.hp .sv{stroke:rgba(255,122,69,.8);opacity:1}.cd1s.pd.hp.cool .sv{stroke:rgba(100,210,255,.8)}.cd1s.pd.sb .sv{stroke:var(--cds);opacity:.55}
+.cd1s .svx{fill:none;stroke:#ffc39a;stroke-width:1.3;stroke-linecap:round;stroke-dasharray:3 9;opacity:0;transition:opacity .6s}.cd1s.pd.hp:not(.sb) .svx{opacity:.9}.cd1s.pd.cool .svx{stroke:#c9f0ff}
+.cd1s.pd.hp .lt{fill:#ffb36b}.cd1s.pd.cool .lt,.cd1s.pd.sb .lt{fill:#8fd8ff}.cd1s.pd.hp .led{fill:#30d158;opacity:1}.cd1s.pd.err .lt{fill:#ff6961}.cd1s.pd.err .led{fill:#ff453a}
+.cd1s.pd.cool .tu.m{stroke:rgba(100,210,255,.42)}.cd1s.pd.cool .fx.m{stroke:#64d2ff}.cd1s.pd.cool .cal,.cd1s.pd.cool .pvc{fill:#64d2ff}.cd1s.pd.cool .spx{stroke:#64d2ff}.cd1s.pd.cool .sp{stroke:rgba(100,210,255,.5)}
+.cd1s.pd.cool .ond path{opacity:0!important;animation:none!important}.cd1s.pd.cool .et.m{fill:#64d2ff}
+.cd1s .cry{opacity:0;transition:opacity .6s}.cd1s .cry path{fill:none;stroke:#c9f0ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cd1s.sb .cry{opacity:1}.cd1s.sb .ve{animation:none!important}.cd1s.sb .ve path{fill:var(--cdk);opacity:.35}.cd1s.sb .ari path{animation:none!important;opacity:0!important}.cd1s.sb .led2{fill:#64d2ff}
+.cd1s.pd.xs .pc{stroke-width:2}
+@media (prefers-reduced-motion:no-preference){.cd1s.pd.hp:not(.sb) .svx{animation:cdScorre 1.6s linear infinite}.cd1s.sb .cry{animation:cdCristallo 2.4s ease-in-out infinite}}
+@keyframes cdCristallo{0%,100%{opacity:.35}50%{opacity:1}}
+body.lite .cd1s.pd *{animation:none!important}
+.cd1row .tx span.cd1cold{color:#64d2ff}.cd1hb.cold .tx b{color:#64d2ff}
+.cd1tipo{flex-wrap:wrap}
+.cd1el .cd1g.cop b{color:#30d158}
+/* 📊 accensioni del riscaldamento sotto il termostato (0.8.37, #33): 24 pastiglie, una per ora, piene per quanto ha scaldato (arancione) o raffrescato (azzurro) */
+.ak1{margin-top:12px;min-width:0}.ak1x{line-height:1.45}
+.ak1g{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;min-width:0}
+.ak1h{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;cursor:pointer}
+.ak1h:disabled{cursor:default}
+.ak1h i{position:relative;display:block;width:100%;max-width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);overflow:hidden}
+.ak1h u{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#ffb04a,#ff7a1a)}
+.ak1h s{position:absolute;left:0;right:0;top:0;background:linear-gradient(0deg,#7fd6ff,#3aa7ff)}
+.ak1h.nd i{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 2px,transparent 2px 5px)}
+.ak1h.fut i{opacity:.35}
+.ak1h.sel i{box-shadow:inset 0 0 0 2px var(--orange)}
+.ak1h small{font-size:10px;line-height:10px;height:10px;color:var(--tx3);font-variant-numeric:tabular-nums}
+.ak1now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.ak1t{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--tx2)}.ak1t b{color:var(--tx);font-weight:650}
+.ak1d{margin-top:6px;font-size:12.5px;color:var(--tx2)}.ak1d b{color:var(--tx)}
+.ak1b{margin-top:10px}
+.ak1p{display:flex;flex-direction:column;gap:8px}
+.ak1r{display:grid;grid-template-columns:minmax(64px,120px) minmax(0,1fr) auto;gap:8px;align-items:center}
+.ak1n{font-size:12.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak1c{font-size:11.5px;color:var(--tx3);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:52px;text-align:right}
+.ak1r.ak1u{padding-top:8px;border-top:1px dashed rgba(255,255,255,.14)}.ak1r.ak1u .ak1n{color:var(--tx);font-weight:600;white-space:normal;line-height:1.2}
+.ak1r .ak1h i{height:18px}.ak1r .ak1d{grid-column:1/-1}
+.ak1sc .ak1g small{font-size:10px;color:var(--tx3);text-align:center;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.ak1g{gap:2px}.ak1h i{border-radius:4px}.ak1r{grid-template-columns:minmax(56px,84px) minmax(0,1fr) auto;gap:6px}.ak1c{min-width:0}}
 /* 0.8.6 (#13): 🙈 sulle pagine del menu in ✏️ Modifica e pagine nascoste in fondo */
 .nvh1{position:absolute;top:-5px;right:-3px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;line-height:1;background:rgba(20,22,32,.92);border:1px solid rgba(255,255,255,.18);box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;z-index:2}
 .nvh1:hover,.nvh1:focus-visible{background:rgba(255,69,58,.85);outline:none}

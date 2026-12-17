@@ -478,7 +478,7 @@ export const PAGINE = [
         "**− e +**: temperatura voluta; i pulsanti sotto cambiano modalità; **⏻** accende o spegne. ✏️ → **⚡**: sensore di potenza, soglia e contatore di energia.",
         "**Tocco sul disegno**: la scheda grande con il **cerchio da trascinare** per la temperatura.",
         "✏️ → **🎞️ Aspetto**: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
-        "**📅 sotto il termostato**: il programma attivo (Netatmo o di 'Nduja) e il programma per giorni e ore (pagina dopo).",
+        "**📅 e 📊 sotto il termostato**: il programma attivo (pagina dopo) e le **accensioni**, una pastiglia per ora: più è piena, più ha scaldato.",
       ],
       sola: "Separa i circuiti della caldaia dai termostati delle stanze. Se il condizionatore non dice cosa fa, lo stima dalla temperatura e scrive «stimato».",
       consigli: [
@@ -493,7 +493,7 @@ export const PAGINE = [
         "**− and +**: target temperature; the buttons below change mode; **⏻** turns it on or off. ✏️ → **⚡**: power sensor, threshold and energy meter.",
         "**Tap the drawing**: the big card with the **dial to drag** for the temperature.",
         "✏️ → **🎞️ Look**: the dashboard's animations, your own images or GIFs, or the icon.",
-        "**📅 under the thermostat**: the active schedule (Netatmo or 'Nduja) and the schedule by days and hours (next page).",
+        "**📅 and 📊 under the thermostat**: the active schedule (next page) and the **heating cycles**, one pill per hour: the fuller, the longer it heated.",
       ],
       sola: "It separates boiler circuits from room thermostats. If the air conditioner doesn't say what it's doing, it estimates it from the temperature and writes «estimated».",
       consigli: [
@@ -539,33 +539,33 @@ export const PAGINE = [
   {
     id: "caldaia", scatto: { p: "caldaia" },
     it: {
-      sotto: "La caldaia disegnata, con fiamma, pressione e acqua calda.",
+      sotto: "La caldaia o la pompa di calore disegnata, con pressione e acqua calda.",
       serve: "La fiamma cresce con la modulazione, l'acqua scorre verso il termosifone e il rubinetto. **Riscaldamento** acceso o spento, estate/inverno, mandata; **acqua calda** con comfort/eco e boost; **pressione** con avviso se è fuori range, codici d'errore in chiaro, manutenzione e consumi del gas con il costo.",
       tocchi: [
         "**− e +**: temperatura di mandata o dell'acqua calda.",
         "**🔧 Manutenzione**: «✅ Fatta oggi» e ogni quanti mesi ricordarla.",
         "**✏️** (amministratori): sensori, comandi, soglie della pressione, prezzo del gas.",
       ],
-      sola: "Compare se trova la caldaia: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo e altre, o dai suoi sensori. Senza caldaia collegata ma con un termostato che scalda, compare **dal termostato**.",
+      sola: "Compare se trova la caldaia: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo e altre, o dai suoi sensori. Senza caldaia collegata ma con un termostato che scalda, compare **dal termostato**. Con **solo la pompa di calore** (Daikin, Panasonic, NIBE…) diventa «♻️ Pompa di calore»: unità esterna, sbrinamento, elettricità e COP; si cambia in ✏️ → «Cosa scalda la casa».",
       consigli: [
         "Non la trova? Pagina Clima → ✏️ → «aggiungila a mano».",
         "**🌡️ Dal termostato**: la fiamma si accende quando il termostato chiede calore; termostati, ore di accensione di oggi e della settimana e il **📅 cronotermostato**. In ✏️: quali termostati, impianto a radiatori o **a pavimento**, dove mostrare il cronotermostato (Caldaia, Clima o tutti e due).",
-        "**♻️ Pompa di calore collegata** (impianti ibridi): chi scalda adesso, «Chi scalda» (auto, solo caldaia, solo pompa), elettricità e gas usati e quale conviene adesso.",
+        "**⚖️ Impianti ibridi**: chi scalda adesso, «Chi scalda», elettricità e gas usati e quale conviene.",
       ],
     },
     en: {
-      sotto: "The boiler drawn, with flame, pressure and hot water.",
+      sotto: "The boiler or heat pump drawn, with pressure and hot water.",
       serve: "The flame grows with modulation, water flows to the radiator and the tap. **Heating** on or off, summer/winter, flow temperature; **hot water** with comfort/eco and boost; **pressure** with a warning when out of range, error codes in plain words, maintenance and gas usage with its cost.",
       tocchi: [
         "**− and +**: flow or hot water temperature.",
         "**🔧 Maintenance**: «✅ Done today» and how many months between services.",
         "**✏️** (admins): sensors, controls, pressure limits, gas price.",
       ],
-      sola: "It appears if it finds the boiler: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo and more, or from its sensors. With no connected boiler but a thermostat that heats, it appears **from the thermostat**.",
+      sola: "It appears if it finds the boiler: Ariston, myVAILLANT, ViCare, Bosch/Buderus, Remeha/Baxi/De Dietrich, Immergas, ebusd, OpenTherm Gateway, Plugwise, Netatmo and more, or from its sensors. With no connected boiler but a thermostat that heats, it appears **from the thermostat**. With **only a heat pump** (Daikin, Panasonic, NIBE…) it becomes «♻️ Heat pump»: outdoor unit, defrosting, electricity and COP; change it in ✏️ → «What heats the home».",
       consigli: [
         "Not found? Climate page → ✏️ → «add it by hand».",
         "**🌡️ From the thermostat**: the flame lights up when the thermostat calls for heat; thermostats, hours on today and this week and the **📅 programmable thermostat**. In ✏️: which thermostats, radiators or **underfloor** heating, where to show the programmable thermostat (Boiler, Climate or both).",
-        "**♻️ Connected heat pump** (hybrid systems): who is heating now, «Who heats» (auto, boiler only, heat pump only), electricity and gas used and which is cheaper right now.",
+        "**⚖️ Hybrid systems**: who is heating now, «Who heats», electricity and gas used and which is cheaper.",
       ],
     },
   },
