@@ -6,7 +6,7 @@
    - Le porte e le finestre con un sensore (in arancione quando sono aperte) e le tapparelle collegate alle finestre. */
 import { S, AREAS, VISTE, t, ok, attr, deviceClass, inArea, allEnts, areaOf, luciContate, roomTemp, roomHum, roomPresence, climaLavora, val, fnum, unit, isOn, nm } from "../core.js";
 import * as G from "./geometria.js";
-import { def, misure, doppiaLuce } from "./catalogo.js";
+import { def, misure, doppiaLuce, luciDi } from "./catalogo.js";
 import { mobiliDi } from "./arreda.js";
 
 /** i tipi di icona di una stanza: [chiave, icona, nome] */
@@ -35,16 +35,23 @@ function partenza(s, i, n) {
     Una luce collegata a una lampada della libreria (parte 3) sta nella lampada: p è la lampada, h l'altezza del paralume, lampada = id del mobile. */
 export function luciPiano(P) {
   const out = [], usate = new Set(), lamp = new Map();
-  for (const m of mobiliDi(P)) { const Dm = def(m.k); if (Dm?.lega !== "luce") continue;
-    /* 0.8.29.1: anche la seconda luce (m.ent2) parte dalla lampada */
-    for (const e of [m.ent, doppiaLuce(Dm) ? m.ent2 : null]) if (e && !e.startsWith("media_player.") && !lamp.has(e)) { const x = misure(m); lamp.set(e, { m, h: x.q + Dm.luce(x.w, x.d, x.h)[1] }); } }
+  for (const m of mobiliDi(P)) { const Dm = def(m.k);
+    /* 📺 0.8.39: i LED dietro la TV (m.ent2) partono dalla TV */
+    if (Dm?.ledTv) { const x = misure(m); if (x.led === "si" && m.ent2 && !lamp.has(m.ent2)) lamp.set(m.ent2, { m, h: x.q + x.h * (Dm.sospeso ? .5 : 1.6) }); continue; }
+    if (Dm?.lega !== "luce") continue;
+    /* 0.8.29.1: anche la seconda luce (m.ent2) parte dalla lampada; 0.8.39: e la terza (m.ent3, la piantana a tre luci), ognuna dal suo paralume */
+    const n = luciDi(Dm);
+    [m.ent, n > 1 ? m.ent2 : null, n > 2 ? m.ent3 : null].forEach((e, i) => { if (!e || e.startsWith("media_player.") || lamp.has(e)) return;
+      const x = misure(m), [lx, ly, lz] = Dm.luce(x.w, x.d, x.h, x, i + 1);
+      const a = (+m.a || 0) * Math.PI / 180, u = lx - x.w / 2, v = lz - x.d / 2, p = n > 2 ? [m.x + u * Math.cos(a) - v * Math.sin(a), m.y + u * Math.sin(a) + v * Math.cos(a)] : null;
+      lamp.set(e, { m, h: x.q + ly, ...(p ? { p } : {}) }); }); }
   for (const s of stanzeValide(P)) {
     const a = areaDi(s); if (!a) continue;
     const L = luciContate(a).filter(id => S[id] && !usate.has(id));
     L.forEach((id, i) => {
       usate.add(id);
       const sv = P.luci?.[id], p = Array.isArray(sv?.p) && sv.p.every(Number.isFinite) ? sv.p : null, la = lamp.get(id);
-      out.push({ id, st: s.id, area: a, p: la ? [la.m.x, la.m.y] : p || partenza(s, i, L.length), salvata: !!p && !la, no: !!sv?.no, ...(la ? { lampada: la.m.id, h: la.h } : {}) });
+      out.push({ id, st: s.id, area: a, p: la ? la.p || [la.m.x, la.m.y] : p || partenza(s, i, L.length), salvata: !!p && !la, no: !!sv?.no, ...(la ? { lampada: la.m.id, h: la.h } : {}) });
     });
   }
   /* la lampada sta in un'altra stanza, o la sua luce non è di nessuna area disegnata: la luce va con la stanza in cui sta la lampada */
@@ -52,7 +59,7 @@ export function luciPiano(P) {
   for (const [id, la] of lamp) {
     if (!S[id]) continue;
     const s = R.filter(r => G.dentro([la.m.x, la.m.y], r.pts)).sort((a, b) => G.area(a.pts) - G.area(b.pts))[0]; if (!s) continue;
-    const i = out.findIndex(l => l.id === id), x = { id, st: s.id, area: areaDi(s), p: [la.m.x, la.m.y], salvata: false, no: !!P.luci?.[id]?.no, lampada: la.m.id, h: la.h };
+    const i = out.findIndex(l => l.id === id), x = { id, st: s.id, area: areaDi(s), p: la.p || [la.m.x, la.m.y], salvata: false, no: !!P.luci?.[id]?.no, lampada: la.m.id, h: la.h };
     if (i < 0) out.push(x); else if (out[i].st !== s.id) out[i] = x;
   }
   return out;

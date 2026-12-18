@@ -205,7 +205,7 @@ if (PASSI !== "foto") {
   await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(800);
   const n2 = await f.locator(".c3mob").count(); ok(n2 > 70, `pianta 2D: ${n2} mobili disegnati dall'alto`);
   await foto("60-pianta");
-  await f.locator('[data-act="c3mobCat"][data-v="fuori"]').click(); await pausa(400); ok(await f.locator(".c3mobt").count() === 10, "pannello «🏮 Luci da fuori»: 10 oggetti"); await foto("61-catalogo-fuori");
+  await f.locator('[data-act="c3mobCat"][data-v="fuori"]').click(); await pausa(400); ok(await f.locator(".c3mobt").count() === 11, "pannello «🏮 Luci da fuori»: 11 oggetti (0.8.39: anche la plafoniera da esterno)"); await foto("61-catalogo-fuori");
   await f.locator('[data-act="c3mobCat"][data-v="bimbi"]').click(); await pausa(400); await foto("62-catalogo-bimbi");
   await f.locator('[data-act="c3mobCat"][data-v="luci"]').click(); await pausa(400); await foto("63-catalogo-luci");
   /* tutte le anteprime nuove in una griglia, per guardarle */

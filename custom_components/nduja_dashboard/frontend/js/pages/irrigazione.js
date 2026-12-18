@@ -718,6 +718,9 @@ Object.assign(ACT, {
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "ir1m") { e.preventDefault(); ACT.irDurGo(); } });
 
 /* i programmi (programmi.js, 0.8.4) usano zone, stato e comandi di questa pagina */
+/* 💧 0.8.39 (#45): per la Casa 3D (irrigatori, tubo gocciolante): la zona sta bagnando? è a goccia? */
+VISTE.irrAttiva = id => attiva(ctx(id));
+VISTE.irrGoccia = goccia;
 Object.assign(IRR, { zone, ctx, attiva, servizi, secco: () => reg("secco"), zuppo: () => reg("zuppo"), terreni: terreniScelti, durTxt, quando, durataCasa, ferma, riprendi: () => togliPausa() });
 VISTE.irrPausabili = pausabili;
 VISTE.irrCfg = () => openSheet(foglioCfg);

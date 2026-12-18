@@ -10,15 +10,15 @@ import { def, misure, forme, colore, doppiaLuce, ROSONE_COL, puntoCurva } from "
 import { mobiliDi, rad } from "./arreda.js";
 import { matPav } from "./modello.js";
 
-const ACCENDE = new Set(["sch", "par", "forno", "led", "rad", "neo", "alo", "vap", "caf", "par2", "neo2", "alo2"]);
-/* 0.8.29: l'alone delle luci, il vapore e il caffè che scende non si prendono col dito (sono luce, non mobile) */
-const NON_PRENDE = new Set(["alo", "vap", "caf", "alo2"]);
+const ACCENDE = new Set(["sch", "par", "forno", "led", "rad", "neo", "alo", "vap", "caf", "par2", "neo2", "alo2", "par3", "neo3", "alo3", "get", "bag"]);
+/* 0.8.29: l'alone delle luci, il vapore e il caffè che scende non si prendono col dito (sono luce, non mobile); 0.8.39: nemmeno i getti d'acqua e la terra bagnata */
+const NON_PRENDE = new Set(["alo", "vap", "caf", "alo2", "alo3", "get", "bag"]);
 /* 0.8.29.1: la seconda luce (m.ent2). Se il mobile non ha già parti «…2» (il controsoffitto con un secondo tipo di luce), le parti luminose dello stesso
    tipo si dividono a turno tra le due luci: un braccio sì e uno no del lampadario, un faretto sì e uno no, un neon sì e uno no. Con una parte sola resta
    una (vista3d.js la accende con la più forte delle due). */
 const LUMINOSE = ["par", "neo", "alo"];
 function divisa(F) {
-  if (F.some(f => /^(par|neo|alo)2$/.test(f.r))) return F;
+  if (F.some(f => /^(par|neo|alo)[23]$/.test(f.r))) return F;
   const n = {}; for (const f of F) if (LUMINOSE.includes(f.r)) n[f.r] = (n[f.r] || 0) + 1;
   const i = {};
   return F.map(f => { if (!LUMINOSE.includes(f.r) || n[f.r] < 2) return f; const k = i[f.r] = (i[f.r] || 0) + 1; return k % 2 === 0 ? { ...f, r: f.r + "2" } : f; });
@@ -116,7 +116,7 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
   const acc = {}, perRuolo = new Map(), gruppi = new Map();   // chiave: "ces|…" o "" + materiale
   const mat = r => {
     if (fantasma && !(D.velo && ACCENDE.has(r))) return MM.fantasma();   // 0.8.29: il controsoffitto tagliato resta un'ombra, ma i neon si vedono
-    if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = r === "alo" || r === "alo2" ? MM.alone() : MM.fai(r.replace(/(par|neo)2$/, "$1"), x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
+    if (ACCENDE.has(r)) { if (!perRuolo.has(r)) { const mm = /^alo[23]?$/.test(r) ? MM.alone() : MM.fai(r.replace(/(par|neo)[23]$/, "$1"), x.mat); if (r === "sch") mm.emissiveMap = MM.schermo(); propri.push(mm); perRuolo.set(r, mm); (acc[r] = acc[r] || []).push(mm); } return perRuolo.get(r); }
     return MM.get(r, x.mat);
   };
   const perni = {};   // per ogni gruppo che gira (ces, ces2): il centro dell'oblò
@@ -164,7 +164,7 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
   }
   const ces = giri.ces || Object.values(giri)[0] || null, ces2 = giri.ces2 || null;
   let luce = null;
-  if (D.luce) { const [lx, ly, lz] = D.luce(x.w, x.d, x.h), a = rad(+m.a || 0), u = lx - x.w / 2, v = lz - x.d / 2;
+  if (D.luce) { const [lx, ly, lz] = D.luce(x.w, x.d, x.h, x), a = rad(+m.a || 0), u = lx - x.w / 2, v = lz - x.d / 2;
     luce = [m.x + u * Math.cos(a) - v * Math.sin(a), x.q + ly, m.y + u * Math.sin(a) + v * Math.cos(a)]; }
   return { g, acc, ces, ces2, giri, luce, fantasma, libera: () => { geos.forEach(q => q.dispose()); propri.forEach(q => q.dispose()); } };
 }

@@ -10,7 +10,7 @@ import * as G from "./geometria.js";
 import { forma, matScala, TEX_SCALA, ringDi } from "./scale.js";
 import { texPavimento } from "./modello.js";
 
-const COL = { pietra: 0xd9d3c7, legno: 0xa9774c, metallo: 0x3b4049 }, TINTE = { grigio: 0x8d9299, bianco: 0xeceae5, legno: 0x9a6b42 };
+const COL = { pietra: 0xd9d3c7, legno: 0xa9774c, metallo: 0x3b4049 }, TINTE = { grigio: 0x8d9299, bianco: 0xeceae5, legno: 0x9a6b42, verde: 0x2f5b3c };
 /** i materiali delle scale (condivisi; libera() li butta) */
 export function materialiScale() {
   const C = new Map(), std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .7, metalness: 0, ...o });

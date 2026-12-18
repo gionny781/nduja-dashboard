@@ -333,6 +333,13 @@ body.lite.light .c3card{--c3vetro:rgba(255,255,255,.94)}
 .c3mats .c3sw{display:block;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
 .c3sw.m-azzurro{background:#a9cbe3}.c3sw.m-rosa{background:#efc0cb}.c3sw.m-salvia{background:#b4c8ad}.c3sw.m-giallo{background:#f2dc96}.c3sw.m-rosso{background:#b3312b}
 .c3sw.m-acciaio{background:linear-gradient(135deg,#e3e6ea,#a6acb3 55%,#d6d9dd)}
+/* 0.8.39 (#45): verde chiaro e verde, «Altro colore…» (proposti e selettore), la gittata dell'irrigatore in pianta */
+.c3sw.m-verde_chiaro{background:#a9c98f}.c3sw.m-verde{background:#3f6b46}
+.c3altro{margin:8px 0 2px}.c3altro>summary{cursor:pointer;font-size:12.5px;font-weight:650;color:var(--tx2);padding:4px 0;list-style:none}.c3altro>summary::-webkit-details-marker{display:none}
+.c3altro[open]>summary{margin-bottom:6px}
+.c3col{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;font-weight:600;color:var(--tx2);cursor:pointer}
+.c3col input{width:44px;height:32px;padding:0;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer}
+.c3gitt{fill:rgba(95,183,230,.15);stroke:rgba(95,183,230,.75);stroke-width:1.2;stroke-dasharray:5 4;pointer-events:none}
 .c3sw.m-legno{background:repeating-linear-gradient(100deg,#b98a5e 0 5px,#a77a51 5px 7px)}
 .c3sw.m-tessuto_chiaro{background:radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px) 0 0/4px 4px,#d8d1c4}
 .c3sw.m-tessuto_scuro{background:radial-gradient(rgba(255,255,255,.1) 1px,transparent 1.5px) 0 0/4px 4px,#525a68}

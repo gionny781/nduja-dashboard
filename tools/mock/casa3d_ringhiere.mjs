@@ -58,14 +58,14 @@ const c1 = await V(async () => { const d = await import("./js/casa3d/dati.js"), 
 if (TEL) { await V(async c => { const ed = await import("./js/casa3d/editor.js"); Object.assign(ed.E.v, { cx: c[0], cy: c[1] }); }, c1); await f.locator('[data-act="c3tool"][data-v="scalini"]').click(); await pausa(500); }
 const pc1 = await da2d(...c1); if (TEL) await p.touchscreen.tap(...pc1); else await p.mouse.click(...pc1); await pausa(600);
 ok(await f.locator('[data-act="c3scRg"][data-k="l"]').count() === 4 && await f.locator('[data-act="c3scRg"][data-k="buco"]').count() === 2, "pannello della scala: lato (4 scelte) e «intorno al buco» (sì/no)");
-ok(await f.locator('[data-act="c3scRg"][data-k="t"]').count() === 4 && await f.locator('[data-act="c3scRg"][data-k="c"]').count() === 4, "…tipo (corrimano, bacchette, vetro, muretto) e colore (4)");
+ok(await f.locator('[data-act="c3scRg"][data-k="t"]').count() === 4 && await f.locator('[data-act="c3scRg"][data-k="c"]').count() === 5, "…tipo (corrimano, bacchette, vetro, muretto) e colore (5: dalla 0.8.39 anche il verde)");
 await f.locator('[data-act="c3scRg"][data-k="t"][data-v="ringhiera"]').click(); await pausa(400);
 await f.locator('[data-act="c3scRg"][data-k="buco"]').first().scrollIntoViewIfNeeded(); await pausa(300);
 await foto("01-pannello-scala", f.locator(".c3ins"));
 await f.locator('[data-act="c3scRg"][data-k="t"][data-v="corrimano"]').click(); await pausa(400);
 await f.locator('[data-act="c3scRg"][data-k="l"][data-v="no"]').click(); await pausa(400);
 ok((await scala("terra", "sc1")).rg?.l === "no", "«Nessuna»: salvata sulla scala (rg.l = no)");
-ok(await f.locator('[data-act="c3scRg"][data-k="t"]').count() === 0 && await f.locator('[data-act="c3scRg"][data-k="c"]').count() === 4, "senza ringhiera sparisce il tipo; il colore resta per il buco");
+ok(await f.locator('[data-act="c3scRg"][data-k="t"]').count() === 0 && await f.locator('[data-act="c3scRg"][data-k="c"]').count() === 5, "senza ringhiera sparisce il tipo; il colore resta per il buco (5 colori: 0.8.39 anche il verde)");
 await f.locator('[data-act="edToggle"]').first().click(); await pausa(600);
 await V(() => { localStorage.setItem("nduja_c3q", "alta"); }); await ricarica3d();
 x = await pezzi3d("sc1");

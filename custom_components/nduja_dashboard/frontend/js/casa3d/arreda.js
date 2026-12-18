@@ -153,7 +153,7 @@ function impronte(m) {
   return out.sort((a, b) => a.y - b.y);
 }
 const IMP = new Map();
-const LUCE_SOLO = new Set(["alo", "alo2", "vap", "caf"]);
+const LUCE_SOLO = new Set(["alo", "alo2", "alo3", "vap", "caf", "get", "bag"]);   // 0.8.39: anche i getti d'acqua e la terra bagnata
 function improntePresto(m) { const x = misure(m), k = [m.k, x.w, x.d, x.h, x.h2, x.mat, JSON.stringify(opzioni(def(m.k), m)), x.ent2 ? 2 : 1].join("|"); if (!IMP.has(k)) { if (IMP.size > 400) IMP.clear(); IMP.set(k, impronte(m)); } return IMP.get(k); }
 /**
  * Il mobile visto dall'alto in SVG. X(p) = punto della pianta → [x, y] sullo schermo; k = pixel per metro.
@@ -169,7 +169,13 @@ export function pianta(m, X, k, cls = "", acceso = false) {
     return `<path d="M${f.pts.map(pt).join("L")}Z" ${st}/>`;
   }).join("");
   const box = ingombro(m, x).map(p => X(p).map(v => v.toFixed(1)).join(" ")).join("L");
-  return `<g class="c3mob ${x.q >= 1.2 ? "alto" : ""} ${acceso ? "acc" : ""} ${cls}" data-mob="${m.id}">${corpo}<path class="c3mobb" d="M${box}Z"/></g>`;
+  /* 💧 0.8.39: l'irrigatore scelto mostra fin dove arriva (cerchio o spicchio chiaro), così si mette dove sta davvero e si vede cosa copre */
+  let zona = "";
+  if (D.zona2d && /\bsel\b/.test(cls)) { const z = D.zona2d(x), S = z.set * Math.PI / 180, c = X(inPianta(m, 0, 0)), n = Math.max(8, Math.round(z.set / 6)), P = [];
+    if (z.set < 360) P.push(c);
+    for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 - S / 2 + S * i / n; P.push(X(inPianta(m, z.r * Math.cos(a), -z.r * Math.sin(a)))); }
+    zona = `<path class="c3gitt" d="M${P.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}Z"/>`; }
+  return `<g class="c3mob ${x.q >= 1.2 ? "alto" : ""} ${acceso ? "acc" : ""} ${cls}" data-mob="${m.id}">${zona}${corpo}<path class="c3mobb" d="M${box}Z"/></g>`;
 }
 
 /* ---------- anteprima in assonometria (per il pannello): il mobile con le misure di partenza, visto da davanti a destra ---------- */
@@ -187,7 +193,7 @@ export function anteprima(k, mat) {
   const m = { k, x: 0, y: 0, a: 0, ...(mat ? { mat } : {}) }, x = misure(m), facce = [];
   const giro = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2));
   for (const f of forme(m)) {
-    if (LUCE_SOLO.has(f.r)) continue;
+    if (LUCE_SOLO.has(f.r) && f.r !== "get") continue;   // 0.8.39: nell'anteprima i getti dell'irrigatore sì (si capisce cos'è)
     const [col, , , op] = colore(f.r, x.mat), alfa = op ?? 1, key = (fx, fy, fz) => fx + fz + fy * .9;
     if (f.t === "b" && (f.rz || f.rx || f.ry)) {   /* 0.8.29: le scatole girate (bracci, pale, tetti dei letti): il contorno degli otto spigoli */
       const P = [];

@@ -313,7 +313,10 @@ function apertura(x0) {
   }
   const v1 = G.mul(n, sp * .12), vetro = `M${XY(G.add(A, v1))}L${XY(G.add(B, v1))}M${XY(G.sub(A, v1))}L${XY(G.sub(B, v1))}`;
   let ante = "";
-  if (ap.tipo === "portafinestra") for (const [H, s] of [[A, 1], [B, -1]]) {
+  /* 🚪 0.8.39 (#45): la portafinestra a un'anta (ap.ante = 1): un arco solo, largo quanto la luce, dalla parte dei cardini (cern) */
+  if (ap.tipo === "portafinestra" && ap.ante === 1) { const H = (ap.cern || 1) >= 0 ? A : B, O = H === A ? B : A, w = 2 * hw, tip = G.add(H, G.mul(n, vers * w)), sw = G.cross(G.sub(O, H), G.sub(tip, H)) > 0 ? 0 : 1;
+    ante = `<path class="arco" d="M${XY(tip)}A${(w * k).toFixed(1)} ${(w * k).toFixed(1)} 0 0 ${sw} ${XY(O)}"/><path class="anta" d="M${XY(H)}L${XY(tip)}"/>`; }
+  else if (ap.tipo === "portafinestra") for (const [H, s] of [[A, 1], [B, -1]]) {
     const tip = G.add(H, G.mul(n, vers * hw)), O = c, sw = G.cross(G.sub(O, H), G.sub(tip, H)) > 0 ? 0 : 1;
     ante += `<path class="arco" d="M${XY(tip)}A${(hw * k).toFixed(1)} ${(hw * k).toFixed(1)} 0 0 ${sw} ${XY(O)}"/><path class="anta" d="M${XY(H)}L${XY(tip)}"/>`;
   }
@@ -508,7 +511,7 @@ function insStanza(x) {
       <div class="seg c3seg2">${PAR_NOMI().map(([k, n]) => `<button class="${(s.par || "ringhiera") === k ? "act" : ""}" data-act="c3par" data-v="${k}">${n}</button>`).join("")}</div>
       <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3parHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3parHV" value="${Math.round(G.parH(s) * 100)}"><small>cm</small><button data-act="c3parHD" data-d="0.05" aria-label="+">＋</button></div>
       <div class="c3lbl">${t("Colore della ringhiera", "Railing colour")}</div>
-      <div class="seg c3seg2">${[["nero", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")]].map(([k, n]) => `<button class="${(s.parC || "nero") === k ? "act" : ""}" data-act="c3parC" data-v="${k}">${n}</button>`).join("")}</div>
+      <div class="seg c3seg2">${[["nero", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")], ["verde", t("Verde", "Green")]].map(([k, n]) => `<button class="${(s.parC || "nero") === k ? "act" : ""}" data-act="c3parC" data-v="${k}">${n}</button>`).join("")}</div>
       <p class="small muted">${t("Per un lato diverso dagli altri (per esempio il muretto solo davanti), tocca quel lato.", "For one side different from the others (e.g. the low wall only at the front), tap that side.")}</p>` : ""}
     ${G.fuoriDi(s) ? `<p class="small muted">${t("Il muro verso la casa resta un muro esterno; i lati liberi hanno il parapetto o niente (giardino).", "The wall towards the house stays an outer wall; the open sides get the railing or nothing (garden).")}</p>
       <div class="c3lbl">🧱 ${t("Cordolo", "Kerb")}</div><div class="seg c3seg2">${[["", t("No", "No")], ["si", t("Sì, tutto intorno", "Yes, all around")]].map(([k, n]) => `<button class="${(s.cordolo ? "si" : "") === k ? "act" : ""}" data-act="c3cordolo" data-v="${k}">${n}</button>`).join("")}</div>
@@ -614,14 +617,15 @@ function insMuro(m) {
   return `<div class="c3h">🧱 ${t("Muro", "Wall")}<button class="x" data-act="c3desel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     <div class="seg c3seg2">${[[true, t("Esterno", "Outer") + " " + cm(cfg().muroEst)], [false, t("Interno", "Inner") + " " + cm(cfg().muroInt)]].map(([k, n]) => `<button class="${!!m.est === k ? "act" : ""}" data-act="c3muroEst" data-v="${k ? 1 : 0}">${n}</button>`).join("")}</div>
     <div class="c3nr"><span>${t("Spessore", "Thickness")}</span><button data-act="c3muroSpD" data-d="-0.01" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroSpV" value="${Math.round((+m.sp >= .02 ? +m.sp : m.est ? cfg().muroEst : cfg().muroInt) * 100)}"><small>cm</small><button data-act="c3muroSpD" data-d="0.01" aria-label="+">＋</button></div>
-    <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3muroHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroHV" value="${+m.h >= .2 ? Math.round(+m.h * 100) : ""}" placeholder="${soffitto(E.f) ? t("tetto", "roof") : Math.round(altPiano(E.f) * 100)}"><small>cm</small><button data-act="c3muroHD" data-d="0.05" aria-label="+">＋</button></div>
+    <div class="c3nr"><span>${t("Altezza", "Height")}</span><button data-act="c3muroHD" data-d="-0.05" aria-label="−">−</button><input inputmode="decimal" data-chg="c3muroHV" value="${+m.h >= (m.sopra ? .02 : .2) ? Math.round(+m.h * 100) : ""}" placeholder="${soffitto(E.f) ? t("tetto", "roof") : Math.round(altPiano(E.f) * 100)}"><small>cm</small><button data-act="c3muroHD" data-d="0.05" aria-label="+">＋</button></div>
     <label class="fld1"><span>${t("Lunghezza (m)", "Length (m)")}</span><input inputmode="decimal" data-chg="c3lungMuro" value="${fnum(G.dist(m.a, m.b), 2)}"></label>
     <div class="c3nr"><span>${t("Sposta", "Move")}</span>${[["←", -1, 0], ["→", 1, 0], ["↑", 0, -1], ["↓", 0, 1]].map(([f, x, y]) => `<button data-act="c3muroSposta" data-x="${x}" data-y="${y}" aria-label="${f}">${f}</button>`).join("")}<small>10 cm</small></div>
     <div class="c3lbl">🧱 ${t("Recinzione: sopra il muretto", "Fence: on top of the low wall")}</div>
-    <div class="seg c3seg2">${[["", t("Niente", "Nothing")], ["ringhiera", t("Ringhiera", "Railing")], ["grata", t("Grata", "Grille")], ["siepe", t("Siepe", "Hedge")]].map(([k, n]) => `<button class="${(m.sopra || "") === k ? "act" : ""}" data-act="c3muroSopra" data-v="${k}">${n}</button>`).join("")}</div>
+    <div class="seg c3seg2">${[["", t("Niente", "Nothing")], ["ringhiera", t("Ringhiera", "Railing")], ["archi", t("Ringhiera ad archi", "Arched railing")], ["grata", t("Grata", "Grille")], ["siepe", t("Siepe", "Hedge")]].map(([k, n]) => `<button class="${(m.sopra || "") === k ? "act" : ""}" data-act="c3muroSopra" data-v="${k}">${n}</button>`).join("")}</div>
     ${m.sopra ? `<div class="c3nr"><span>${t("Alta", "Height")}</span><input inputmode="decimal" data-chg="c3muroSh" value="${Math.round((+m.sh || (m.sopra === "siepe" ? .6 : .9)) * 100)}"><small>cm</small></div>
-      ${m.sopra !== "siepe" ? `<div class="seg c3seg2">${[["", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")]].map(([k, n]) => `<button class="${(m.sc || "") === k ? "act" : ""}" data-act="c3muroSc" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
-      ${+m.h >= .2 ? "" : `<p class="small c3warn">${t("Dai al muro un'altezza (per esempio 80 cm): la recinzione sta sopra.", "Give the wall a height (e.g. 80 cm): the fence sits on top.")}</p>`}` : ""}
+      ${m.sopra !== "siepe" ? `<div class="seg c3seg2">${[["", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")], ["verde", t("Verde", "Green")]].map(([k, n]) => `<button class="${(m.sc || "") === k ? "act" : ""}" data-act="c3muroSc" data-v="${k}">${n}</button>`).join("")}</div>
+        <button class="btn sm ${+m.h < .2 ? "act" : ""}" data-act="c3muroLibera" aria-pressed="${+m.h < .2}">▁ ${t("Senza muretto: solo la ringhiera (su un cordolo di 3 cm)", "No low wall: just the railing (on a 3 cm kerb)")}</button>` : ""}
+      ${+m.h >= .02 ? "" : `<p class="small c3warn">${t("Dai al muro un'altezza (per esempio 80 cm): la recinzione sta sopra.", "Give the wall a height (e.g. 80 cm): the fence sits on top.")}</p>`}` : ""}
     <div class="c3lbl">${t("Finitura", "Finish")}</div>
     <div class="seg c3seg2">${[["", t("Intonaco", "Plaster")], ["pietra", t("Pietra", "Stone")], ["mattoni", t("Mattoni", "Brick")]].map(([k, n]) => `<button class="${(m.fin || "") === k ? "act" : ""}" data-act="c3muroFin" data-v="${k}">${n}</button>`).join("")}</div>
     <p class="small muted">${t("Per una recinzione: muro esterno, alto 80–150 cm. Il cancello e il cancelletto si mettono con 🚪.", "For a boundary fence: outer wall, 80–150 cm high. Gates go on it with 🚪.")}</p>
@@ -643,6 +647,9 @@ function insApertura(a, c) {
       <p class="small muted">${t("Un passaggio in muratura senza porta: nel 3D il muro sopra ha la curva dell'arco.", "A masonry opening without a door: in 3D the wall above has the arch's curve.")}</p>` : ""}
     ${sc ? `<div class="c3lbl">${t("Anta", "Panel")}</div><div class="seg c3seg2">${[["legno", t("Legno", "Wood")], ["vetro", t("Vetro", "Glass")]].map(([k, n]) => `<button class="${(a.mat || "legno") === k ? "act" : ""}" data-act="c3scMatAp" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
     ${arco ? "" : `<div class="row c3rw"><button class="btn sm" data-act="c3verso">⇅ ${sc ? t("Scorre dall'altra parte del muro", "Slides on the other side of the wall") : porta || a.tipo === "portafinestra" ? t("Apre dall'altra parte", "Opens the other way") : t("Gira", "Flip")}</button>${porta ? `<button class="btn sm" data-act="c3cern">⇆ ${sc ? t("Scorre verso l'altro lato", "Slides towards the other side") : t("Cardini dall'altro lato", "Hinges on the other side")}</button>` : ""}</div>`}
+    ${["finestra", "portafinestra"].includes(a.tipo) ? `<div class="c3lbl">${t("Ante", "Sashes")}</div><div class="seg c3seg2">${[["", t("Automatico", "Automatic")], ["1", t("Una", "One")], ["2", t("Due", "Two")]].map(([k, n]) => `<button class="${String(a.ante || "") === k ? "act" : ""}" data-act="c3ante" data-v="${k}" aria-pressed="${String(a.ante || "") === k}">${n}</button>`).join("")}</div>
+      ${a.ante === 1 ? `<div class="row c3rw"><button class="btn sm" data-act="c3cern">⇆ ${t("Cardini dall'altro lato", "Hinges on the other side")}</button></div>` : ""}
+      <p class="small muted">${t("Automatico: un'anta fino a 90 cm di larghezza, due sopra.", "Automatic: one sash up to 90 cm wide, two above.")}</p>` : ""}
     ${arco || VARCHI.includes(a.tipo) ? "" : `<div class="c3lbl">${t("Sensore di apertura", "Opening sensor")}</div>
     <button class="btn sm c3sens" data-act="c3sensore">${a.ent && S[a.ent] ? `${isOn(a.ent) ? "🟠" : "⚪"} ${esc(nm(a.ent))}` : "＋ " + t("Collega un sensore (facoltativo)", "Link a sensor (optional)")}</button>
     ${a.ent && S[a.ent] ? `<p class="small muted">${t("Nel 3D si apre e si chiude da sola come quella vera (e nella pianta è arancione quando è aperta).", "In 3D it opens and closes by itself like the real one (and it's orange on the plan when open).")}</p>`
@@ -657,7 +664,9 @@ function insApertura(a, c) {
 /** 🚗🚧 il pannello di garage e cancelli: stile, colore, sensore, comando, chi apre, richiusura */
 function pannelloVarco(a) {
   const st = STILI()[a.tipo], cmd = a.cmd && S[a.cmd] ? a.cmd : null, sens = a.ent && S[a.ent] ? a.ent : null;
+  const mot = a.tipo === "pedonale" || (a.tipo === "cancello" && (a.stile || "battente") === "battente");
   return `${st ? `<div class="c3lbl">${t("Tipo", "Type")}</div><div class="seg c3seg2">${st.map(([k, n]) => `<button class="${(a.stile || st[0][0]) === k ? "act" : ""}" data-act="c3stileAp" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+    ${mot ? `<div class="c3lbl">${t("Disegno", "Design")}</div><div class="seg c3seg2">${[["", t("A bacchette", "Vertical bars")], ["archi", t("Ad archi", "Arched")], ["pieno", t("Pieno (lamiera)", "Solid (sheet)")]].map(([k, n]) => `<button class="${(a.motivo || "") === k ? "act" : ""}" data-act="c3motivoAp" data-v="${k}" aria-pressed="${(a.motivo || "") === k}">${n}</button>`).join("")}</div>` : ""}
     <div class="c3lbl">${t("Colore", "Colour")}</div><div class="c3chips c3col">${COLORI_VARCO().filter(([k]) => a.tipo !== "garage" || k !== "nero").map(([k, n, c]) => `<button class="${(a.col || "marrone") === k ? "pro" : ""}" data-act="c3colAp" data-v="${k}" aria-pressed="${(a.col || "marrone") === k}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
     <div class="c3lbl">${a.tipo === "garage" ? t("Porta del garage in Home Assistant", "Garage door in Home Assistant") : t("Sensore di apertura", "Opening sensor")}</div>
     <button class="btn sm c3sens" data-act="c3sensoreVarco">${sens ? `${(S[sens].state === "open" || isOn(sens)) ? "🟢" : "⚪"} ${esc(nm(sens))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>
@@ -667,6 +676,7 @@ function pannelloVarco(a) {
     ${cmd || sens?.startsWith("cover.") ? `<div class="c3lbl">${t("Chi può aprirlo dalla casa 3D", "Who can open it from the 3D home")}</div><div class="seg c3seg2">${[["", t("Tutti", "Everyone")], ["admin", t("Solo amministratori", "Admins only")]].map(([k, n]) => `<button class="${(a.chi || "") === k ? "act" : ""}" data-act="c3chiVarco" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
     ${!sens ? `<div class="c3nr"><span>${t("Senza sensore si richiude dopo", "Without a sensor it closes after")}</span><input inputmode="numeric" data-chg="c3chiudiVarco" value="${+a.chiudi || (a.tipo === "pedonale" ? 15 : 45)}"><small>s</small></div>` : ""}`;
 }
+ACT.c3motivoAp = el => modSel(o => { const v = ["archi", "pieno"].includes(el.dataset.v) ? el.dataset.v : null; if ((o.motivo || null) === v) return false; if (v) o.motivo = v; else delete o.motivo; });
 ACT.c3stileAp = el => modSel(o => { if ((o.stile || "") === el.dataset.v) return false; o.stile = el.dataset.v; });
 ACT.c3colAp = el => modSel(o => { if ((o.col || "marrone") === el.dataset.v) return false; o.col = el.dataset.v; });
 ACT.c3chiVarco = el => modSel(o => { const v = el.dataset.v || null; if ((o.chi || null) === v) return false; if (v) o.chi = v; else delete o.chi; });
@@ -693,7 +703,7 @@ ACT.c3fuori = el => modSel(o => { let v = el.dataset.v || null; const ver = v ==
   if (!o.pavScelto) o.pav = v === "terrazzo" ? "cotto" : v === "giardino" ? "prato" : pavDalNome(o.nome || ""); });
 ACT.c3par = el => modSel(o => { if ((o.par || "ringhiera") === el.dataset.v) return false; o.par = el.dataset.v; });
 /* 0.8.24.3: parapetto più alto o più basso, colore della ringhiera, un lato diverso dagli altri */
-const PAR_NOMI = () => [["ringhiera", t("Ringhiera", "Railing")], ["muretto", t("Muretto", "Low wall")], ["misto", t("Muretti e ringhiera", "Walls and railing")], ["zoccolo", t("Muretto basso e ringhiera", "Base wall and railing")], ["vetro", t("Vetro", "Glass")], ["no", t("Niente", "None")]];
+const PAR_NOMI = () => [["ringhiera", t("Ringhiera", "Railing")], ["archi", t("Ringhiera ad archi", "Arched railing")], ["muretto", t("Muretto", "Low wall")], ["misto", t("Muretti e ringhiera", "Walls and railing")], ["zoccolo", t("Muretto basso e ringhiera", "Base wall and railing")], ["vetro", t("Vetro", "Glass")], ["no", t("Niente", "None")]];
 ACT.c3parHD = el => modSel(o => { o.parH = Math.round(Math.max(.3, Math.min(2, G.parH(o) + +el.dataset.d)) * 100) / 100; });
 CHG.c3parHV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 30 || v > 200) { toast(t("Scrivi un'altezza tra 30 e 200 cm", "Type a height between 30 and 200 cm"), true); return ridisegna(); } modSel(o => { o.parH = Math.round(v) / 100; }); };
 ACT.c3parC = el => modSel(o => { if ((o.parC || "nero") === el.dataset.v) return false; o.parC = el.dataset.v; });
@@ -714,6 +724,8 @@ CHG.c3muroHV = el => { const v = parseFloat(String(el.value).replace(",", "."));
 ACT.c3muroSpD = el => modSel(o => { const v = (+o.sp >= .02 ? +o.sp : o.est ? cfg().muroEst : cfg().muroInt) + +el.dataset.d; o.sp = Math.round(Math.max(.02, Math.min(1.5, v)) * 100) / 100; });
 CHG.c3muroSpV = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!Number.isFinite(v) || v < 2 || v > 150) { toast(t("Scrivi uno spessore tra 2 e 150 cm", "Type a thickness between 2 and 150 cm"), true); return ridisegna(); } modSel(o => { o.sp = Math.round(v) / 100; }); };
 ACT.c3muroSopra = el => modSel(o => { const v = el.dataset.v; if ((o.sopra || "") === v) return false; if (v) { o.sopra = v; if (!(+o.h >= .2)) o.h = .8; } else { delete o.sopra; delete o.sh; delete o.sc; } });
+/* 🟩 0.8.39 (#45): la ringhiera «libera», senza muretto: il muro diventa un cordolo di 3 cm, sottile, con la ringhiera sopra */
+ACT.c3muroLibera = () => modSel(o => { if (+o.h < .2 && o.sopra) { o.h = .8; delete o.sp; return; } if (!o.sopra || o.sopra === "siepe") o.sopra = "ringhiera"; o.h = .03; o.sp = .08; });
 ACT.c3muroSc = el => modSel(o => { const v = el.dataset.v; if ((o.sc || "") === v) return false; if (v) o.sc = v; else delete o.sc; });
 ACT.c3muroFin = el => modSel(o => { const v = el.dataset.v; if ((o.fin || "") === v) return false; if (v) o.fin = v; else delete o.fin; });
 CHG.c3muroSh = el => { const v = parseFloat(String(el.value).replace(",", ".")); if (!(v >= 20 && v <= 200)) { toast(t("Scrivi un'altezza tra 20 e 200 cm", "Type a height between 20 and 200 cm"), true); return ridisegna(); } modSel(o => { o.sh = Math.round(v) / 100; }); };
@@ -736,6 +748,8 @@ CHG.c3numV = el => { const v = parseFloat(String(el.value).replace(",", ".")); i
   modSel(o => { o[k] = Math.round(cl(v / 100, k === "dav" ? 0 : .3, k === "w" ? 6 : 3.5) * 100) / 100; }); };
 ACT.c3verso = () => modSel(o => { o.verso = (o.verso || 1) >= 0 ? -1 : 1; });
 ACT.c3cern = () => modSel(o => { o.cern = (o.cern || 1) >= 0 ? -1 : 1; });
+/* 🚪 0.8.39 (#45): le ante di finestre e portefinestre: automatico (assente), una o due */
+ACT.c3ante = el => modSel(o => { const v = el.dataset.v ? +el.dataset.v : null; if ((o.ante || null) === v || ![null, 1, 2].includes(v)) return false; if (v) o.ante = v; else delete o.ante; });
 ACT.c3sensore = () => { const s = E.sel, a = piano(E.f).aperture.find(x => x.id === s?.id); if (!a) return;
   scegli({ titolo: "🚪 " + t("Sensore di apertura", "Opening sensor"), sotto: t("Quando è aperto, la porta o la finestra si vede arancione.", "When it's open, the door or window shows orange."), auto: false, nessuno: true, attuale: a.ent || "",
     filtro: id => id.startsWith("binary_sensor.") && OPENING.includes(deviceClass(id)),

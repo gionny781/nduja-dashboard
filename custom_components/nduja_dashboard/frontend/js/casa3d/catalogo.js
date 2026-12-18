@@ -16,7 +16,13 @@ export const MAT = () => ({
   /* 0.8.29: i colori pastello delle camerette, il rosso e l'acciaio (macchinetta del caffè) */
   azzurro: [t("Azzurro", "Light blue"), "#a9cbe3", .7, 0], rosa: [t("Rosa", "Pink"), "#efc0cb", .7, 0], salvia: [t("Verde salvia", "Sage green"), "#b4c8ad", .7, 0],
   giallo: [t("Giallo", "Yellow"), "#f2dc96", .7, 0], rosso: [t("Rosso", "Red"), "#b3312b", .38, 0], acciaio: [t("Acciaio", "Steel"), "#c4c9cf", .28, .8],
+  /* 0.8.39 (#45): il verde chiaro (anche per la cucina) */
+  verde_chiaro: [t("Verde chiaro", "Light green"), "#a9c98f", .6, 0], verde: [t("Verde", "Green"), "#3f6b46", .7, 0],
 });
+/** 🎨 0.8.39 (#45): i colori proposti in «Altro colore…» (m.mat = "#rrggbb", per tutti i mobili che hanno la scelta del materiale) */
+export const COLORI_LIBERI = () => [["#a9c98f", t("Verde chiaro", "Light green")], ["#b4c8ad", t("Verde salvia", "Sage green")], ["#3f6b46", t("Verde bosco", "Forest green")], ["#a9cbe3", t("Azzurro", "Light blue")],
+  ["#3d5f8f", t("Blu", "Blue")], ["#b8ab98", t("Tortora", "Taupe")], ["#8d9299", t("Grigio", "Grey")], ["#f2dc96", t("Giallo", "Yellow")]];
+export const coloreLibero = v => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 /** i colori fissi: [colore, ruvidità, metallo, trasparenza] */
 export const RUOLI = {
   ner: ["#2a2c31", .55, 0], acc: ["#b9bec6", .3, .7], cer: ["#f5f5f3", .22, 0], cer2: ["#e3e9ec", .18, 0], sed: ["#fbfbfa", .3, 0], vet: ["#bfe3f5", .06, .1, .28],
@@ -41,12 +47,15 @@ const mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(
 /** il colore di un ruolo per un mobile col materiale mat: [colore, ruvidità, metallo, trasparenza] */
 /** 0.8.29.1: le luci (non il ventilatore né la giostrina, che usano già ent2 per altro) possono avere una seconda luce collegata (m.ent2) */
 export const doppiaLuce = D => D?.lega === "luce" && !D.ventola && !D.giostra;
+/** 💡 0.8.39 (#45): quante luci si possono collegare a un oggetto (la piantana a tre luci ha anche m.ent3) */
+export const luciDi = D => D?.luci3 ? 3 : doppiaLuce(D) ? 2 : 1;
 export function colore(r, mat) {
   if (r === "c" || r === "a") {
-    const M = MAT()[mat] || MAT().legno, chiaro = parseInt(M[1].slice(1, 3), 16) > 150;
+    const lib = coloreLibero(mat), M = lib ? ["", mat.toLowerCase(), .6, 0] : MAT()[mat] || MAT().legno, ch = i => parseInt(M[1].slice(i, i + 2), 16);
+    const chiaro = lib ? ch(1) * .3 + ch(3) * .59 + ch(5) * .11 > 150 : ch(1) > 150;   // il colore libero: chiaro o scuro dalla luminosità
     return r === "c" ? [M[1], M[2], M[3]] : [mix(M[1], chiaro ? -.14 : .2), M[2], M[3]];
   }
-  return RUOLI[r] || RUOLI[String(r).replace(/2$/, "")] || RUOLI.ner;   // «par2», «neo2», «alo2»: le parti della seconda luce, stesso colore
+  return RUOLI[r] || RUOLI[String(r).replace(/[23]$/, "")] || RUOLI.ner;   // «par2», «neo2», «alo2» (e «…3», 0.8.39): le parti della seconda e terza luce, stesso colore
 }
 
 /* ---------- le forme ---------- */
@@ -150,14 +159,15 @@ export const CATALOGO = () => ({
   poltrona: { cat: "soggiorno", n: t("Poltrona", "Armchair"), w: 85, d: 85, h: 85, mat: "tessuto_chiaro", mats: ["tessuto_chiaro", "tessuto_scuro", "bianco", "nero"], muro: 0, parti: (w, d, h) => divano(w, d, h, 1) },
   tavolino: { cat: "soggiorno", n: t("Tavolino", "Coffee table"), w: 110, d: 60, h: 40, mat: "legno", mats: ["legno", "bianco", "nero", "metallo"],
     parti: (w, d, h) => [B("c", 0, w, h - .04, h, 0, d), B("c", .05, w - .05, h * .28, h * .28 + .02, .05, d - .05), ...gambe("c", w, d, h - .04, .035, .04)] },
-  mobile_tv: { asimm: 1, cat: "soggiorno", n: t("Mobile TV con TV", "TV unit with TV"), w: 180, d: 45, h: 50, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1, lega: "media",
-    parti: (w, d, h) => { const tw = Math.min(w - .1, 1.24), th = tw * .58, c = w / 2, L = [B("ner", .05, w - .05, 0, .06, .04, d - .04), B("c", 0, w, .06, h, 0, d)];
+  mobile_tv: { asimm: 1, cat: "soggiorno", n: t("Mobile TV con TV", "TV unit with TV"), w: 180, d: 45, h: 50, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1, lega: "media", ledTv: 1, opz: () => [OPZ_LED_TV()],
+    parti: (w, d, h, x) => { const tw = Math.min(w - .1, 1.24), th = tw * .58, c = w / 2, L = [B("ner", .05, w - .05, 0, .06, .04, d - .04), B("c", 0, w, .06, h, 0, d)];
+      if (x?.led === "si") L.push(...ledTv(c - tw / 2, c + tw / 2, h + .07, h + .07 + th, d / 2 - .03));
       for (const f of [1 / 3, 2 / 3]) L.push(fessuraV(w * f, .09, h - .03, d));
       L.push(B("ner", c - .16, c + .16, h, h + .015, d / 2 - .1, d / 2 + .06), B("ner", c - .03, c + .03, h, h + .09, d / 2 - .025, d / 2 + .005),
         B("ner", c - tw / 2, c + tw / 2, h + .07, h + .07 + th, d / 2 - .03, d / 2), B("sch", c - tw / 2 + .012, c + tw / 2 - .012, h + .082, h + .07 + th - .012, d / 2, d / 2 + .003));
       return L; } },
-  tv: { cat: "soggiorno", n: t("TV a parete", "Wall TV"), w: 123, d: 6, h: 71, q: 100, mat: "nero", muro: 1, sospeso: 1, lega: "media",
-    parti: (w, d, h) => [B("ner", 0, w, 0, h, 0, d), B("sch", .012, w - .012, .012, h - .012, d, d + .003)] },
+  tv: { cat: "soggiorno", n: t("TV a parete", "Wall TV"), w: 123, d: 6, h: 71, q: 100, mat: "nero", muro: 1, sospeso: 1, lega: "media", ledTv: 1, opz: () => [OPZ_LED_TV()],
+    parti: (w, d, h, x) => [B("ner", 0, w, 0, h, 0, d), B("sch", .012, w - .012, .012, h - .012, d, d + .003), ...(x?.led === "si" ? ledTv(0, w, 0, h, d * .4) : [])] },
   libreria: { cat: "soggiorno", n: t("Libreria", "Bookcase"), w: 100, d: 35, h: 200, mat: "legno", mats: ["legno", "bianco", "nero"], muro: 1,
     parti: (w, d, h) => { const L = [B("c", 0, .03, 0, h, 0, d), B("c", w - .03, w, 0, h, 0, d), B("c", .03, w - .03, h - .03, h, 0, d), B("c", .03, w - .03, 0, .06, 0, d), B("c", .03, w - .03, .06, h - .03, 0, .015)];
       const n = Math.max(2, Math.round((h - .1) / .38)), p = (h - .09) / n;
@@ -668,9 +678,15 @@ export const CATALOGO = () => ({
       L.push(Sf(V, c, h - .14, c, Math.max(.05, r * .12), { sc: [1, 2.2, 1], lp: 1 }));
       return L; } },
   vaso_grande: { cat: "esterno", n: t("Vaso grande con pianta", "Large pot with plant"), w: 70, d: 70, h: 160, tondo: 1, intero: 1, mat: "terracotta", mats: ["terracotta", "cemento", "bianco", "nero", "pietra"], lim: { w: [30, 200], h: [40, 400] },
-    opz: () => [["pianta", t("Pianta", "Plant"), [["foglie", t("Verde", "Leafy")], ["alberello", t("Alberello", "Topiary")], ["fiori", t("Fiorita", "Flowering")]]]],
+    opz: () => [["pianta", t("Pianta", "Plant"), [["foglie", t("Verde", "Leafy")], ["alberello", t("Alberello", "Topiary")], ["fiori", t("Fiorita", "Flowering")], ["limone", t("Limone", "Lemon tree")]]]],
     parti: (w, d, h, x) => { const c = w / 2, r = w / 2, hv = Math.min(.65, h * .36), L = [C("c", c, c, r * .72, 0, hv - .04, r * .96), C("a", c, c, r, hv - .05, hv, r), C("ter", c, c, r * .9, hv - .06, hv - .035)];
-      if (x?.pianta === "alberello") { const rb = Math.min(w * .48, (h - hv) * .32); L.push(C("tro", c, c, .025, hv - .04, h - rb * 1.6), Sf("v_medio", c, h - rb, c, rb)); }
+      /* 🍋 0.8.39 (#45): il limone in vaso: alberello col fusto, chioma tonda e una decina di limoni */
+      if (x?.pianta === "limone") { const rb = Math.max(.12, Math.min(w * .62, (h - hv) * .36)), yc = h - rb * .95;
+        L.push(C("tro", c, c, .03, hv - .04, yc - rb * .5, .022), ...chioma(c, yc - rb * .95, c, rb, rb * 1.9, "v_scuro", x?.semplice, 4));
+        if (!x?.semplice) for (let i = 0; i < 11; i++) { const u = (i + .5) / 11, th = Math.acos(1 - 1.5 * u), ph = i * 2.39996;
+          L.push(Sf("fr_limoni", c + Math.sin(th) * Math.cos(ph) * rb * .98, yc + Math.cos(th) * rb * .85 - rb * .12, c + Math.sin(th) * Math.sin(ph) * rb * .98, Math.max(.025, rb * .09), { sc: [1, 1.25, 1], lp: 1 })); }
+      }
+      else if (x?.pianta === "alberello") { const rb = Math.min(w * .48, (h - hv) * .32); L.push(C("tro", c, c, .025, hv - .04, h - rb * 1.6), Sf("v_medio", c, h - rb, c, rb)); }
       else { L.push(...chioma(c, hv - .05, c, r * 1.05, h - hv + .05, "v_medio", x?.semplice, 4)); if (x?.pianta === "fiori" && !x?.semplice) L.push(...fiori(c, hv + (h - hv) * .5, c, r * .95, (h - hv) * .45, "rosa", 22)); }
       return L; } },
   aiuola: { cat: "esterno", n: t("Aiuola", "Flower bed"), w: 200, d: 80, h: 45, intero: 1, mat: "pietra", mats: ["pietra", "mattoni", "legno", "cemento", "terracotta"], lim: { w: [40, 1000], d: [30, 400], h: [15, 150] },
@@ -762,6 +778,7 @@ export const CATALOGO = () => ({
   ...nuovi029(),
   ...nuovi02993(),
   ...rosone02993(),
+  ...nuovi0839(),
 });
 /* ---------- 0.8.28: aiuti per siepi e piante ---------- */
 const OPZ_VERDE = () => [["scuro", t("Scuro", "Dark")], ["medio", t("Verde", "Green")], ["chiaro", t("Chiaro", "Light")], ["oro", t("Dorato", "Golden")], ["rosso", t("Rosso", "Red")]];
@@ -819,17 +836,25 @@ export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living 
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */
-export function def(k) { const l = t("it", "en"); if (!CACHE || LINGUA !== l) { CACHE = CATALOGO(); LINGUA = l; } return CACHE[k] || null; }
+export function def(k) { const l = t("it", "en"); if (!CACHE || LINGUA !== l) { CACHE = conVerdi(CATALOGO()); LINGUA = l; } return CACHE[k] || null; }
+/* 🎨 0.8.39 (#45): verde chiaro e verde salvia anche per la cucina, gli armadi, le cassettiere, le librerie, i mobili del bagno e del soggiorno */
+const CON_VERDI = ["cucina_base", "lavello", "piano_cottura", "forno", "lavastoviglie", "pensile", "isola", "colonna_forno", "colonna_dispensa", "frigo_incasso", "penisola", "base_angolo",
+  "armadio", "armadio_muro", "cassettiera", "cassettiera_stretta", "comodino", "libreria", "libreria_cubi", "libreria_alta", "madia", "vetrina", "mobile_tv", "mobile_bagno", "mobile_colonna_bagno",
+  "mobile_ingresso", "scarpiera", "mobile_misura", "cassettiera_misura", "scaffale_misura"];
+function conVerdi(K) { for (const k of CON_VERDI) { const D = K[k]; if (D?.mats) for (const v of ["verde_chiaro", "salvia"]) if (!D.mats.includes(v)) D.mats = [...D.mats, v]; } return K; }
 export const tipi = () => { def("x"); return Object.keys(CACHE); };
 const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d;
 /** le scelte di un mobile (0.8.24.3: D.opz() = [[chiave, nome, [[valore, nome], …], valore di partenza]]) */
 export function opzioni(D, m) { const o = {}; for (const [k, , V, d0] of D?.opz?.() || []) o[k] = V.some(v => v[0] === m?.[k]) ? m[k] : d0 ?? V[0][0]; return o; }
 /** le misure di un mobile in metri (quelle scelte, altrimenti quelle della libreria) e il materiale */
 function misureBase(m) {
-  const D = def(m.k) || { w: 50, d: 50, h: 50 }, lim = k => (D.lim?.[k]?.[1] ?? (k === "h" ? 300 : 600)) / 100, w = num(m.w, .1, lim("w"), D.w / 100);
+  const D1 = def(m.k) || { w: 50, d: 50, h: 50 }, o = opzioni(D1, m);
+  /* 0.8.39: alcune scelte cambiano le misure di partenza (l'unità esterna con due ventole) e l'essere appesa (a muro: «Da terra») */
+  const D = D1.base ? { ...D1, ...D1.base(o) } : D1, sosp = !!(D.sospeso || D.sospesoSe?.(o));
+  const lim = k => (D.lim?.[k]?.[1] ?? (k === "h" ? 300 : 600)) / 100, w = num(m.w, .1, lim("w"), D.w / 100);
   const h = num(m.h, .01, lim("h"), D.h / 100);
-  return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: D.sospeso ? num(m.q, 0, 3, (D.q || 0) / 100) : 0,
-    ...opzioni(D, m), mat: D.mats ? (D.mats.includes(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}),
+  return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: sosp ? num(m.q, 0, 3, (D.q || 0) / 100) : 0, ...(sosp && !D.sospeso ? { sosp: true } : {}),
+    ...o, mat: D.mats ? (D.mats.includes(m.mat) || coloreLibero(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}),
     ...(doppiaLuce(D) && m.ent2 ? { ent2: m.ent2 } : {}) };   // 0.8.29.1: con la seconda luce alcune forme cambiano (il controsoffitto con due tipi di luce)
 }
 /* 0.8.29.3: alcuni mobili (i pannelli solari) hanno le misure date dalle scelte (file × colonne…): D.dimOpz(x) → { w, d, h } */
@@ -1303,3 +1328,198 @@ export function capiVialetto(x) {
   const vc = x.vc, Rc = vc.r + vc.lar / 2, a = puntoCurva(vc, Rc, 0), b = puntoCurva(vc, Rc, vc.th);
   return { inizio: { p: [a[0] - hw, a[1] - hd], dir: [1, 0] }, fine: { p: [b[0] - hw, b[1] - hd], dir: dirCurva(vc, vc.th) } };
 }
+
+/* ================= 0.8.39 (#45, idee di Fabrizio): ❄️ unità esterna del condizionatore, 💧 irrigatori e tubo gocciolante, 💡 piantana a tre luci,
+   🏡 casetta da giardino, 📺 LED dietro la TV, 🏮 plafoniera da esterno, 🟩 pozzetto delle elettrovalvole, ▦ griglie di scolo, 🚿 doccia da esterno =================
+   Disegni nostri con le solite forme semplici. Ruoli nuovi: «get» (getti e gocce d'acqua: trasparenti, si vedono solo mentre l'acqua scorre), «bag» (la terra
+   bagnata sotto il tubo gocciolante), «tub» (il tubo marrone), «pie» (la pedana di pietra). lega "irrig": m.ent = una zona della pagina Irrigazione (o un
+   interruttore / una valvola qualsiasi); lega "allaga": m.ent = un sensore di allagamento (bagnato = l'acqua dentro il pozzetto e il bordo che pulsa). */
+Object.assign(RUOLI, { get: ["#8fd3ff", .08, 0, .5], bag: ["#2b241c", 1, 0, .4], tub: ["#4a3a2e", .8, 0], pie: ["#b7a58a", .95, 0] });
+const OPZ_LED_TV = () => ["led", t("LED dietro la TV", "LEDs behind the TV"), [["no", t("No", "No")], ["si", t("Sì", "Yes")]], "no"];
+/** i LED dietro la TV (schermo da x0 a x1, da y0 a y1, retro a z): una cornice di «neo» appena fuori dai bordi e l'alone sul muro dietro (solo da accesi) */
+function ledTv(x0, x1, y0, y1, z) {
+  const s = .006, zz = Math.max(.002, z - .012);
+  return [B("neo", x0 - s, x1 + s, y1, y1 + s, zz, zz + .008), B("neo", x0 - s, x1 + s, y0 - s, y0, zz, zz + .008), B("neo", x0 - s, x0, y0, y1, zz, zz + .008), B("neo", x1, x1 + s, y0, y1, zz, zz + .008),
+    B("alo", x0 - .28, x1 + .28, Math.max(-.2, y0 - .2), y1 + .3, .001, .003)];
+}
+/* ❄️ l'unità esterna: le ventole (una, o due una sopra l'altra) nella parte sinistra del davanti */
+const yPiedi = x => x?.posa === "muro" ? 0 : .08;
+function ventoleEst(w, d, h, x) {
+  const y0 = yPiedi(x), n = x?.ven === "2" ? 2 : 1, fw = w * .68, hh = (h - y0) / n, R = Math.max(.07, Math.min(fw * .42, hh * .4));
+  return Array.from({ length: n }, (_, i) => ({ cx: fw / 2 + .015, cy: y0 + hh * (n - i - .5), R, g: i ? "ven2" : "ven" }));
+}
+function climaEsterno(w, d, h, x) {
+  const y0 = yPiedi(x), L = [], s = .012;
+  if (y0) L.push(B("ner", .04, .14, 0, y0, .03, d - .01), B("ner", w - .14, w - .04, 0, y0, .03, d - .01));
+  else for (const xx of [.08, w - .12]) { const l = Math.hypot(.3, d * .85), a = Math.atan2(.3, d * .85);   // le staffe: il braccio sotto, il montante al muro, il saetto
+    L.push(B("acc", xx, xx + .04, -.04, 0, 0, d + .03), B("acc", xx, xx + .04, -.34, h * .45, 0, .025), B("acc", xx + .01, xx + .03, -.33, -.31, .02, .02 + l, { rx: -a, ox: [-.32, .02] })); }
+  L.push(B("c", 0, w, y0, h - .01, 0, d - s), B("c", s, w - s, y0 + s, h - s, d - s, d), B("a", -.004, w + .004, h - .012, h + .004, -.004, d + .004));
+  for (const { cx, cy, R, g } of ventoleEst(w, d, h, x)) {
+    L.push(Cz("ner", cx, cy, R, d - .028, d + .001), Cz("pal", cx, cy, R * .2, d - .032, d - .01, { g }));
+    for (let i = 0; i < 4; i++) L.push(B("pal", cx - R * .14, cx + R * .14, cy + R * .16, cy + R * .9, d - .026, d - .014, { g, rz: i * Math.PI / 2 + .35, o: [cx, cy] }));
+    L.push(An("a", cx, cy, d + .004, R * 1.03, .012));
+    for (const k of [.76, .52, .28]) L.push(An("ner", cx, cy, d + .005, R * k, .0035));
+    L.push(B("ner", cx - R, cx + R, cy - .0035, cy + .0035, d + .001, d + .007), B("ner", cx - .0035, cx + .0035, cy - R, cy + R, d + .001, d + .007));
+  }
+  /* a destra: le alette (righe scure) e, sul fianco, il coperchio dei rubinetti con i due tubi che entrano nel muro (uno con l'isolante scuro) */
+  const xa = w * .68 + .04, xb = w - .035;
+  for (let y = y0 + .05; y < h - .05; y += .028) L.push(B("ner", xa, xb, y, y + .007, d, d + .003));
+  const hc = Math.min(.2, (h - y0) * .4);
+  L.push(B("a", w - .004, w + .018, y0 + .03, y0 + .03 + hc, d * .4, d - .03));
+  for (const [r, yy, sp] of [["ner", y0 + .03 + hc * .62, .03], ["acc", y0 + .03 + hc * .25, .017]]) { const xt = w + .05, z1 = d * .62;
+    L.push(B(r, w + .018, xt + sp / 2, yy, yy + sp, z1 - sp / 2, z1 + sp / 2), B(r, xt - sp / 2, xt + sp / 2, yy, yy + sp, 0, z1 + sp / 2)); }
+  return L;
+}
+/* 💧 un getto d'acqua: un arco di n pezzi dal punto (cx, y, cz) fino a terra, lungo R nella direzione a (come raggio(): a = 0 verso +x, −π/2 verso il davanti) */
+function getto(cx, cz, y, R, a, n, o, sp = 1) {
+  const L = [], H = Math.min(1.5, R * .22), P = u => [cx + R * u, y * (1 - u) + 4 * H * u * (1 - u)];
+  for (let k = 0; k < n; k++) { const [x0, y0] = P(k / n), [x1, y1] = P((k + 1) / n), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, l = Math.hypot(x1 - x0, y1 - y0) + .01, th = (.006 + .016 * (k + .5) / n) * sp;
+    L.push(B("get", mx - l / 2, mx + l / 2, my - th, my + th, cz - th, cz + th, { rz: Math.atan2(y1 - y0, x1 - x0), o: [mx, my], ry: a, oy: [cx, cz], ...o })); }
+  return L;
+}
+export const gittata = x => Math.max(1, Math.min(12, +x?.git || 4));
+export const settore = x => Math.max(30, Math.min(360, +x?.set || 360));
+function irrigatore(w, d, h, x) {
+  const c = w / 2, r = w / 2, tipo = x?.tipo || "statico", R = gittata(x), S = settore(x) * Math.PI / 180, yt = h + .06, L = [];
+  L.push(C("ner", c, c, r, 0, h * .7, r * .9), C("pal", c, c, r * .92, h * .7, h * .78), C("ner", c, c, r * .3, h * .5, h, r * .26, { g: "test" }), C("pal", c, c, r * .42, h - .012, h + .004, r * .42, { g: "test" }));
+  if (tipo === "impatto") L.push(B("acc", c - .004, c + .004, h, h + .05, c - .02, c + .02, { g: "test" }), B("acc", c - .003, c + .003, h + .045, h + .05, c, c + .06, { g: "test" }));
+  const mid = -Math.PI / 2;
+  if (tipo === "statico") {   /* il ventaglio: un arco ogni ~22° nel settore, tutti fermi */
+    const n = Math.max(3, Math.round(settore(x) / 22.5)), pieno = S >= 2 * Math.PI - 1e-3;
+    for (let i = 0; i < n + (pieno ? 0 : 1); i++) L.push(...getto(c, c, yt, R * (.86 + .14 * fisso(i)), mid - S / 2 + S * i / n, 6));
+  } else {   /* turbina e impatto: un getto lungo (e uno corto) nel gruppo «get», che gira o va avanti e indietro nel settore (vista3d.js) */
+    L.push(...getto(c, c, yt, R, mid, tipo === "impatto" ? 9 : 8, { g: "get" }, tipo === "impatto" ? 1.3 : 1), ...getto(c, c, yt, R * .35, mid + Math.PI, 4, { g: "get" }, .8));
+  }
+  return L;
+}
+/* 🚿 le gocce della doccia: file di gocce dal soffione (sx, ys, sz) fino a terra, ogni p metri; il gruppo «goc» scende di p e ricomincia (vista3d.js) */
+export const PASSO_GOCCE = .16;
+function pioggia(sx, sz, ys, rag) {
+  const L = [];
+  for (let j = 0, y = ys; y > .02; j++, y -= PASSO_GOCCE) for (let i = 0; i < 7; i++) { const a = i * 2 * Math.PI / 7 + j * .9, rr = rag * (.35 + .65 * fisso(i * 3 + j)) * (1 + j * .02);
+    L.push(Sf("get", sx + Math.cos(a) * rr, y, sz + Math.sin(a) * rr, .006, { sc: [1, 2.6, 1], g: "goc", lp: 1 })); }
+  return L;
+}
+/** la casetta: il tetto (due falde con il colmo da sinistra a destra, o una falda alta dietro) con la gronda che sporge 10 cm */
+function casetta(w, d, h, x) {
+  const L = [], s = .04, pf = .05, una = x?.tetto === "una", r = Math.min(h - 1.9, una ? d * .3 : d * .38), hw = h - Math.max(.1, r), rc = x?.cop === "tegole" ? "teg" : x?.cop === "legno" ? "a" : "ard";
+  L.push(B("a", -.02, w + .02, 0, pf, -.02, d + .02));   // il pavimento rialzato
+  const assi = (r0, x0, x1, z0, z1, y1, fronte) => { for (let y = pf + .12; y < y1 - .02; y += .12) L.push(fronte ? B("ner", x0, x1, y - .003, y + .003, z0, z1) : B("ner", x0, x1, y - .003, y + .003, z0, z1)); };
+  if (una) {   /* alto dietro (h), basso davanti (hw) */
+    L.push(B("c", 0, w, pf, h - .02, 0, s), B("c", 0, w, pf, hw, d - s, d), Pz("c", 0, s, pf, s, d - s, h - .02, hw), Pz("c", w - s, w, pf, s, d - s, h - .02, hw));
+    const a = Math.atan2(h - hw, d), l = Math.hypot(h - hw, d) + .2;
+    L.push(B(rc, -.1, w + .1, h, h + .04, -.1, l - .1, { rx: a, ox: [h, -.1 + .1] }));
+  } else {     /* due falde: davanti e dietro alti hw, i fianchi col timpano */
+    L.push(B("c", 0, w, pf, hw, 0, s), B("c", 0, w, pf, hw, d - s, d));
+    for (const x0 of [0, w - s]) L.push(B("c", x0, x0 + s, pf, hw, s, d - s), Pz("c", x0, x0 + s, hw, 0, d / 2, hw, h - .02), Pz("c", x0, x0 + s, hw, d / 2, d, h - .02, hw));
+    const a = Math.atan2(h - hw, d / 2), l = Math.hypot(h - hw, d / 2) + .12;
+    L.push(B(rc, -.1, w + .1, h - .02, h + .02, d / 2 - l, d / 2, { rx: -a, ox: [h, d / 2] }), B(rc, -.1, w + .1, h - .02, h + .02, d / 2, d / 2 + l, { rx: a, ox: [h, d / 2] }), B(rc, -.11, w + .11, h - .01, h + .05, d / 2 - .05, d / 2 + .05));
+  }
+  /* le assi: una fessura ogni 12 cm davanti, dietro e sui fianchi */
+  assi("ner", 0, w, d, d + .003, hw, true); assi("ner", 0, w, -.003, 0, una ? h - .02 : hw, true);
+  for (let y = pf + .12; y < hw - .02; y += .12) L.push(B("ner", -.003, 0, y - .003, y + .003, 0, d), B("ner", w, w + .003, y - .003, y + .003, 0, d));
+  /* la porta (singola o doppia) con la maniglia */
+  const dw = x?.porta === "doppia" ? Math.min(w - .2, 1.3) : Math.min(w - .2, .8), hp = Math.min(hw - .08, 1.85), x0 = (w - dw) / 2;
+  L.push(B("a", x0, x0 + dw, pf, pf + hp, d, d + .014), B("c", x0 - .04, x0, pf, pf + hp + .04, d, d + .02), B("c", x0 + dw, x0 + dw + .04, pf, pf + hp + .04, d, d + .02), B("c", x0 - .04, x0 + dw + .04, pf + hp, pf + hp + .04, d, d + .02));
+  if (x?.porta === "doppia") L.push(fessuraV(w / 2, pf, pf + hp, d + .014), B("acc", w / 2 - .05, w / 2 - .035, pf + hp * .5, pf + hp * .58, d + .014, d + .03), B("acc", w / 2 + .035, w / 2 + .05, pf + hp * .5, pf + hp * .58, d + .014, d + .03));
+  else L.push(B("acc", x0 + dw - .09, x0 + dw - .075, pf + hp * .5, pf + hp * .58, d + .014, d + .03));
+  /* la finestrella sul fianco destro, con la croce */
+  if (x?.fin !== "no" && d > .7) { const fz0 = d * .3, fz1 = Math.min(d - .15, fz0 + .5), fy0 = Math.max(pf + .9, hw - .75), fy1 = Math.min(hw - .12, fy0 + .5);
+    if (fy1 - fy0 > .2) L.push(B("c", w, w + .025, fy0 - .04, fy1 + .04, fz0 - .04, fz1 + .04), B("vet", w + .025, w + .03, fy0, fy1, fz0, fz1),
+      B("c", w + .025, w + .035, (fy0 + fy1) / 2 - .015, (fy0 + fy1) / 2 + .015, fz0, fz1), B("c", w + .025, w + .035, fy0, fy1, (fz0 + fz1) / 2 - .015, (fz0 + fz1) / 2 + .015)); }
+  return L;
+}
+/** 💡 la piantana a tre luci: dove sta il paralume della luce n (1, 2, 3) [x, y, z] e da che parte guarda (angolo, come raggio()) */
+function paralumiTre(w, d, h, x) {
+  const c = w / 2, k = h / 1.75, stelo = x?.modello === "stelo", Y = [1.65, 1.4, 1.15].map(y => y * k), A = [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189], r = stelo ? .13 : Math.max(.12, w / 2 - .1);
+  return Y.map((y, i) => { const [px, pz] = punta(c, c, r, A[i]); return { x: px, y, z: pz, a: A[i], r }; });
+}
+function piantanaTre(w, d, h, x) {
+  const c = w / 2, P = paralumiTre(w, d, h, x), L = [C("c", c, c, w * .3, 0, .025, w * .28), C("c", c, c, .012, .025, Math.max(...P.map(p => p.y)) + .03)];
+  P.forEach((p, i) => { const R = i ? "par" + (i + 1) : "par", ya = p.y;
+    L.push(raggio("c", c, c, 0, p.r, p.a, ya - .006, ya + .006, .006), Sf("c", p.x, ya, p.z, .012));
+    if (x?.par === "sfera") L.push(C("c", p.x, p.z, .006, ya - .03, ya), Sf(R, p.x, ya - .09, p.z, .065));
+    else if (x?.par === "cono") L.push(C("c", p.x, p.z, .022, ya - .02, ya + .006), C(R, p.x, p.z, .085, ya - .16, ya - .02, .022));
+    else L.push(C("c", p.x, p.z, .03, ya - .018, ya + .006), C(R, p.x, p.z, .1, ya - .12, ya - .018, .03), C("c", p.x, p.z, .101, ya - .126, ya - .118)); });
+  return L;
+}
+function nuovi0839() { return {
+  clima_esterno: { cat: "esterno", n: t("Unità esterna del condizionatore", "Air conditioner outdoor unit"), w: 80, d: 30, h: 55, q: 150, mat: "bianco", mats: ["bianco", "metallo", "nero"], muro: 1, intero: 1,
+    lega: "clima", esterna: 1, lim: { w: [50, 120], d: [20, 50], h: [40, 120] },
+    opz: () => [["ven", t("Ventole", "Fans"), [["1", "1"], ["2", t("2 (multi-split grande)", "2 (large multi-split)")]], "1"],
+      ["posa", t("Posa", "Mounting"), [["terra", t("A terra, sui piedini", "On the ground, on feet")], ["muro", t("A muro, sulle staffe", "On the wall, on brackets")]], "terra"]],
+    base: o => o.ven === "2" ? { w: 95, d: 35, h: 110 } : null, sospesoSe: o => o.posa === "muro",
+    parti: (w, d, h, x) => climaEsterno(w, d, h, x) },
+  irrigatore: { cat: "esterno", n: t("Irrigatore", "Sprinkler"), w: 10, d: 10, h: 12, tondo: 1, intero: 1, lega: "irrig", irr: "irrigatore", lim: { w: [5, 30], h: [5, 30] },
+    opz: () => [["tipo", t("Tipo", "Type"), [["statico", t("Statico (a ventaglio)", "Fixed spray")], ["turbina", t("A turbina", "Rotor")], ["impatto", t("A impatto", "Impact")]], "statico"],
+      ["git", t("Gittata", "Throw"), ["2", "3", "4", "6", "8", "10"].map(v => [v, v + " m"]), "4"], ["set", t("Settore", "Arc"), ["90", "180", "270", "360"].map(v => [v, v + "°"]), "360"]],
+    perno: { test: (w, d) => [w / 2, 0, d / 2], get: (w, d) => [w / 2, 0, d / 2] },
+    zona2d: x => ({ r: gittata(x), set: settore(x) }),
+    parti: (w, d, h, x) => irrigatore(w, d, h, x) },
+  tubo_goccia: { cat: "esterno", n: t("Tubo gocciolante", "Drip line"), w: 300, d: 3, h: 1.6, intero: 1, piatto: 1, lega: "irrig", irr: "goccia", bordo: 1, lim: { w: [20, 3000], d: [2, 10], h: [1, 4] },
+    perno: { goc: () => [0, 0, 0] },
+    parti: (w, d, h) => { const c = d / 2, r = Math.min(d / 2, h / 2), L = [B("tub", 0, w, 0, h, c - r, c + r)], n = Math.max(1, Math.floor((w - .1) / .3) + 1);
+      for (let i = 0; i < n; i++) { const xx = Math.min(w - .04, .15 + i * .3);
+        L.push(B("ner", xx - .008, xx + .008, h * .3, h + .002, c - r - .002, c + r + .002), Sf("get", xx, h * .45, c + r + .005, .005, { sc: [1, 1.5, 1], g: "goc", lp: 1 }), C("bag", xx, c + r + .015, .05, 0, .002, .05, { sc: [1, .8] })); }
+      return L; } },
+  piantana_tre: { cat: "luci", n: t("Piantana a tre luci", "Three-light floor lamp"), w: 50, d: 50, h: 175, mat: "nero", mats: ["nero", "bianco", "metallo", "legno"], tondo: 1, intero: 1, lega: "luce", luci3: 1,
+    lim: { w: [30, 90], h: [120, 220] },
+    opz: () => [["modello", t("Modello", "Model"), [["bracci", t("Tre bracci", "Three arms")], ["stelo", t("Paralumi sullo stelo", "Shades on the stem")]], "bracci"],
+      ["par", t("Paralumi", "Shades"), [["cupola", t("Cupola", "Dome")], ["cono", t("Cono", "Cone")], ["sfera", t("Sfera", "Globe")]], "cupola"]],
+    luce: (w, d, h, x, n = 1) => { const p = paralumiTre(w, d, h, x)[Math.max(0, Math.min(2, n - 1))]; return [p.x, p.y - .08, p.z]; },
+    parti: (w, d, h, x) => piantanaTre(w, d, h, x) },
+  casetta: { cat: "esterno", n: t("Casetta da giardino", "Garden shed"), w: 200, d: 150, h: 215, mat: "legno", mats: ["legno", "noce", "bianco", "verde_chiaro", "salvia"], intero: 1,
+    lim: { w: [100, 500], d: [80, 400], h: [180, 300] },
+    opz: () => [["tetto", t("Tetto", "Roof"), [["due", t("A due falde", "Gable")], ["una", t("A una falda", "Single slope")]], "due"],
+      ["cop", t("Copertura", "Covering"), [["guaina", t("Guaina scura", "Dark felt")], ["tegole", t("Tegole", "Tiles")], ["legno", t("Legno", "Wood")]], "guaina"],
+      ["porta", t("Porta", "Door"), [["singola", t("Singola", "Single")], ["doppia", t("Doppia", "Double")]], "singola"], ["fin", t("Finestra", "Window"), [["si", t("Sì", "Yes")], ["no", t("No", "No")]], "si"]],
+    parti: (w, d, h, x) => casetta(w, d, h, x) },
+  plafoniera_esterno: { cat: "fuori", n: t("Plafoniera da esterno", "Outdoor bulkhead light"), w: 35, d: 12, h: 9, q: 240, mat: "nero", mats: ["nero", "bianco", "metallo"], sospeso: 1, muro: 1, intero: 1, lega: "luce",
+    lim: { w: [15, 80], d: [6, 40] },
+    opz: () => [["posa", t("Posa", "Mounting"), [["soffitto", t("A soffitto (portico, pensilina)", "On the ceiling (porch, canopy)")], ["parete", t("A parete", "On the wall")]], "soffitto"],
+      ["modello", t("Modello", "Model"), [["liscia", t("Liscia", "Plain")], ["griglia", t("Con la griglia", "With a grille")]], "liscia"]],
+    base: o => o.posa === "parete" ? { d: 9, h: 12, q: 200 } : null,
+    luce: (w, d, h, x) => x?.posa === "parete" ? [w / 2, h / 2, d + .02] : [w / 2, -.02, d / 2],
+    parti: (w, d, h, x) => { const g = x?.modello === "griglia", n = Math.max(2, Math.round(w / .09));
+      if (x?.posa === "parete") { const L = [B("c", 0, w, 0, h, 0, d * .45), B("c", -.004, w + .004, -.004, h + .004, d * .45, d * .55), B("par", .012, w - .012, .012, h - .012, d * .55, d)];
+        if (g) for (let i = 1; i < n; i++) L.push(B("c", w * i / n - .003, w * i / n + .003, .01, h - .01, d, d + .006)); return L; }
+      const L = [B("c", 0, w, h * .5, h, 0, d), B("c", -.004, w + .004, h * .42, h * .5, -.004, d + .004), B("par", .012, w - .012, 0, h * .42, .012, d - .012)];
+      if (g) for (let i = 1; i < n; i++) L.push(B("c", w * i / n - .003, w * i / n + .003, -.006, 0, .01, d - .01)); return L; } },
+  pozzetto: { cat: "esterno", n: t("Pozzetto delle elettrovalvole", "Valve box"), w: 54, d: 39, h: 5, intero: 1, mat: "verde", mats: ["verde", "nero", "cemento"], lega: "allaga", lim: { w: [30, 80], d: [20, 60], h: [2, 15] },
+    opz: () => [["cop", t("Coperchio", "Lid"), [["chiuso", t("Chiuso", "Closed")], ["aperto", t("Aperto (si vedono le valvole)", "Open (valves showing)")]], "chiuso"],
+      ["n", t("Valvole", "Valves"), OPZ_N(2, 4), "3", { se: m => m.cop === "aperto" }]],
+    parti: (w, d, h, x) => { const f = .03, L = [B("a", 0, w, 0, h * .7, 0, f), B("a", 0, w, 0, h * .7, d - f, d), B("a", 0, f, 0, h * .7, f, d - f), B("a", w - f, w, 0, h * .7, f, d - f)];
+      const yn = h * .7, rb = (x0, x1, z0, z1) => B("neo", x0, x1, yn, yn + .002, z0, z1);   // il bordo che pulsa quando è bagnato (una cornice, non il coperchio)
+      L.push(rb(0, w, 0, f), rb(0, w, d - f, d), rb(0, f, f, d - f), rb(w - f, w, f, d - f));
+      const coperchio = (x0, z0, y0) => { const cw = w - 2 * f - .004, cd = d - 2 * f - .004, P = [B("c", x0, x0 + cw, y0, y0 + h * .3, z0, z0 + cd)];
+        for (let z = z0 + .03; z < z0 + cd - .02; z += .025) P.push(B("a", x0 + .02, x0 + cw - .02, y0 + h * .3, y0 + h * .3 + .003, z, z + .006));
+        P.push(B("ner", x0 + cw / 2 - .035, x0 + cw / 2 + .035, y0 + h * .3 - .002, y0 + h * .3 + .001, z0 + cd - .05, z0 + cd - .03)); return P; };
+      if (x?.cop !== "aperto") { L.push(...coperchio(f + .002, f + .002, h * .4)); return L; }
+      /* aperto: il buco scuro, le valvole coi tubi, il coperchio appoggiato accanto, l'acqua (solo se il sensore è bagnato) */
+      L.push(B("ner", f, w - f, -.002, .004, f, d - f), B("get", f, w - f, .004, h * .5, f, d - f), ...coperchio(w + .03, f, 0));
+      const n = nOpz(x, "n", 2, 4, 3), px = (w - 2 * f) / n;
+      L.push(B("pal", f, w - f, .02, .045, d / 2 - .012, d / 2 + .012));
+      for (let i = 0; i < n; i++) { const cx = f + px * (i + .5); L.push(B("ner", cx - .022, cx + .022, .015, .055, d / 2 - .03, d / 2 + .03), C("ner", cx, d / 2, .016, .055, .1), C("ner", cx, d / 2, .018, .1, .112), B("pal", cx - .01, cx + .01, .02, .045, d / 2 + .03, d - f)); }
+      return L; } },
+  griglia_scolo: { cat: "esterno", n: t("Griglia di scolo", "Drain grate"), w: 100, d: 12, h: 1, intero: 1, piatto: 1, mat: "metallo", mats: ["metallo", "nero", "acciaio"], lim: { w: [10, 1000], d: [8, 60], h: [.5, 3] },
+    opz: () => [["tipo", t("Tipo", "Type"), [["canaletta", t("Canaletta (lunga e stretta)", "Channel (long and narrow)")], ["quadrata", t("Quadrata (a quadretti)", "Square (grid)")]], "canaletta"]],
+    base: o => o.tipo === "quadrata" ? { w: 30, d: 30 } : null,
+    parti: (w, d, h, x) => { const f = Math.min(.012, d * .12), L = [B("ner", f, w - f, 0, h * .4, f, d - f), B("c", 0, w, 0, h, 0, f), B("c", 0, w, 0, h, d - f, d), B("c", 0, f, 0, h, f, d - f), B("c", w - f, w, 0, h, f, d - f)];
+      if (x?.tipo === "quadrata") { const p = Math.max(.02, Math.min(w, d) / 14);
+        for (let u = f + p; u < w - f - .004; u += p) L.push(B("c", u - .0025, u + .0025, h * .3, h, f, d - f));
+        for (let v = f + p; v < d - f - .004; v += p) L.push(B("c", f, w - f, h * .3, h, v - .0025, v + .0025)); }
+      else { const p = Math.max(.015, (w - 2 * f) / 260); for (let u = f + p / 2; u < w - f; u += p) L.push(B("c", u - .003, u + .003, h * .25, h, f, d - f)); }
+      return L; } },
+  doccia_esterno: { cat: "esterno", n: t("Doccia da esterno", "Outdoor shower"), w: 60, d: 60, h: 220, intero: 1, lega: "irrig", irr: "doccia", lim: { w: [40, 150], d: [40, 150], h: [180, 260] },
+    opz: () => [["col", t("Colonna", "Column"), [["acciaio", t("Acciaio", "Steel")], ["legno", t("Legno", "Wood")]], "acciaio"],
+      ["ped", t("Pedana", "Base"), [["doghe", t("Doghe di legno", "Wooden slats")], ["pietra", t("Pietra", "Stone")], ["no", t("Niente", "None")]], "doghe"]],
+    perno: { goc: () => [0, 0, 0] },
+    parti: (w, d, h, x) => { const cx = w / 2, cz = .07, L = [], yp = x?.ped === "no" ? 0 : .05, sx = cx, sz = Math.min(d - .12, .4), R = x?.col === "legno" ? "leg" : "acc";
+      if (x?.ped === "pietra") L.push(B("pie", 0, w, 0, yp, 0, d));
+      else if (x?.ped !== "no") { L.push(B("leg", .04, .08, 0, .025, 0, d), B("leg", w - .08, w - .04, 0, .025, 0, d)); for (let xx = .01; xx < w - .05; xx += .075) L.push(B("leg", xx, xx + .06, .025, yp, 0, d)); }
+      if (x?.col === "legno") L.push(B("leg", cx - .05, cx + .05, 0, h, 0, .1)); else L.push(C("acc", cx, cz, .025, 0, h - .05), C("acc", cx, cz, .08, 0, .015));
+      L.push(B(R === "leg" ? "acc" : "acc", cx - .012, cx + .012, h - .07, h - .046, cz, sz), C("acc", sx, sz, .012, h - .1, h - .058), C("acc", sx, sz, .1, h - .112, h - .1, .06), C("ner", sx, sz, .09, h - .114, h - .112));
+      L.push(Cz("acc", cx, 1.05, .03, cz + .02, cz + .07), B("acc", cx - .05, cx + .05, 1.04, 1.06, cz + .07, cz + .085), C("acc", cx + .09, cz + .05, .012, .8, .95), B("acc", cx + .07, cx + .11, .95, .97, cz + .03, cz + .07));
+      L.push(...pioggia(sx, sz, h - .13, .07));
+      return L; } },
+}; }

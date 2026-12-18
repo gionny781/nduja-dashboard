@@ -5,10 +5,10 @@
    - Scheda del mobile scelto: misure in cm, materiale, rotazione a scatti di 15°, collegamento a un dispositivo (TV ↔ media_player,
      lampada ↔ luce, lavatrice e simili ↔ elettrodomestico di 'Nduja), duplica, elimina. Ogni modifica è un passo di ↶ Annulla.
    Chi mostra il pannello (editor.js o vista3d.js) si registra in POSA (dove si può posare un mobile) e mette in A.ridisegna come ridisegnarlo. */
-import { ACT, CHG, S, VISTE, LAYOUT, attr, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, luciContate, menoMoto, W, val, unit } from "../core.js";
+import { ACT, CHG, S, VISTE, LAYOUT, attr, t, esc, fnum, sGet, sSet, toast, isOn, ok, nm, deviceClass, inArea, areaOf, luciContate, menoMoto, W, val, unit } from "../core.js";
 import { scegli } from "../edit.js";
 import { D, piano, cfg, muta, nuovoId, annulla, CFG0 } from "./dati.js";
-import { CATEGORIE, MAT, def, tipi, misure, doppiaLuce, opzioni } from "./catalogo.js";
+import { CATEGORIE, MAT, def, tipi, misure, doppiaLuce, luciDi, opzioni, COLORI_LIBERI, coloreLibero } from "./catalogo.js";
 import { mobiliDi, aggancia, controlla, anteprima, normAng, inPianta, stanzaIn, ingombro, cima } from "./arreda.js";
 import { soffitto } from "./falde.js";
 import * as G from "./geometria.js";
@@ -49,17 +49,22 @@ export const elettroAcceso = id => !!id && !!elettro().find(x => x.id === id)?.o
 export const elettroStato = id => { const a = id ? elettro().find(x => x.id === id) : null; return { acceso: !!(a && (a.acceso ?? a.on)), eroga: !!a?.on }; };
 /** il dispositivo collegato è acceso? (per la pianta 2D) */
 export function acceso(m) {
-  const Dm = def(m.k), e = m.ent; if (!Dm?.lega || (!e && !m.ent2)) return false;
+  const Dm = def(m.k), e = m.ent; if (!Dm?.lega || (!e && !m.ent2 && !m.ent3)) return false;
   if (Dm.lega === "elettro2") return elettroAcceso(e) || elettroAcceso(m.ent2);
+  if (Dm.lega === "irrig") return irrAttiva(e);
+  if (Dm.lega === "allaga") return bagnato(e);
+  /* 📺 0.8.39: la TV coi LED dietro: basta la TV o i LED */
+  if (Dm.ledTv && m.ent2 && misure(m).led === "si" && S[m.ent2] && ok(m.ent2) && isOn(m.ent2)) return true;
   if (Dm.lega === "elettro") return Dm.caffe ? elettroStato(e).acceso : elettroAcceso(e);
   if (Dm.lega === "caldo") return scalda(e);
-  if (Dm.lega === "clima") return !!climaModo(e);
+  if (Dm.lega === "clima") return !!climaModo(e) || (!!Dm.esterna && !!climaModo(m.ent2));   // 0.8.39: l'unità esterna di un multi-split, con uno dei due
   if (Dm.lega === "robot") return robotPulisce(e);
   if (Dm.lega === "tenda") return !!S[e] && ["open", "opening"].includes(S[e].state);
   if (Dm.lega === "fv") return (fvW(e) || 0) > 20;
   if (Dm.lega === "batteria") return Math.abs(batW(e) || 0) > 20;
   if (Dm.lega === "wallbox") return wbStato(e).k === "carica";
   if (doppiaLuce(Dm) && m.ent2 && S[m.ent2] && ok(m.ent2) && isOn(m.ent2)) return true;   // 0.8.29.1: basta la seconda luce
+  if (luciDi(Dm) > 2 && m.ent3 && S[m.ent3] && ok(m.ent3) && isOn(m.ent3)) return true;   // 0.8.39: o la terza
   return !!S[e] && ok(e) && (Dm.lega === "media" ? !["off", "standby", "unavailable", "unknown"].includes(S[e].state) : isOn(e));
 }
 /** un termostato, una valvola o una presa sta scaldando? (per i termosifoni: climate con hvac_action «heating», o acceso) */
@@ -98,6 +103,17 @@ export function invStato(e) {
   return null;
 }
 export const robotPulisce = e => !!e && !!S[e] && ok(e) && ["cleaning", "returning"].includes(S[e].state);
+/* 💧 0.8.39 (#45): l'irrigazione. Le zone sono quelle della pagina Irrigazione (VISTE.irrZone); «in funzione» lo dice lei (VISTE.irrAttiva: capisce anche
+   OpenSprinkler e Hydrawise). Senza la pagina, un interruttore o una valvola accesi o aperti. */
+export const irrZone = () => { try { return VISTE.irrZone?.() || []; } catch { return []; } };
+export function irrAttiva(e) {
+  if (!e || !S[e] || !ok(e)) return false;
+  try { if (VISTE.irrAttiva && irrZone().includes(e)) return !!VISTE.irrAttiva(e); } catch {}
+  return ["on", "open", "opening"].includes(S[e].state);
+}
+const irrGoccia = id => { try { return !!VISTE.irrGoccia?.(id); } catch { return false; } };
+/** il sensore di allagamento del pozzetto è bagnato? */
+export const bagnato = e => !!e && !!S[e] && ok(e) && isOn(e);
 /** cosa sta facendo un clima: "freddo" | "caldo" | "aria" | null (spento o fermo) — per il condizionatore */
 export function climaModo(e) {
   if (!e || !S[e] || !ok(e) || S[e].state === "off") return null;
@@ -121,7 +137,7 @@ export function flussoClima(e) {
   const no = v => !v || /^(off|stop|fixed|none|spento|0|false)$/i.test(v), sv = String(attr(e, "swing_mode") ?? "").toLowerCase(), sh = String(attr(e, "swing_horizontal_mode") ?? "").toLowerCase();
   return { k, vel, swing: { v: !no(sv) && !/horizontal|orizz/.test(sv), o: /horizontal|orizz|both|3d|all|entramb/.test(sv) || !no(sh) } };
 }
-const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne).flatMap(m => [m.ent, m.ent2]).filter(Boolean));
+const usati = (P, tranne) => new Set(mobiliDi(P).filter(m => m.id !== tranne).flatMap(m => [m.ent, m.ent2, m.ent3]).filter(Boolean));
 /** il dispositivo da proporre per un mobile appena messo (nella sua stanza), o null; due = per la seconda macchina (elettro2: l'asciugatrice) */
 export function proposta(m, P, due = false) {
   const Dm = def(m.k); if (!Dm?.lega) return null;
@@ -136,6 +152,18 @@ export function proposta(m, P, due = false) {
   if (Dm.lega === "wallbox") { if (due) return null; const L = (VISTE.wallboxCasa3d?.() || []).filter(x => !U.has(x.id)); return L.length === 1 ? L[0].id : null; }
   if (Dm.lega === "elettro" || Dm.lega === "elettro2") return re ? elettro().find(x => !U.has(x.id) && re.test(x.id + " " + x.nome))?.id || null : null;
   if (due) return null;
+  /* ❄️ 0.8.39: l'unità esterna: il clima già collegato a uno split della casa (anche se è già usato: è lo stesso impianto) */
+  if (Dm.lega === "clima" && Dm.esterna) { const fuori = new Set(mobiliDi(P).filter(o => o.id !== m.id && def(o.k)?.esterna).map(o => o.ent)), sp = mobiliDi(P).filter(o => o.k === "condizionatore" && o.ent && S[o.ent]).map(o => o.ent);
+    return sp.find(id => !fuori.has(id)) || sp[0] || null; }
+  /* 💧 0.8.39: la zona dell'irrigazione nell'area dove sta l'oggetto, con l'aspetto giusto (irrigatore o goccia); più irrigatori possono avere la stessa zona */
+  if (Dm.lega === "irrig") {
+    if (Dm.irr === "doccia") return Object.keys(S).find(id => /^(switch|valve)\./.test(id) && !U.has(id) && /docc|shower/i.test(id + " " + nm(id))) || null;
+    const Z = irrZone(); if (!Z.length) return null;
+    const ar = stanzaIn(P, [m.x, m.y])?.area, qui = ar ? Z.filter(id => areaOf(id) === ar) : [], vuole = Dm.irr === "goccia", L = [...qui, ...Z.filter(id => !qui.includes(id))];
+    return L.find(id => irrGoccia(id) === vuole && (qui.includes(id) || Z.length === 1)) || qui[0] || (Z.length === 1 ? Z[0] : null);
+  }
+  /* 🟩 0.8.39: il pozzetto: un sensore di allagamento col nome giusto (pozzetto, valvole…), mai quello della cucina */
+  if (Dm.lega === "allaga") return Object.keys(S).find(id => id.startsWith("binary_sensor.") && deviceClass(id) === "moisture" && !U.has(id) && /pozzett|valv|elettrov|irrig|sprink/i.test(id + " " + nm(id))) || null;
   /* il robot: quello della stanza, altrimenti il primo robot della casa (di solito non hanno un'area) */
   if (Dm.lega === "robot") { const ar = stanzaIn(P, [m.x, m.y])?.area, L = ar ? inArea(ar, "vacuum").filter(id => !U.has(id)) : []; return L[0] || Object.keys(S).find(id => id.startsWith("vacuum.") && !U.has(id)) || null; }
   /* le tende: una tenda motorizzata (cover «awning», «shade» o col nome) non ancora collegata */
@@ -196,11 +224,14 @@ function ispettore(m, P) {
   return `<div class="c3h"><span class="c3mobi" aria-hidden="true">${anteprima(m.k, x.mat)}</span>${esc(Dm.n)}<button class="x" data-act="c3mobDesel" aria-label="${t("Chiudi", "Close")}">×</button></div>
     ${cz ? `<p class="small c3warn">⚠️ ${cz === "tetto" ? t("Passa il soffitto inclinato: abbassalo o spostalo verso il centro.", "It goes through the sloping ceiling: lower it or move it towards the middle.") : cz === "muro" ? t("Entra in un muro: spostalo o rimpiccioliscilo.", "It goes into a wall: move it or make it smaller.") : t(`Si sovrappone a «${esc(def(altro?.k)?.n || "")}».`, `It overlaps «${esc(def(altro?.k)?.n || "")}».`)}</p>` : ""}
     <div class="c3lbl">${t("Misure", "Size")}</div>
-    ${x.vc ? `${riga("d", x.lar, t("Larghezza del vialetto", "Path width"))}${riga("h", x.h, t("Altezza", "Height"))}<p class="small muted">${t("Riquadro", "Footprint")} ${fnum(x.w * 100, 0)} × ${fnum(x.d * 100, 0)} cm · ${t("la curva si sceglie qui sotto", "the curve is chosen below")}</p>` : Dm.dimOpz && !Dm.vialetto ? `<p class="small muted">${fnum(x.w * 100, 0)} × ${fnum(x.d * 100, 0)} × ${fnum(x.h * 100, 0)} cm · ${t("le misure vengono dalle scelte qui sotto", "the size comes from the choices below")}</p>` : `${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : Dm.siepe ? t("Lunghezza", "Length") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, Dm.siepe ? t("Spessore", "Thickness") : t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}`}
+    ${x.vc ? `${riga("d", x.lar, t("Larghezza del vialetto", "Path width"))}${riga("h", x.h, t("Altezza", "Height"))}<p class="small muted">${t("Riquadro", "Footprint")} ${fnum(x.w * 100, 0)} × ${fnum(x.d * 100, 0)} cm · ${t("la curva si sceglie qui sotto", "the curve is chosen below")}</p>` : Dm.dimOpz && !Dm.vialetto ? `<p class="small muted">${fnum(x.w * 100, 0)} × ${fnum(x.d * 100, 0)} × ${fnum(x.h * 100, 0)} cm · ${t("le misure vengono dalle scelte qui sotto", "the size comes from the choices below")}</p>` : `${riga("w", x.w, Dm.tondo ? t("Diametro", "Diameter") : Dm.siepe ? t("Lunghezza", "Length") : t("Larghezza", "Width"))}${Dm.tondo ? "" : riga("d", x.d, Dm.siepe ? t("Spessore", "Thickness") : t("Profondità", "Depth"))}${riga("h", x.h, t("Altezza", "Height"))}${Dm.sospeso || x.sosp ? riga("q", x.q, t("Da terra", "From the floor")) : ""}${Dm.h2 ? riga("h2", x.h2, t("Altezza dietro", "Height at the back")) : ""}`}
     ${Dm.h2 && soffitto(A.f) ? `<button class="btn sm c3mobr" data-act="c3mobAdatta">📐 ${t("Adatta al tetto", "Fit under the roof")}</button>` : ""}
     ${cambiate ? `<button class="btn sm c3mobr" data-act="c3mobRimetti">↺ ${t("Misure di partenza", "Default size")} (${Dm.w} × ${Dm.d} × ${Dm.h} cm)</button>` : ""}
-    ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}</div>` : ""}
+    ${Dm.mats ? `<div class="c3lbl">${t("Materiale", "Material")}</div><div class="c3mats">${Dm.mats.map(k => `<button class="${x.mat === k ? "act" : ""}" data-act="c3mobMat" data-v="${k}" aria-pressed="${x.mat === k}"><i class="c3sw m-${k}"></i><span>${esc(MAT()[k][0])}</span></button>`).join("")}${coloreLibero(x.mat) ? `<button class="act" data-act="c3mobMat" data-v="${esc(x.mat)}" aria-pressed="true"><i class="c3sw" style="background:${esc(x.mat)}"></i><span>${t("Il tuo colore", "Your colour")}</span></button>` : ""}</div>
+    ${altroColore(x.mat)}` : ""}
     ${(Dm.opz?.() || []).filter(o => !o[4]?.se || o[4].se(m)).map(([k, n, V]) => `<div class="c3lbl">${esc(n)}</div><div class="seg c3seg2">${V.map(([v, nv]) => `<button class="${x[k] === v ? "act" : ""}" data-act="c3mobOpz" data-k="${k}" data-v="${esc(v)}" aria-pressed="${x[k] === v}">${esc(nv)}</button>`).join("")}</div>`).join("")}
+    ${Dm.bordo ? `<button class="btn sm c3mobr" data-act="c3mobSiepeBordo">💧 ${t("Lungo tutto il bordo della zona", "Along the whole edge of the area")}</button>
+      <p class="small muted">${t("Il tubo segue i lati della zona in cui sta (giardino, aiuola…), tranne quelli contro la casa, e tiene la zona collegata; ogni lato è un pezzo che puoi spostare, accorciare o togliere. Per una linea spezzata: ⧉ Duplica e gira i pezzi.", "The line follows the sides of the area it's in (garden, bed…), except those against the house, and keeps its linked zone; each side is a piece you can move, shorten or remove. For a broken line: ⧉ Duplicate and turn the pieces.")}</p>` : ""}
     ${Dm.siepe ? `<button class="btn sm c3mobr" data-act="c3mobSiepeBordo">🌳 ${t("Lungo tutto il bordo della zona", "Along the whole edge of the area")}</button>
       <p class="small muted">${t("La siepe segue i lati della zona in cui sta (giardino, terrazzo…), tranne quelli contro la casa; ogni lato è un pezzo che puoi spostare, accorciare o togliere (per il cancello). Per una linea spezzata: ⧉ Duplica e gira i pezzi.", "The hedge follows the sides of the area it's in (garden, terrace…), except those against the house; each side is a piece you can move, shorten or remove (for the gate). For a broken line: ⧉ Duplicate and turn the pieces.")}</p>` : ""}
     ${Dm.lega === "tenda" && !(m.ent && S[m.ent]) ? `<div class="c3lbl">${t("Tenda", "Awning")}</div><div class="seg c3seg2">${[["aperta", t("Aperta", "Open")], ["chiusa", t("Chiusa", "Closed")]].map(([v, nv]) => `<button class="${(m.ap || "aperta") === v ? "act" : ""}" data-act="c3mobAp" data-v="${v}">${nv}</button>`).join("")}</div>` : ""}
@@ -212,18 +243,41 @@ function ispettore(m, P) {
     <p class="small muted">${t("Trascinalo per spostarlo; la maniglia ↻ davanti lo gira a scatti di 15°. Vicino a un muro ci si appoggia da solo.", "Drag it to move it; the ↻ handle in front turns it in 15° steps. Near a wall it leans against it by itself.")}</p>
     <button class="btn sm" data-act="c3mobDesel">＋ ${t("Altri mobili", "More furniture")}</button>`;
 }
+/** 🎨 0.8.39 (#45): un colore qualsiasi per i mobili con la scelta del materiale: otto proposti e il selettore del sistema */
+function altroColore(mat) {
+  const lib = coloreLibero(mat);
+  return `<details class="c3altro"${lib ? " open" : ""}><summary>🎨 ${t("Altro colore…", "Other colour…")}</summary>
+    <div class="c3mats">${COLORI_LIBERI().map(([v, n]) => `<button class="${mat === v ? "act" : ""}" data-act="c3mobMat" data-v="${v}" aria-pressed="${mat === v}"><i class="c3sw" style="background:${v}"></i><span>${esc(n)}</span></button>`).join("")}</div>
+    <label class="c3col"><input type="color" data-chg="c3mobCol" value="${lib ? esc(mat) : "#a9c98f"}" aria-label="${t("Scegli qualsiasi colore", "Pick any colour")}"><span>${t("Scegli qualsiasi colore", "Pick any colour")}</span></label></details>`;
+}
+CHG.c3mobCol = el => { const v = String(el.value || "").toLowerCase(); if (!coloreLibero(v)) return; mod(m => { if (m.mat === v) return false; m.mat = v; }); };
+/** 💧 0.8.39: la zona dell'irrigazione da collegare (le zone della pagina Irrigazione, o un interruttore o una valvola qualsiasi) */
+function legameIrr(m, Dm, P) {
+  const Z = irrZone(), cur = m.ent && S[m.ent] ? m.ent : null, pr = !cur ? proposta(m, P) : null, doccia = Dm.irr === "doccia";
+  const tit = doccia ? "🚿 " + t("Acqua della doccia (facoltativo)", "Shower water (optional)") : "💧 " + t("Zona dell'irrigazione", "Irrigation zone");
+  const chip = Z.length && !doccia ? `<div class="c3chips">${Z.map(id => `<button class="${id === cur ? "pro" : ""}" data-act="c3mobProp" data-id="${esc(id)}" aria-pressed="${id === cur}">${id === pr ? "✨ " : ""}${esc(nm(id))}${irrAttiva(id) ? " · " + t("bagna", "watering") : ""}</button>`).join("")}${cur ? `<button data-act="c3mobElettro" data-id="">✕ ${t("Nessuna", "None")}</button>` : ""}</div>` : "";
+  const altro = `<button class="btn sm c3sens" data-act="c3mobLega">${cur && (doccia || !Z.includes(cur)) ? `${irrAttiva(cur) ? "🟢" : "⚪"} ${esc(nm(cur))}` : "＋ " + (Z.length && !doccia ? t("Altro interruttore o valvola…", "Another switch or valve…") : t("Collega (facoltativo)", "Link (optional)"))}</button>${pr && (doccia || !Z.length) ? `<button class="btn sm c3pro" data-act="c3mobProp" data-id="${esc(pr)}">✨ ${t("Collega a", "Link to")} «${esc(nm(pr))}»</button>` : ""}`;
+  const cosa = doccia ? t("Collegata a un interruttore o a una valvola, mentre è aperta dal soffione scende l'acqua.", "Linked to a switch or valve, water falls from the shower head while it's open.")
+    : Dm.irr === "goccia" ? t("Mentre la zona bagna, dai gocciolatori (uno ogni 30 cm) scendono le gocce e la terra sotto si scurisce. Più tubi possono avere la stessa zona.", "While the zone is watering, drops come out of the drippers (one every 30 cm) and the soil underneath darkens. Several lines can share one zone.")
+    : t("Mentre la zona bagna, nel 3D la testina sale e spruzza (a turbina e a impatto il getto gira). In pianta, quando lo scegli, il cerchio chiaro mostra fin dove arriva: mettilo dove sta davvero. Più irrigatori possono avere la stessa zona.", "While the zone is watering, the head pops up and sprays in 3D (rotor and impact heads turn). On the plan, when selected, the light circle shows how far it reaches: put it where it really is. Several sprinklers can share one zone.");
+  const vuoto = !Z.length && !doccia ? `<p class="small muted">💡 ${t("La pagina Irrigazione non ha ancora zone: quando le trova (o le aggiungi con ✏️), qui le scegli con un tocco. Intanto puoi collegare un interruttore o una valvola.", "The Irrigation page has no zones yet: once it finds them (or you add them with ✏️), you pick them here with a tap. Meanwhile you can link a switch or a valve.")}</p>` : "";
+  return `<div class="c3lbl">${tit}</div>${chip}${altro}${vuoto}<p class="small muted">${cosa}</p>${swIcona(m, Dm)}`;
+}
 function legame(m, Dm, P) {
   if (!Dm.lega) return "";
+  if (Dm.lega === "irrig") return legameIrr(m, Dm, P);
   if (["fv", "batteria", "wallbox"].includes(Dm.lega)) return legameEnergia(m, Dm, P);
   if (Dm.lega === "elettro2") return `<div class="c3lbl">🫧 ${t("Lavatrice collegata", "Linked washer")}</div>${chipElettro(m, Dm, P, false)}
     <div class="c3lbl">🌀 ${t("Asciugatrice collegata", "Linked dryer")}</div>${chipElettro(m, Dm, P, true)}
     <p class="small muted">${t("Mentre lavorano, nel 3D i cestelli girano piano (ognuno il suo).", "While they run, the drums turn slowly in 3D (each its own).")}</p>`;
-  const tit = { media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve"), clima: "❄️ " + t("Clima collegato", "Linked climate"), robot: "🤖 " + t("Robot collegato", "Linked robot"), tenda: "🏖 " + t("Tenda motorizzata collegata", "Linked motorised awning") }[Dm.lega];
-  const cosa = { media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
+  const tit = { allaga: "💧 " + t("Sensore di allagamento (facoltativo)", "Water leak sensor (optional)"), media: "📺 " + t("TV collegata", "Linked TV"), luce: "💡 " + t("Luce collegata", "Linked light"), elettro: "🫧 " + t("Elettrodomestico collegato", "Linked appliance"), caldo: "🔥 " + t("Termostato o valvola collegati", "Linked thermostat or valve"), clima: "❄️ " + t("Clima collegato", "Linked climate"), robot: "🤖 " + t("Robot collegato", "Linked robot"), tenda: "🏖 " + t("Tenda motorizzata collegata", "Linked motorised awning") }[Dm.lega];
+  const cosa = { allaga: t("Quando il sensore è bagnato, il bordo del pozzetto pulsa d'azzurro e (col coperchio aperto) dentro si vede l'acqua.", "When the sensor is wet, the box's rim pulses blue and (with the lid open) you can see the water inside."),
+    media: t("Quando è accesa, nel 3D lo schermo si illumina.", "When it's on, the screen lights up in 3D."),
     luce: t("Quando è accesa, la lampada si illumina e nel 3D la luce parte da qui.", "When it's on, the lamp lights up and in 3D the light comes from here."),
     caldo: t("Quando scalda (il termostato o la valvola dicono «riscalda»), nel 3D e nella pianta diventa rosso caldo. Più termosifoni possono avere lo stesso termostato.", "When it's heating (the thermostat or valve says «heating»), it glows warm red in 3D and on the plan. Several radiators can share one thermostat."),
     robot: t("Mentre pulisce, nel 3D gira da solo per la stanza in cui l'hai messo; quando finisce torna qui, alla sua base.", "While cleaning it roams the room you put it in, in 3D; when it's done it comes back here, to its dock."),
-    clima: t("Quando raffresca la spia e l'aria sono azzurre, quando scalda arancioni; spento resta bianco.", "When cooling the light and the air are blue, when heating orange; off it stays white."),
+    clima: Dm.esterna ? t("Mentre il clima lavora (raffresca, scalda o deumidifica) le pale della ventola girano, più veloci con la ventola alta; spento o a temperatura raggiunta stanno ferme. Con un multi-split collega anche il secondo condizionatore: gira se ne lavora almeno uno.", "While the climate unit runs (cooling, heating or drying) the fan blades turn, faster at high fan speed; off or at temperature they stand still. With a multi-split link the second unit too: it turns if at least one runs.")
+      : t("Quando raffresca la spia e l'aria sono azzurre, quando scalda arancioni; spento resta bianco.", "When cooling the light and the air are blue, when heating orange; off it stays white."),
     tenda: t("Collegata a una tenda di Home Assistant, nel 3D si apre e si chiude come quella vera. Senza, resta come scegli qui sopra.", "Linked to a Home Assistant awning, in 3D it opens and closes like the real one. Without, it stays as you choose above."),
     elettro: Dm.caffe ? t("Accesa: nel 3D si accende la spia e dalla tazzina sale un filo di vapore; mentre fa il caffè (consumo sopra la soglia della pagina Elettrodomestici) il caffè scende nella tazzina.", "On: in 3D the light comes on and a wisp of steam rises from the cup; while brewing (power above the Appliances page threshold) the coffee pours into the cup.")
       : Dm.anim === "giro" ? t("Mentre lavora, nel 3D il cestello gira piano.", "While it runs, the drum turns slowly in 3D.") : t("Mentre lavora, nel 3D si illumina.", "While it runs, it lights up in 3D.") }[Dm.lega]
@@ -239,16 +293,24 @@ function legame(m, Dm, P) {
       corpo += `<div class="c3lbl">🌀 ${t("Ventilatore collegato", "Linked fan")}</div><button class="btn sm c3sens" data-act="c3mobLega2">${f2 ? `${isOn(f2) ? "🟢" : "⚪"} ${esc(nm(f2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>${p2 ? `<button class="btn sm c3pro" data-act="c3mobProp" data-slot="2" data-id="${esc(p2)}">✨ ${t("Collega a", "Link to")} «${esc(nm(p2))}»</button>` : ""}
         <p class="small muted">${t("Con un ventilatore di Home Assistant le pale girano quando è acceso (più veloci con la velocità alta); senza, è solo una luce.", "With a Home Assistant fan the blades turn when it's on (faster at high speed); without, it's just a light.")}</p>`; }
     /* 0.8.29.1: la seconda luce (lampadario a due accensioni, controsoffitto con faretti e LED in gola…) */
-    if (doppiaLuce(Dm) && (e || m.ent2)) { const l2 = m.ent2 && S[m.ent2] ? m.ent2 : null;
+    if (doppiaLuce(Dm) && (e || m.ent2)) { const l2 = m.ent2 && S[m.ent2] ? m.ent2 : null, l3 = m.ent3 && S[m.ent3] ? m.ent3 : null, tre = luciDi(Dm) > 2;
       corpo += `<div class="c3lbl">💡 ${t("Seconda luce", "Second light")}</div><button class="btn sm c3sens" data-act="c3mobLega2">${l2 ? `${isOn(l2) ? "🟢" : "⚪"} ${esc(nm(l2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>
-        <p class="small muted">${Dm.opz?.().some(o => o[0] === "modo2") ? t("Per i punti luce con due accensioni: scegli sopra «Luci della seconda luce» (per esempio faretti + LED in gola), oppure «Metà e metà».", "For fittings with two switches: choose «Second light's lights» above (e.g. spots + cove LED), or «Half and half».")
+        ${tre ? `<div class="c3lbl">💡 ${t("Terza luce", "Third light")}</div><button class="btn sm c3sens" data-act="c3mobLegaS" data-slot="3">${l3 ? `${isOn(l3) ? "🟢" : "⚪"} ${esc(nm(l3))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>` : ""}
+        <p class="small muted">${tre ? t("Ogni paralume si accende col colore e la luminosità della sua luce, e ognuno fa la sua luce nel 3D. Con una luce sola si accendono tutti e tre.", "Each shade lights up with its own light's colour and brightness, and each casts its own light in 3D. With just one light all three light up.")
+          : Dm.opz?.().some(o => o[0] === "modo2") ? t("Per i punti luce con due accensioni: scegli sopra «Luci della seconda luce» (per esempio faretti + LED in gola), oppure «Metà e metà».", "For fittings with two switches: choose «Second light's lights» above (e.g. spots + cove LED), or «Half and half».")
           : t("Per i lampadari e i punti luce con due accensioni: le lampadine si dividono a metà, una sì e una no, e ognuna si accende col colore della sua luce.", "For chandeliers and fittings with two switches: the bulbs are split in half, every other one, and each lights up with its own light's colour.")}</p>`; }
   }
+  /* ❄️ 0.8.39: l'unità esterna di un multi-split; 📺 la luce dei LED dietro la TV */
+  if (Dm.esterna && (m.ent || m.ent2)) { const c2 = m.ent2 && S[m.ent2] ? m.ent2 : null;
+    corpo += `<div class="c3lbl">❄️ ${t("Secondo condizionatore (facoltativo)", "Second air conditioner (optional)")}</div><button class="btn sm c3sens" data-act="c3mobLegaS" data-slot="2">${c2 ? `${climaModo(c2) ? "🟢" : "⚪"} ${esc(nm(c2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>`; }
+  if (Dm.ledTv && misure(m).led === "si") { const l2 = m.ent2 && S[m.ent2] ? m.ent2 : null;
+    corpo += `<div class="c3lbl">💡 ${t("Luce dei LED", "LED light")}</div><button class="btn sm c3sens" data-act="c3mobLegaS" data-slot="2">${l2 ? `${isOn(l2) ? "🟢" : "⚪"} ${esc(nm(l2))}` : "＋ " + t("Collega (facoltativo)", "Link (optional)")}</button>
+      <p class="small muted">${t("I LED si accendono col colore e la luminosità di quella luce, anche con la TV spenta.", "The LEDs light up with that light's colour and brightness, even with the TV off.")}</p>`; }
   return `<div class="c3lbl">${tit}</div>${corpo}<p class="small muted">${cosa}</p>${swIcona(m, Dm)}`;
 }
 /** 0.8.36 (#45): l'oggetto collegato non ha il pulsante sopra nella casa in 3D (si tocca l'oggetto); chi lo vuole lo rimette qui */
 function swIcona(m, Dm) {
-  if (![m.ent, m.ent2].some(x => typeof x === "string" && x.includes(".") && S[x])) return "";
+  if (![m.ent, m.ent2, m.ent3].some(x => typeof x === "string" && x.includes(".") && S[x])) return "";
   const n = t("Mostra anche l'icona sopra", "Also show the icon on top"), on = !!m.icona;
   return `<div class="li c3sw1"><div class="tx"><b>${n}</b><span style="white-space:normal">${Dm.lega === "luce" ? t("Di solito non serve: nel 3D tocchi l'oggetto e si accende (tocco lungo: la scheda della luce).", "Usually not needed: in 3D tap the object and it turns on (long press: the light's card).")
     : t("Di solito non serve: nel 3D tocchi l'oggetto e si apre la sua scheda.", "Usually not needed: in 3D tap the object and its card opens.")}</span></div>
@@ -335,10 +397,26 @@ ACT.c3mobLega2 = () => {
   scegli({ titolo: "🌀 " + t("Ventilatore collegato", "Linked fan"), sotto: t("Quando è acceso, nel 3D le pale girano.", "When it's on, the blades turn in 3D."), auto: false, nessuno: true, attuale: m.ent2 || "",
     filtro: id => id.startsWith("fan.") || id.startsWith("switch.") || id.startsWith("input_boolean."), onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent2; else o.ent2 = id; }); } });
 };
+/* 0.8.39: il secondo o terzo collegamento (data-slot): terza luce della piantana, luce dei LED della TV, secondo condizionatore dell'unità esterna */
+ACT.c3mobLegaS = el => {
+  const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm) return;
+  const k = el.dataset.slot === "3" ? "ent3" : "ent2", sel = A.sel, clima = Dm.lega === "clima";
+  if (k === "ent3" ? luciDi(Dm) < 3 : !(clima && Dm.esterna) && !Dm.ledTv) return;
+  scegli({ titolo: clima ? "❄️ " + t("Secondo condizionatore", "Second air conditioner") : Dm.ledTv ? "💡 " + t("Luce dei LED", "LED light") : "💡 " + t("Terza luce", "Third light"),
+    sotto: clima ? t("Le pale girano se lavora almeno uno dei due.", "The blades turn if at least one of the two runs.") : t("Si accende col colore della sua luce.", "It lights up in its own light's colour."),
+    auto: false, nessuno: true, attuale: m[k] || "", filtro: id => id === m[k] || (clima ? id.startsWith("climate.") && id !== m.ent : id.startsWith("light.") && ![m.ent, m.ent2, m.ent3].includes(id)),
+    onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o[k]; else o[k] = id; }); } });
+};
 ACT.c3mobElettro = el => mod(m => { const k = el.dataset.slot === "2" ? "ent2" : "ent"; if (el.dataset.id) m[k] = el.dataset.id; else delete m[k]; });
 ACT.c3mobLega = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel), Dm = m && def(m.k); if (!Dm?.lega) return;
   const media = Dm.lega === "media", caldo = Dm.lega === "caldo", clima = Dm.lega === "clima", robot = Dm.lega === "robot", tenda = Dm.lega === "tenda", sel = A.sel;
+  /* 💧 0.8.39: irrigazione (interruttori e valvole) e pozzetto (sensori di allagamento) */
+  if (Dm.lega === "irrig" || Dm.lega === "allaga") { const irr = Dm.lega === "irrig";
+    return scegli({ titolo: irr ? (Dm.irr === "doccia" ? "🚿 " + t("Acqua della doccia", "Shower water") : "💧 " + t("Zona dell'irrigazione", "Irrigation zone")) : "💧 " + t("Sensore di allagamento", "Water leak sensor"),
+      sotto: irr ? t("Un interruttore o una valvola: acceso o aperto = l'acqua scorre.", "A switch or a valve: on or open = water flowing.") : t("Bagnato = il bordo del pozzetto pulsa d'azzurro.", "Wet = the box's rim pulses blue."),
+      auto: false, nessuno: true, attuale: m.ent || "", filtro: id => irr ? /^(switch|valve|input_boolean)\./.test(id) : id.startsWith("binary_sensor.") && (deviceClass(id) === "moisture" || /allag|leak|acqua|water|pozzett/i.test(id + " " + nm(id))),
+      onPick: id => { A.sel = sel; mod(o => { if (!id || id === "none") delete o.ent; else o.ent = id; }); } }); }
   scegli({ titolo: tenda ? "🏖 " + t("Tenda motorizzata", "Motorised awning") : media ? "📺 " + t("TV collegata", "Linked TV") : robot ? "🤖 " + t("Robot collegato", "Linked robot") : clima ? "❄️ " + t("Clima collegato", "Linked climate") : caldo ? "🔥 " + t("Termostato o valvola", "Thermostat or valve") : "💡 " + t("Luce collegata", "Linked light"),
     sotto: tenda ? t("Nel 3D si apre e si chiude come quella vera.", "In 3D it opens and closes like the real one.") : media ? t("Quando è accesa, nella casa in 3D lo schermo si illumina.", "When it's on, the screen lights up in the 3D home.") : robot ? t("Mentre pulisce si muove per la stanza.", "While cleaning it moves around the room.") : clima ? t("Azzurro quando raffresca, arancione quando scalda.", "Blue when cooling, orange when heating.") : caldo ? t("Quando scalda, il termosifone diventa rosso caldo.", "When it's heating, the radiator glows warm red.") : t("Quando è accesa, la lampada si illumina e illumina la stanza.", "When it's on, the lamp lights up and lights the room."),
     auto: false, nessuno: true, attuale: m.ent || "", filtro: id => tenda ? id.startsWith("cover.") : media ? id.startsWith("media_player.") : robot ? id.startsWith("vacuum.") : clima ? id.startsWith("climate.") : caldo ? /^(climate|switch|input_boolean)\./.test(id) : Dm.giostra ? /^(light|media_player)\./.test(id) : id.startsWith("light."),
@@ -347,19 +425,19 @@ ACT.c3mobLega = () => {
 ACT.c3mobDup = () => {
   const m = mobiliDi(piano(A.f)).find(x => x.id === A.sel); if (!m) return;
   const x = misure(m), id = nuovoId(), p = inPianta(m, x.w + .05, 0);
-  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.ent; delete c.ent2; delete c.icona;   // la copia non prende il dispositivo (una TV accesa non diventa due)
+  if (muta(d => { const c = JSON.parse(JSON.stringify(m)); delete c.icona; if (def(m.k)?.lega !== "irrig") { delete c.ent; delete c.ent2; delete c.ent3; }   // 0.8.39: un irrigatore duplicato tiene la sua zona (più irrigatori, stessa zona)   // la copia non prende il dispositivo (una TV accesa non diventa due)
     d.piani[A.f].mobili.push({ ...c, id, x: +p[0].toFixed(3), y: +p[1].toFixed(3) }); })) { A.sel = id; toast("⧉ " + t("Duplicato", "Duplicated")); }
 };
 ACT.c3mobDel = () => elimina(A.sel);
 /* 🌳 la siepe lungo tutto il bordo della zona in cui sta (0.8.28, #43): un pezzo per lato (al massimo 20 m), dentro la zona, che parte dall'angolo
    e si ferma uno spessore prima del successivo (così negli angoli non si sovrappongono); niente siepe sui lati contro una stanza al chiuso */
 export function siepeBordo(f, id) {
-  const P = piano(f), m = mobiliDi(P).find(x => x.id === id), Dm = m && def(m.k); if (!Dm?.siepe) return null;
+  const P = piano(f), m = mobiliDi(P).find(x => x.id === id), Dm = m && def(m.k); if (!Dm?.siepe && !Dm?.bordo) return null;   // 0.8.39: anche il tubo gocciolante
   const S_ = (P.stanze || []).filter(s => Array.isArray(s.pts) && s.pts.length >= 3), c = s => s.pts.reduce((a, p) => G.add(a, G.mul(p, 1 / s.pts.length)), [0, 0]);
   const st = stanzaIn(P, [m.x, m.y]) || S_.filter(s => s.fuori).sort((a, b) => G.dist(c(a), [m.x, m.y]) - G.dist(c(b), [m.x, m.y]))[0];
-  if (!st) { toast(t("Metti prima la siepe dentro una zona (un giardino o un terrazzo disegnato come stanza).", "First put the hedge inside an area (a garden or terrace drawn as a room)."), true); return null; }
+  if (!st) { toast(Dm.siepe ? t("Metti prima la siepe dentro una zona (un giardino o un terrazzo disegnato come stanza).", "First put the hedge inside an area (a garden or terrace drawn as a room).") : t("Metti prima il tubo dentro una zona (un giardino o un'aiuola disegnata come stanza).", "First put the line inside an area (a garden or bed drawn as a room)."), true); return null; }
   const x = misure(m), sp = x.d, pts = st.pts, chiuse = S_.filter(s => s !== st && !s.fuori), nuovi = [];
-  const tieni = {}; for (const k of ["d", "h", "mat", ...(Dm.opz?.() || []).map(o => o[0])]) if (m[k] != null) tieni[k] = m[k];
+  const tieni = {}; for (const k of ["d", "h", "mat", "ent", ...(Dm.opz?.() || []).map(o => o[0])]) if (m[k] != null) tieni[k] = m[k];
   const n = pts.length, lato = i => { const a = pts[(i + n) % n], b = pts[(i + 1) % n], u = G.norm(G.sub(b, a)), mid = G.mul(G.add(a, b), .5), n0 = G.perp(u);
     const dn = G.dentro(G.add(mid, G.mul(n0, .05)), pts) ? n0 : G.mul(n0, -1); return { a, b, u, dn, L: G.dist(a, b), casa: chiuse.some(s => G.dentro(G.add(mid, G.mul(dn, -.3)), s.pts)) }; };
   const muro = (+cfg().muroEst || .3) / 2 + .02;   /* vicino alla casa la siepe parte fuori dal muro */
@@ -374,7 +452,7 @@ export function siepeBordo(f, id) {
   if (!nuovi.length) { toast(t("Questa zona non ha lati liberi per la siepe.", "This area has no free sides for a hedge."), true); return null; }
   if (!muta(d => { const Q = d.piani[f]; Q.mobili = [...Q.mobili.filter(o => o.id !== id), ...nuovi]; })) return null;
   A.sel = nuovi[0].id;
-  toast(`🌳 ${t(`Siepe lungo «${st.nome || t("la zona", "the area")}»: ${nuovi.length} pezzi`, `Hedge along «${st.nome || "the area"}»: ${nuovi.length} pieces`)}`, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
+  toast(Dm.siepe ? `🌳 ${t(`Siepe lungo «${st.nome || t("la zona", "the area")}»: ${nuovi.length} pezzi`, `Hedge along «${st.nome || "the area"}»: ${nuovi.length} pieces`)}` : `💧 ${t(`Tubo lungo «${st.nome || t("la zona", "the area")}»: ${nuovi.length} pezzi`, `Line along «${st.nome || "the area"}»: ${nuovi.length} pieces`)}`, false, [t("Annulla", "Undo"), annullaSe(D.dati)]);
   return nuovi;
 }
 ACT.c3mobSiepeBordo = () => siepeBordo(A.f, A.sel);

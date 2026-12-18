@@ -25,8 +25,8 @@ import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nasco
 import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima, fvW, batW, batSoc, wbStato, invStato } from "./arredaui.js";
-import { misure, def, doppiaLuce, opzioni, campoFv } from "./catalogo.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima, fvW, batW, batSoc, wbStato, invStato, irrAttiva, bagnato } from "./arredaui.js";
+import { misure, def, doppiaLuce, luciDi, opzioni, campoFv, settore, PASSO_GOCCE } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
 import { costruisciScale, ringhiere, materialiScale } from "./scale3d.js";
@@ -497,7 +497,7 @@ ACT.c3chipSw = () => { sSet("c3chip", chipAccesi() ? "0" : "1"); tastiEtichette(
 /** gli entity_id collegati a un oggetto dei piani mostrati (m.ent, m.ent2), tranne quelli col pulsante voluto (m.icona) */
 function collegati() {
   const L = new Set();
-  for (const pz of V.parti || []) for (const it of pz.arr.items.values()) if (!it.m.icona) for (const e of [it.m.ent, it.m.ent2]) if (e && e.includes(".")) L.add(e);
+  for (const pz of V.parti || []) for (const it of pz.arr.items.values()) if (!it.m.icona) for (const e of [it.m.ent, it.m.ent2, it.m.ent3]) if (e && e.includes(".")) L.add(e);
   return L;
 }
 function icone() {
@@ -890,23 +890,29 @@ function tendaAperta(e, m) {
 }
 function statiMobili() {
   if (!V.arr) return;
-  const giri = [], robot = [], arie = [], pulsanti = [];
+  const giri = [], robot = [], arie = [], pulsanti = []; let nIrr = 0;
   for (const it of V.arr.items.values()) {
     const e = it.m.ent, Dm = it.D;
     if (Dm.lega === "media") {
       const st = e && ok(e) ? S[e].state : null, on = !!st && !SPENTI.includes(st), play = st === "playing";
       for (const m of it.acc.sch || []) { m.color.set(on ? 0x0c1220 : 0x16181d); m.emissive.setRGB(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0); m.emissiveIntensity = on ? (play ? .95 : .62) : 0; }
+      /* 📺 0.8.39 (#45): i LED dietro la TV, col colore e la luminosità della loro luce (m.ent2), anche a TV spenta */
+      if (Dm.ledTv) { const e2 = it.m.ent2, b2 = e2 && S[e2] && ok(e2) ? lum(e2) : 0, c2 = b2 ? coloreLuce(e2) : new THREE.Color(0);
+        for (const m of it.acc.neo || []) { m.emissive.copy(c2); m.emissiveIntensity = b2 ? .9 + 1.6 * b2 : 0; }
+        for (const m of it.acc.alo || []) { m.visible = b2 > 0; if (b2) { m.color.copy(c2); m.opacity = .06 + .16 * b2; } } }
     } else if (Dm.lega === "luce") {
       /* 0.8.29: anche i neon e i LED («neo») e l'alone trasparente (solo da accesa); la giostrina può avere un media player al posto della luce */
       const mp = !!e?.startsWith("media_player."); let b = e && ok(e) && !mp ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
       /* 0.8.29.1: la seconda luce (m.ent2) accende le parti «…2»; se il mobile ha una parte luminosa sola, la accende la più forte delle due */
-      const e2 = doppiaLuce(Dm) ? it.m.ent2 : null, b2 = e2 && ok(e2) ? lum(e2) : 0, col2 = b2 ? coloreLuce(e2) : new THREE.Color(0);
+      /* 0.8.39: la piantana a tre luci: ogni paralume la sua (m.ent, m.ent2, m.ent3); con una luce sola si accendono tutti e tre */
+      const n3 = luciDi(Dm) > 2, e2 = doppiaLuce(Dm) ? it.m.ent2 || (n3 ? e : null) : null, b2 = e2 && ok(e2) ? lum(e2) : 0, col2 = b2 ? coloreLuce(e2) : new THREE.Color(0);
+      const e3 = n3 ? it.m.ent3 || e : null, b3 = e3 && ok(e3) && !mp ? lum(e3) : 0, col3 = b3 ? coloreLuce(e3) : new THREE.Color(0);
       if (e2 && !it.acc.par2 && !it.acc.neo2 && !it.acc.alo2 && b2 > b) { b = b2; col = col2; }
       const accendi = (R, bb, cc) => {
         for (const m of it.acc[R[0]] || []) { m.emissive.copy(cc); m.emissiveIntensity = bb ? .55 + 1.2 * bb : 0; }
         for (const m of it.acc[R[1]] || []) { m.emissive.copy(cc); m.emissiveIntensity = bb ? .9 + 1.6 * bb : 0; }
         for (const m of it.acc[R[2]] || []) { m.visible = bb > 0; if (bb) { m.color.copy(cc); m.opacity = .04 + .12 * bb; } } };
-      accendi(["par", "neo", "alo"], b, col); accendi(["par2", "neo2", "alo2"], b2, col2);
+      accendi(["par", "neo", "alo"], b, col); accendi(["par2", "neo2", "alo2"], b2, col2); if (n3) accendi(["par3", "neo3", "alo3"], b3, col3);
       /* ventilatore: le pale girano col ventilatore collegato (m.ent2), più veloci con la percentuale alta */
       if (Dm.ventola && it.giri?.pale) { const fe = it.m.ent2; if (fe && ok(fe) && isOn(fe)) { const pc = +attr(fe, "percentage"); giri.push({ ces: it.giri.pale, ax: "y", v: 2.5 + 7 * (Number.isFinite(pc) ? cl(pc / 100, 0, 1) : .5) }); } }
       if (Dm.giostra && it.giri?.gio && (mp ? S[e]?.state === "playing" : b > 0)) giri.push({ ces: it.giri.gio, ax: "y", v: .8 });
@@ -924,6 +930,22 @@ function statiMobili() {
     } else if (Dm.lega === "caldo") {   /* termosifoni: rosso caldo mentre il termostato o la valvola scaldano */
       const on = scalda(e);
       for (const m of it.acc.rad || []) { m.emissive.setRGB(on ? 1 : 0, on ? .28 : 0, on ? .08 : 0); m.emissiveIntensity = on ? .55 : 0; }
+    } else if (Dm.lega === "clima" && Dm.esterna) {   /* ❄️ 0.8.39 (#45): l'unità esterna: le pale girano mentre il clima (o il secondo, m.ent2) lavora, più veloci con la ventola alta */
+      const f1 = flussoClima(e), f2 = flussoClima(it.m.ent2), vel = Math.max(f1 ? f1.vel : -1, f2 ? f2.vel : -1);
+      if (vel >= 0) for (const k of ["ven", "ven2"]) if (it.giri?.[k]) giri.push({ ces: it.giri[k], ax: "z", v: 3 + 9 * vel });
+    } else if (Dm.lega === "irrig") {   /* 💧 0.8.39 (#45): irrigatori, tubo gocciolante e doccia: l'acqua si vede solo mentre la zona bagna */
+      const on = irrAttiva(e);
+      for (const m of [...(it.acc.get || []), ...(it.acc.bag || [])]) m.visible = on;
+      if (it.giri?.test && Math.abs(it.giri.test.position.y - (on ? .06 : 0)) > 1e-4) it.giri.test.position.y = on ? .06 : 0;   // la testina sale
+      if (it.giri?.goc && !on) { it.giri.goc.position.y = 0; for (const m of it.acc.get || []) m.opacity = .5; }
+      if (on && !leggera() && nIrr < 30) { nIrr++;   /* con la grafica leggera, o oltre 30 insieme: l'acqua c'è ma ferma */
+        if (it.giri?.get) { const x = misure(it.m), Sa = settore(x) * Math.PI / 180, imp = x.tipo === "impatto";
+          giri.push(Sa >= 2 * Math.PI - .01 ? { ces: it.giri.get, ax: "y", v: imp ? 1.6 : .7 } : { ces: it.giri.get, ax: "y", v: imp ? 1.8 : .55, osc: [0, Sa / 2] }); }
+        if (it.giri?.goc) giri.push(Dm.irr === "doccia" ? { ces: it.giri.goc, cade: PASSO_GOCCE, v: 4 } : { ces: it.giri.goc, cade: .012, v: .9, mats: it.acc.get }); }
+    } else if (Dm.lega === "allaga") {   /* 🟩 0.8.39: il pozzetto bagnato: l'acqua dentro (col coperchio aperto) e il bordo che pulsa d'azzurro */
+      const on = bagnato(e);
+      for (const m of it.acc.get || []) m.visible = on;
+      for (const m of it.acc.neo || []) { m.emissive.setRGB(on ? .25 : 0, on ? .65 : 0, on ? 1 : 0); m.emissiveIntensity = on ? 1.5 : 0; if (on) pulsanti.push(m); }
     } else if (Dm.lega === "clima") {   /* condizionatore: azzurro quando raffresca, arancione quando scalda, bianco con la sola ventola */
       const k = climaModo(e), c = k === "freddo" ? [.25, .7, 1] : k === "caldo" ? [1, .45, .12] : k === "aria" ? [.85, .9, 1] : [0, 0, 0];
       for (const m of it.acc.led || []) { m.emissive.setRGB(...c); m.emissiveIntensity = k ? 1.6 : 0; }
@@ -1067,7 +1089,12 @@ function giraCestelli() {
     giroT = 0;
     if (!V.renderer || !V.giri?.length || document.hidden || !V.el?.isConnected || menoMoto()) return;
     const ora = performance.now(), dt = Math.min(.25, (ora - giroPrima) / 1000); giroPrima = ora;
-    for (const x of V.giri) x.ces.rotation[x.ax || "z"] -= dt * (x.v || 2.4);
+    const ts = ora / 1000;
+    for (const x of V.giri) {
+      if (x.osc) x.ces.rotation[x.ax || "y"] = x.osc[0] + x.osc[1] * Math.sin(ts * x.v);   // 0.8.39: avanti e indietro (irrigatori a settore)
+      else if (x.cade != null) { const f = (ts * x.v) % 1; x.ces.position.y = -f * x.cade; if (x.mats) for (const m of x.mats) m.opacity = .05 + .55 * (1 - f); }   // le gocce che scendono
+      else x.ces.rotation[x.ax || "z"] -= dt * (x.v || 2.4);
+    }
     const vede = V.giri.some(siVede); if (vede) chiedi();
     giroT = setTimeout(passo, vede ? 83 : 400);
   };

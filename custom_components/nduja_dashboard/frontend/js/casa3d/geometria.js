@@ -174,7 +174,7 @@ export function zoneDentro(stanze) {
 
 /** il parapetto di un lato di un terrazzo (0.8.24.3: si sceglie anche lato per lato, stanza.pl[k]; misto = muretti ai lati e ringhiera
     in mezzo, zoccolo = muretto basso con la ringhiera sopra) */
-export const PAR_TIPI = ["ringhiera", "muretto", "misto", "zoccolo", "vetro", "no"], PAR_COL = ["nero", "grigio", "bianco", "legno"];
+export const PAR_TIPI = ["ringhiera", "muretto", "misto", "zoccolo", "vetro", "no", "archi"], PAR_COL = ["nero", "grigio", "bianco", "legno", "verde"];   // 0.8.39: ad archi, verde
 export function parDi(s, k) { const v = s?.pl?.[k] ?? s?.par; return PAR_TIPI.includes(v) ? v : "ringhiera"; }
 /** l'altezza del parapetto di un terrazzo (metri; 1 m se non scelta) */
 export const parH = s => Number.isFinite(+s?.parH) && +s.parH >= .3 && +s.parH <= 2 ? +s.parH : PARAPETTO.h;
@@ -255,8 +255,10 @@ export function muri(piano, cfg) {
     }
     spLato.set(s.id, sp);
   });
-  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: spOk(m.sp) ?? (m.est ? est : int), ...(hOk(m.h) != null ? { alt: hOk(m.h) } : {}), est: !!m.est, man: true, id: "m" + m.id, mid: m.id,
-    ...(["ringhiera", "grata", "siepe"].includes(m.sopra) ? { sopra: m.sopra, sh: +m.sh >= .2 && +m.sh <= 2 ? +m.sh : null, sc: m.sc || null } : {}), ...(["pietra", "mattoni"].includes(m.fin) ? { fin: m.fin } : {}) });   // 0.8.28.3: recinzione
+  /* 0.8.39 (#45): con la recinzione sopra il muro può essere solo un cordolo (2–19 cm): la ringhiera «libera» */
+  const hMan = m => hOk(m.h) ?? (m.sopra && +m.h >= .02 && +m.h < .2 ? +m.h : null);
+  for (const m of piano.muri || []) if (Array.isArray(m.a) && Array.isArray(m.b) && dist(m.a, m.b) > .01) out.push({ a: m.a, b: m.b, sp: spOk(m.sp) ?? (m.est ? est : int), ...(hMan(m) != null ? { alt: hMan(m) } : {}), est: !!m.est, man: true, id: "m" + m.id, mid: m.id,
+    ...(["ringhiera", "grata", "siepe", "archi"].includes(m.sopra) ? { sopra: m.sopra, sh: +m.sh >= .2 && +m.sh <= 2 ? +m.sh : null, sc: m.sc || null } : {}), ...(["pietra", "mattoni"].includes(m.fin) ? { fin: m.fin } : {}) });   // 0.8.28.3: recinzione
   unisci(out);
   return { muri: out, spLato };
 }

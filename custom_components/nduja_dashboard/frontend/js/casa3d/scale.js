@@ -49,7 +49,7 @@ export const matScala = (sc, tipo) => MAT_SCALA().some(([k]) => k === sc?.mat) &
    e il buco protetto, i gradini senza. La chiocciola ha solo il corrimano a elica (sì/no: l = "no" lo toglie). */
 export const RG_LATI = () => [["no", t("Nessuna", "None")], ["sx", t("Sinistra", "Left")], ["dx", t("Destra", "Right")], ["due", t("Tutte e due", "Both")]];
 export const RG_TIPI = () => [["corrimano", t("Solo corrimano", "Handrail only")], ["ringhiera", t("A bacchette", "Balusters")], ["vetro", t("Vetro", "Glass")], ["muretto", t("Muretto", "Low wall")]];
-export const RG_COL = () => [["nero", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")]];
+export const RG_COL = () => [["nero", t("Nera", "Black")], ["grigio", t("Grigia", "Grey")], ["bianco", t("Bianca", "White")], ["legno", t("Legno", "Wood")], ["verde", t("Verde", "Green")]];   // 0.8.39: verde
 /** la ringhiera scelta per la scala sc (con i valori di partenza) */
 export function ringDi(sc) {
   const r = sc?.rg && typeof sc.rg === "object" ? sc.rg : {}, gr = sc?.tipo === "gradini", has = (L, v) => L().some(([k]) => k === v);
