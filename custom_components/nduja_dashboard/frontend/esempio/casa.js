@@ -2876,7 +2876,7 @@ export function casaFinta(O = {}) {
           if (modo === "riavvia") throw { code: "unknown_command", message: "Unknown command." };
           const io = localStorage.getItem("mockNoAdmin") ? "u2" : "u1", ora = Date.now();
           const D = JSON.parse(localStorage.getItem("mockAppDati") || "null") || { silenzio: { on: true, da: "23:00", a: "07:00" }, telefoni: modo === "1" ? [
-            { id: "a1b2c3d4e5f6", nome: "iPhone di Mario", modello: "iPhone", versione: "0.13.0", ambiente: "production", u: "u1", utente: "Mario Demo",
+            { id: "a1b2c3d4e5f6", nome: "iPhone di Mario", modello: "iPhone", versione: localStorage.getItem("mockAppVer") || "0.15.0", ricco: +(localStorage.getItem("mockAppVer") || "0.15.0").split(".")[1] >= 15, ambiente: "production", u: "u1", utente: "Mario Demo",
               attivita: { on: true, remoto: true, tipi: ["lavatrice", "auto", "garage", "stampa", "generico"], in_corso: 1 },
               creato: new Date(ora - 9 * 864e5).toISOString(), visto: new Date(ora - 40 * 6e4).toISOString(), ultimo: { quando: new Date(ora - 3 * 36e5).toISOString(), esito: "ok" }, entita: "notify.nduja_iphone_di_mario" },
             { id: "0f9e8d7c6b5a", nome: "iPad di Anna", modello: "iPad", versione: "0.11.0", ambiente: "production", u: "u2", utente: "Anna Demo",
@@ -2887,7 +2887,7 @@ export function casaFinta(O = {}) {
             .filter(x => !D.attivita.tipi_off.includes(x.tipo)) });
           const salva = () => localStorage.setItem("mockAppDati", JSON.stringify(D));
           const mio = p => io === "u1" || p.u === io, tel = D.telefoni.find(p => p.id === m.telefono);
-          if (m.type === "nduja_dashboard/app_telefoni") return { telefoni: D.telefoni.filter(mio).map(p => ({ ...p, mio: p.u === io })), silenzio: D.silenzio, attivita: riass() };
+          if (m.type === "nduja_dashboard/app_telefoni") return { telefoni: D.telefoni.filter(mio).map(p => ({ ...p, mio: p.u === io })), silenzio: D.silenzio, attivita: riass(), ricche: true };
           if (m.type === "nduja_dashboard/app_attivita_scelte") {
             if (m.tipi_off) { if (io !== "u1") throw { code: "unauthorized", message: "solo gli amministratori" }; D.attivita.tipi_off = m.tipi_off; }
             if (m.telefono) { if (!tel || !mio(tel) || !tel.attivita) throw { code: "not_found", message: "telefono non trovato" }; tel.attivita.on = m.on !== false; }
@@ -2898,6 +2898,16 @@ export function casaFinta(O = {}) {
           await new Promise(r => setTimeout(r, 400));
           const ko = localStorage.getItem("mockAppKo"), esito = ko === "chiave" ? "errore: chiave Apple non valida: APNS_KEY_P8 non è il contenuto del file .p8 (ricopialo tutto)" : ko ? "errore: BadDeviceToken" : "ok";
           tel.ultimo = { quando: new Date().toISOString(), esito }; salva(); console.log("PROVA APP", tel.nome, esito); return { esito }; }
+        /* 🖼️ foto e pulsanti (0.8.41, come ricche.py): garage e persona inventati; mockRicche = "riavvia" Home Assistant non riavviato. Solo amministratori. */
+        case "nduja_dashboard/app_ricche": case "nduja_dashboard/app_ricche_scelte": case "nduja_dashboard/app_ricche_prova": {
+          if (localStorage.getItem("mockRicche") === "riavvia") throw { code: "unknown_command", message: "Unknown command." };
+          if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
+          const SC = JSON.parse(localStorage.getItem("mockRiccheDati") || "null") || { salvato: false };
+          if (m.type === "nduja_dashboard/app_ricche_scelte") { Object.assign(SC, m.scelte, { salvato: true }); localStorage.setItem("mockRiccheDati", JSON.stringify(SC)); console.log("RICCHE SCELTE", JSON.stringify(m.scelte)); }
+          if (m.type === "nduja_dashboard/app_ricche_prova") { await new Promise(r => setTimeout(r, 300)); console.log("RICCHE PROVA", m.tipo, m.chiave || ""); return { esiti: { a1b2c3d4e5f6: "ok" } }; }
+          return { scelte: SC, porta_min: 10, telefoni: [{ id: "a1b2c3d4e5f6", nome: "iPhone di Mario", versione: localStorage.getItem("mockAppVer") || "0.15.0" }],
+            varchi: [{ chiave: "cover.garage", nome: "Porta garage", cover: "cover.garage", sensore: null, forma: "garage", camera: null }],
+            persone: [{ sensore: "binary_sensor.citofono_cancello_allarme_rilevamento_intelligente", camera: "camera.citofono_cancello_live", nome: "Citofono cancello" }] }; }
         /* 📨 messaggi delle automazioni anche sull'app (0.8.40, come messaggi.py): automazioni e uno script inventati che mandano messaggi.
            mockMsg = "riavvia" Home Assistant non riavviato, "vuoto" nessuna automazione con messaggi. Solo amministratori. */
         case "nduja_dashboard/app_messaggi": case "nduja_dashboard/app_messaggi_scelte": {

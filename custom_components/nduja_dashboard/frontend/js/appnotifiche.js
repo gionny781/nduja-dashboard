@@ -10,8 +10,11 @@
    (il suo utente o un amministratore) e cosa c'è in corso adesso. Senza telefoni con l'app 0.13.0 si vede solo una riga «come averla».
    📨 Messaggi delle tue automazioni (0.8.40, messaggi.py, solo amministratori): le automazioni e gli script che mandano messaggi
    (Telegram, app di Home Assistant, qualsiasi notify) li mandano anche all'app, scegliendo per automazione e a chi, senza toccarle.
-   Di base tutto spento. */
-import { ACT, CHG, VISTE, t, esc, ws, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO, ents, nm } from "./core.js";
+   Di base tutto spento.
+   🖼️ Foto e pulsanti (0.8.41, ricche.py, solo amministratori, app 0.15.0): il citofono che suona con la foto e «Apri cancello»,
+   il garage rimasto aperto con «Chiudi», la persona davanti a una telecamera (spenta di base). Finché non si salva qui non parte niente;
+   senza telefoni con l'app 0.15.0 si vede solo una riga «come averla». */
+import { ACT, CHG, VISTE, S, t, esc, ws, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO, ents, nm, idsDi } from "./core.js";
 import { funzione } from "./integrazioni.js";
 
 const K = "app:tel";
@@ -170,6 +173,126 @@ Object.assign(ACT, {
   },
 });
 
+/* ---------- 🖼️ foto e pulsanti (0.8.41, app 0.15.0) ---------- */
+const KR = "app:ricche";
+const LR = { b: null, lav: "", prova: "" };
+/** { scelte, porta_min, telefoni, varchi, persone } | { manca: true } (Home Assistant non riavviato) | undefined (sto guardando) */
+const datiRicche = () => cached(KR, 60e3, async () => {
+  try { return await ws({ type: "nduja_dashboard/app_ricche" }); }
+  catch (e) { return e?.code === "unknown_command" ? { manca: true } : { errore: e?.message || e?.code || "?" }; }
+});
+const citNotifica = () => { try { return VISTE.citofonoNotifica?.() || []; } catch { return []; } };
+/** le scelte da mostrare: la bozza, altrimenti quelle salvate; mai salvate = citofono e garage accesi, persona spenta */
+function bozza(R) {
+  if (LR.b) return LR.b;
+  const s = R.scelte || {}, nuovo = !s.salvato;
+  return { telefoni: [...(s.telefoni || [])],
+    citofono: { on: nuovo ? true : !!s.citofono?.on, foto: s.citofono?.foto !== false, pulsanti: s.citofono?.pulsanti !== false,
+      camere: Object.fromEntries(Object.entries(s.citofono?.voci || {}).map(([d, v]) => [d, v.camera || ""])) },
+    varco: { on: nuovo ? true : !!s.varco?.on, foto: s.varco?.foto !== false, pulsanti: s.varco?.pulsanti !== false, camere: { ...(s.varco?.camere || {}) } },
+    persona: { on: !nuovo && !!s.persona?.on, foto: s.persona?.foto !== false, pulsanti: s.persona?.pulsanti !== false, pausa_min: s.persona?.pausa_min || 5,
+      sensori: nuovo ? null : (s.persona?.voci || []).map(v => v.sensore) } };
+}
+const modifica = f => { const R = datiRicche(); if (!R || R.manca || R.errore) return; const b = JSON.parse(JSON.stringify(bozza(R))); f(b); LR.b = b; render(); };
+/** dalla bozza alle scelte per Home Assistant: i citofoni (squilli e comandi) li riconosce la plancia adesso */
+function scelteDa(b, R) {
+  const C = citNotifica(), P = R.persone || [];
+  const sens = b.persona.sensori ?? P.map(v => v.sensore);
+  return { telefoni: b.telefoni,
+    citofono: { on: b.citofono.on, foto: b.citofono.foto, pulsanti: b.citofono.pulsanti, voci: Object.fromEntries(C.map(c => [c.id, {
+      nome: c.nome, camera: b.citofono.camere[c.id] || c.camera || null, suoni: c.suoni, azioni: c.azioni }])) },
+    varco: { on: b.varco.on, foto: b.varco.foto, pulsanti: b.varco.pulsanti, camere: b.varco.camere },
+    persona: { on: b.persona.on, foto: b.persona.foto, pulsanti: b.persona.pulsanti, pausa_min: b.persona.pausa_min, voci: P.filter(v => sens.includes(v.sensore)) } };
+}
+function ricche(D) {
+  const testa = `<div class="fl1" style="margin-top:14px">🖼️ ${t("Foto e pulsanti", "Photos and buttons")}</div>`;
+  if (!(D.telefoni || []).some(p => p.ricco)) return testa + `<p class="small muted" style="margin:0;line-height:1.45">${t("Con l'app «Nduja Casa» 0.15.0 o successiva le notifiche portano la foto della telecamera e i pulsanti: «Apri cancello» quando suonano al citofono, «Chiudi» quando il garage resta aperto. Aggiorna l'app e riaprila.", "With the «Nduja Casa» app 0.15.0 or later notifications carry the camera photo and buttons: «Open gate» when someone rings the intercom, «Close» when the garage is left open. Update the app and reopen it.")}</p>`;
+  const R = datiRicche();
+  if (R === undefined) return testa + `<p class="small muted" style="margin:0">⏳</p>`;
+  if (R.manca) return testa + `<p class="small" style="margin:0">⚠️ ${t("Riavvia Home Assistant (Impostazioni → Sistema → ⏻ → Riavvia) per finire l'aggiornamento 0.8.41.", "Restart Home Assistant (Settings → System → ⏻ → Restart) to finish the 0.8.41 update.")}</p>`;
+  if (R.errore) return testa + `<p class="small" style="margin:0">⚠️ ${esc(R.errore)}</p>`;
+  const b = bozza(R), C = citNotifica(), V = R.varchi || [], P = R.persone || [], salvato = !!R.scelte?.salvato, cambiato = !!LR.b;
+  const dis = LR.lav ? "disabled" : "";
+  const ck = (on, act, k, n, extra = "") => `<button class="ck1 ${on ? "on" : ""}" data-act="${act}" data-k="${esc(k)}" ${extra} aria-pressed="${!!on}" style="flex:0 1 auto;width:auto;padding:6px 10px" ${dis}><span class="bx"></span><span class="tx"><b>${n}</b></span></button>`;
+  const camere = idsDi("camera").filter(x => S[x]);
+  const scegliCam = (act, k, val, nessuna) => `<label class="fld1" style="min-width:180px;flex:1 1 200px"><span>📷 ${t("Telecamera", "Camera")}</span><select data-chg="${act}" data-k="${esc(k)}" ${dis}>
+      ${nessuna ? `<option value="" ${val ? "" : "selected"}>${esc(nessuna)}</option>` : ""}${camere.map(c => `<option value="${esc(c)}" ${c === val ? "selected" : ""}>${esc(nm(c))}</option>`).join("")}</select></label>`;
+  const opzioni = (tipo, o) => `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${ck(o.foto, "anRiOpz", tipo, "📷 " + t("Foto", "Photo"), 'data-v="foto"')}${ck(o.pulsanti, "anRiOpz", tipo, "👆 " + t("Pulsanti", "Buttons"), 'data-v="pulsanti"')}</div>`;
+  const prova = (tipo, k = "") => salvato && !cambiato ? `<button class="btn sm" data-act="anRiProva" data-k="${tipo}" data-id="${esc(k)}" ${LR.prova ? "disabled" : ""}>${LR.prova === tipo + k ? "⏳" : "🔔"} ${t("Prova sul mio iPhone", "Test on my iPhone")}</button>` : "";
+  const blocco = (ic, nome, tipo, o, sotto, corpo) => `<div class="li an1r" style="flex-wrap:wrap;align-items:center"><span class="ic">${ic}</span>
+      <div class="tx" style="min-width:160px"><b>${nome}</b><span>${sotto}</span></div>
+      <div class="row" style="gap:6px;margin-left:auto">${ck(o.on, "anRiOn", tipo, o.on ? t("Acceso", "On") : t("Spento", "Off"))}</div>
+      ${o.on ? `<div style="width:100%">${opzioni(tipo, o)}${corpo}</div>` : ""}</div>`;
+  /* 🔔 citofono */
+  const cit = !C.length ? "" : blocco("🔔", t("Suonano al citofono", "Someone rings the intercom"), "citofono", b.citofono,
+    t("Foto, diretta tenendo premuta la notifica e i comandi di apertura della pagina Citofono.", "Photo, live view by long-pressing the notification and the opening controls from the Intercom page."),
+    C.map(c => { const cam = b.citofono.camere[c.id] || c.camera || "";
+      const pul = b.citofono.pulsanti ? [...c.azioni.map(a => a.titolo), t("Ignora", "Ignore")].join(" · ") : "";
+      return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">${C.length > 1 ? `<b style="width:100%">${esc(c.nome)}</b>` : ""}
+        ${b.citofono.foto ? scegliCam("anRiCamCit", c.id, cam, "") : ""}${prova("citofono", c.id)}</div>
+        <small class="muted" style="display:block;margin-top:4px">${c.suoni.length ? "🔔 " + t("Squillo", "Ring") + ": " + c.suoni.map(x => esc(nm(x))).join(", ") : "⚠️ " + t("Non trovo il sensore dello squillo di questo citofono: controlla la pagina Citofono → ✏️.", "I can't find this intercom's ring sensor: check the Intercom page → ✏️.")}${pul ? "<br>👆 " + esc(pul) : ""}</small>`; }).join("")
+    + `<small class="muted" style="display:block;margin-top:4px">${t("I pulsanti con un comando chiedono Face ID o il codice dell'iPhone. Se nella pagina Citofono aprono solo gli amministratori, i pulsanti di apertura arrivano solo ai loro telefoni.", "Buttons with a command ask for Face ID or the iPhone passcode. If on the Intercom page only administrators can open, the opening buttons reach only their phones.")}</small>`);
+  /* 🚗 garage e cancelli */
+  const varco = blocco("🚗", t("Garage o cancello rimasto aperto", "Garage or gate left open"), "varco", b.varco,
+    t(`Dopo ${R.porta_min || 10} minuti (Home → Avvisi → ⚙️), con «Chiudi». Chi lo riceve così non riceve anche l'avviso semplice.`, `After ${R.porta_min || 10} minutes (Home → Alerts → ⚙️), with «Close». Whoever gets it this way doesn't also get the plain alert.`),
+    !V.length ? `<small class="muted" style="display:block;margin-top:6px">${t("Non ho trovato garage o cancelli (porte con tipo garage o cancello, o aggiunti nella pagina Sicurezza).", "I didn't find garages or gates (doors of type garage or gate, or added on the Security page).")}</small>`
+      : V.map(a => `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px"><b style="flex:1 1 140px">${esc(a.nome)}${a.cover ? "" : ` <small class="muted">(${t("solo sensore: niente «Chiudi»", "sensor only: no «Close»")})</small>`}</b>
+        ${b.varco.foto ? scegliCam("anRiCamVar", a.chiave, b.varco.camere[a.chiave] === "none" ? "" : b.varco.camere[a.chiave] || a.camera || "", t("Nessuna", "None")) : ""}${prova("varco", a.chiave)}</div>`).join(""));
+  /* 👤 persona */
+  const sens = b.persona.sensori ?? P.map(v => v.sensore);
+  const persona = blocco("👤", t("Persona davanti a una telecamera", "Person in front of a camera"), "persona", b.persona,
+    t("Dai sensori «persona» delle telecamere. Spenta di base: può arrivare spesso.", "From the cameras' «person» sensors. Off by default: it can arrive often."),
+    !P.length ? `<small class="muted" style="display:block;margin-top:6px">${t("Nessuna telecamera con un sensore di persona.", "No camera with a person sensor.")}</small>`
+      : `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${P.map(v => ck(sens.includes(v.sensore), "anRiPers", v.sensore, "📷 " + esc(v.nome || nm(v.camera)))).join("")}</div>
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px"><label class="fld1" style="max-width:220px"><span>${t("Al massimo una ogni (minuti)", "At most one every (minutes)")}</span>
+        <input type="number" inputmode="numeric" min="1" max="120" value="${b.persona.pausa_min}" data-chg="anRiPausa" ${dis}></label>${prova("persona", sens[0] || "")}</div>`);
+  const tel = (R.telefoni || []);
+  const chi = `<div class="row" style="gap:6px;flex-wrap:wrap;margin:2px 0 8px">${tel.map(p => ck(b.telefoni.includes(p.id), "anRiTel", p.id, "📱 " + esc(p.nome || "iPhone"))).join("")}</div>
+    <small class="muted" style="display:block;margin:-4px 0 8px">${t("Nessuna scelta = tutti i telefoni con l'app 0.15.0 o successiva. Gli altri continuano a ricevere le notifiche di prima.", "No choice = every phone with app 0.15.0 or later. The others keep getting the usual notifications.")}</small>`;
+  return testa + `<p class="small muted" style="margin:0 0 8px;line-height:1.45">${t("Con l'app 0.15.0 le notifiche portano la foto della telecamera e i pulsanti per agire subito, anche dalla schermata di blocco.", "With app 0.15.0 notifications carry the camera photo and buttons to act right away, even from the lock screen.")}${salvato ? "" : " " + t("Non parte niente finché non salvi.", "Nothing is sent until you save.")}</p>`
+    + chi + `<div class="stack">${cit}${varco}${persona}</div>`
+    + (cambiato || !salvato ? `<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-act="anRiSalva" ${dis}>${LR.lav ? "⏳" : "💾"} ${t("Salva", "Save")}</button>${cambiato ? `<button class="btn" data-act="anRiAnnulla" ${dis}>${t("Annulla", "Cancel")}</button>` : ""}</div>` : "")
+    + (salvato && !cambiato ? `<p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("La prova arriva solo sui tuoi iPhone e i suoi pulsanti aprono l'app, senza mandare comandi.", "The test reaches only your iPhones and its buttons open the app, without sending commands.")}</p>` : "");
+}
+Object.assign(ACT, {
+  anRiOn: el => modifica(b => { const o = b[el.dataset.k]; o.on = !o.on; }),
+  anRiOpz: el => modifica(b => { const o = b[el.dataset.k]; o[el.dataset.v] = !o[el.dataset.v]; }),
+  anRiTel: el => modifica(b => { const i = b.telefoni.indexOf(el.dataset.k); i < 0 ? b.telefoni.push(el.dataset.k) : b.telefoni.splice(i, 1); }),
+  anRiPers: el => modifica(b => { const L = b.persona.sensori ?? (datiRicche()?.persone || []).map(v => v.sensore), i = L.indexOf(el.dataset.k);
+    i < 0 ? L.push(el.dataset.k) : L.splice(i, 1); b.persona.sensori = L; }),
+  anRiAnnulla: () => { LR.b = null; render(); },
+  anRiSalva: async () => {
+    const R = datiRicche(); if (!isAdmin() || LR.lav || !R || R.manca || R.errore) return;
+    if (ESEMPIO) return toast("🏡 " + t("Nella casa di esempio non cambia niente", "Nothing changes in the sample home"));
+    LR.lav = "1"; render();
+    try {
+      const r = await ws({ type: "nduja_dashboard/app_ricche_scelte", scelte: scelteDa(bozza(R), R) });
+      uncache(KR); cached(KR, 60e3, async () => r); LR.b = null;
+      await VISTE.aggiornaAvvisiTelefono?.();   // l'avviso semplice del garage non arriva due volte
+      toast("🖼️ " + t("Foto e pulsanti salvati", "Photos and buttons saved"));
+    } catch (e) { toast(t("Non salvato: ", "Not saved: ") + (e?.message || e?.code || "?"), true); }
+    LR.lav = ""; render();
+  },
+  anRiProva: async el => {
+    if (LR.prova) return;
+    if (ESEMPIO) return toast("🏡 " + t("Nella casa di esempio non parte nessuna notifica", "In the sample home no notification is sent"));
+    LR.prova = el.dataset.k + el.dataset.id; render();
+    try {
+      const r = await ws({ type: "nduja_dashboard/app_ricche_prova", tipo: el.dataset.k, ...(el.dataset.id ? { chiave: el.dataset.id } : {}) });
+      const E = Object.values(r?.esiti || {});
+      if (!E.length) toast(t("Nessun tuo iPhone con l'app 0.15.0 o successiva", "None of your iPhones has app 0.15.0 or later"), true);
+      else if (E.every(x => x === "ok")) toast("🔔 " + t("Prova mandata: guarda l'iPhone", "Test sent: look at the iPhone"));
+      else { const x = esitoTesto(E.find(x => x !== "ok")); toast("⚠️ " + x.charAt(0).toUpperCase() + x.slice(1), true); }
+    } catch (e) { toast(t("Non riuscito: ", "Didn't work: ") + (e?.message || e?.code || "?"), true); }
+    LR.prova = ""; uncache(K); render();
+  },
+});
+Object.assign(CHG, {
+  anRiCamCit: el => modifica(b => { b.citofono.camere[el.dataset.k] = el.value; }),
+  anRiCamVar: el => modifica(b => { b.varco.camere[el.dataset.k] = el.value || "none"; }),
+  anRiPausa: el => { const n = Math.round(+el.value); if (!(n >= 1 && n <= 120)) { toast(t("Da 1 a 120 minuti", "1 to 120 minutes"), true); return; } modifica(b => { b.persona.pausa_min = n; }); },
+});
+
 function silenzio(s) {
   const S = LAV.sil || { ...SIL_DEF, ...(s || {}) }, cambiato = !!LAV.sil;
   return `<div class="fl1" style="margin-top:14px">🌙 ${t("Ore di silenzio", "Quiet hours")}</div>
@@ -193,6 +316,7 @@ export function appNotificheCard() {
   return testa + (L.length ? `<div class="stack">${L.map(riga).join("")}</div>` : vuoto) + (L.length ? attivita(D) : "")
     + `<p class="small muted" style="margin:10px 0 0;line-height:1.45">${isAdmin() ? t("Gli avvisi della casa (porte aperte, lavatrice finita, pioggia, pile scariche…) arrivano qui scegliendo i telefoni 🌶️ in Home → Avvisi → 📱.", "Home alerts (open doors, washing done, rain, low batteries…) arrive here by picking the 🌶️ phones in Home → Alerts → 📱.")
       : t("Gli avvisi della casa arrivano qui quando un amministratore sceglie il tuo telefono 🌶️ in Home → Avvisi → 📱.", "Home alerts arrive here when an administrator picks your 🌶️ phone in Home → Alerts → 📱.")} ${t("Nelle tue automazioni usa l'entità del telefono con «notify.send_message», oppure l'azione «nduja_dashboard.notifica_app».", "In your own automations use the phone's entity with «notify.send_message», or the «nduja_dashboard.notifica_app» action.")}</p>`
+    + (isAdmin() && L.length ? ricche(D) : "")
     + (isAdmin() && L.length ? messaggi(D) : "")
     + (isAdmin() && L.length ? silenzio(D.silenzio) : "") + `</section>`;
 }
@@ -251,6 +375,6 @@ CHG.anSilOra = el => { if (!/^\d\d:\d\d$/.test(el.value)) return; const s = LAV.
 /* «✨ Cosa puoi aggiungere»: come avere le notifiche ad app chiusa */
 funzione("appNotifiche", { pagina: "impostazioni", paginaNome: () => t("Impostazioni · 🔔 Notifiche sull'iPhone", "Settings · 🔔 Notifications on iPhone"), icona: "🌶️", ord: 95.5, integ: ["nduja_casa"],
   titolo: () => t("Notifiche anche ad app chiusa sull'iPhone", "Notifications on iPhone even with the app closed"),
-  cosa: () => t("Con l'app «Nduja Casa» per iPhone gli avvisi della casa (porte aperte, lavatrice finita, pioggia con finestre aperte, pile scariche, allarme…) arrivano sul telefono anche quando l'app è chiusa. Con l'app 0.13.0 o successiva, in più, lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla schermata di blocco e nella Dynamic Island con il conto alla rovescia (⏱️ attività in corso). E i messaggi che mandano le tue automazioni (Telegram, app di Home Assistant, qualsiasi notify) possono arrivare anche lì, scegliendo quali, senza toccarle. Senza l'app non cambia niente.", "With the «Nduja Casa» iPhone app, home alerts (open doors, washing done, rain with windows open, low batteries, alarm…) reach the phone even when the app is closed. With app 0.13.0 or later the washer, the car charging, the garage left open and the 3D print also show up on the lock screen and in the Dynamic Island with a countdown (⏱️ live activities). And the messages your automations send (Telegram, Home Assistant app, any notify) can arrive there too, picking which ones, without touching them. Without the app nothing changes."),
-  quando: () => t("Appena apri l'app, il telefono si registra da solo: lo trovi in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone, con «Manda una prova», le ⏱️ attività in corso e 📨 «Messaggi delle tue automazioni».", "As soon as you open the app the phone registers by itself: you'll find it in ⚙️ Settings → 🔔 Notifications on iPhone, with «Send a test», the ⏱️ live activities and 📨 «Messages from your automations»."),
+  cosa: () => t("Con l'app «Nduja Casa» per iPhone gli avvisi della casa (porte aperte, lavatrice finita, pioggia con finestre aperte, pile scariche, allarme…) arrivano sul telefono anche quando l'app è chiusa. Con l'app 0.13.0 o successiva, in più, lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla schermata di blocco e nella Dynamic Island con il conto alla rovescia (⏱️ attività in corso). E i messaggi che mandano le tue automazioni (Telegram, app di Home Assistant, qualsiasi notify) possono arrivare anche lì, scegliendo quali, senza toccarle. Con l'app 0.15.0 o successiva le notifiche portano anche la foto della telecamera e i pulsanti: «Apri cancello» quando suonano al citofono, «Chiudi» quando il garage resta aperto. Senza l'app non cambia niente.", "With the «Nduja Casa» iPhone app, home alerts (open doors, washing done, rain with windows open, low batteries, alarm…) reach the phone even when the app is closed. With app 0.13.0 or later the washer, the car charging, the garage left open and the 3D print also show up on the lock screen and in the Dynamic Island with a countdown (⏱️ live activities). And the messages your automations send (Telegram, Home Assistant app, any notify) can arrive there too, picking which ones, without touching them. With app 0.15.0 or later notifications also carry the camera photo and buttons: «Open gate» when someone rings the intercom, «Close» when the garage is left open. Without the app nothing changes."),
+  quando: () => t("Appena apri l'app, il telefono si registra da solo: lo trovi in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone, con «Manda una prova», le ⏱️ attività in corso, 🖼️ «Foto e pulsanti» (scegli lì la telecamera del citofono) e 📨 «Messaggi delle tue automazioni».", "As soon as you open the app the phone registers by itself: you'll find it in ⚙️ Settings → 🔔 Notifications on iPhone, with «Send a test», the ⏱️ live activities, 🖼️ «Photos and buttons» (pick the intercom camera there) and 📨 «Messages from your automations»."),
   manca: () => true });

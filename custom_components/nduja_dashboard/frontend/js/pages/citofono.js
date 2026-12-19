@@ -761,6 +761,26 @@ VISTE.citofonoAvvisi = () => {
   return A;
 };
 
+/* ================= 🔔 notifiche ricche sull'app «Nduja Casa» 0.15.0 (0.8.41, appnotifiche.js → ricche.py) ================= */
+/* servizio che apre, come esegui() qui sopra */
+function servizioApri(id) {
+  const dm = domain(id);
+  if (dm === "button" || dm === "input_button") return dm + ".press";
+  if (dm === "lock") return (+attr(id, "supported_features") & 1) ? "lock.open" : "lock.unlock";
+  if (dm === "cover") return "cover.open_cover";
+  if (dm === "script") return "script.turn_on";
+  if (dm === "switch") return "switch.turn_on";
+  return null;
+}
+/** per ogni citofono: nome, telecamere, quella proposta, i sensori dello squillo e i comandi di apertura (al massimo 3) */
+VISTE.citofonoNotifica = () => citofoni().map(d => ({
+  id: d, nome: nomeCit(d), camera: camLive(d) || camSnap(d),
+  camere: [...new Set([...camereDi(d), ...idsDi("camera")])].filter(x => S[x]),
+  suoni: conRuolo(d, "suono").filter(x => /^(binary_sensor|event)\./.test(x)),
+  azioni: inSez(d, "comandi").filter(id => servizioApri(id)).slice(0, 3).map(id => ({
+    titolo: comando(d, id).label.replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 40), servizio: servizioApri(id), entity_id: id, ...(domain(id) === "lock" ? { conferma: true } : {}) })),
+}));
+
 /* ================= scheda della Home ================= */
 function homeCard() {
   const L = citofoni(); if (!L.length) return "";

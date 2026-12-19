@@ -6,7 +6,7 @@ di 'Nduja (PONTE_NOTIFICHE), che la firma con la chiave Apple e la consegna. La 
 
 Store «nduja_dashboard.app_telefoni»:
 { "telefoni": { id: { token, nome, modello, app, versione, ambiente, utente, creato, visto, ultimo: {quando, esito} } },
-  "silenzio": { on, da: "HH:MM", a: "HH:MM" }, "attivita": {…}, "messaggi": {…} (messaggi.py, 0.8.40) }
+  "silenzio": { on, da: "HH:MM", a: "HH:MM" }, "attivita": {…}, "messaggi": {…} (messaggi.py, 0.8.40), "ricche": {…} (ricche.py, 0.8.41) }
 - stesso token = stesso telefono (si aggiorna). Se iOS cambia il token, lo stesso utente con lo stesso nome di telefono e la
   stessa app aggiorna il telefono che c'era già, così niente doppioni e le entità restano le stesse;
 - risposta 410 dal ponte = l'app è stata tolta dal telefono: il telefono si dimentica da solo (con la sua entità notify);
@@ -19,6 +19,12 @@ Chi vede cosa: ognuno vede, prova e toglie i suoi telefoni; un amministratore tu
 Servizio «nduja_dashboard.notifica_app»: titolo, testo, pagina (quella che si apre toccando la notifica), critico, e i destinatari:
 persone (person.*), telefoni (id del telefono o entità notify.nduja_…); senza destinatari a tutti i telefoni.
 Ogni telefono ha anche la sua entità notify (notify.py), da usare in qualsiasi automazione con notify.send_message.
+
+🔔 Notifiche ricche (0.8.41, app 0.15.0): il servizio accetta anche immagine (camera.*, percorso di Home Assistant o https://…),
+telecamera (camera.* per la diretta tenendo premuta la notifica), categoria e azioni (fino a 4 pulsanti). Formato: docs/sviluppo/0.8.41.md,
+uguale nell'app e nel ponte. Arrivano solo ai telefoni con l'app 0.15.0 o successiva: agli altri parte la notifica di prima (titolo e testo).
+«origine» (l'entità che ha fatto partire l'avviso, dall'automazione «'Nduja · avvisi») serve a non mandare due volte lo stesso
+garage aperto a chi lo riceve già con foto e pulsanti (ricche.py).
 """
 from __future__ import annotations
 
@@ -58,6 +64,82 @@ PAGINA = vol.All(str, vol.Match(r"^[a-z0-9_]{1,40}$"))
 SILENZIO_DEF = {"on": False, "da": "23:00", "a": "07:00"}
 # ⏱️ attività in corso (attivita.py, 0.8.35.1): i tipi che l'app «Nduja Casa» 0.13.0 conosce
 TIPI_ATTIVITA = ("lavatrice", "auto", "garage", "stampa", "generico")
+# 🔔 notifiche ricche (0.8.41): servono l'app 0.15.0 e questi campi, con le stesse regole del ponte
+VERSIONE_RICCA = (0, 15, 0)
+CATEGORIE = ("citofono", "varco_aperto", "persona", "generica")
+DOMINI_AZIONI = ("cover", "lock", "switch", "light", "button", "input_button", "scene", "script", "input_boolean", "fan", "siren", "automation")
+ID_AZIONE = re.compile(r"^[a-z0-9_]{1,32}$")
+SERVIZIO_AZIONE = re.compile(r"^([a-z_]+)\.[a-z0-9_]+$")
+IMMAGINE = re.compile(r"^(camera\.[a-z0-9_]+|/\S*|https://\S+)$")
+TELECAMERA = re.compile(r"^camera\.[a-z0-9_]+$")
+MAX_AZIONI = 4
+
+
+def versione(tel: dict[str, Any]) -> tuple[int, ...]:
+    """la versione dell'app di quel telefono come numeri («0.15.0 (1015)» → (0, 15, 0)); () se non si sa"""
+    m = re.match(r"^\s*v?(\d+)\.(\d+)(?:\.(\d+))?", str(tel.get("versione") or ""))
+    return tuple(int(x or 0) for x in m.groups()) if m else ()
+
+
+def ricco(tel: dict[str, Any]) -> bool:
+    """il telefono ha l'app 0.15.0 o successiva (foto, pulsanti, telecamera in diretta)?"""
+    return versione(tel) >= VERSIONE_RICCA
+
+
+def azione_valida(a: Any) -> dict[str, Any] | None:
+    """un pulsante con le regole del ponte, o None: id e titolo obbligatori; con il servizio serve l'entità dello stesso dominio"""
+    if not isinstance(a, dict) or not ID_AZIONE.match(str(a.get("id") or "")):
+        return None
+    titolo = _testo(a.get("titolo"), 40)
+    if not titolo:
+        return None
+    out: dict[str, Any] = {"id": a["id"], "titolo": titolo}
+    servizio = str(a.get("servizio") or "")
+    if servizio:
+        m, ent = SERVIZIO_AZIONE.match(servizio), str(a.get("entity_id") or "")
+        if not m or m.group(1) not in DOMINI_AZIONI or not ent.startswith(m.group(1) + ".") or not re.match(r"^[a-z_]+\.[a-z0-9_]+$", ent):
+            return None
+        out.update({"servizio": servizio, "entity_id": ent})
+        if a.get("conferma") is True:
+            out["conferma"] = True
+    return out
+
+
+def campi_ricchi(d: dict[str, Any]) -> dict[str, Any]:
+    """i campi ricchi validi di una notifica (immagine, telecamera, categoria, azioni); quelli sbagliati spariscono, come nel ponte"""
+    out: dict[str, Any] = {}
+    im = str(d.get("immagine") or "").strip()
+    if im and len(im) <= 300 and IMMAGINE.match(im):
+        out["immagine"] = im
+    tc = str(d.get("telecamera") or "").strip()
+    if tc and len(tc) <= 120 and TELECAMERA.match(tc):
+        out["telecamera"] = tc
+    if d.get("categoria") in CATEGORIE:
+        out["categoria"] = d["categoria"]
+    az, visti = [], set()
+    for a in d.get("azioni") or []:
+        v = azione_valida(a)
+        if v and v["id"] not in visti and len(az) < MAX_AZIONI:
+            visti.add(v["id"])
+            az.append(v)
+    if az:
+        out["azioni"] = az
+    return out
+
+
+def _azioni_schema(v: Any) -> list[dict[str, Any]]:
+    if not isinstance(v, list) or len(v) > MAX_AZIONI:
+        raise vol.Invalid(f"azioni: una lista di {MAX_AZIONI} pulsanti al massimo")
+    out = []
+    for i, a in enumerate(v):
+        x = azione_valida(a)
+        if x is None:
+            raise vol.Invalid(f"azioni[{i}]: servono id ([a-z0-9_]), titolo e, con il servizio, un'entità dello stesso dominio "
+                              f"({', '.join(DOMINI_AZIONI)})")
+        out.append(x)
+    if len({a["id"] for a in out}) != len(out):
+        raise vol.Invalid("azioni: gli id devono essere diversi")
+    return out
 
 
 def _dati(hass: HomeAssistant) -> dict[str, Any] | None:
@@ -95,7 +177,9 @@ async def async_setup_app(hass: HomeAssistant) -> None:
         att = dati.get("attivita") if isinstance(dati.get("attivita"), dict) else {}
         att = {"tipi_off": [x for x in att.get("tipi_off") or [] if x in TIPI_ATTIVITA]}
         from .messaggi import carica   # 📨 messaggi delle automazioni anche sull'app (messaggi.py, 0.8.40)
-        data["app"] = {"telefoni": tel, "silenzio": sil, "attivita": att, "messaggi": carica(dati.get("messaggi"))}
+        from .ricche import carica as carica_ricche   # 🔔 foto e pulsanti: le scelte (ricche.py, 0.8.41)
+        data["app"] = {"telefoni": tel, "silenzio": sil, "attivita": att, "messaggi": carica(dati.get("messaggi")),
+                       "ricche": carica_ricche(dati.get("ricche"))}
     if not data.get("app_comandi"):
         data["app_comandi"] = True
         hass.http.register_view(NdujaAppTokenView())
@@ -105,8 +189,12 @@ async def async_setup_app(hass: HomeAssistant) -> None:
     if not hass.services.has_service(DOMAIN, SERVIZIO):
         async def notifica(call: ServiceCall) -> ServiceResponse:
             ids = destinatari(hass, call.data.get("persone") or [], call.data.get("telefoni") or [])
+            if call.data.get("origine"):   # 🔔 chi riceve già questo varco con foto e pulsanti non lo riceve due volte (ricche.py)
+                from .ricche import hanno_gia
+                gia = hanno_gia(hass, call.data["origine"])
+                ids = [i for i in ids if i not in gia]
             esiti = await invia_a(hass, ids, call.data.get("titolo") or "'Nduja", call.data["testo"],
-                                  call.data.get("pagina") or "home", bool(call.data.get("critico")))
+                                  call.data.get("pagina") or "home", bool(call.data.get("critico")), campi_ricchi(call.data))
             return {"inviate": sum(1 for e in esiti.values() if e == "ok"), "esiti": esiti}
 
         hass.services.async_register(DOMAIN, SERVIZIO, notifica, schema=vol.Schema({
@@ -116,6 +204,12 @@ async def async_setup_app(hass: HomeAssistant) -> None:
             vol.Optional("critico"): cv.boolean,
             vol.Optional("persone"): vol.All(cv.ensure_list, [cv.entity_id]),
             vol.Optional("telefoni"): vol.All(cv.ensure_list, [cv.string]),
+            # 🔔 notifiche ricche (0.8.41, app 0.15.0)
+            vol.Optional("immagine"): vol.Any(None, "", vol.All(cv.string, vol.Length(max=300), vol.Match(IMMAGINE))),
+            vol.Optional("telecamera"): vol.Any(None, "", vol.All(cv.string, vol.Length(max=120), vol.Match(TELECAMERA))),
+            vol.Optional("categoria"): vol.Any(None, "", vol.In(CATEGORIE)),
+            vol.Optional("azioni"): vol.Any(None, _azioni_schema),
+            vol.Optional("origine"): vol.Any(None, "", cv.entity_id),
         }), supports_response=SupportsResponse.OPTIONAL)
 
 
@@ -232,21 +326,25 @@ def destinatari(hass: HomeAssistant, persone: list[str], scelti: list[str]) -> l
 
 
 async def invia_a(hass: HomeAssistant, ids: list[str], titolo: str, testo: str, pagina: str = "home",
-                  critico: bool = False) -> dict[str, str]:
+                  critico: bool = False, ricchi: dict[str, Any] | None = None) -> dict[str, str]:
     """Manda a più telefoni insieme: { id: "ok" | "tolto" | "errore: …" }."""
     if not ids:
         return {}
-    esiti = await asyncio.gather(*(invia(hass, pid, titolo, testo, pagina, critico) for pid in ids))
+    esiti = await asyncio.gather(*(invia(hass, pid, titolo, testo, pagina, critico, ricchi) for pid in ids))
     return dict(zip(ids, esiti))
 
 
-async def invia(hass: HomeAssistant, pid: str, titolo: str, testo: str, pagina: str = "home", critico: bool = False) -> str:
-    """Manda una notifica a un telefono passando dal ponte. "ok", "tolto" (app tolta dal telefono) o "errore: …"."""
+async def invia(hass: HomeAssistant, pid: str, titolo: str, testo: str, pagina: str = "home", critico: bool = False,
+                ricchi: dict[str, Any] | None = None) -> str:
+    """Manda una notifica a un telefono passando dal ponte. "ok", "tolto" (app tolta dal telefono) o "errore: …".
+    ricchi: immagine, telecamera, categoria, azioni (0.8.41): solo ai telefoni con l'app 0.15.0, agli altri la notifica di sempre."""
     tel = telefoni(hass).get(pid)
     if tel is None:
         return "errore: telefono sconosciuto"
     corpo = {"token": tel["token"], "titolo": _testo(titolo, 120) or "'Nduja", "testo": _testo(testo, 600),
              "pagina": pagina or "home", "suono": critico or not _in_silenzio(hass), "gruppo": "avvisi", "critico": bool(critico)}
+    if ricchi and ricco(tel):
+        corpo.update(campi_ricchi(ricchi))
     try:
         async with async_get_clientsession(hass).post(PONTE_NOTIFICHE, json=corpo,
                                                      timeout=aiohttp.ClientTimeout(total=TEMPO_S)) as r:
@@ -302,13 +400,15 @@ async def ws_app_telefoni(hass: HomeAssistant, connection, msg) -> None:
         out.append({"id": pid, "nome": v.get("nome"), "modello": v.get("modello"), "versione": v.get("versione"),
                     "ambiente": v.get("ambiente"), "utente": nomi.get(v.get("utente"), ""), "mio": v.get("utente") == connection.user.id,
                     "creato": v.get("creato"), "visto": v.get("visto"), "ultimo": v.get("ultimo"), "entita": ent.get(pid),
+                    "ricco": ricco(v),   # 🔔 app 0.15.0: foto e pulsanti (0.8.41)
                     # ⏱️ attività in corso: None = app più vecchia della 0.13.0 (mai i token)
                     "attivita": None if not isinstance(v.get("attivita_tipi"), list) else {
                         "on": not v.get("attivita_no"), "remoto": bool(v.get("attivita_start")), "tipi": v["attivita_tipi"],
                         "in_corso": sum(1 for r in (v.get("attivita") or {}).values() if not r.get("chiusa"))}})
     out.sort(key=lambda x: (not x["mio"], str(x["nome"]).lower()))
     from .attivita import riassunto   # qui per non legare i due moduli all'avvio
-    connection.send_result(msg["id"], {"telefoni": out, "silenzio": (_dati(hass) or {}).get("silenzio"), "attivita": riassunto(hass)})
+    connection.send_result(msg["id"], {"telefoni": out, "silenzio": (_dati(hass) or {}).get("silenzio"), "attivita": riassunto(hass),
+                                       "ricche": True})   # 🔔 0.8.41: il servizio conosce «origine» e i campi ricchi
 
 
 @callback

@@ -290,27 +290,8 @@ class Fonti:
                            "carica": sc("carica", car), "min_w": _pos((wbc.get(d) or {}).get("minW"), 100, 5000)})
         self.c["auto"], self.c["wallbox"] = auto, wb
 
-        # 🚪 garage e cancelli (come gli accessi della pagina Sicurezza: cover gate/garage/door, più quelli aggiunti a mano)
-        acc = lay.get("accessi") if isinstance(lay.get("accessi"), dict) else {}
-        voci, tolti = acc.get("voci") or {}, set(acc.get("tolti") or [])
-        cover = [x for x in hass.states.async_entity_ids("cover") if _dc(hass, x) in ("gate", "garage", "door")]
-        cover += [x for x, v in voci.items() if isinstance(v, dict) and v.get("extra") and x.startswith("cover.")]
-        gar, sensori_usati = [], set()
-        for x in dict.fromkeys(cover):
-            if x in tolti or x in nascoste or hass.states.get(x) is None:
-                continue
-            v = voci.get(x) if isinstance(voci.get(x), dict) else {}
-            forma = v.get("icona") if v.get("icona") in ("cancello", "cancelletto", "garage", "portone", "porta") else _forma(hass, x)
-            if forma not in ("garage", "cancello", "cancelletto"):
-                continue
-            sn = v.get("sensore") if isinstance(v.get("sensore"), str) else None
-            if sn:
-                sensori_usati.add(sn)
-            gar.append({"chiave": x, "nome": str(v.get("nome") or ""), "cover": x, "sensore": sn, "forma": forma})
-        for x in hass.states.async_entity_ids("binary_sensor"):
-            if _dc(hass, x) == "garage_door" and x not in sensori_usati and x not in nascoste:
-                gar.append({"chiave": x, "nome": "", "cover": None, "sensore": x, "forma": "garage"})
-        self.c["garage"] = gar
+        # 🚪 garage e cancelli (come gli accessi della pagina Sicurezza; anche per le notifiche ricche, ricche.py)
+        self.c["garage"] = cerca_varchi(hass, lay, nascoste)
 
         # 🖨️ stampanti Bambu Lab (dal dispositivo che ha lo stato di stampa)
         bl = []
@@ -411,15 +392,8 @@ class Fonti:
 
         porta_min = _porta_min(hass)
         for a in self.c.get("garage", []):
-            sn = _st(hass, a["sensore"]) if a["sensore"] else None
-            cv = hass.states.get(a["cover"]) if a["cover"] else None
-            if cv is not None and cv.state in ("opening", "closing"):
-                src, aperto = cv, cv.state == "opening"
-            elif sn is not None:
-                src, aperto = sn, sn.state == "on"
-            elif cv is not None and cv.state in ("open", "closed"):
-                src, aperto = cv, cv.state == "open"
-            else:
+            src, aperto = stato_varco(hass, a)
+            if src is None:
                 continue
             dal = src.last_changed.timestamp()
             if not aperto or ora - dal < porta_min * 60:
@@ -455,6 +429,47 @@ class Fonti:
                 s = _st(self.hass, a["stato"])
                 return "errore" if s and s.state == "failed" else None
         return None
+
+
+def cerca_varchi(hass: HomeAssistant, lay: dict[str, Any] | None = None, nascoste: set[str] | None = None) -> list[dict[str, Any]]:
+    """garage e cancelli (come gli accessi della pagina Sicurezza: cover gate/garage/door, più quelli aggiunti a mano, e i sensori
+    garage_door senza cover): [{ chiave, nome, cover, sensore, forma }]"""
+    lay = lay if lay is not None else hass.data.get(DOMAIN, {}).get("layout") or {}
+    if nascoste is None:
+        nascoste = {e.entity_id for e in er.async_get(hass).entities.values() if e.hidden_by or e.disabled_by}
+    acc = lay.get("accessi") if isinstance(lay.get("accessi"), dict) else {}
+    voci, tolti = acc.get("voci") or {}, set(acc.get("tolti") or [])
+    cover = [x for x in hass.states.async_entity_ids("cover") if _dc(hass, x) in ("gate", "garage", "door")]
+    cover += [x for x, v in voci.items() if isinstance(v, dict) and v.get("extra") and x.startswith("cover.")]
+    gar, sensori_usati = [], set()
+    for x in dict.fromkeys(cover):
+        if x in tolti or x in nascoste or hass.states.get(x) is None:
+            continue
+        v = voci.get(x) if isinstance(voci.get(x), dict) else {}
+        forma = v.get("icona") if v.get("icona") in ("cancello", "cancelletto", "garage", "portone", "porta") else _forma(hass, x)
+        if forma not in ("garage", "cancello", "cancelletto"):
+            continue
+        sn = v.get("sensore") if isinstance(v.get("sensore"), str) else None
+        if sn:
+            sensori_usati.add(sn)
+        gar.append({"chiave": x, "nome": str(v.get("nome") or ""), "cover": x, "sensore": sn, "forma": forma})
+    for x in hass.states.async_entity_ids("binary_sensor"):
+        if _dc(hass, x) == "garage_door" and x not in sensori_usati and x not in nascoste:
+            gar.append({"chiave": x, "nome": "", "cover": None, "sensore": x, "forma": "garage"})
+    return gar
+
+
+def stato_varco(hass: HomeAssistant, a: dict[str, Any]) -> tuple[Any, bool]:
+    """(stato che conta, aperto?) di un varco di cerca_varchi: il cover che si muove, poi il sensore, poi il cover; (None, False) se non si sa"""
+    sn = _st(hass, a["sensore"]) if a["sensore"] else None
+    cv = hass.states.get(a["cover"]) if a["cover"] else None
+    if cv is not None and cv.state in ("opening", "closing"):
+        return cv, cv.state == "opening"
+    if sn is not None:
+        return sn, sn.state == "on"
+    if cv is not None and cv.state in ("open", "closed"):
+        return cv, cv.state == "open"
+    return None, False
 
 
 def _pos(v: Any, predef: float, massimo: float = 1e9) -> float:

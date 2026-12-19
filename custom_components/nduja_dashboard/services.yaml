@@ -295,6 +295,42 @@ notifica_app:
           domain: notify
           integration: nduja_dashboard
           multiple: true
+    immagine:
+      name: Foto
+      description: >-
+        Solo con l'app 0.15.0 o successiva. La foto allegata alla notifica: una telecamera (camera.*), un percorso di Home Assistant
+        (/local/foto.jpg, /api/camera_proxy/camera.x) o un indirizzo https://. L'iPhone la scarica se raggiunge Home Assistant.
+      required: false
+      example: camera.ingresso
+      selector:
+        text:
+    telecamera:
+      name: Telecamera in diretta
+      description: Solo con l'app 0.15.0 o successiva. Tenendo premuta la notifica si vede questa telecamera in diretta (per 3 minuti al massimo).
+      required: false
+      selector:
+        entity:
+          domain: camera
+    categoria:
+      name: Tipo
+      description: >-
+        Solo con l'app 0.15.0 o successiva. citofono (Apri cancello, Apri cancelletto, Ignora), varco_aperto (Chiudi, Ignora), persona
+        o generica. Decide i pulsanti quando non scegli le azioni; il citofono arriva anche con la Full immersion attiva (urgente).
+      required: false
+      selector:
+        select:
+          options: [citofono, varco_aperto, persona, generica]
+    azioni:
+      name: Pulsanti
+      description: >-
+        Solo con l'app 0.15.0 o successiva. Fino a 4 pulsanti: id (lettere minuscole, numeri e _), titolo e, se il pulsante manda un comando,
+        servizio ed entity_id dello stesso dominio (cover, lock, switch, light, button, input_button, scene, script, input_boolean, fan,
+        siren, automation). conferma true chiede «Sei sicuro?» nell'app. Il comando parte dall'iPhone sbloccato, con l'accesso di chi lo usa.
+      required: false
+      example: >-
+        [{"id": "apri_cancello", "titolo": "Apri cancello", "servizio": "cover.open_cover", "entity_id": "cover.cancello"}, {"id": "ignora", "titolo": "Ignora"}]
+      selector:
+        object:
 posta:
   name: Posta nella cassetta
   description: >-

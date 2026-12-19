@@ -1613,6 +1613,7 @@ export const PAGINE = [
         "Per ricevere gli avvisi della Home: Home → Avvisi → **📱** e scegli i telefoni **🌶️**, poi 💾. Toccando la notifica si apre la pagina giusta.",
         "**⏱️ Attività in corso** (app 0.13.0 o successiva): lavatrice, auto in carica, garage o cancello aperto e stampa 3D compaiono da sole sulla schermata di blocco e nella Dynamic Island, e si chiudono alla fine. Qui vedi cosa c'è in corso, scegli i tipi per tutta la casa (amministratori) e con **Spegni** le togli da un telefono; nell'app, ⚙️ → Attività in corso, ognuno sceglie le sue.",
         "**📨 Messaggi delle tue automazioni** (amministratori): le automazioni che mandano messaggi con Telegram o notify li mandano anche all'app, senza toccarle. **Anche sull'app** per ognuna (o «Tutti» in cima), **👥** per scegliere a chi. Di base è tutto spento.",
+        "**🖼️ Foto e pulsanti** (amministratori, app 0.15.0 o successiva): quando suonano al **citofono** arriva la foto della telecamera (scegli quale) con **Apri cancello**, **Apri cancelletto** e **Ignora**; il **garage o cancello** rimasto aperto arriva con **Chiudi**; la **persona** davanti a una telecamera è spenta di base. Per ognuno **Foto** e **Pulsanti** sì o no, poi **💾 Salva**; **🔔 Prova sul mio iPhone** manda una prova i cui pulsanti aprono solo l'app.",
       ],
       sola: "Senza l'app non cambia niente. Dopo l'aggiornamento alla 0.8.33.1 serve un riavvio di Home Assistant.",
       consigli: [
@@ -1630,6 +1631,7 @@ export const PAGINE = [
         "To get the Home alerts: Home → Alerts → **📱**, pick the **🌶️** phones, then 💾. Tapping the notification opens the right page.",
         "**⏱️ Live activities** (app 0.13.0 or later): washer, car charging, garage or gate left open and 3D print show up by themselves on the lock screen and in the Dynamic Island, and close at the end. Here you see what's running, pick the types for the whole home (admins) and **Turn off** removes them from one phone; in the app, ⚙️ → Live activities, everyone picks their own.",
         "**📨 Messages from your automations** (admins): automations that send messages with Telegram or notify also send them to the app, without changing them. **Also on the app** for each one (or «All» at the top), **👥** to pick who gets them. Everything is off by default.",
+        "**🖼️ Photos and buttons** (admins, app 0.15.0 or later): when someone rings the **intercom** the camera photo arrives (pick which camera) with **Open gate**, **Open wicket gate** and **Ignore**; a **garage or gate** left open arrives with **Close**; a **person** in front of a camera is off by default. For each one **Photo** and **Buttons** yes or no, then **💾 Save**; **🔔 Test on my iPhone** sends a test whose buttons only open the app.",
       ],
       sola: "Without the app nothing changes. After updating to 0.8.33.1 Home Assistant needs a restart.",
       consigli: [
