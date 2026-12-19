@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .app_notifiche import async_remove_app, async_setup_app
 from .attivita import async_setup_attivita
+from .messaggi import async_setup_messaggi
 from .assistente import async_remove_assistente, async_setup_assistente
 from .casa3d import async_remove_casa3d, async_setup_casa3d
 from .chat import async_remove_chat, async_setup_chat
@@ -155,6 +156,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_notizie(hass)   # 📰 notizie di Feedreader per il saluto della Home (notizie.py, 0.8.26)
     await async_setup_assistente(hass)   # 🗣️ assistente: regole della casa, memoria e comandi a tempo (assistente.py, 0.8.35)
     await async_setup_app(hass)   # 🔔 notifiche dell'app «Nduja Casa» ad app chiusa: telefoni, servizio, ponte (app_notifiche.py, 0.8.33.1)
+    await async_setup_messaggi(hass)   # 📨 messaggi delle automazioni (Telegram, notify…) anche sull'app, scelti per automazione (messaggi.py, 0.8.40)
     await async_setup_attivita(hass)   # ⏱️ attività in corso sull'iPhone (Live Activity, app 0.13.0): lavatrice, auto, garage, stampa (attivita.py, 0.8.35.1)
     async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
     async_setup_posta(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 📬 posta nella cassetta: arrivata e ritirata anche a plancia chiusa (posta.py, 0.8.38)

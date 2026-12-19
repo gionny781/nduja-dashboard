@@ -1,0 +1,341 @@
+"""📨 Messaggi delle automazioni anche sull'app «Nduja Casa» (0.8.40): la parte che sta in Home Assistant.
+
+Chi ha automazioni (o script) che mandano messaggi con Telegram, l'app ufficiale o qualsiasi `notify` può riceverli anche
+sull'app «Nduja Casa», scegliendo per automazione, senza toccarle.
+
+Come: ascolto l'evento `call_service` dei domini che mandano messaggi (DOMINI qui sotto: un punto solo, facile da allargare).
+Da chi arriva: un'automazione che parte manda l'evento `automation_triggered` con un suo contesto, e tutte le sue azioni
+(anche dopo un ritardo) chiamano i servizi con quello stesso contesto; lo stesso per `script_started`. Quindi tengo per un po'
+{ id del contesto: automazione o script }: per un'automazione che chiama uno script vale l'automazione (la prima che parte).
+Se il contesto non porta a niente (Node-RED, AppDaemon, Strumenti per sviluppatori, altre integrazioni) è «Altri messaggi».
+
+Scelte (amministratori, ⚙️ → 🔔 Notifiche sull'iPhone → «Messaggi delle tue automazioni»), nello store dei telefoni:
+data["app"]["messaggi"] = {
+  "tutti": { on, persone, telefoni },                       # interruttore generale «Tutti i messaggi delle automazioni»
+  "voci":  { automation.x | script.y | "altri": { on?, persone, telefoni } },   # on assente = segue «tutti» («altri» no)
+  "visti": { automation.x | script.y | "altri": { nome, azione, quando } } }     # quelle viste dal vivo
+Di base tutto spento: senza scelte non parte niente. Persone e telefoni vuoti = tutti i telefoni con l'app.
+
+Non rimando: le automazioni create da 'Nduja (id «nduja_…»: hanno già la loro scelta in Home → Avvisi → 📱), i messaggi verso
+le entità notify.nduja_… (sono già l'app) e lo stesso messaggio della stessa automazione entro 30 secondi (anti-raffica).
+Testo: `message` (senza la formattazione Markdown/HTML di Telegram, al massimo 600 caratteri); titolo: `title` o il nome
+dell'automazione. Niente foto né allegati per ora.
+"""
+from __future__ import annotations
+
+import hashlib
+import html
+import logging
+import re
+import time
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.core import Event, HomeAssistant, callback
+
+from . import app_notifiche as an
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+# dominio → servizi che mandano un messaggio (None = tutti, tranne quelli di SALTA)
+DOMINI: dict[str, tuple[str, ...] | None] = {
+    "notify": None,                     # notify.mobile_app_…, notify.telegram, notify.send_message (entità notify), pushover, signal…
+    "telegram_bot": ("send_message",),  # Telegram con l'integrazione telegram_bot
+    "whatsapp": ("send_message",),      # integrazioni WhatsApp che usano questo nome
+}
+SALTA = {"notify": ("persistent_notification",)}   # le notifiche dentro Home Assistant non sono messaggi al telefono
+ALTRI = "altri"
+TUTTI = "tutti"
+MAX_TESTO = 600
+RAFFICA_S = 30
+CONTESTI_MAX = 400
+CONTESTO_S = 12 * 3600     # un'automazione con ritardi lunghi resta riconosciuta per mezza giornata
+VISTI_MAX = 200
+CHIAVE = re.compile(r"^(automation|script)\.[a-z0-9_]+$")
+
+
+def _cfg(hass: HomeAssistant) -> dict[str, Any] | None:
+    d = an._dati(hass)
+    return d.get("messaggi") if d else None
+
+
+def carica(dati: dict[str, Any] | None) -> dict[str, Any]:
+    """Dallo store (app_notifiche.py): solo campi validi."""
+    d = dati if isinstance(dati, dict) else {}
+
+    def regola(r: Any) -> dict[str, Any]:
+        r = r if isinstance(r, dict) else {}
+        out = {"persone": [str(x) for x in r.get("persone") or [] if isinstance(x, str)][:30],
+               "telefoni": [str(x) for x in r.get("telefoni") or [] if isinstance(x, str)][:30]}
+        if isinstance(r.get("on"), bool):
+            out["on"] = r["on"]
+        return out
+
+    tutti = regola(d.get("tutti"))
+    tutti["on"] = bool(tutti.get("on"))
+    voci = {k: regola(v) for k, v in (d.get("voci") or {}).items() if k == ALTRI or CHIAVE.match(str(k))}
+    visti = {k: v for k, v in (d.get("visti") or {}).items() if (k == ALTRI or CHIAVE.match(str(k))) and isinstance(v, dict)}
+    return {"tutti": tutti, "voci": voci, "visti": visti}
+
+
+def e_messaggio(dominio: str, servizio: str) -> bool:
+    if dominio not in DOMINI or servizio in SALTA.get(dominio, ()):
+        return False
+    ok = DOMINI[dominio]
+    return (ok is None or servizio in ok) and not servizio.startswith("nduja")
+
+
+def _verso_nduja(dati: Any) -> bool:
+    """Il messaggio va già all'app (entità notify.nduja_…)?"""
+    if not isinstance(dati, dict):
+        return False
+    ent = dati.get("entity_id")
+    for x in [ent] if isinstance(ent, str) else ent if isinstance(ent, list) else []:
+        if isinstance(x, str) and x.startswith("notify.nduja_"):
+            return True
+    return isinstance(dati.get("target"), dict) and _verso_nduja(dati["target"])
+
+
+# ---------- testo: via la formattazione di Telegram ----------
+_TAG = re.compile(r"<[^>]{1,200}>")
+_LINK = re.compile(r"\[([^\]\n]{1,300})\]\((?:[^)\s]{1,500})\)")
+_COPPIE = re.compile(r"(?<![\w\\])(\*\*|__|\|\||[*_~`])(?=\S)(.+?)(?<=\S)\1(?![\w])", re.S)
+_CODICE = re.compile(r"```[a-zA-Z0-9_+-]*\n?(.*?)```", re.S)
+_ESCAPE = re.compile(r"\\([_*\[\]()~`>#+\-=|{}.!\\])")
+
+
+def pulisci(v: Any, n: int = MAX_TESTO) -> str:
+    """Testo semplice da un messaggio di Telegram (Markdown, MarkdownV2 o HTML) o di qualsiasi notify."""
+    if v is None:
+        return ""
+    s = str(v)
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
+    s = _TAG.sub("", s)
+    s = html.unescape(s)
+    s = _CODICE.sub(r"\1", s)
+    s = _LINK.sub(r"\1", s)
+    for _ in range(3):   # coppie annidate: *_grassetto corsivo_*
+        nuovo = _COPPIE.sub(r"\2", s)
+        if nuovo == s:
+            break
+        s = nuovo
+    s = _ESCAPE.sub(r"\1", s)
+    s = re.sub(r"[ \t]+\n", "\n", s)
+    s = re.sub(r"\n{3,}", "\n\n", s).strip()
+    if len(s) > n:
+        s = s[: n - 1].rstrip() + "…"
+    return s
+
+
+# ---------- da chi arriva ----------
+class Messaggi:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.contesti: dict[str, tuple[str, str, float]] = {}   # id del contesto → (entità, nome, quando)
+        self.raffica: dict[tuple[str, str], float] = {}
+
+    @callback
+    def avvio(self, ev: Event) -> None:
+        """automation_triggered / script_started: ricordo chi ha questo contesto (la prima vince)."""
+        eid = ev.data.get("entity_id")
+        if not isinstance(eid, str) or ev.context.id in self.contesti:
+            return
+        ora = time.monotonic()
+        self.contesti[ev.context.id] = (eid, str(ev.data.get("name") or eid), ora)
+        if len(self.contesti) > CONTESTI_MAX:
+            for k in [k for k, v in self.contesti.items() if ora - v[2] > CONTESTO_S] or list(self.contesti)[: len(self.contesti) - CONTESTI_MAX]:
+                self.contesti.pop(k, None)
+
+    def chi(self, ev: Event) -> tuple[str, str] | None:
+        x = self.contesti.get(ev.context.id)
+        if x is None and ev.context.parent_id:
+            x = self.contesti.get(ev.context.parent_id)
+        if x is None or time.monotonic() - x[2] > CONTESTO_S:
+            return None
+        return x[0], x[1]
+
+    @callback
+    def servizio(self, ev: Event) -> None:
+        dom, srv = str(ev.data.get("domain") or ""), str(ev.data.get("service") or "")
+        if not e_messaggio(dom, srv):
+            return
+        M, tel = _cfg(self.hass), an.telefoni(self.hass)
+        if M is None or not tel:   # senza telefoni con l'app non faccio niente (nemmeno ricordare)
+            return
+        sd = ev.data.get("service_data") or {}
+        if _verso_nduja(sd) or (dom == "notify" and srv.startswith("nduja")):
+            return
+        c = self.chi(ev)
+        if c and _di_nduja(self.hass, c[0]):
+            return
+        chiave, nome = c if c else (ALTRI, "")
+        self._visto(M, chiave, nome, f"{dom}.{srv}")
+        regola = regola_di(M, chiave)
+        if not regola.get("on"):
+            return
+        testo = pulisci(sd.get("message"))
+        if not testo:
+            return
+        titolo = pulisci(sd.get("title"), 120) or nome or "Home Assistant"
+        impronta = hashlib.sha1(f"{titolo}\n{testo}".encode()).hexdigest()
+        ora = time.monotonic()
+        if ora - self.raffica.get((chiave, impronta), -1e9) < RAFFICA_S:
+            return
+        self.raffica = {k: v for k, v in self.raffica.items() if ora - v < RAFFICA_S}
+        self.raffica[(chiave, impronta)] = ora
+        ids = an.destinatari(self.hass, regola.get("persone") or [], regola.get("telefoni") or [])
+        if ids:
+            self.hass.async_create_task(an.invia_a(self.hass, ids, titolo, testo, "home", False), "nduja messaggio all'app")
+
+    def _visto(self, M: dict[str, Any], chiave: str, nome: str, azione: str) -> None:
+        V = M["visti"]
+        prima = V.get(chiave) or {}
+        azioni = list(dict.fromkeys([*(prima.get("azioni") or []), azione]))[-5:]
+        V[chiave] = {"nome": nome or prima.get("nome") or "", "azioni": azioni, "quando": time.time()}
+        if len(V) > VISTI_MAX:
+            for k in sorted(V, key=lambda k: V[k].get("quando") or 0)[: len(V) - VISTI_MAX]:
+                V.pop(k, None)
+        an.salva(self.hass)
+
+
+def regola_di(M: dict[str, Any], chiave: str) -> dict[str, Any]:
+    """La regola che vale per una voce: la sua se ha scelto acceso/spento, altrimenti quella generale («Altri»: solo la sua)."""
+    v = M["voci"].get(chiave) or {}
+    if "on" in v:
+        return v
+    if chiave == ALTRI:
+        return {"on": False}
+    return M["tutti"]
+
+
+def _di_nduja(hass: HomeAssistant, eid: str) -> bool:
+    """Automazione creata da 'Nduja (id «nduja_…»)?"""
+    st = hass.states.get(eid)
+    return bool(st and str(st.attributes.get("id") or "").startswith("nduja"))
+
+
+# ---------- quali automazioni e script mandano messaggi (dai loro config) ----------
+def _azioni(cfg: Any, out: set[str], prof: int = 0) -> None:
+    if prof > 40:
+        return
+    if isinstance(cfg, dict):
+        for k in ("action", "service"):
+            a = cfg.get(k)
+            if isinstance(a, str) and a.count(".") == 1 and "{" not in a:
+                dom, srv = a.split(".")
+                if e_messaggio(dom, srv) and not _verso_nduja(cfg.get("target")) and not _verso_nduja(cfg.get("data")) and not _verso_nduja(cfg):
+                    out.add(a)
+        for v in cfg.values():
+            if isinstance(v, (dict, list)):
+                _azioni(v, out, prof + 1)
+    elif isinstance(cfg, list):
+        for v in cfg:
+            _azioni(v, out, prof + 1)
+
+
+@callback
+def trova(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Automazioni e script che hanno azioni di messaggio: [{ chiave, nome, tipo, azioni }]."""
+    out = []
+    for dom in ("automation", "script"):
+        comp = hass.data.get(dom)
+        for st in hass.states.async_all(dom):
+            if dom == "automation" and str(st.attributes.get("id") or "").startswith("nduja"):
+                continue
+            try:
+                ent = comp.get_entity(st.entity_id) if comp is not None else None
+            except Exception:   # noqa: BLE001 — versioni diverse di Home Assistant
+                ent = None
+            cfg = getattr(ent, "raw_config", None)
+            trovate: set[str] = set()
+            _azioni(cfg, trovate)
+            if trovate:
+                out.append({"chiave": st.entity_id, "nome": st.name, "tipo": dom, "azioni": sorted(trovate)})
+    return out
+
+
+# ---------- plancia ----------
+def _elenco(hass: HomeAssistant, M: dict[str, Any]) -> dict[str, Any]:
+    voci = {v["chiave"]: v for v in trova(hass)}
+    for k, v in M["visti"].items():
+        if k == ALTRI:
+            continue
+        st = hass.states.get(k)
+        if st is None or _di_nduja(hass, k):
+            continue
+        x = voci.setdefault(k, {"chiave": k, "nome": st.name, "tipo": k.split(".")[0], "azioni": []})
+        x["azioni"] = sorted(set(x["azioni"]) | set(v.get("azioni") or []))
+    out = []
+    for k, x in voci.items():
+        r, vista = M["voci"].get(k) or {}, M["visti"].get(k) or {}
+        out.append({**x, "on": bool(regola_di(M, k).get("on")), "scelta": r.get("on"), "persone": r.get("persone") or [],
+                    "telefoni": r.get("telefoni") or [], "visto": vista.get("quando")})
+    out.sort(key=lambda x: (x["tipo"] != "automation", str(x["nome"]).lower()))
+    r, vista = M["voci"].get(ALTRI) or {}, M["visti"].get(ALTRI) or {}
+    altri = {"chiave": ALTRI, "on": bool(r.get("on")), "persone": r.get("persone") or [], "telefoni": r.get("telefoni") or [],
+             "azioni": vista.get("azioni") or [], "visto": vista.get("quando")}
+    return {"tutti": M["tutti"], "voci": out, "altri": altri, "domini": sorted(DOMINI)}
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_messaggi"})
+@callback
+def ws_app_messaggi(hass: HomeAssistant, connection, msg) -> None:
+    """L'elenco per ⚙️: automazioni e script che mandano messaggi, con le scelte."""
+    M = _cfg(hass)
+    if M is None:
+        connection.send_error(msg["id"], "not_ready", "'Nduja non è pronta")
+        return
+    connection.send_result(msg["id"], _elenco(hass, M))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/app_messaggi_scelte",
+    vol.Required("chiave"): vol.Any(TUTTI, ALTRI, vol.Match(CHIAVE)),
+    vol.Optional("on"): vol.Any(None, bool),
+    vol.Optional("persone"): vol.All([vol.All(str, vol.Match(r"^person\.[a-z0-9_]+$"))], vol.Length(max=30)),
+    vol.Optional("telefoni"): vol.All([vol.All(str, vol.Match(r"^[0-9a-f]{12}$"))], vol.Length(max=30)),
+})
+@callback
+def ws_app_messaggi_scelte(hass: HomeAssistant, connection, msg) -> None:
+    """Accende o spegne una voce (on: None = torna a seguire «Tutti»), o sceglie a chi mandare."""
+    M = _cfg(hass)
+    if M is None:
+        connection.send_error(msg["id"], "not_ready", "'Nduja non è pronta")
+        return
+    k = msg["chiave"]
+    r = M["tutti"] if k == TUTTI else dict(M["voci"].get(k) or {})
+    if "on" in msg:
+        if k == TUTTI:
+            r["on"] = bool(msg["on"])
+        elif msg["on"] is None:
+            r.pop("on", None)
+        else:
+            r["on"] = msg["on"]
+    for c in ("persone", "telefoni"):
+        if c in msg:
+            r[c] = list(dict.fromkeys(msg[c]))
+    if k != TUTTI:
+        if "on" in r or r.get("persone") or r.get("telefoni"):
+            M["voci"][k] = {"persone": r.get("persone") or [], "telefoni": r.get("telefoni") or [], **({"on": r["on"]} if "on" in r else {})}
+        else:
+            M["voci"].pop(k, None)
+    an.salva(hass)
+    connection.send_result(msg["id"], _elenco(hass, M))
+
+
+async def async_setup_messaggi(hass: HomeAssistant) -> None:
+    """Una volta sola: ascolto chi parte e i servizi che mandano messaggi; comandi della plancia."""
+    data = hass.data.setdefault(DOMAIN, {})
+    if data.get("messaggi") is not None:
+        return
+    data["messaggi"] = m = Messaggi(hass)
+    hass.bus.async_listen("automation_triggered", m.avvio)
+    hass.bus.async_listen("script_started", m.avvio)
+    hass.bus.async_listen(EVENT_CALL_SERVICE, m.servizio)
+    for cmd in (ws_app_messaggi, ws_app_messaggi_scelte):
+        websocket_api.async_register_command(hass, cmd)

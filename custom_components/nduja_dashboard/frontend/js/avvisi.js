@@ -15,9 +15,13 @@
    Dalla 0.8.14 qui si spegne anche «✨ Puoi aggiungere 3 cose a 'Nduja» (in cima alla Home, con le novità: aggiungi.js e novita.js).
    Ogni avviso si può nascondere con ✕ (torna se la situazione cambia). Con ⚙️ (solo amministratori) si scelgono
    i numeri degli avvisi di questo file (minuti della porta, ore e probabilità della pioggia, telefono scarico…)
-   e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi). */
+   e quali mostrare nella Home; valgono per tutta la casa (LAYOUT.avvisi).
+   🧹 Cancellare (0.8.40): uno alla volta (✕, e sul telefono trascinando l'avviso di lato), tutti insieme («🧹 Cancella tutti», con
+   conferma) o tutti e due: LAYOUT.avvisi.cancella = "uno" | "tutti" (senza scelta: tutti e due). Cancellare è «nascondere» come prima:
+   l'avviso torna se la situazione cambia. Le notifiche sul telefono partono da sole quando cambia lo stato (automazione «'Nduja · avvisi»),
+   non da qui: cancellarne uno non ne manda un altro. Allarme e pericoli (fumo, gas, acqua) non si cancellano tutti insieme, solo uno alla volta. */
 import { climaLavora, S, ACT, CHG, LAYOUT, PAGES, VISTE, utenteCfg, t, esc, nm, ok, val, W, attr, ents, allEnts, isOn, ago, deviceClass, areaOf, openings, shortName, card, render, sGet, sSet, weatherEnt, forecast,
-  ws, cached, api, toast, openSheet, closeSheet, isAdmin, etichettaNduja, idsDi } from "./core.js";
+  ws, cached, api, toast, openSheet, closeSheet, isAdmin, etichettaNduja, idsDi, sicuro } from "./core.js";
 import { cambia } from "./edit.js";
 import { ritiri, chip, haRaccolta } from "./raccolta.js";
 import { pericoli } from "./pages/sicurezza.js";
@@ -57,6 +61,12 @@ const TIPI_HOME = () => [
   ["aggiungi", "✨ " + t("«Puoi aggiungere… a 'Nduja» (in cima)", "«You can add… to 'Nduja» (at the top)")],
 ];
 const inHome = k => !(LAYOUT.avvisi?.off || []).includes(k);
+/** come si cancellano gli avvisi: { uno, tutti } (senza scelta tutti e due) */
+const CANC = ["entrambi", "uno", "tutti"];
+const modoCanc = (v = LAYOUT.avvisi?.cancella) => CANC.includes(v) ? v : "entrambi";
+const cancUno = () => modoCanc() !== "tutti", cancTutti = () => modoCanc() !== "uno";
+/** allarme e pericoli: si cancellano solo uno alla volta */
+const urgente = k => /^(al|pe):/.test(k);
 
 /* --- elettrodomestici: seguo il consumo nel browser --- */
 const ELETTRO = /lavatric|asciugatric|lavastovigl|washer|washing|dryer|dishwasher|forno|oven/i;
@@ -188,10 +198,14 @@ export function avvisi() {
 
 export function avvisiCard() {
   const A = avvisi().map(a => { const f = a.ogg ? frase(a.ogg, { avviso: true, testo: true }) : null; return f ? { ...a, b: esc(f) } : a; }), n = A.length;
-  return card(`🔔 ${t("Avvisi", "Alerts")} <span class="tag ${n ? "warn" : "ok"}">${n || t("tutto ok", "all good")}</span>`, n ? `<div class="stack">${A.map(a => `<div class="li av3 ${a.cls || ""}" ${a.act ? `data-act="${a.act}"${a.aid ? ` data-id="${esc(a.aid)}"` : ""}` : a.go ? `data-act="go" data-id="${a.go}"` : a.id ? `data-act="more" data-id="${a.id}"` : ""} role="button">
-      <span class="ic">${a.ic}</span><div class="tx"><b>${a.b}</b><span>${a.s}</span></div><button class="x3" data-act="avHide" data-k="${esc(a.k)}" aria-label="${t("Nascondi", "Dismiss")}">✕</button></div>`).join("")}</div>`
+  const uno = cancUno(), nTutti = cancTutti() ? A.filter(a => !urgente(a.k)).length : 0;
+  /* «Cancella tutti» quando ce n'è più di uno da cancellare (o uno solo se non si cancellano uno alla volta) */
+  const tutti = nTutti > (uno ? 1 : 0) ? `<button class="btn sm" data-act="avTutti" title="${t("Cancella tutti gli avvisi", "Clear all alerts")}">🧹 ${t("Cancella tutti", "Clear all")}</button>` : "";
+  const right = tutti || isAdmin() ? `<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${tutti}${isAdmin() ? `<button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${telefonoAttivo() ? " ✓" : ""}</button>` : ""}</div>` : "";
+  return card(`🔔 ${t("Avvisi", "Alerts")} <span class="tag ${n ? "warn" : "ok"}">${n || t("tutto ok", "all good")}</span>`, n ? `<div class="stack">${A.map(a => `<div class="li av3 ${a.cls || ""}" ${a.act ? `data-act="${a.act}"${a.aid ? ` data-id="${esc(a.aid)}"` : ""}` : a.go ? `data-act="go" data-id="${a.go}"` : a.id ? `data-act="more" data-id="${a.id}"` : ""} role="button"${uno ? ` data-sw="${esc(a.k)}" data-noscorri` : ""}>
+      <span class="ic">${a.ic}</span><div class="tx"><b>${a.b}</b><span>${a.s}</span></div>${uno || urgente(a.k) ? `<button class="x3" data-act="avHide" data-k="${esc(a.k)}" aria-label="${t("Cancella", "Clear")}">✕</button>` : ""}</div>`).join("")}</div>`
     : `<div class="small muted">${t("Nessuna finestra aperta, nessuna pila scarica, nessun aggiornamento.", "No open windows, no low batteries, no updates.")}</div>`,
-    { vuota: !n, right: isAdmin() ? `<div class="row" style="gap:6px"><button class="btn sm" data-act="avRegole" title="${t("Regole degli avvisi", "Alert rules")}" aria-label="${t("Regole degli avvisi", "Alert rules")}">⚙️</button><button class="btn sm" data-act="avNotif" title="${t("Avvisi sul telefono", "Alerts on the phone")}">📱${telefonoAttivo() ? " ✓" : ""}</button></div>` : "" });
+    { vuota: !n, right });
 }
 
 /* ---------- avvisi anche sul telefono: creo (o aggiorno) l'automazione «'Nduja · avvisi» in Home Assistant ---------- */
@@ -312,6 +326,9 @@ function schedaRegole() {
     ${VISTE.backupConf?.() ? `<div class="fl1">🛟 ${t("Backup di Home Assistant", "Home Assistant backups")}</div>
     <div class="apn1">${num("backupGiorni", t("Avvisa se più vecchio di (giorni)", "Alert if older than (days)"))}</div>
     ${aiuto(t("Avviso se l'ultimo backup automatico non è riuscito o è più vecchio di così. Cosa salvare, quando e dove: ⚙️ Impostazioni → 🛟 Backup.", "Alert if the last automatic backup failed or is older than this. What, when and where: ⚙️ Settings → 🛟 Backups."))}` : ""}
+    <div class="fl1">🧹 ${t("Come si cancellano gli avvisi", "How alerts are cleared")}</div>
+    <div class="seg">${[["uno", t("Uno alla volta", "One at a time")], ["tutti", t("Tutti insieme", "All together")], ["entrambi", t("Tutti e due", "Both")]].map(([k, n]) => `<button class="${modoCanc(r.cancella) === k ? "act" : ""}" data-act="avrC" data-v="${k}" aria-pressed="${modoCanc(r.cancella) === k}">${n}</button>`).join("")}</div>
+    ${aiuto(t("Uno alla volta: ✕ su ogni avviso (sul telefono anche trascinandolo di lato). Tutti insieme: il pulsante «🧹 Cancella tutti», con conferma; allarme, fumo, gas e acqua si cancellano sempre uno alla volta. Un avviso cancellato torna se la situazione cambia; vale per questo dispositivo.", "One at a time: ✕ on each alert (on the phone also by swiping it sideways). All together: the «🧹 Clear all» button, with confirmation; alarm, smoke, gas and water are always cleared one at a time. A cleared alert comes back if the situation changes; it applies to this device."))}
     <div class="fl1">🏠 ${t("Da mostrare nella Home", "Show on Home")}</div>
     <div class="cks1">${TIPI_HOME().filter(([k]) => (k !== "backup" || VISTE.backupConf?.()) && (k !== "pacchi" || VISTE.haPacchi?.()) && (k !== "stampa" || VISTE.haStampanti?.())).map(ck).join("")}</div>
     ${aiuto(t("Fumo, gas, acqua e allarme si vedono sempre. Gli avvisi delle altre pagine (aria, acqua, meteo, piante, scadenze…) si regolano nelle loro pagine.", "Smoke, gas, water and alarm are always shown. Alerts from other pages (air, water, weather, plants, deadlines…) are set on their own pages."))}
@@ -320,13 +337,15 @@ function schedaRegole() {
 CHG.avrN = el => { const k = el.dataset.k, v = parseInt(el.value, 10), [lo, hi] = REGOLE_LIM[k];
   RB[k] = isNaN(v) ? REGOLE_DEF[k] : Math.min(hi, Math.max(lo, v)); render(); };
 Object.assign(ACT, {
-  avRegole: () => { RB = { ...regole(), off: [...(LAYOUT.avvisi?.off || [])] }; openSheet(schedaRegole); },
+  avRegole: () => { RB = { ...regole(), off: [...(LAYOUT.avvisi?.off || [])], cancella: modoCanc() }; openSheet(schedaRegole); },
+  avrC: el => { RB.cancella = modoCanc(el.dataset.v); render(); },
   avrT: el => { const k = el.dataset.k, i = RB.off.indexOf(k); i < 0 ? RB.off.push(k) : RB.off.splice(i, 1); render(); },
-  avrDef: () => { RB = { ...REGOLE_DEF, off: [] }; render(); },
+  avrDef: () => { RB = { ...REGOLE_DEF, off: [], cancella: "entrambi" }; render(); },
   avrSave: async () => {
     /* salvo solo quello che è diverso dai valori di partenza: chi non cambia niente resta come prima */
     const a = {}; for (const k in REGOLE_DEF) if (RB[k] !== REGOLE_DEF[k]) a[k] = RB[k];
     if (RB.off.length) a.off = [...RB.off];
+    if (modoCanc(RB.cancella) !== "entrambi") a.cancella = RB.cancella;
     const porta = regole().portaMin;
     await cambia(l => { if (Object.keys(a).length) l.avvisi = a; else delete l.avvisi; });
     if (JSON.stringify(LAYOUT.avvisi || {}) !== JSON.stringify(a)) return;   // non salvato: l'errore l'ha già detto cambia()
@@ -336,9 +355,64 @@ Object.assign(ACT, {
     toast("⚙️ " + t("Regole salvate", "Rules saved") + (tel ? " · 📱 " + t("automazione aggiornata", "automation updated") : ""));
   },
 });
-ACT.avHide = (el, e) => {
-  e?.stopPropagation?.();
-  const N = nascosti(); N[el.dataset.k] = Date.now();
-  for (const k of Object.keys(N)) if (Date.now() - N[k] > 7 * 864e5) delete N[k];   // pulizia
+/** nasconde (cancella) gli avvisi con queste chiavi su questo dispositivo */
+function nascondi(chiavi) {
+  const N = nascosti(), ora = Date.now();
+  for (const k of chiavi) N[k] = ora;
+  for (const k of Object.keys(N)) if (ora - N[k] > 7 * 864e5) delete N[k];   // pulizia
   sSet("dismiss", JSON.stringify(N)); render();
+}
+ACT.avHide = (el, e) => { e?.stopPropagation?.(); nascondi([el.dataset.k]); };
+/* 🧹 Cancella tutti: tocca ancora per confermare. Allarme e pericoli restano (si cancellano uno alla volta) */
+ACT.avTutti = (el, e) => {
+  e?.stopPropagation?.();
+  if (!cancTutti()) return;
+  const L = avvisi().filter(a => !urgente(a.k)).map(a => a.k);
+  if (!L.length) return;
+  if (!sicuro(el, t(`Tocca ancora: cancello ${L.length} avvisi`, `Tap again: I'll clear ${L.length} alerts`))) return;
+  nascondi(L);
+  toast("🧹 " + t(`${L.length} avvisi cancellati: tornano se la situazione cambia`, `${L.length} alerts cleared: they come back if the situation changes`));
 };
+
+/* 👆 trascina di lato per cancellare un avviso (dito o penna; col mouse resta ✕). La pagina non scorre di lato sopra gli avvisi (data-noscorri) */
+let SW = null;
+const SOGLIA_SW = 0.35;   // frazione della larghezza oltre cui l'avviso si cancella
+document.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse" || SW) return;
+  const r = e.target.closest?.(".av3[data-sw]"); if (!r || e.target.closest(".x3") || !cancUno()) return;
+  SW = { r, k: r.dataset.sw, x0: e.clientX, y0: e.clientY, dx: 0, via: false, id: e.pointerId };
+}, { passive: true });
+document.addEventListener("pointermove", e => {
+  if (!SW || e.pointerId !== SW.id) return;
+  const dx = e.clientX - SW.x0, dy = e.clientY - SW.y0;
+  if (!SW.via) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { SW = null; return; }   // scorre in su o in giù
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    SW.via = true; SW.r.classList.add("sw1on");
+    try { SW.r.setPointerCapture(e.pointerId); } catch {}
+  }
+  SW.dx = dx;
+  SW.r.style.transform = `translateX(${dx}px)`;
+  SW.r.style.opacity = String(Math.max(.25, 1 - Math.abs(dx) / (SW.r.offsetWidth || 300)));
+}, { passive: true });
+function fineSw(e) {
+  const s = SW; if (!s || (e && e.pointerId !== s.id)) return;
+  SW = null;
+  if (!s.via) return;
+  /* il tocco che ha trascinato non deve aprire l'avviso */
+  const blocca = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  document.addEventListener("click", blocca, { capture: true, once: true });
+  setTimeout(() => document.removeEventListener("click", blocca, { capture: true }), 400);
+  const w = s.r.offsetWidth || 300, via = Math.abs(s.dx) > w * SOGLIA_SW && e?.type !== "pointercancel";
+  const piano = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  s.r.style.transition = piano ? "none" : "transform .18s ease, opacity .18s ease";
+  if (via) {
+    s.r.style.transform = `translateX(${Math.sign(s.dx) * w}px)`; s.r.style.opacity = "0";
+    setTimeout(() => nascondi([s.k]), piano ? 0 : 180);
+  } else {
+    s.r.style.transform = ""; s.r.style.opacity = "";
+    setTimeout(() => { s.r.style.transition = ""; s.r.classList.remove("sw1on"); }, 200);
+  }
+}
+document.addEventListener("pointerup", fineSw, { passive: true });
+document.addEventListener("pointercancel", fineSw, { passive: true });

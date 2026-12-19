@@ -6,7 +6,7 @@ di 'Nduja (PONTE_NOTIFICHE), che la firma con la chiave Apple e la consegna. La 
 
 Store «nduja_dashboard.app_telefoni»:
 { "telefoni": { id: { token, nome, modello, app, versione, ambiente, utente, creato, visto, ultimo: {quando, esito} } },
-  "silenzio": { on, da: "HH:MM", a: "HH:MM" } }
+  "silenzio": { on, da: "HH:MM", a: "HH:MM" }, "attivita": {…}, "messaggi": {…} (messaggi.py, 0.8.40) }
 - stesso token = stesso telefono (si aggiorna). Se iOS cambia il token, lo stesso utente con lo stesso nome di telefono e la
   stessa app aggiorna il telefono che c'era già, così niente doppioni e le entità restano le stesse;
 - risposta 410 dal ponte = l'app è stata tolta dal telefono: il telefono si dimentica da solo (con la sua entità notify);
@@ -94,7 +94,8 @@ async def async_setup_app(hass: HomeAssistant) -> None:
         sil = {**SILENZIO_DEF, **(dati.get("silenzio") or {})}
         att = dati.get("attivita") if isinstance(dati.get("attivita"), dict) else {}
         att = {"tipi_off": [x for x in att.get("tipi_off") or [] if x in TIPI_ATTIVITA]}
-        data["app"] = {"telefoni": tel, "silenzio": sil, "attivita": att}
+        from .messaggi import carica   # 📨 messaggi delle automazioni anche sull'app (messaggi.py, 0.8.40)
+        data["app"] = {"telefoni": tel, "silenzio": sil, "attivita": att, "messaggi": carica(dati.get("messaggi"))}
     if not data.get("app_comandi"):
         data["app_comandi"] = True
         hass.http.register_view(NdujaAppTokenView())

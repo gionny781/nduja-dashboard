@@ -453,6 +453,8 @@ body.light.navauto.navhide .navh1{background:rgba(0,0,0,.2)}
 .x3:hover{background:rgba(255,255,255,.16)}
 .sel1{outline:2px solid var(--orange)}
 .li.av3 .tx span .rf1{font-size:11px;padding:2px 8px}
+/* 🧹 trascina di lato per cancellare un avviso (0.8.40, avvisi.js) */
+.av3[data-sw]{touch-action:pan-y}.av3.sw1on{will-change:transform;z-index:2}
 .hero1 .ed1{display:inline-block;margin:8px 6px 0 0}.hero1 .ed1 .btn{padding-right:58px}
 .hero1 .add1{display:inline-flex;width:auto;min-height:0;padding:7px 14px;margin-top:8px;font-size:13px}
 .eh1{min-width:84px}

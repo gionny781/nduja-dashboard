@@ -2898,6 +2898,31 @@ export function casaFinta(O = {}) {
           await new Promise(r => setTimeout(r, 400));
           const ko = localStorage.getItem("mockAppKo"), esito = ko === "chiave" ? "errore: chiave Apple non valida: APNS_KEY_P8 non è il contenuto del file .p8 (ricopialo tutto)" : ko ? "errore: BadDeviceToken" : "ok";
           tel.ultimo = { quando: new Date().toISOString(), esito }; salva(); console.log("PROVA APP", tel.nome, esito); return { esito }; }
+        /* 📨 messaggi delle automazioni anche sull'app (0.8.40, come messaggi.py): automazioni e uno script inventati che mandano messaggi.
+           mockMsg = "riavvia" Home Assistant non riavviato, "vuoto" nessuna automazione con messaggi. Solo amministratori. */
+        case "nduja_dashboard/app_messaggi": case "nduja_dashboard/app_messaggi_scelte": {
+          const modo = localStorage.getItem("mockMsg") || "";
+          if (modo === "riavvia") throw { code: "unknown_command", message: "Unknown command." };
+          if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
+          const ora = Date.now() / 1000;
+          const VOCI = modo === "vuoto" ? [] : [
+            { chiave: "automation.cancello_aperto_telegram", nome: "Cancello aperto (Telegram)", tipo: "automation", azioni: ["telegram_bot.send_message"], visto: ora - 2 * 3600 },
+            { chiave: "automation.lavatrice_finita_demo", nome: "Lavatrice finita", tipo: "automation", azioni: ["notify.mobile_app_telefono_demo"], visto: ora - 26 * 3600 },
+            { chiave: "automation.buongiorno_meteo", nome: "Buongiorno con il meteo", tipo: "automation", azioni: ["notify.famiglia_demo", "telegram_bot.send_message"] },
+            { chiave: "script.avviso_a_tutti", nome: "Avviso a tutti", tipo: "script", azioni: ["notify.send_message"] }];
+          const M = JSON.parse(localStorage.getItem("mockMsgDati") || "null") || { tutti: { on: false, persone: [], telefoni: [] }, voci: {} };
+          if (m.type === "nduja_dashboard/app_messaggi_scelte") {
+            const r = m.chiave === "tutti" ? M.tutti : { ...(M.voci[m.chiave] || {}) };
+            if ("on" in m) { if (m.on === null) delete r.on; else r.on = m.on; }
+            for (const c of ["persone", "telefoni"]) if (m[c]) r[c] = [...new Set(m[c])];
+            if (m.chiave !== "tutti") { if ("on" in r || r.persone?.length || r.telefoni?.length) M.voci[m.chiave] = r; else delete M.voci[m.chiave]; }
+            localStorage.setItem("mockMsgDati", JSON.stringify(M)); console.log("MESSAGGI SCELTE", JSON.stringify(m));
+          }
+          const regola = k => { const v = M.voci[k] || {}; return "on" in v ? v : k === "altri" ? { on: false } : M.tutti; };
+          const A = M.voci.altri || {};
+          return { tutti: M.tutti, domini: ["notify", "telegram_bot", "whatsapp"],
+            voci: VOCI.map(v => ({ ...v, on: !!regola(v.chiave).on, scelta: M.voci[v.chiave]?.on ?? null, persone: M.voci[v.chiave]?.persone || [], telefoni: M.voci[v.chiave]?.telefoni || [] })),
+            altri: { chiave: "altri", on: !!A.on, persone: A.persone || [], telefoni: A.telefoni || [], azioni: modo === "vuoto" ? [] : ["notify.mobile_app_telefono_demo"], visto: modo === "vuoto" ? null : ora - 5 * 86400 } }; }
         case "nduja_dashboard/lavoro_get": case "nduja_dashboard/lavoro_cambia": case "nduja_dashboard/lavoro_imposta":
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           return mockLavoro(m);

@@ -30,7 +30,7 @@ export const PAGINE = [
         "**Tocco su una stanza**: si apre la sua finestra con luci, clima, tapparelle, prese, porte e sensori, tutto comandabile.",
         "**Tocco su un Momento** («Esco», «Notte», «Film»…): fa più cose insieme.",
         "**«Dettagli ›»** e i titoli delle schede portano alla pagina completa.",
-        "In **Avvisi**, ⚙️ (amministratori) sceglie le regole; 📱 li manda sul telefono. **📬 Posta** in alto (sensore nella cassetta, ✏️ → 🏷️ Badge): toccala e rispondi «Sì, ritirata».",
+        "**Avvisi**: ✕ o trascina di lato, **🧹 Cancella tutti**; ⚙️ regole, 📱 sul telefono. **📬 Posta** in alto (sensore nella cassetta, ✏️ → 🏷️ Badge): toccala e rispondi «Sì, ritirata».",
       ],
       sola: "Stanze e piani arrivano dalle aree di Home Assistant; temperatura e umidità di ogni stanza dal sensore più adatto. Quando compaiono dispositivi nuovi, un amministratore vede «N dispositivi nuovi trovati».",
       consigli: [
@@ -45,7 +45,7 @@ export const PAGINE = [
         "**Tap a room**: its window opens with lights, climate, covers, plugs, doors and sensors, all controllable.",
         "**Tap a Moment** («Leaving», «Night», «Movie»…): it does several things at once.",
         "**«Details ›»** and card titles take you to the full page.",
-        "In **Alerts**, ⚙️ (admins) sets the rules; 📱 sends them to the phone. **📬 Mail** at the top (mailbox sensor, ✏️ → 🏷️ Badges): tap it and answer «Yes, collected».",
+        "**Alerts**: ✕ or swipe sideways, **🧹 Clear all**; ⚙️ rules, 📱 to the phone. **📬 Mail** at the top (mailbox sensor, ✏️ → 🏷️ Badges): tap it and answer «Yes, collected».",
       ],
       sola: "Rooms and floors come from your Home Assistant areas; each room's temperature and humidity from the most suitable sensor. When new devices show up, an admin sees «N new devices found».",
       consigli: [
@@ -1612,6 +1612,7 @@ export const PAGINE = [
         "**🌙 Ore di silenzio** (amministratori): in quelle ore le notifiche arrivano senza suono; allarme, fumo, gas e acqua suonano sempre.",
         "Per ricevere gli avvisi della Home: Home → Avvisi → **📱** e scegli i telefoni **🌶️**, poi 💾. Toccando la notifica si apre la pagina giusta.",
         "**⏱️ Attività in corso** (app 0.13.0 o successiva): lavatrice, auto in carica, garage o cancello aperto e stampa 3D compaiono da sole sulla schermata di blocco e nella Dynamic Island, e si chiudono alla fine. Qui vedi cosa c'è in corso, scegli i tipi per tutta la casa (amministratori) e con **Spegni** le togli da un telefono; nell'app, ⚙️ → Attività in corso, ognuno sceglie le sue.",
+        "**📨 Messaggi delle tue automazioni** (amministratori): le automazioni che mandano messaggi con Telegram o notify li mandano anche all'app, senza toccarle. **Anche sull'app** per ognuna (o «Tutti» in cima), **👥** per scegliere a chi. Di base è tutto spento.",
       ],
       sola: "Senza l'app non cambia niente. Dopo l'aggiornamento alla 0.8.33.1 serve un riavvio di Home Assistant.",
       consigli: [
@@ -1628,6 +1629,7 @@ export const PAGINE = [
         "**🌙 Quiet hours** (admins): during those hours notifications arrive silently; alarm, smoke, gas and water always sound.",
         "To get the Home alerts: Home → Alerts → **📱**, pick the **🌶️** phones, then 💾. Tapping the notification opens the right page.",
         "**⏱️ Live activities** (app 0.13.0 or later): washer, car charging, garage or gate left open and 3D print show up by themselves on the lock screen and in the Dynamic Island, and close at the end. Here you see what's running, pick the types for the whole home (admins) and **Turn off** removes them from one phone; in the app, ⚙️ → Live activities, everyone picks their own.",
+        "**📨 Messages from your automations** (admins): automations that send messages with Telegram or notify also send them to the app, without changing them. **Also on the app** for each one (or «All» at the top), **👥** to pick who gets them. Everything is off by default.",
       ],
       sola: "Without the app nothing changes. After updating to 0.8.33.1 Home Assistant needs a restart.",
       consigli: [

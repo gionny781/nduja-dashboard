@@ -7,8 +7,11 @@
    c'è l'entità notify.nduja_<telefono> o l'azione nduja_dashboard.notifica_app. «Come averla»: «✨ Cosa puoi aggiungere» (funzione qui sotto).
    ⏱️ Attività in corso (0.8.35.1, attivita.py): con l'app 0.13.0 lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla
    schermata di blocco e nella Dynamic Island. Qui: quali tipi per tutta la casa (amministratori), acceso/spento per ogni telefono
-   (il suo utente o un amministratore) e cosa c'è in corso adesso. Senza telefoni con l'app 0.13.0 si vede solo una riga «come averla». */
-import { ACT, CHG, VISTE, t, esc, ws, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO } from "./core.js";
+   (il suo utente o un amministratore) e cosa c'è in corso adesso. Senza telefoni con l'app 0.13.0 si vede solo una riga «come averla».
+   📨 Messaggi delle tue automazioni (0.8.40, messaggi.py, solo amministratori): le automazioni e gli script che mandano messaggi
+   (Telegram, app di Home Assistant, qualsiasi notify) li mandano anche all'app, scegliendo per automazione e a chi, senza toccarle.
+   Di base tutto spento. */
+import { ACT, CHG, VISTE, t, esc, ws, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO, ents, nm } from "./core.js";
 import { funzione } from "./integrazioni.js";
 
 const K = "app:tel";
@@ -81,6 +84,92 @@ function attivita(D) {
     + `<p class="small muted" style="margin:6px 0 0;line-height:1.45">${t(`Partono da sole: lavatrice, asciugatrice e lavastoviglie quando partono (con il tempo rimanente, se il produttore lo dà), l'auto quando carica, il garage o il cancello quando restano aperti più di ${A.porta_min || 10} minuti (si cambia in Home → Avvisi → ⚙️), la stampa 3D. Si chiudono da sole alla fine. Nell'app (⚙️ → Attività in corso) ognuno sceglie quali vuole sul suo telefono.`, `They start by themselves: washer, dryer and dishwasher when they start (with the time left, if the maker provides it), the car when it charges, the garage or gate when left open more than ${A.porta_min || 10} minutes (change it in Home → Alerts → ⚙️), the 3D print. They close by themselves at the end. In the app (⚙️ → Live activities) everyone picks which ones they want on their phone.`)}${isAdmin() ? " " + t("I tipi spenti qui non partono su nessun telefono.", "Types turned off here don't start on any phone.") : ""}</p>`;
 }
 
+/* ---------- 📨 messaggi delle tue automazioni (0.8.40) ---------- */
+const KM = "app:msg";
+const LM = { lav: "", chi: "" };
+/** { tutti, voci, altri } | { manca: true } (Home Assistant non riavviato) | undefined (sto guardando) */
+const datiMsg = () => cached(KM, 60e3, async () => {
+  try { return await ws({ type: "nduja_dashboard/app_messaggi" }); }
+  catch (e) { return e?.code === "unknown_command" ? { manca: true } : { errore: e?.message || e?.code || "?" }; }
+});
+/** nome semplice di un'azione: telegram_bot.send_message → Telegram, notify.mobile_app_x → app di Home Assistant */
+function nomeAzione(a) {
+  const [d, s] = String(a).split(".");
+  if (d === "telegram_bot" || /telegram/.test(s || "")) return "✈️ Telegram";
+  if (d === "whatsapp" || /whatsapp/.test(s || "")) return "💬 WhatsApp";
+  if (/^mobile_app_/.test(s || "")) return "📱 " + t("app di Home Assistant", "Home Assistant app");
+  if (s === "send_message" || s === "notify") return "🔔 notify";
+  return "🔔 " + s.replace(/_/g, " ");
+}
+/** «a chi»: tutti i telefoni o i nomi scelti */
+function aChi(r, tel) {
+  const n = [...(r.persone || []).map(p => S_nome(p)), ...(r.telefoni || []).map(id => tel.find(x => x.id === id)?.nome || "📱")];
+  return n.length ? n.map(esc).join(", ") : t("tutti i telefoni con l'app", "every phone with the app");
+}
+const S_nome = id => { try { return nm(id); } catch { return id; } };
+function sceltaChi(chiave, r, tel) {
+  if (LM.chi !== chiave) return "";
+  const pers = ents("person");
+  const ck = (on, tipo, v, n) => `<button class="ck1 ${on ? "on" : ""}" data-act="anAmChi" data-k="${esc(chiave)}" data-tipo="${tipo}" data-v="${esc(v)}" aria-pressed="${on}" style="flex:0 1 auto;width:auto;padding:6px 10px" ${LM.lav ? "disabled" : ""}><span class="bx"></span><span class="tx"><b>${n}</b></span></button>`;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;width:100%">${pers.map(p => ck((r.persone || []).includes(p), "persone", p, "👤 " + esc(S_nome(p)))).join("")}${tel.map(p => ck((r.telefoni || []).includes(p.id), "telefoni", p.id, "📱 " + esc(p.nome || "iPhone"))).join("")}</div>
+    <small class="muted" style="display:block;margin-top:4px">${t("Nessuna scelta = tutti i telefoni con l'app. Una persona riceve sui telefoni del suo utente.", "No choice = every phone with the app. A person gets it on their user's phones.")}</small>`;
+}
+function messaggi(D) {
+  const testa = `<div class="fl1" style="margin-top:14px">📨 ${t("Messaggi delle tue automazioni", "Messages from your automations")}</div>`;
+  const M = datiMsg();
+  if (M === undefined) return testa + `<p class="small muted" style="margin:0">⏳</p>`;
+  if (M.manca) return testa + `<p class="small" style="margin:0">⚠️ ${t("Riavvia Home Assistant (Impostazioni → Sistema → ⏻ → Riavvia) per finire l'aggiornamento 0.8.40.", "Restart Home Assistant (Settings → System → ⏻ → Restart) to finish the 0.8.40 update.")}</p>`;
+  if (M.errore) return testa + `<p class="small" style="margin:0">⚠️ ${esc(M.errore)}</p>`;
+  const tel = D.telefoni || [], V = M.voci || [], T = M.tutti || {};
+  const interr = (on, chiave, extra = "") => `<button class="ck1 ${on ? "on" : ""}" data-act="anAmOn" data-k="${esc(chiave)}" data-on="${on ? "0" : "1"}" aria-pressed="${!!on}" style="flex:0 0 auto;width:auto" ${LM.lav ? "disabled" : ""}><span class="bx"></span><span class="tx"><b>${extra || t("Anche sull'app", "Also on the app")}</b></span></button>`;
+  const chiBtn = (chiave, r) => `<button class="btn sm" data-act="anAmApri" data-k="${esc(chiave)}" aria-expanded="${LM.chi === chiave}" title="${t("A chi", "To whom")}">👥 ${aChi(r, tel)}</button>`;
+  const riga = (v, ic, nome, sotto) => `<div class="li an1m" style="flex-wrap:wrap;align-items:center"><span class="ic">${ic}</span>
+      <div class="tx" style="min-width:150px"><b>${esc(nome)}</b><span>${sotto}</span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center">${v.on ? chiBtn(v.chiave, v.persone?.length || v.telefoni?.length || v.scelta != null || v.chiave === "altri" ? v : T) : ""}${interr(v.on, v.chiave)}</div>${v.on ? sceltaChi(v.chiave, v.scelta != null || v.chiave === "altri" ? v : T, tel) : ""}</div>`;
+  const sotto = v => [...new Set((v.azioni || []).map(nomeAzione))].join(" · ") + (v.visto ? " · " + t("ultimo ", "last ") + ago(new Date(v.visto * 1000).toISOString()) : "")
+    + (T.on && v.scelta === false ? " · " + t("esclusa da «tutti»", "left out of «all»") : "");
+  const elenco = V.length ? `<div class="stack" style="margin-top:8px">${V.map(v => riga(v, v.tipo === "script" ? "📜" : "🤖", v.nome, sotto(v))).join("")}</div>`
+    : `<p class="small muted" style="margin:8px 0 0">${t("Non ho trovato automazioni o script che mandano messaggi (Telegram, notify…). Quando una ne manda uno, compare qui.", "I didn't find automations or scripts that send messages (Telegram, notify…). When one sends one, it shows up here.")}</p>`;
+  const A = M.altri || {};
+  const altri = riga(A, "🧩", t("Altri messaggi", "Other messages"), (A.azioni?.length ? [...new Set(A.azioni.map(nomeAzione))].join(" · ") + " · " : "") + t("senza automazione: Node-RED, AppDaemon, Strumenti per sviluppatori…", "without an automation: Node-RED, AppDaemon, Developer tools…"));
+  return testa + `<p class="small muted" style="margin:0 0 8px;line-height:1.45">${t("Le tue automazioni che mandano messaggi con Telegram, l'app di Home Assistant o qualsiasi «notify» possono mandarli anche qui, sull'app «Nduja Casa». Le automazioni non si toccano: i messaggi di prima continuano ad arrivare come sempre.", "Your automations that send messages with Telegram, the Home Assistant app or any «notify» can also send them here, to the «Nduja Casa» app. The automations aren't touched: the usual messages keep arriving as always.")}</p>
+    <div class="li an1m" style="flex-wrap:wrap;align-items:center"><span class="ic">📨</span><div class="tx" style="min-width:150px"><b>${t("Tutti i messaggi delle automazioni", "All messages from automations")}</b><span>${t("Accende tutte quelle dell'elenco; puoi spegnerne qualcuna qui sotto.", "Turns on every one in the list; you can turn some off below.")}</span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center">${T.on ? chiBtn("tutti", T) : ""}${interr(T.on, "tutti", T.on ? t("Accesi", "On") : t("Spenti", "Off"))}</div>${T.on ? sceltaChi("tutti", T, tel) : ""}</div>
+    ${elenco}<div class="stack" style="margin-top:8px">${altri}</div>
+    <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("Arrivano titolo e testo, senza la formattazione di Telegram (al massimo 600 caratteri); foto e allegati non ancora. Lo stesso messaggio della stessa automazione arriva al massimo una volta ogni 30 secondi. Le automazioni create da 'Nduja si scelgono in Home → Avvisi → 📱.", "Title and text arrive, without Telegram formatting (600 characters at most); photos and attachments not yet. The same message from the same automation arrives at most once every 30 seconds. Automations made by 'Nduja are picked in Home → Alerts → 📱.")}</p>`;
+}
+async function scelteMsg(m, msg) {
+  if (LM.lav) return;
+  if (ESEMPIO) return toast("🏡 " + t("Nella casa di esempio non cambia niente", "Nothing changes in the sample home"));
+  LM.lav = "1"; render();
+  try { const r = await ws({ type: "nduja_dashboard/app_messaggi_scelte", ...m }); uncache(KM); cached(KM, 60e3, async () => r); if (msg) toast("📨 " + msg); }
+  catch (e) { toast(e?.code === "unknown_command" ? t("Riavvia Home Assistant per finire l'aggiornamento 0.8.40", "Restart Home Assistant to finish the 0.8.40 update") : t("Non salvato: ", "Not saved: ") + (e?.message || e?.code || "?"), true); uncache(KM); }
+  LM.lav = ""; render();
+}
+Object.assign(ACT, {
+  anAmOn: el => {
+    if (!isAdmin()) return;
+    const k = el.dataset.k, on = el.dataset.on === "1", M = datiMsg() || {}, T = M.tutti || {};
+    const v = (M.voci || []).find(x => x.chiave === k);
+    /* una voce che torna uguale a «tutti» smette di avere una scelta sua (così segue «tutti» anche dopo) */
+    const valore = k !== "tutti" && k !== "altri" && v && on === !!T.on && !v.persone?.length && !v.telefoni?.length ? null : on;
+    const nome = k === "tutti" ? t("Tutti i messaggi delle automazioni", "All messages from automations") : k === "altri" ? t("Altri messaggi", "Other messages") : v?.nome || k;
+    if (on) LM.chi = ""; else if (LM.chi === k) LM.chi = "";
+    scelteMsg({ chiave: k, on: valore }, on ? t(`${nome}: anche sull'app`, `${nome}: also on the app`) : t(`${nome}: non più sull'app`, `${nome}: no longer on the app`));
+  },
+  anAmApri: el => { LM.chi = LM.chi === el.dataset.k ? "" : el.dataset.k; render(); },
+  anAmChi: el => {
+    if (!isAdmin()) return;
+    const k = el.dataset.k, M = datiMsg() || {}, T = M.tutti || {};
+    const v = k === "tutti" ? T : k === "altri" ? M.altri : (M.voci || []).find(x => x.chiave === k);
+    if (!v) return;
+    const base = k === "tutti" || k === "altri" || v.scelta != null ? v : T;   // chi segue «tutti» parte dalla scelta di «tutti»
+    const r = { persone: [...(base.persone || [])], telefoni: [...(base.telefoni || [])] }, L = r[el.dataset.tipo], i = L.indexOf(el.dataset.v);
+    i < 0 ? L.push(el.dataset.v) : L.splice(i, 1);
+    scelteMsg({ chiave: k, ...r, ...(k !== "tutti" && k !== "altri" ? { on: true } : {}) });
+  },
+});
+
 function silenzio(s) {
   const S = LAV.sil || { ...SIL_DEF, ...(s || {}) }, cambiato = !!LAV.sil;
   return `<div class="fl1" style="margin-top:14px">🌙 ${t("Ore di silenzio", "Quiet hours")}</div>
@@ -104,6 +193,7 @@ export function appNotificheCard() {
   return testa + (L.length ? `<div class="stack">${L.map(riga).join("")}</div>` : vuoto) + (L.length ? attivita(D) : "")
     + `<p class="small muted" style="margin:10px 0 0;line-height:1.45">${isAdmin() ? t("Gli avvisi della casa (porte aperte, lavatrice finita, pioggia, pile scariche…) arrivano qui scegliendo i telefoni 🌶️ in Home → Avvisi → 📱.", "Home alerts (open doors, washing done, rain, low batteries…) arrive here by picking the 🌶️ phones in Home → Alerts → 📱.")
       : t("Gli avvisi della casa arrivano qui quando un amministratore sceglie il tuo telefono 🌶️ in Home → Avvisi → 📱.", "Home alerts arrive here when an administrator picks your 🌶️ phone in Home → Alerts → 📱.")} ${t("Nelle tue automazioni usa l'entità del telefono con «notify.send_message», oppure l'azione «nduja_dashboard.notifica_app».", "In your own automations use the phone's entity with «notify.send_message», or the «nduja_dashboard.notifica_app» action.")}</p>`
+    + (isAdmin() && L.length ? messaggi(D) : "")
     + (isAdmin() && L.length ? silenzio(D.silenzio) : "") + `</section>`;
 }
 
@@ -161,6 +251,6 @@ CHG.anSilOra = el => { if (!/^\d\d:\d\d$/.test(el.value)) return; const s = LAV.
 /* «✨ Cosa puoi aggiungere»: come avere le notifiche ad app chiusa */
 funzione("appNotifiche", { pagina: "impostazioni", paginaNome: () => t("Impostazioni · 🔔 Notifiche sull'iPhone", "Settings · 🔔 Notifications on iPhone"), icona: "🌶️", ord: 95.5, integ: ["nduja_casa"],
   titolo: () => t("Notifiche anche ad app chiusa sull'iPhone", "Notifications on iPhone even with the app closed"),
-  cosa: () => t("Con l'app «Nduja Casa» per iPhone gli avvisi della casa (porte aperte, lavatrice finita, pioggia con finestre aperte, pile scariche, allarme…) arrivano sul telefono anche quando l'app è chiusa. Con l'app 0.13.0 o successiva, in più, lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla schermata di blocco e nella Dynamic Island con il conto alla rovescia (⏱️ attività in corso). Senza l'app non cambia niente.", "With the «Nduja Casa» iPhone app, home alerts (open doors, washing done, rain with windows open, low batteries, alarm…) reach the phone even when the app is closed. With app 0.13.0 or later the washer, the car charging, the garage left open and the 3D print also show up on the lock screen and in the Dynamic Island with a countdown (⏱️ live activities). Without the app nothing changes."),
-  quando: () => t("Appena apri l'app, il telefono si registra da solo: lo trovi in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone, con «Manda una prova» e le ⏱️ attività in corso.", "As soon as you open the app the phone registers by itself: you'll find it in ⚙️ Settings → 🔔 Notifications on iPhone, with «Send a test» and the ⏱️ live activities."),
+  cosa: () => t("Con l'app «Nduja Casa» per iPhone gli avvisi della casa (porte aperte, lavatrice finita, pioggia con finestre aperte, pile scariche, allarme…) arrivano sul telefono anche quando l'app è chiusa. Con l'app 0.13.0 o successiva, in più, lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla schermata di blocco e nella Dynamic Island con il conto alla rovescia (⏱️ attività in corso). E i messaggi che mandano le tue automazioni (Telegram, app di Home Assistant, qualsiasi notify) possono arrivare anche lì, scegliendo quali, senza toccarle. Senza l'app non cambia niente.", "With the «Nduja Casa» iPhone app, home alerts (open doors, washing done, rain with windows open, low batteries, alarm…) reach the phone even when the app is closed. With app 0.13.0 or later the washer, the car charging, the garage left open and the 3D print also show up on the lock screen and in the Dynamic Island with a countdown (⏱️ live activities). And the messages your automations send (Telegram, Home Assistant app, any notify) can arrive there too, picking which ones, without touching them. Without the app nothing changes."),
+  quando: () => t("Appena apri l'app, il telefono si registra da solo: lo trovi in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone, con «Manda una prova», le ⏱️ attività in corso e 📨 «Messaggi delle tue automazioni».", "As soon as you open the app the phone registers by itself: you'll find it in ⚙️ Settings → 🔔 Notifications on iPhone, with «Send a test», the ⏱️ live activities and 📨 «Messages from your automations»."),
   manca: () => true });
