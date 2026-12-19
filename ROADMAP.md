@@ -178,6 +178,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.40 ✅ | sab 19 dic | 📨 Notifiche delle tue automazioni (Telegram e altre) anche sull'app · 🔔 avvisi: cancella tutti o uno alla volta ([scheda](docs/sviluppo/0.8.40.md)) |
 | 0.8.41 | dom 20 dic | 🔔 notifiche ricche sull'app: foto del citofono e pulsanti «Apri cancello», «Chiudi garage» (con l'app 0.15.0) ([scheda](docs/sviluppo/0.8.41.md)) |
 | 0.8.42 | lun 21 dic | 🎬 Film e TV anche con Emby (richiesta da Facebook) ([scheda](docs/sviluppo/0.8.42.md)) |
+| 0.8.43 | mar 22 dic | 🚨 livelli delle notifiche sull'app: critiche (fumo, gas, acqua), urgenti (citofono), normali ([scheda](docs/sviluppo/0.8.43.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
