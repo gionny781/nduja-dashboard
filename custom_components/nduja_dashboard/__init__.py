@@ -40,7 +40,7 @@ from .piante import async_remove_piante, async_setup_piante
 from .posta import async_remove_posta, async_setup_posta
 from .radio import async_remove_radio, async_setup_radio
 from .riassunto import async_remove_riassunto, async_setup_riassunto
-from .jellyfin import async_setup_jellyfin
+from .jellyfin import async_remove_jellyfin, async_setup_jellyfin
 from .lavoro import SEZ as SEZ_LAVORO, async_remove_lavoro, async_setup_lavoro
 from .mealie import async_setup_mealie
 from .zigbeemappa import async_setup_zigbeemappa, async_unload_zigbeemappa
@@ -149,7 +149,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_telecamere(hass)   # foto di «✨ Cosa vede?»: salvate nei media, tieni o butta (telecamere.py, 0.8.11)
     async_setup_mealie(hass)   # 🍳 Cucina: voci di Mealie e foto delle ricette firmate (mealie.py, 0.8.21)
     await async_setup_zigbeemappa(hass)   # 🕸️ mappa della rete Zigbee2MQTT via MQTT (zigbeemappa.py, 0.8.29)
-    async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin: catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
+    async_setup_jellyfin(hass)   # 🎬 Film e TV da Jellyfin (o Emby, 0.8.42): catalogo, episodi, TV in diretta, immagini firmate (jellyfin.py, 0.8.16)
     await async_setup_energia(hass)   # ⚡ Energia: mesi passati, resoconto del mese, bolletta letta dall'IA (energia.py, 0.8.25)
     async_setup_fotocasa(hass)   # 🌦️ foto della casa col meteo della Home (fotocasa.py, 0.8.32)
     await async_setup_casa3d(hass)   # 🧪 Laboratorio: disegno della casa e planimetrie (casa3d.py, 0.8.17)
@@ -223,6 +223,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_cancella_codice(hass)
     await async_remove_copie(hass)
     await async_remove_casa3d(hass)
+    await async_remove_jellyfin(hass)
     await async_remove_fotocasa(hass)
     await async_remove_energia(hass)
     async_remove_radio(hass)

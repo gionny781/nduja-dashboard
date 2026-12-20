@@ -5,10 +5,15 @@
    mockJfGioca = un episodio già in riproduzione sulla TV; mockJfErr = "spento" | "token" (jf_* rispondono con quell'errore);
    mockJfLento = ms di attesa per ogni risposta (per vedere i caricamenti).
    0.8.16.1: mockJfGemello = c'è un secondo lettore «Samsung Smart TV» acceso (l'app reinstallata ne ha creato uno nuovo) e quello vecchio è spento;
-   mockJfMusica = il telefono di Anna sta ascoltando musica con l'app Jellyfin (non va in «In riproduzione»). */
+   mockJfMusica = il telefono di Anna sta ascoltando musica con l'app Jellyfin (non va in «In riproduzione»).
+   0.8.42 🟢 Emby finto: mockEmby = "1" (solo Emby, collegato) | "2" (Jellyfin ed Emby insieme) | "proposta" (Emby non collegato, ma nella
+   configurazione YAML di Home Assistant) | "vuoto" (Emby non collegato). Le sessioni di Emby: «Telefono di Marco» sempre, «Samsung TV soggiorno»
+   quando la TV soggiorno passa alla sorgente «Emby» (dopo mockEmbyApre ms; mockEmbyAperta = già aperta), una cassa DLNA che non riceve video (scartata
+   dal finto backend come da quello vero). mockEmbyGioca = la TV soggiorno sta già guardando un episodio. Il collegamento salvato sta in mockEmbyConf. */
 export function jellyfinFinto({ ls, IMG }) {
   const no = k => !!ls.getItem(k), now = Date.now() / 1000;
-  if (no("mockNoJF")) return { ent: {}, reg: {}, ws: null, svc: () => false };
+  const EMB = ls.getItem("mockEmby") || "", conJf = !EMB || EMB === "2";
+  if (no("mockNoJF") && !EMB) return { ent: {}, reg: {}, ws: null, svc: () => false };
   /* ---------- disegni ---------- */
   const h = s => { let x = 7; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
   const enc = svg => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -84,17 +89,18 @@ export function jellyfinFinto({ ls, IMG }) {
     "media_player.telefono_di_anna": st("idle", { friendly_name: "Telefono di Anna", supported_features: F_JF }),
     "media_player.chrome": st("idle", { friendly_name: "Chrome", supported_features: 0 }),
   };
-  if (no("mockJfGemello")) ent["media_player.samsung_smart_tv_2"] = st("idle", { friendly_name: "Samsung Smart TV", supported_features: F_JF });
-  if (no("mockJfMusica")) ent["media_player.telefono_di_anna"] = st("playing", { friendly_name: "Telefono di Anna", supported_features: F_JF, media_content_type: "music", media_title: "Canzone inventata",
+  if (no("mockJfGemello") && conJf) ent["media_player.samsung_smart_tv_2"] = st("idle", { friendly_name: "Samsung Smart TV", supported_features: F_JF });
+  if (no("mockJfMusica") && conJf) ent["media_player.telefono_di_anna"] = st("playing", { friendly_name: "Telefono di Anna", supported_features: F_JF, media_content_type: "music", media_title: "Canzone inventata",
     media_artist: "Trio Prova", media_album_name: "Strade di prova", media_duration: 200, media_position: 30, media_position_updated_at: new Date().toISOString() });
-  const reg = {
+  if (!conJf) for (const k of Object.keys(ent)) delete ent[k];   // solo Emby: nessuna entità di Jellyfin
+  const reg = !conJf ? {} : {
     "sensor.jellyfin_di_casa": { pl: "jellyfin", di: "dev_jf_srv", ec: 1 },
     "media_player.samsung_smart_tv": { pl: "jellyfin", di: "dev_jf_tv", ai: null },
     "media_player.telefono_di_anna": { pl: "jellyfin", di: "dev_jf_anna", ai: null },
     "media_player.chrome": { pl: "jellyfin", di: "dev_jf_chrome", ai: null },
     ...(no("mockJfGemello") ? { "media_player.samsung_smart_tv_2": { pl: "jellyfin", di: "dev_jf_tv2", ai: null } } : {}),
   };
-  const devices = [{ id: "dev_jf_srv", name: "Jellyfin di casa", manufacturer: "Jellyfin", model: "Server" }, { id: "dev_jf_tv", name: "Samsung Smart TV", manufacturer: "Jellyfin", model: "Jellyfin for Samsung" },
+  const devices = !conJf ? [] : [{ id: "dev_jf_srv", name: "Jellyfin di casa", manufacturer: "Jellyfin", model: "Server" }, { id: "dev_jf_tv", name: "Samsung Smart TV", manufacturer: "Jellyfin", model: "Jellyfin for Samsung" },
     { id: "dev_jf_anna", name: "Telefono di Anna", manufacturer: "Jellyfin", model: "Jellyfin Android" }, { id: "dev_jf_chrome", name: "Chrome", manufacturer: "Jellyfin", model: "Jellyfin Web" }];
   if (!no("mockNoQb")) {
     const q = (k, s, a = {}) => { const e = (k === "alternative_speed" ? "switch." : "sensor.") + "qbittorrent_" + k; ent[e] = st(s, { friendly_name: "qBittorrent " + k.replace(/_/g, " "), ...a }); reg[e] = { pl: "qbittorrent", di: "dev_qb", tk: k, ai: null }; };
@@ -109,10 +115,56 @@ export function jellyfinFinto({ ls, IMG }) {
   /* ---------- risposte ai comandi ---------- */
   const errore = () => { const e = ls.getItem("mockJfErr"); if (e) throw { code: "jf_" + e, message: e }; };
   const lento = () => new Promise(r => setTimeout(r, +(ls.getItem("mockJfLento") || 0) || 120));
+  /* ---------- 🟢 Emby finto (0.8.42) ---------- */
+  const EK = "mockEmbyConf", UTENTI = [{ id: "u1", nome: "Marco", admin: true }, { id: "u2", nome: "Bambini", admin: false }];
+  if (EMB === "1" || EMB === "2") { if (!ls.getItem(EK)) ls.setItem(EK, JSON.stringify({ indirizzo: "http://192.168.1.60:8096", utente: "u1" })); }
+  const conf = () => { try { return JSON.parse(ls.getItem(EK) || "null"); } catch { return null; } };
+  const vistaE = () => { const c = conf(); return { indirizzo: c?.indirizzo || "", chiave: !!c, utente: c?.utente || "", nome: c ? "Emby di casa" : "", versione: c ? "4.9.1" : "", utenti: c ? UTENTI : [],
+    proposta: EMB === "proposta" && !c ? { indirizzo: "http://192.168.1.60:8096" } : null }; };
+  const usaEmby = () => !!EMB && !!conf() && (!conJf || JSON.parse(ls.getItem("mockLayout") || "{}").jfServer === "emby");
+  const SESS = { tv: no("mockEmbyAperta") || no("mockEmbyGioca"), gioca: {} };
+  if (no("mockEmbyGioca")) { const e = EP[SERIE[0].id][1].episodi[2]; SESS.gioca.tv1 = { id: e.id, nome: e.nome, serie: SERIE[0].nome, tipo: "Episode", stagione: 2, episodio: 3, musica: false, durata: e.min * 60, pos: 1130, pausa: false, immagine: poster(SERIE[0].nome + " 23", "", true) }; }
+  const sessioniE = () => [...(SESS.tv ? [{ id: "tv1", nome: "Samsung TV soggiorno", client: "Emby for Samsung", ultimo: new Date().toISOString(), gioca: SESS.gioca.tv1 || null }] : []),
+    { id: "tel1", nome: "Telefono di Marco", client: "Emby for Android", ultimo: new Date(Date.now() - 60e3).toISOString(), gioca: SESS.gioca.tel1 || null }];
+  async function wsEmby(m) {
+    if (m.type === "nduja_dashboard/jf_emby") return vistaE();
+    if (m.type === "nduja_dashboard/jf_emby_salva") {
+      await new Promise(r => setTimeout(r, 500));
+      if (m.daHa) { ls.setItem(EK, JSON.stringify({ indirizzo: "http://192.168.1.60:8096", utente: "u1" })); return vistaE(); }
+      const c = conf(), ind = m.indirizzo || c?.indirizzo, k = m.chiave || (c ? "salvata" : "");
+      if (!ind || !/^(https?:\/\/)?[^/\s]+/.test(ind)) throw { code: "jf_indirizzo", message: "indirizzo" };
+      if (!k) throw { code: "jf_chiave", message: "chiave" };
+      if (/sbagliata/.test(k)) throw { code: "jf_token", message: "Emby non accetta più l'accesso" };
+      if (/:8097/.test(ind)) throw { code: "jf_spento", message: "non risponde" };
+      ls.setItem(EK, JSON.stringify({ indirizzo: /^https?:/.test(ind) ? ind.replace(/\/web\/?$/, "").replace(/\/$/, "") : "http://" + ind, utente: m.utente || c?.utente || "u1" }));
+      return vistaE();
+    }
+    if (m.type === "nduja_dashboard/jf_emby_togli") { ls.removeItem(EK); return { ok: true }; }
+    return undefined;
+  }
+
   async function ws(m) {
     await lento();
+    if (EMB) { const r = await wsEmby(m); if (r !== undefined) return r; }
+    if (m.type === "nduja_dashboard/jf_info" && EMB && !conJf && !conf()) return { server: null, servers: [] };
+    if (m.type === "nduja_dashboard/jf_info" && usaEmby()) { errore();
+      return { server: { entry_id: "emby", nome: "Emby di casa", id: "e3b0c442", web: conf().indirizzo, tipo: "emby" },
+        servers: [...(conJf ? [{ entry_id: "jf_finto", nome: "Jellyfin di casa", tipo: "jellyfin" }] : []), { entry_id: "emby", nome: "Emby di casa", tipo: "emby" }],
+        librerie: [{ id: "1", nome: "Film", tipo: "movies" }, { id: "2", nome: "Serie TV", tipo: "tvshows" }, { id: "3", nome: "TV", tipo: "livetv" }], film: true, serie: true, musica: false, tv: no("mockNoJfTv") ? 0 : CAN.length }; }
+    if (m.type === "nduja_dashboard/jf_sessioni") { errore(); return { sessioni: sessioniE(), noti: [{ nome: "Samsung TV soggiorno", client: "Emby for Samsung" }, { nome: "Telefono di Marco", client: "Emby for Android" }], t: Date.now() / 1000 }; }
+    if (m.type === "nduja_dashboard/jf_play") { errore();
+      const x = TROVA(m.item), c = CAN.find(k => k.id === m.item), sid = m.sessione;
+      if (!sessioniE().some(k => k.id === sid)) throw { code: "jf_non_trovato", message: "sessione" };
+      SESS.gioca[sid] = c ? { id: c.id, nome: c.programma.nome, serie: "", tipo: "TvChannel", musica: false, durata: 0, pos: 0, pausa: false, immagine: c.logo }
+        : { id: x.id, nome: x.nome, serie: x.tipo === "episodio" ? x.serie.nome : "", tipo: x.tipo === "episodio" ? "Episode" : "Movie", stagione: x.stagione ?? null, episodio: x.episodio ?? null,
+          musica: false, durata: (x.min || 90) * 60, pos: 0, pausa: false, immagine: x.tipo === "episodio" ? img(x).anteprima : img(x).sfondo };
+      console.log("EMBY play", sid, m.item); (window.mockEmbyLog ||= []).push(["play", sid, m.item]); return { ok: true }; }
+    if (m.type === "nduja_dashboard/jf_comando") { const g = SESS.gioca[m.sessione];
+      (window.mockEmbyLog ||= []).push([m.comando, m.sessione]);
+      if (g && m.comando === "PlayPause") g.pausa = !g.pausa; if (m.comando === "Stop") delete SESS.gioca[m.sessione]; return { ok: true }; }
     if (m.type === "nduja_dashboard/jf_info") { errore();
-      return { server: { entry_id: "jf_finto", nome: "Jellyfin di casa", id: "srv-finto", web: "http://192.168.1.50:8096" }, servers: [{ entry_id: "jf_finto", nome: "Jellyfin di casa" }],
+      return { server: { entry_id: "jf_finto", nome: "Jellyfin di casa", id: "srv-finto", web: "http://192.168.1.50:8096", tipo: "jellyfin" },
+        servers: [{ entry_id: "jf_finto", nome: "Jellyfin di casa", tipo: "jellyfin" }, ...(EMB === "2" && conf() ? [{ entry_id: "emby", nome: "Emby di casa", tipo: "emby" }] : [])],
         librerie: [{ id: id(1), nome: "Film", tipo: "movies" }, { id: id(2), nome: "Serie TV", tipo: "tvshows" }], film: true, serie: true, musica: false, tv: no("mockNoJfTv") ? 0 : CAN.length }; }
     errore();
     if (m.type === "nduja_dashboard/jf_items") {
@@ -142,6 +194,11 @@ export function jellyfinFinto({ ls, IMG }) {
       setTimeout(() => { const j = ENT["media_player.samsung_smart_tv"]; const { restored, ...a } = j.a; metti("media_player.samsung_smart_tv", "idle", a); }, +(ls.getItem("mockJfApre") || 2600));
       return false;   // lascia anche il comportamento normale della TV
     }
+    if (EMB && m.domain === "media_player" && m.service === "select_source" && ids.includes("media_player.tv_soggiorno") && /emby/i.test(d.source || "")) {
+      const tv = ENT["media_player.tv_soggiorno"]; metti("media_player.tv_soggiorno", "on", { ...tv.a, source: "Emby", app_name: "Emby" });
+      setTimeout(() => { SESS.tv = true; }, +(ls.getItem("mockEmbyApre") || 2600));
+      return false;
+    }
     const jf = ids.filter(x => reg[x]?.pl === "jellyfin");
     if (m.domain !== "media_player" || !jf.length) return false;
     for (const eid of jf) {
@@ -164,5 +221,5 @@ export function jellyfinFinto({ ls, IMG }) {
     }
     return true;
   }
-  return { ent, reg, devices, ws, svc };
+  return { ent, reg, devices, ws, svc, emby: !!EMB };
 }

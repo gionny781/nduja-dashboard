@@ -583,6 +583,14 @@ node tools/mock/film.mjs /tmp 1280          # serie → «Sulla TV», in riprodu
 /tmp/hav/bin/python tools/mock/jellyfin_ha.py   # il backend (jellyfin.py) con il Home Assistant vero e un finto server Jellyfin
 ```
 
+**🟢 Emby** (0.8.42): `mockEmby` = `1` (solo Emby, collegato) | `2` (Jellyfin ed Emby insieme) | `proposta` (non collegato, ma nella configurazione YAML di Home Assistant) | `vuoto` (non collegato).
+Sessioni finte: «Telefono di Marco» sempre, «Samsung TV soggiorno» quando la TV soggiorno passa alla sorgente «Emby» (`mockEmbyApre` = ms, `mockEmbyAperta` = già aperta),
+`mockEmbyGioca` = la TV sta già guardando un episodio. Nel collegamento finto una chiave con «sbagliata» dà `jf_token`, un indirizzo con `:8097` dà `jf_spento`. `window.mockEmbyLog` = play e comandi mandati.
+```bash
+node tools/mock/emby.mjs /tmp 1280            # solo Emby, Emby da collegare, proposta da Home Assistant, Jellyfin ed Emby insieme
+/tmp/hav/bin/python tools/mock/emby_ha.py     # il backend con il Home Assistant vero e un finto server Emby
+```
+
 **🧪 Casa 3D** (Laboratorio, 0.8.17): il disegno sta in `mockCasa3d` (`{ rev, dati }`), le planimetrie caricate restano in memoria.
 `mockCasa3dDemo` = la casa di esempio già disegnata sopra `esempio/planimetria.svg` (7 stanze, porte e finestre, due sensori aperti);
 `mockNoCasa3d` = Home Assistant non ancora riavviato dopo l'aggiornamento. La prova completa (Laboratorio spento senza file scaricati,

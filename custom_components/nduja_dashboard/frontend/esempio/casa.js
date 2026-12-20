@@ -1565,6 +1565,7 @@ export function casaFinta(O = {}) {
     ENT["button.arlo_" + k + "_snapshot"] = st("unknown", { friendly_name: "Arlo " + k[0].toUpperCase() + k.slice(1) + " Snapshot" });
   }
   if (JFF.ws && ENT["media_player.tv_soggiorno"]) ENT["media_player.tv_soggiorno"].a.source_list.push("Jellyfin");
+  if (JFF.emby && ENT["media_player.tv_soggiorno"]) ENT["media_player.tv_soggiorno"].a.source_list.push("Emby");
   /* 0.8.24: 🐝 reti Zigbee finte (ZHA con 12 dispositivi, 2 che non rispondono; Zigbee2MQTT con 5, uno non disponibile),
      👣 il telefono di Anna con passi, attività, rete e indirizzo, 🤖 mocio e ultime pulizie di Ambrogio. mockNoZigbee toglie lo Zigbee. */
   const ZB = { reg: {}, devices: [], zha: [], z2m: [] };
@@ -2945,6 +2946,7 @@ export function casaFinta(O = {}) {
           setTimeout(() => window.mockCasaEv?.({ sezione: "pause", rev: x.rev + 1 }), 30);
           return { fino: d[m.entity_id] || null }; }
         case "nduja_dashboard/jf_info": case "nduja_dashboard/jf_items": case "nduja_dashboard/jf_item": case "nduja_dashboard/jf_episodi": case "nduja_dashboard/jf_tv":
+        case "nduja_dashboard/jf_sessioni": case "nduja_dashboard/jf_play": case "nduja_dashboard/jf_comando": case "nduja_dashboard/jf_emby": case "nduja_dashboard/jf_emby_salva": case "nduja_dashboard/jf_emby_togli":
           if (!JFF.ws) { if (m.type === "nduja_dashboard/jf_info") return { server: null, servers: [] }; throw { code: "jf_manca", message: "no Jellyfin" }; }
           return JFF.ws(m);
         case "nduja_dashboard/mealie_info": case "nduja_dashboard/mealie_foto":

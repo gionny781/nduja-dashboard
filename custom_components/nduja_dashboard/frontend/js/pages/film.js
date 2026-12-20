@@ -7,15 +7,21 @@
      se la TV è spenta la accende, apre l'app Jellyfin e aspetta che compaia), i lettori Jellyfin aperti, questo dispositivo (Jellyfin nel browser).
    - In riproduzione: in cima alla pagina e nella Home (HOME_EXTRA.film); la scheda «Media» della Home non ripete la stessa TV.
    - Download (facoltativo): qBittorrent ufficiale, entità trovate dal registro (piattaforma e chiave di traduzione), mai per nome.
-   Scelte della casa (✏️, solo amministratori): jfTv, jfServer (con più server Jellyfin), jfDisco (sensore dello spazio dei media). */
+   Scelte della casa (✏️, solo amministratori): jfTv, jfServer (con più server Jellyfin), jfDisco (sensore dello spazio dei media).
+   🟢 Emby (0.8.42): la stessa pagina con un server Emby (INFO().server.tipo === "emby"). Indirizzo e chiave API li scrive l'amministratore
+   (foglio «Collega Emby», la chiave resta in Home Assistant: jellyfin.py); se Emby è già nella configurazione YAML di Home Assistant si collega con un tocco.
+   L'integrazione Emby di Home Assistant non sa far partire un titolo, quindi «Guarda su» e «In riproduzione» usano le sessioni di Emby
+   (jf_sessioni, jf_play, jf_comando) invece dei lettori di Home Assistant; le TV si abbinano al nome del dispositivo in Emby (LAYOUT.embyTv = { tv: nome | "none" }).
+   Con Jellyfin e Emby insieme vale jfServer ("emby" per Emby); chi ha solo Jellyfin non vede differenze. */
 import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, attr, ents, areaOf, card, empty, page, svc, ws, sGet, sSet,
-  toast, render, isAdmin, openSheet, closeSheet, isTV, idsDi, tutteLeEntita, memoGen, fnum, LOC, hhmm, ready, conn as connessione, apriFuori } from "../core.js";
+  toast, render, isAdmin, openSheet, closeSheet, sicuro, isTV, idsDi, tutteLeEntita, memoGen, fnum, LOC, hhmm, ready, conn as connessione, apriFuori } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { apriApp, accendi, schermoAcceso } from "./media.js";
 import { funzione } from "../integrazioni.js";
 
 const PLAY_MEDIA = 512;
 const JF_ANDROID = "org.jellyfin.androidtv";
+const EMBY_ANDROID = "tv.emby.embyatv";
 
 /* ================= dati da Home Assistant (con cache e errori) ================= */
 const MEM = new Map();
@@ -37,25 +43,34 @@ ready.then(() => connessione?.addEventListener?.("ready", () => { MEM.clear(); O
 const haJellyfin = memoGen(() => tutteLeEntita().some(id => REG[id]?.platform === "jellyfin"));
 /** messaggio chiaro per un errore dei comandi jf_* */
 function erroreTesto(e) {
-  const c = e?.code || "", w = INFO()?.server?.web || "";
-  if (c === "jf_spento") return t(`Jellyfin non risponde${w ? " (" + w + ")" : ""}. È acceso e raggiungibile da Home Assistant?`, `Jellyfin isn't answering${w ? " (" + w + ")" : ""}. Is it on and reachable from Home Assistant?`);
+  const c = e?.code || "", w = INFO()?.server?.web || "", N = NOME();
+  if (c === "jf_spento") return t(`${N} non risponde${w ? " (" + w + ")" : ""}. È acceso e raggiungibile da Home Assistant?`, `${N} isn't answering${w ? " (" + w + ")" : ""}. Is it on and reachable from Home Assistant?`);
+  if (c === "jf_token" && EMBY()) return t("Emby non accetta più la chiave API. Creane una nuova in Emby (Impostazioni → Avanzate → Chiavi API) e scrivila in ✏️ Modifica → Emby.", "Emby no longer accepts the API key. Create a new one in Emby (Settings → Advanced → API Keys) and enter it in ✏️ Edit → Emby.");
   if (c === "jf_token") return t("Jellyfin non accetta più l'accesso di Home Assistant. In Home Assistant: Impostazioni → Dispositivi e servizi → Jellyfin → ⋮ → Riconfigura, e rimetti la password.", "Jellyfin no longer accepts Home Assistant's login. In Home Assistant: Settings → Devices & services → Jellyfin → ⋮ → Reconfigure, and enter the password again.");
-  if (c === "jf_permesso") return t("L'utente di Jellyfin collegato a Home Assistant non può vedere questa parte della libreria.", "The Jellyfin user linked to Home Assistant can't see this part of the library.");
+  if (c === "jf_permesso") return t(`L'utente di ${N} collegato a Home Assistant non può vedere questa parte della libreria.`, `The ${N} user linked to Home Assistant can't see this part of the library.`);
   if (c === "jf_cambiato") return t("L'integrazione Jellyfin di Home Assistant è cambiata e questa versione di 'Nduja non riesce più a leggerla: aggiorna 'Nduja.", "Home Assistant's Jellyfin integration has changed and this version of 'Nduja can't read it any more: update 'Nduja.");
   if (c === "unknown_command") return t("Riavvia Home Assistant per finire l'aggiornamento di 'Nduja.", "Restart Home Assistant to finish updating 'Nduja.");
-  if (c === "jf_non_trovato") return t("Questo titolo non c'è più in Jellyfin.", "This title is no longer in Jellyfin.");
-  return t("Jellyfin non ha risposto bene: ", "Jellyfin didn't answer properly: ") + (e?.message || c || "?");
+  if (c === "jf_non_trovato") return t(`Questo titolo non c'è più in ${N}.`, `This title is no longer in ${N}.`);
+  return t(`${N} non ha risposto bene: `, `${N} didn't answer properly: `) + (e?.message || c || "?");
 }
-const INFO = () => haJellyfin() ? dato("info", 5 * 60000, () => ws({ type: "nduja_dashboard/jf_info" })).v : null;
+/* 0.8.42: lo chiedo sempre (senza server risponde subito { server: null }): Emby non lascia entità in Home Assistant da cui capire che c'è */
+const INFO = () => dato("info", 5 * 60000, () => ws({ type: "nduja_dashboard/jf_info" })).v;
+/** il server in uso è Emby? */
+const EMBY = () => INFO()?.server?.tipo === "emby";
+const NOME = () => EMBY() ? "Emby" : "Jellyfin";
+/** c'è un server: Jellyfin (dalle entità) o Emby (da jf_info; ricordato per dispositivo se Emby è spento un momento) */
+const haServer = () => haJellyfin() || (INFO()?.servers || []).some(x => x.tipo === "emby") || sGet("jfE") === "1";
 const infoStato = () => MEM.get("info") || {};
 /* la pagina resta nel menu anche quando Jellyfin è spento un momento: ricordo che c'era (per questo dispositivo) */
 function libreriaVideo() {
   const i = INFO();
-  if (i?.server) { const si = !!(i.film || i.serie || i.tv > 0); if (sGet("jfC") !== (si ? "1" : "0")) sSet("jfC", si ? "1" : "0"); return si; }
+  if (i?.server) { const si = !!(i.film || i.serie || i.tv > 0); if (sGet("jfC") !== (si ? "1" : "0")) sSet("jfC", si ? "1" : "0");
+    const e = i.server.tipo === "emby" ? "1" : "0"; if ((sGet("jfE") || "0") !== e) sSet("jfE", e); return si; }
+  if (i && !i.server && sGet("jfE") === "1") sSet("jfE", "0");
   /* Jellyfin c'è ma risponde con un errore: la pagina resta nel menu col messaggio (prima spariva senza dire niente, 0.8.16.2).
      Jellyfin spento: solo se su questo dispositivo la pagina c'era già (un momento di pausa del server non la fa comparire a chi non ha film) */
   const e = infoStato().err;
-  return haJellyfin() && i === undefined && !!e && (sGet("jfC") === "1" || e.code !== "jf_spento");
+  return haServer() && i === undefined && !!e && (sGet("jfC") === "1" || e.code !== "jf_spento");
 }
 
 /* ================= lettori, TV e abbinamenti ================= */
@@ -110,7 +125,58 @@ const tvAbbinate = () => tvs().filter(lettoreTv);
 const tvDi = jp => tvs().find(tv => lettoreTv(tv) === jp) || null;
 /* per la pagina Media: un lettore Jellyfin abbinato non è uno schermo in più; la TV che mostra un titolo di Jellyfin la mostra «In riproduzione» */
 VISTE.jfAbbinato = id => REG[id]?.platform === "jellyfin" && !!tvDi(id);
-VISTE.jfCopre = id => { if (REG[id]?.platform === "jellyfin") return gioca(id); const jp = lettoreTv(id); return !!jp && gioca(jp); };
+VISTE.jfCopre = id => {
+  if (EMBY()) { const n = lettoreTvEmby(id), x = n && sessioneDi(n); return !!x?.gioca && !x.gioca.musica; }
+  if (REG[id]?.platform === "jellyfin") return gioca(id); const jp = lettoreTv(id); return !!jp && gioca(jp); };
+
+/* ================= Emby: sessioni e TV (0.8.42) ================= */
+const SES = { v: null, noti: [], t: 0, at: 0, k: "", loading: false };
+/** le sessioni di Emby che ricevono video; le chiede al massimo ogni 10 s (2 s con «presto», mentre aspetto che l'app si apra sulla TV) */
+function sessioni(presto = false) {
+  if (!EMBY()) return [];
+  const ora = Date.now();
+  if (!SES.loading && ora - SES.t > (presto ? 2000 : document.hidden ? 60000 : 10000)) {
+    SES.loading = true; SES.t = ora;
+    ws({ type: "nduja_dashboard/jf_sessioni" }).then(r => {
+      const L = r?.sessioni || [], k = JSON.stringify(L.map(x => [x.id, x.nome, x.gioca && [x.gioca.id, x.gioca.pausa, x.gioca.musica]]));
+      const prima = SES.k; Object.assign(SES, { v: L, noti: r?.noti || [], k, at: Date.now() }); if (k !== prima) render();
+    }, e => console.warn("nduja emby sessioni", e)).finally(() => { SES.loading = false; });
+  }
+  return SES.v || [];
+}
+/* con Emby, «In riproduzione» si aggiorna da solo anche se in casa non cambia niente (le sessioni non sono entità) */
+setInterval(() => { if (!document.hidden && (UI.page === "film" || UI.page === "home") && EMBY()) sessioni(); }, 10000);
+/** la sessione di un dispositivo di Emby (per nome); con più sessioni dello stesso nome, la più recente */
+const sessioneDi = nome => sessioni().filter(x => x.nome === nome).sort((a, b) => String(b.ultimo || "").localeCompare(String(a.ultimo || "")))[0] || null;
+/** quanto un dispositivo di Emby sembra quella TV: parole del nome, marca e modello in comune, nome «da TV» */
+function somigliaEmby(tv, x) {
+  const dT = DEVICES[REG[tv]?.device] || {}, A = new Set([...parole(nm(tv)), ...parole(tv.split(".")[1]), ...parole(dT.name)]), M = new Set([...parole(dT.maker), ...parole(dT.model)]);
+  let p = 0;
+  for (const w of new Set(parole(x.nome + " " + x.client).filter(w => w !== "emby"))) { if (A.has(w) && w !== "tv") p += 3; else if (M.has(w)) p += 3; }
+  if (/\btv\b|android ?tv|fire|shield|webos|tizen|roku|bravia|chromecast|apple ?tv/i.test(x.nome + " " + x.client)) p += 1;
+  /* marche diverse (un'app Emby «Samsung» non sta sulla Apple TV): meno 2 */
+  const marche = str => new Set((String(str).toLowerCase().match(/apple|samsung|\blg\b|sony|android|fire|roku|philips|hisense|xiaomi|tcl/g) || []).map(m => m === "lg" ? "lg" : m));
+  const mT = marche([nm(tv), tv, dT.name, dT.maker, dT.model].join(" ")), mE = marche(x.nome + " " + x.client);
+  if (mT.size && mE.size && ![...mE].some(m => mT.has(m))) p -= 2;
+  return p;
+}
+/** i dispositivi di Emby conosciuti: aperti adesso e visti in passato (li ricorda Home Assistant), uno per nome */
+const dispositiviEmby = () => [...new Map([...SES.noti, ...sessioni()].map(x => [x.nome, { nome: x.nome, client: x.client || "" }])).values()];
+/** a ogni TV il dispositivo di Emby che le somiglia di più (almeno 3 punti; con una sola TV e un solo dispositivo «da TV» basta 1) */
+function proposteEmby() {
+  const T = tvs().filter(tv => !LAYOUT.embyTv?.[tv]), scelti = new Set(Object.values(LAYOUT.embyTv || {})), N = dispositiviEmby().filter(x => !scelti.has(x.nome));
+  const coppie = [], out = {}, usati = new Set();
+  for (const tv of T) for (const x of N) { const p = somigliaEmby(tv, x); if (p >= 3) coppie.push([p, tv, x.nome]); }
+  if (!coppie.length && tvs().length === 1 && T.length === 1) { const N2 = N.filter(x => somigliaEmby(T[0], x) >= 1); if (N2.length === 1) coppie.push([1, T[0], N2[0].nome]); }
+  for (const [, tv, n] of coppie.sort((a, b) => b[0] - a[0])) if (!out[tv] && !usati.has(n)) { out[tv] = n; usati.add(n); }
+  return out;
+}
+/** il dispositivo di Emby di una TV (nome): scelto in ✏️, altrimenti la proposta; null con «nessuno» */
+function lettoreTvEmby(tv) {
+  const v = LAYOUT.embyTv?.[tv];
+  if (v === "none") return null;
+  return v || proposteEmby()[tv] || null;
+}
 
 /* ================= barre che scorrono ================= */
 /** barra di avanzamento: la larghezza la ricalcola ogni secondo il timer qui sotto, solo sulle barre (niente ridisegni della pagina).
@@ -135,7 +201,22 @@ setInterval(() => {
 /* ================= in riproduzione ================= */
 /* la musica ascoltata con l'app Jellyfin sta nella pagina Musica, non in «In riproduzione» di Film e TV (0.8.16.1) */
 const gioca = id => ["playing", "paused"].includes(S[id]?.state) && !!(attr(id, "media_title") || attr(id, "media_series_title")) && attr(id, "media_content_type") !== "music";
-const inCorso = () => lettoriJf().filter(gioca);
+const inCorso = () => EMBY() ? sessioni().filter(x => x.gioca && !x.gioca.musica) : lettoriJf().filter(gioca);
+/** una sessione di Emby che sta guardando qualcosa (come riga() per i lettori di Jellyfin) */
+function rigaEmby(x, home) {
+  const g = x.gioca, dur = +g.durata || 0, play = !g.pausa, at = SES.at || Date.now();
+  const pos = Math.min(dur, (+g.pos || 0) + (play ? Math.max(0, (Date.now() - at) / 1000) : 0)), manca = Math.max(0, dur - pos);
+  const ep = g.serie ? [g.stagione != null && g.episodio != null ? `S${g.stagione}·E${g.episodio}` : "", g.nome].filter(Boolean).join(" ") : "";
+  const tv = tvs().find(k => lettoreTvEmby(k) === x.nome);
+  const resta = manca >= 3600 ? Math.floor(manca / 3600) + " h " + Math.round(manca % 3600 / 60) + " min" : Math.max(1, Math.round(manca / 60)) + " min";
+  return `<div class="jf1np ${home ? "h" : ""}">
+    <span class="jf1npc">${g.immagine ? `<img src="${esc(g.immagine)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<em aria-hidden="true">🎬</em></span>
+    <div class="tx"><small>${play ? "▶ " + t("in riproduzione", "playing") : "⏸ " + t("in pausa", "paused")} · ${esc(tv ? nm(tv) : x.nome)}</small>
+      <b>${esc(g.serie || g.nome)}</b>${ep ? `<span class="ep">${esc(ep)}</span>` : ""}
+      ${dur ? barraTempo({ pos: +g.pos || 0, at, dur, play }) : ""}${dur ? `<span class="mn">${t("mancano ", "") + resta + t("", " left")}${play ? ` · ${t("finisce alle", "ends at")} ${hhmm(Date.now() + manca * 1000)}` : ""}</span>` : ""}</div>
+    <div class="jf1nk"><button class="mpc1 big" data-act="jfPP" data-ses="${esc(x.id)}" aria-label="${play ? t("Pausa", "Pause") : t("Riprendi", "Resume")}">${play ? "⏸" : "▶"}</button>
+      <button class="mpc1" data-act="jfStop" data-ses="${esc(x.id)}" aria-label="${t("Ferma", "Stop")}">⏹</button></div></div>`;
+}
 function riga(id, home) {
   const a = S[id].attributes, dur = +a.media_duration || 0, play = S[id].state === "playing";
   const tras = play && a.media_position_updated_at ? Math.max(0, (Date.now() - Date.parse(a.media_position_updated_at)) / 1000) : 0;
@@ -153,9 +234,9 @@ function riga(id, home) {
     <div class="jf1nk"><button class="mpc1 big" data-act="jfPP" data-id="${id}" aria-label="${play ? t("Pausa", "Pause") : t("Riprendi", "Resume")}">${play ? "⏸" : "▶"}</button>
       <button class="mpc1" data-act="jfStop" data-id="${id}" aria-label="${t("Ferma", "Stop")}">⏹</button></div></div>`;
 }
-const inRiproduzione = (home = false) => { const L = inCorso(); return L.length ? `<div class="jf1nps">${L.map(id => riga(id, home)).join("")}</div>` : ""; };
+const inRiproduzione = (home = false) => { const L = inCorso(), E = EMBY(); return L.length ? `<div class="jf1nps">${L.map(x => E ? rigaEmby(x, home) : riga(x, home)).join("")}</div>` : ""; };
 HOME_EXTRA.film = { title: () => t("In riproduzione", "Now playing"), render: () => inCorso().length ? card("🎬 " + t("In riproduzione", "Now playing"), inRiproduzione(true), { link: [t("Film e TV", "Movies & TV"), "film"] }) : "",
-  show: () => haJellyfin() && inCorso().length > 0 };
+  show: () => haServer() && inCorso().length > 0 };
 
 /* ================= catalogo ================= */
 /* q: il testo che si sta scrivendo; cerca: quello mandato a Jellyfin, dopo una piccola pausa nella scrittura */
@@ -214,7 +295,7 @@ function filmSerie() {
   const filtrato = F.genere || F.cerca.trim();
   const griglia = C.err && !C.items.length ? `<div class="jf1err">⚠️ ${esc(erroreTesto(C.err))} <button class="btn sm" data-act="jfRiprova">↻ ${t("Riprova", "Retry")}</button></div>`
     : !C.items.length ? (C.loading || C.totale == null ? `<div class="jf1grid">${Array.from({ length: 12 }, () => `<span class="jf1po sk"><span class="pic"></span><b></b><span></span></span>`).join("")}</div>`
-      : empty(filtrato ? t("Nessun titolo trovato.", "No titles found.") : t("La libreria è vuota: aggiungi film e serie in Jellyfin e falli scansionare.", "The library is empty: add movies and series in Jellyfin and let it scan them.")))
+      : empty(filtrato ? t("Nessun titolo trovato.", "No titles found.") : t(`La libreria è vuota: aggiungi film e serie in ${NOME()} e falli scansionare.`, `The library is empty: add movies and series in ${NOME()} and let it scan them.`)))
     : `<div class="jf1grid">${C.items.map(x => locandina(x)).join("")}</div>
       ${C.items.length < (C.totale || 0) ? `<div id="jf1more" class="jf1more">${C.loading ? `<span class="jf1spin" aria-hidden="true"></span> ${t("Carico…", "Loading…")}` : `<button class="btn" data-act="jfAltri">${t("Mostra altri", "Show more")} (${C.totale - C.items.length})</button>`}</div>` : ""}`;
   const cima = filtrato ? "" : rigaInCima("continua", "⏯ " + t("Continua a guardare", "Continue watching"), true) + rigaInCima("recenti", "🆕 " + t("Aggiunti di recente", "Recently added"));
@@ -324,7 +405,7 @@ function listaEpisodi() {
   const d = episodi(SEL.id), E = d.v;
   if (!E) return `<div class="fl1">${t("Episodi", "Episodes")}</div>${d.err ? `<div class="jf1err">⚠️ ${esc(erroreTesto(d.err))}</div>` : `<div class="empty"><span class="jf1spin"></span> ${t("Carico gli episodi…", "Loading episodes…")}</div>`}`;
   const tutti = E.stagioni.flatMap(s => s.episodi);
-  if (!tutti.length) return `<div class="empty">${t("Nessun episodio in Jellyfin.", "No episodes in Jellyfin.")}</div>`;
+  if (!tutti.length) return `<div class="empty">${t(`Nessun episodio in ${NOME()}.`, `No episodes in ${NOME()}.`)}</div>`;
   if (!tutti.some(e => e.id === SEL.ep)) SEL.ep = E.prossimo || tutti[0].id;
   const scelto = tutti.find(e => e.id === SEL.ep);
   if (SEL.stag == null || !E.stagioni.some(s => s.num === SEL.stag)) SEL.stag = scelto?.stagione ?? E.stagioni[0].num;
@@ -345,8 +426,23 @@ function schedaCanale() {
     <p class="small muted" style="margin-top:10px">${t("Le casse e gli Echo non mostrano il video: per la TV in diretta usa una TV, un telefono o questo dispositivo.", "Speakers and Echo devices can't show video: for live TV use a TV, a phone or this device.")}</p>`;
 }
 const iconaLettore = id => { const s = nm(id) + " " + (DEVICES[REG[id]?.device]?.model || ""); return /phone|iphone|android(?!\s*tv)|pixel|galaxy|telefon|mobile/i.test(s) ? "📱" : /ipad|tablet|tab\b/i.test(s) ? "📱" : /chrome|firefox|edge|safari|web|pc|mac|windows|linux|desktop/i.test(s) ? "💻" : /tv|android|fire|shield|roku|webos|tizen/i.test(s) ? "📺" : "▶"; };
+/** Emby: TV abbinate a un dispositivo di Emby, le altre sessioni aperte, questo dispositivo */
+function destinazioniEmby() {
+  const T = tvs().filter(lettoreTvEmby), nomi = new Set(T.map(lettoreTvEmby));
+  const altri = [...new Map(sessioni().filter(x => !nomi.has(x.nome)).map(x => [x.nome, x])).values()].sort((a, b) => a.nome.localeCompare(b.nome, LOC));
+  const btn = (k, ic, n, s, pri) => `<button class="jf1go ${pri ? "pri" : ""}" data-act="jfGuarda" data-d="${esc(k)}"><span class="ic" aria-hidden="true">${ic}</span><span class="tx"><b>${esc(n)}</b><small>${esc(s)}</small></span></button>`;
+  const ico = x => { const s = x.nome + " " + x.client; return /android tv|fire ?tv|shield|roku|webos|tizen|\btv\b|apple ?tv|xbox|playstation/i.test(s) ? "📺" : /phone|iphone|android|pixel|galaxy|telefon|mobile/i.test(s) ? "📱" : /ipad|tablet/i.test(s) ? "📱" : /chrome|firefox|edge|safari|web|pc|mac|windows|linux|desktop|theater/i.test(s) ? "💻" : "▶"; };
+  const L = [
+    ...T.map((tv, i) => btn("tv:" + tv, "📺", nm(tv), sessioneDi(lettoreTvEmby(tv)) ? t("Emby è aperto", "Emby is open") : schermoAcceso(tv) ? t("apro Emby da solo", "I'll open Emby") : t("si accende da sola", "turns on by itself"), i === 0)),
+    ...altri.map((x, i) => btn("ses:" + x.id, ico(x), x.nome, t("Emby aperto", "Emby open"), !T.length && i === 0)),
+    btn("qui", "🌐", t("Questo dispositivo", "This device"), t("apre Emby nel browser", "opens Emby in the browser"), !T.length && !altri.length)];
+  const aiuto = !T.length ? `<p class="small muted" style="margin-top:8px">${isAdmin() && tvs().length ? t("Per guardarlo sulla TV con un tocco: ✏️ Modifica in questa pagina → «Guarda sulla TV» e abbina la TV al suo dispositivo in Emby.", "To watch on the TV with one tap: ✏️ Edit on this page → «Watch on the TV» and pair the TV with its Emby device.")
+    : t("Non vedi la tua TV? Apri l'app Emby sulla TV e tocca di nuovo: compare qui.", "Don't see your TV? Open the Emby app on the TV and tap again: it shows up here.")}</p>` : "";
+  return `<div class="jf1dove">${L.join("")}</div>${aiuto}`;
+}
 /** dove si può guardare: TV abbinate, lettori Jellyfin aperti che non sono di una TV, questo dispositivo */
 function destinazioni() {
+  if (EMBY()) return destinazioniEmby();
   const T = tvAbbinate(), coperti = new Set(T.map(lettoreTv));
   const altri = lettoriJf().filter(id => pronto(id) && !coperti.has(id)).sort((a, b) => nm(a).localeCompare(nm(b), LOC));
   const btn = (k, ic, n, s, pri) => `<button class="jf1go ${pri ? "pri" : ""}" data-act="jfGuarda" data-d="${esc(k)}"><span class="ic" aria-hidden="true">${ic}</span><span class="tx"><b>${esc(n)}</b><small>${esc(s)}</small></span></button>`;
@@ -370,8 +466,43 @@ async function manda(jp, x, dove) {
   toast("▶ " + x.nome + " · " + dove);
   setTimeout(() => dimentica("li:continua"), 20000);
 }
+/** Emby: il titolo alla sessione (jf_play) */
+async function mandaEmby(sid, x, dove) {
+  await ws({ type: "nduja_dashboard/jf_play", sessione: sid, item: x.id });
+  toast("▶ " + x.nome + " · " + dove);
+  setTimeout(() => { SES.t = 0; sessioni(); }, 3000);
+  setTimeout(() => dimentica("li:continua"), 20000);
+}
+/** Emby sulla TV: come per Jellyfin, ma aspetto che compaia la sessione di Emby col nome abbinato */
+async function sullaTvEmby(tv, x) {
+  const nome = lettoreTvEmby(tv), pronta = () => sessioneDi(nome);
+  if (!nome) return;
+  if (pronta()) return mandaEmby(pronta().id, x, nm(tv)).catch(e => toast(erroreTesto(e), true));
+  if (AVVIO.tv) return toast(t("Sto già accendendo ", "Already turning on ") + nm(AVVIO.tv) + "…");
+  Object.assign(AVVIO, { tv, titolo: x.nome, t0: Date.now(), testo: "" }); AVVIO.timer = setInterval(() => render(), 1000);
+  try {
+    if (!schermoAcceso(tv)) {
+      AVVIO.testo = t("Accendo la TV…", "Turning the TV on…"); render();
+      if (!(await accendi(tv))) throw new Error(t("Non so accendere questa TV da qui: accendila tu, apri Emby e riprova.", "I can't turn this TV on from here: turn it on, open Emby and try again."));
+      await finché(() => schermoAcceso(tv), 15);
+    }
+    AVVIO.testo = t("Apro Emby…", "Opening Emby…"); render();
+    await aspetta(1200);
+    const aperta = await apriApp(tv, /emby/i, EMBY_ANDROID).catch(() => false);
+    AVVIO.testo = aperta ? t("Aspetto che Emby sia pronto…", "Waiting for Emby to be ready…") : t("Apri Emby sulla TV: aspetto…", "Open Emby on the TV: waiting…"); render();
+    if (!(await finché(() => { sessioni(true); return !!pronta(); }, 40))) {
+      if (!AVVIO.tv) return;
+      throw new Error(t("Emby non si è fatto vivo sulla TV. Apri l'app Emby sulla TV e riprova.", "Emby didn't show up on the TV. Open the Emby app on the TV and try again."));
+    }
+    await aspetta(1500);
+    AVVIO.testo = t("Mando il titolo…", "Sending the title…"); render();
+    await mandaEmby(pronta().id, x, nm(tv));
+  } catch (e) { toast(e?.message && !e.code ? e.message : erroreTesto(e), true); }
+  finally { fermaAvvio(); }
+}
 /** sulla TV: la accende, apre Jellyfin, aspetta che il lettore Jellyfin compaia (fino a ~40 s) e manda il titolo */
 async function sullaTv(tv, x) {
+  if (EMBY()) return sullaTvEmby(tv, x);
   const jp = lettoreTv(tv);
   if (!jp) return;
   if (pronto(jp)) return manda(jp, x, nm(tv)).catch(() => {});
@@ -401,11 +532,13 @@ async function sullaTv(tv, x) {
 }
 const locale = h => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[?f[cd]|\[?fe80|.*\.(local|lan|home|internal|home\.arpa)$)/i.test(h || "");
 function quiNelBrowser(x) {
-  const i = INFO(), w = i?.server?.web; if (!w) return toast(t("Indirizzo di Jellyfin non disponibile", "Jellyfin address not available"), true);
-  const u = `${w}/web/#/details?id=${encodeURIComponent(x.id)}${i.server.id ? "&serverId=" + encodeURIComponent(i.server.id) : ""}`;
+  const i = INFO(), w = i?.server?.web, N = NOME(); if (!w) return toast(t(`Indirizzo di ${N} non disponibile`, `${N} address not available`), true);
+  const sid = i.server.id ? "&serverId=" + encodeURIComponent(i.server.id) : "";
+  /* Emby: pagina del titolo nell'app web di Emby (#!/item); Jellyfin: #/details */
+  const u = EMBY() ? `${w}/web/index.html#!/item?id=${encodeURIComponent(x.id)}${sid}` : `${w}/web/#/details?id=${encodeURIComponent(x.id)}${sid}`;
   let jh = "", qui = location.hostname; try { jh = new URL(w).hostname; } catch {} try { qui = parent.location.hostname; } catch {}
-  if (locale(jh) && !locale(qui)) toast(t(`Jellyfin ha un indirizzo di casa (${jh}): fuori casa non si apre, a meno di una VPN.`, `Jellyfin has a home address (${jh}): away from home it won't open unless you use a VPN.`), true);
-  else if (location.protocol === "https:" && w.startsWith("http:")) toast(t("Jellyfin si apre in una scheda a parte (non ha https).", "Jellyfin opens in a separate tab (it has no https)."));
+  if (locale(jh) && !locale(qui)) toast(t(`${N} ha un indirizzo di casa (${jh}): fuori casa non si apre, a meno di una VPN.`, `${N} has a home address (${jh}): away from home it won't open unless you use a VPN.`), true);
+  else if (location.protocol === "https:" && w.startsWith("http:")) toast(t(`${N} si apre in una scheda a parte (non ha https).`, `${N} opens in a separate tab (it has no https).`));
   apriFuori(u);
 }
 function guarda(dove) {
@@ -422,13 +555,86 @@ function guarda(dove) {
   closeSheet();
   if (dove === "qui") return quiNelBrowser(x);
   if (dove.startsWith("tv:")) return sullaTv(dove.slice(3), x);
+  if (dove.startsWith("ses:")) { const s = sessioni().find(k => k.id === dove.slice(4)); return mandaEmby(dove.slice(4), x, s?.nome || "Emby").catch(e => toast(erroreTesto(e), true)); }
   manda(dove, x, nm(dove)).catch(() => {});
 }
 
+/* ================= 🟢 collegare Emby (solo amministratori, 0.8.42) ================= */
+const EF = { v: null, err: null, prova: false, ok: "", carico: false };
+function caricaEmby() {
+  if (EF.carico) return; EF.carico = true;
+  ws({ type: "nduja_dashboard/jf_emby" }).then(v => { EF.v = v; }, e => { EF.err = e; }).finally(() => { EF.carico = false; render(); });
+}
+const testoEmby = e => {
+  const c = e?.code || "";
+  if (c === "jf_spento") return t("A quell'indirizzo Emby non risponde. Controlla l'indirizzo (lo stesso che usi per aprire Emby nel browser, con la porta, es. :8096) e che Home Assistant lo raggiunga.", "Emby doesn't answer at that address. Check the address (the one you use to open Emby in the browser, with the port, e.g. :8096) and that Home Assistant can reach it.");
+  if (c === "jf_token") return t("Emby non accetta questa chiave API: ricopiala da Emby (Impostazioni → Avanzate → Chiavi API).", "Emby doesn't accept this API key: copy it again from Emby (Settings → Advanced → API Keys).");
+  if (c === "jf_jellyfin") return t("A quell'indirizzo c'è un server Jellyfin: collegalo con l'integrazione Jellyfin di Home Assistant (Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Jellyfin).", "That address is a Jellyfin server: connect it with Home Assistant's Jellyfin integration (Settings → Devices & services → Add integration → Jellyfin).");
+  if (c === "jf_indirizzo") return t("Scrivi l'indirizzo completo, per esempio http://192.168.1.20:8096", "Enter the full address, for example http://192.168.1.20:8096");
+  if (c === "jf_chiave") return t("Incolla la chiave API di Emby.", "Paste the Emby API key.");
+  if (c === "jf_permesso") return t("Con questa chiave Emby non mostra nessun utente.", "With this key Emby shows no users.");
+  if (c === "unknown_command") return t("Riavvia Home Assistant per finire l'aggiornamento di 'Nduja.", "Restart Home Assistant to finish updating 'Nduja.");
+  return (e?.message || c || "?");
+};
+function schedaEmby() {
+  const v = EF.v;
+  if (!v && !EF.err) caricaEmby();
+  const testa = `<div class="sh-head"><div><h3>🟢 ${v?.chiave ? t("Emby collegato", "Emby connected") : t("Collega Emby", "Connect Emby")}</h3><div class="small muted">${t("Film e TV con il tuo server Emby", "Movies & TV with your Emby server")}</div></div><button class="x" data-act="sheetClose" aria-label="${t("Chiudi", "Close")}">×</button></div>`;
+  if (!v) return testa + (EF.err ? `<div class="jf1err">⚠️ ${esc(testoEmby(EF.err))}</div>` : `<div class="empty"><span class="jf1spin"></span> ${t("Carico…", "Loading…")}</div>`);
+  const prop = v.proposta && !v.chiave ? `<div class="jf1ha"><span aria-hidden="true">✨</span><div class="tx"><b>${t("Emby è già nella configurazione di Home Assistant", "Emby is already in Home Assistant's configuration")}</b><small>${esc(v.proposta.indirizzo)}</small></div>
+    <button class="btn sm pri" data-act="jfEmbyHa" ${EF.prova ? "disabled" : ""}>${t("Usa questo", "Use this")}</button></div>` : "";
+  const utenti = (v.utenti || []).length > 1 ? `<label class="jf1fl">${t("Utente di Emby", "Emby user")}<select class="jf1sel" id="jf1eu">${v.utenti.map(u => `<option value="${esc(u.id)}" ${u.id === v.utente ? "selected" : ""}>${esc(u.nome)}${u.admin ? " · " + t("amministratore", "administrator") : ""}</option>`).join("")}</select>
+    <small>${t("Di chi sono «visto» e «continua a guardare».", "Whose «watched» and «continue watching» these are.")}</small></label>` : "";
+  return `${testa}${prop}
+    ${v.chiave ? `<div class="jf1ok">✅ ${esc(v.nome || "Emby")}${v.versione ? " " + esc(v.versione) : ""} · ${esc(v.indirizzo)}</div>` : ""}
+    <div class="jf1fm">
+      <label class="jf1fl">${t("Indirizzo di Emby", "Emby address")}<input class="jf1q" id="jf1ei" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.20:8096" value="${esc(v.indirizzo || "")}"></label>
+      <label class="jf1fl">${t("Chiave API", "API key")}<input class="jf1q" id="jf1ek" type="password" autocomplete="off" spellcheck="false" placeholder="${v.chiave ? t("salvata: lascia vuoto per tenerla", "saved: leave empty to keep it") : t("incolla qui la chiave", "paste the key here")}"></label>
+      ${utenti}</div>
+    ${v.chiave ? "" : `<ol class="jf1pa">
+      <li>${t("Apri Emby nel browser ed entra come amministratore.", "Open Emby in the browser and sign in as an administrator.")}</li>
+      <li>${t("⚙️ Impostazioni → Avanzate → Chiavi API (nelle versioni vecchie: Avanzate → Sicurezza) → ＋ Nuova chiave, nome «Nduja».", "⚙️ Settings → Advanced → API Keys (older versions: Advanced → Security) → ＋ New key, name «Nduja».")}</li>
+      <li>${t("Copia la chiave e incollala qui, con l'indirizzo che usi per aprire Emby (con la porta, di solito :8096).", "Copy the key and paste it here, with the address you use to open Emby (with the port, usually :8096).")}</li></ol>`}
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-act="jfEmbySalva" ${EF.prova ? "disabled" : ""}>${EF.prova ? `<span class="jf1spin" aria-hidden="true"></span> ${t("Provo…", "Testing…")}` : v.chiave ? "💾 " + t("Salva", "Save") : "🔌 " + t("Prova e collega", "Test and connect")}</button>
+      ${v.chiave ? `<button class="btn" data-act="jfEmbyTogli">${t("Scollega", "Disconnect")}</button>` : ""}</div>
+    ${EF.err ? `<div class="jf1err" style="margin-top:10px">⚠️ ${esc(testoEmby(EF.err))}</div>` : EF.ok ? `<div class="jf1ok" style="margin-top:10px">${esc(EF.ok)}</div>` : ""}
+    <p class="small muted" style="margin-top:10px">🔒 ${t("La chiave resta in Home Assistant: non arriva mai a questo browser né agli altri dispositivi.", "The key stays in Home Assistant: it never reaches this browser or other devices.")}</p>`;
+}
+function apriEmby() { Object.assign(EF, { v: null, err: null, ok: "", prova: false }); openSheet(schedaEmby); }
+async function salvaEmby(daHa) {
+  const q = id => document.getElementById(id), m = { type: "nduja_dashboard/jf_emby_salva" };
+  if (daHa) m.daHa = true;
+  else { const ind = q("jf1ei")?.value.trim(), k = q("jf1ek")?.value.trim(), u = q("jf1eu")?.value; if (ind) m.indirizzo = ind; if (k) m.chiave = k; if (u) m.utente = u; }
+  Object.assign(EF, { prova: true, err: null, ok: "" }); render();
+  try {
+    const prima = EF.v?.chiave;
+    EF.v = await ws(m); const k = q("jf1ek"); if (k) k.value = "";
+    EF.ok = "✅ " + (prima ? t("Salvato.", "Saved.") : t(`Collegato a ${EF.v.nome || "Emby"}: la pagina Film e TV usa Emby.`, `Connected to ${EF.v.nome || "Emby"}: the Movies & TV page uses Emby.`));
+    /* chi collega Emby lo vuole usare: con anche Jellyfin, Emby diventa il server della pagina (si cambia in ✏️) */
+    if (LAYOUT.jfServer !== "emby") await cambia(l => { l.jfServer = "emby"; }, "🟢 Emby");
+    MEM.clear(); Object.assign(CAT, { k: "", t: 0 }); SES.t = 0;
+  } catch (e) { EF.err = e; }
+  finally { EF.prova = false; render(); }
+}
+
 /* ================= ✏️ scelte della casa ================= */
+function cardModificaEmby() {
+  const T = tvs(), P = proposteEmby(), N = [...new Set([...dispositiviEmby().map(x => x.nome), ...Object.values(LAYOUT.embyTv || {}).filter(v => v !== "none")])].sort((a, b) => a.localeCompare(b, LOC));
+  const righe = T.map(tv => {
+    const v = LAYOUT.embyTv?.[tv] || "", auto = P[tv];
+    return `<div class="jf1ab"><div class="tx"><b>📺 ${esc(nm(tv))}</b><small>${esc(AREAS[areaOf(tv)]?.name || "")}</small></div>
+      <select class="jf1sel" data-chg="jfTvEmby" data-id="${esc(tv)}" aria-label="${t("Dispositivo Emby di ", "Emby device of ")}${esc(nm(tv))}">
+        <option value="" ${!v ? "selected" : ""}>✨ ${t("Automatico", "Automatic")}: ${auto ? esc(auto) : t("nessuno", "none")}</option>
+        ${N.map(n => `<option value="${esc(n)}" ${v === n ? "selected" : ""}>${esc(n)}${sessioneDi(n) ? "" : t(" · chiuso adesso", " · closed now")}</option>`).join("")}
+        <option value="none" ${v === "none" ? "selected" : ""}>🚫 ${t("Nessuno", "None")}</option></select></div>`;
+  }).join("");
+  return `${T.length ? `<p class="small muted" style="margin:0 2px 10px;line-height:1.45">${t("Abbina ogni TV al suo dispositivo in Emby (compare qui quando l'app Emby è aperta sulla TV). Con «Sulla TV» la plancia accende la TV, apre Emby e manda il titolo. «Automatico» li abbina per nome o marca.", "Pair each TV with its Emby device (it shows up here while the Emby app is open on the TV). With «On the TV» the dashboard turns the TV on, opens Emby and sends the title. «Automatic» pairs them by name or brand.")}</p>
+      <div class="stack">${righe}</div>` : empty(t("Nessuna TV nella pagina Media.", "No TV on the Media page."))}
+    ${!N.length ? `<p class="small muted" style="margin-top:8px">${t("Nessun dispositivo Emby aperto adesso: apri l'app Emby sulla TV (o sul telefono) e torna qui.", "No Emby device open right now: open the Emby app on the TV (or phone) and come back here.")}</p>` : ""}`;
+}
 function cardModifica() {
   if (!UI.edit || !isAdmin()) return "";
-  const i = INFO() || {}, T = tvs(), J = lettoriJf(), P = proposte();
+  const i = INFO() || {}, T = tvs(), J = lettoriJf(), P = proposte(), E = EMBY();
   const righe = T.map(tv => {
     const v = LAYOUT.jfTv?.[tv] || "", auto = P[tv];
     return `<div class="jf1ab"><div class="tx"><b>📺 ${esc(nm(tv))}</b><small>${esc(AREAS[areaOf(tv)]?.name || "")}</small></div>
@@ -437,15 +643,20 @@ function cardModifica() {
         ${J.map(jp => `<option value="${esc(jp)}" ${v === jp ? "selected" : ""}>${esc(nm(jp))}${pronto(jp) ? "" : t(" · chiuso adesso", " · closed now")}</option>`).join("")}
         <option value="none" ${v === "none" ? "selected" : ""}>🚫 ${t("Nessuno", "None")}</option></select></div>`;
   }).join("");
-  const servers = (i.servers || []).length > 1 ? `<div class="fl1">🗄️ ${t("Server Jellyfin", "Jellyfin server")}</div>
-    <select class="jf1sel" data-chg="jfServer" style="width:100%">${i.servers.map(s => `<option value="${esc(s.entry_id)}" ${s.entry_id === i.server?.entry_id ? "selected" : ""}>${esc(s.nome)}</option>`).join("")}</select>` : "";
+  const conEmby = (i.servers || []).some(s => s.tipo === "emby"), soloJf = !(i.servers || []).some(s => s.tipo === "emby");
+  const servers = (i.servers || []).length > 1 ? `<div class="fl1">🗄️ ${soloJf ? t("Server Jellyfin", "Jellyfin server") : t("Server", "Server")}</div>
+    <select class="jf1sel" data-chg="jfServer" style="width:100%">${i.servers.map(s => `<option value="${esc(s.entry_id)}" ${s.entry_id === i.server?.entry_id ? "selected" : ""}>${s.tipo === "emby" ? "🟢 " : soloJf ? "" : "🟣 "}${esc(s.nome)}${soloJf ? "" : s.tipo === "emby" ? " · Emby" : " · Jellyfin"}</option>`).join("")}</select>` : "";
+  /* Emby: collegarlo o cambiarlo (con solo Jellyfin è una riga piccola in fondo: tutto il resto resta com'era) */
+  const emby = conEmby ? `<div class="fl1">🟢 Emby</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="jfEmbyApri">⚙️ ${t("Indirizzo, chiave e utente di Emby", "Emby address, key and user")}</button></div>`
+    : `<p class="small muted" style="margin-top:12px">🟢 ${t("Hai un server Emby?", "Do you have an Emby server?")} <a data-act="jfEmbyApri">${t("Collegalo", "Connect it")} ›</a></p>`;
   const disco = haQb() ? `<div class="fl1">💽 ${t("Disco dei media", "Media disk")}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="jfDisco">${LAYOUT.jfDisco && S[LAYOUT.jfDisco] ? "💽 " + esc(nm(LAYOUT.jfDisco)) : "＋ " + t("Scegli il sensore dello spazio libero", "Pick the free-space sensor")}</button></div>
     <p class="small muted" style="margin:6px 2px 0">${t("Un sensore dello spazio libero (o della percentuale usata) del disco dove stanno film e serie, per esempio di System Monitor o del NAS.", "A free-space (or used-percentage) sensor of the disk holding movies and series, for example from System Monitor or your NAS.")}</p>` : "";
+  if (E) return card("✏️ " + t("Guarda sulla TV", "Watch on the TV"), `${cardModificaEmby()}${servers}${emby}${disco}`, { cls: "jf1ed" });
   return card("✏️ " + t("Guarda sulla TV", "Watch on the TV"), `${T.length ? `<p class="small muted" style="margin:0 2px 10px;line-height:1.45">${t("Abbina ogni TV al lettore Jellyfin della sua app (compare in Home Assistant la prima volta che apri Jellyfin sulla TV). Con «Sulla TV» la plancia accende la TV, apre Jellyfin e manda il titolo. «Automatico» li abbina per stanza, nome o marca.", "Pair each TV with the Jellyfin player of its app (it shows up in Home Assistant the first time you open Jellyfin on the TV). With «On the TV» the dashboard turns the TV on, opens Jellyfin and sends the title. «Automatic» pairs them by room, name or brand.")}</p>
       <div class="stack">${righe}</div>` : empty(t("Nessuna TV nella pagina Media.", "No TV on the Media page."))}
     ${!J.length ? `<p class="small muted" style="margin-top:8px">${t("Nessun lettore Jellyfin ancora: apri l'app Jellyfin sulla TV (o sul telefono) e torna qui.", "No Jellyfin player yet: open the Jellyfin app on the TV (or phone) and come back here.")}</p>` : ""}
-    ${servers}${disco}`, { cls: "jf1ed" });
+    ${servers}${disco}${emby}`, { cls: "jf1ed" });
 }
 
 /* ================= pagina ================= */
@@ -460,7 +671,7 @@ function pagina() {
   const st = infoStato(), i = INFO();
   if (!i?.server) {
     if (st.err) return `<div class="jf1">${card("🎬 " + t("Film e TV", "Movies & TV"), `<div class="jf1err">⚠️ ${esc(erroreTesto(st.err))} <button class="btn sm" data-act="jfRiprova">↻ ${t("Riprova", "Retry")}</button></div>`)}${cardModifica()}</div>`;
-    return `<div class="jf1">${card("🎬 " + t("Film e TV", "Movies & TV"), `<div class="empty"><span class="jf1spin"></span> ${t("Mi collego a Jellyfin…", "Connecting to Jellyfin…")}</div>`)}</div>`;
+    return `<div class="jf1">${card("🎬 " + t("Film e TV", "Movies & TV"), `<div class="empty"><span class="jf1spin"></span> ${haJellyfin() ? t("Mi collego a Jellyfin…", "Connecting to Jellyfin…") : t("Mi collego al server…", "Connecting to the server…")}</div>`)}</div>`;
   }
   const L = linguette(); let tab = sGet("jfTab") || "film"; if (!L.some(x => x[0] === tab)) tab = L[0]?.[0] || "film";
   const avvio = AVVIO.tv ? `<div class="jf1av" role="status"><span class="jf1spin" aria-hidden="true"></span><div class="tx"><b>📺 ${esc(nm(AVVIO.tv))} · ${esc(AVVIO.titolo || "")}</b><small>${esc(AVVIO.testo)} ${Math.round((Date.now() - AVVIO.t0) / 1000)} s</small></div><button class="btn sm" data-act="jfAnnulla">${t("Annulla", "Cancel")}</button></div>` : "";
@@ -496,8 +707,14 @@ Object.assign(ACT, {
   jfStag: el => { SEL.stag = el.dataset.v === "" ? null : +el.dataset.v; render(); },
   jfGuarda: el => guarda(el.dataset.d),
   jfAnnulla: () => fermaAvvio(),
-  jfPP: el => svc("media_player", "media_play_pause", {}, { entity_id: el.dataset.id }),
-  jfStop: el => svc("media_player", "media_stop", {}, { entity_id: el.dataset.id }),
+  jfPP: el => el.dataset.ses ? comandoEmby(el.dataset.ses, "PlayPause") : svc("media_player", "media_play_pause", {}, { entity_id: el.dataset.id }),
+  jfStop: el => el.dataset.ses ? comandoEmby(el.dataset.ses, "Stop") : svc("media_player", "media_stop", {}, { entity_id: el.dataset.id }),
+  jfEmbyApri: () => apriEmby(),
+  jfEmbySalva: () => salvaEmby(false),
+  jfEmbyHa: () => salvaEmby(true),
+  jfEmbyTogli: el => sicuro(el, t("Tocca ancora: scollego Emby", "Tap again: disconnect Emby")) && ws({ type: "nduja_dashboard/jf_emby_togli" }).then(async () => {
+    if (LAYOUT.jfServer === "emby") await cambia(l => { delete l.jfServer; }, "🟢 Emby");
+    sSet("jfE", "0"); MEM.clear(); Object.assign(CAT, { k: "", t: 0 }); SES.v = null; closeSheet(); toast(t("Emby scollegato", "Emby disconnected")); }, e => toast(testoEmby(e), true)),
   jfAlt: () => { const id = qb().alternative_speed; if (id) svc("switch", "toggle", {}, { entity_id: id }); },
   jfDisco: () => scegli({ titolo: "💽 " + t("Disco dei media", "Media disk"), sotto: t("Lo spazio libero (o la percentuale) del disco di film e serie", "Free space (or percentage) of the movies and series disk"),
     filtro: id => id.startsWith("sensor.") && (attr(id, "device_class") === "data_size" || /^(%|[KMGTP]i?B)$/.test(attr(id, "unit_of_measurement") || "") && /disk|disco|spazio|space|free|liber|volume|storage|nas|media/i.test(id + " " + nm(id))),
@@ -506,20 +723,29 @@ Object.assign(ACT, {
 });
 CHG.jfGen = el => { F.genere = el.value; render(); };
 CHG.jfOrd = el => { F.ordine = el.value; sSet("jfOrd", F.ordine); render(); };
+/** pausa/riprendi o ferma una sessione di Emby, poi rileggo subito le sessioni */
+function comandoEmby(sid, comando) {
+  ws({ type: "nduja_dashboard/jf_comando", sessione: sid, comando }).then(() => setTimeout(() => { SES.t = 0; sessioni(); }, 800), e => toast(erroreTesto(e), true));
+}
+CHG.jfTvEmby = el => { const tv = el.dataset.id, v = el.value; cambia(l => { const T = { ...(l.embyTv || {}) }; if (v) T[tv] = v; else delete T[tv]; if (Object.keys(T).length) l.embyTv = T; else delete l.embyTv; }, "📺 " + nm(tv)); };
 CHG.jfTvSel = el => { const tv = el.dataset.id, v = el.value; cambia(l => { const T = { ...(l.jfTv || {}) }; if (v) T[tv] = v; else delete T[tv]; if (Object.keys(T).length) l.jfTv = T; else delete l.jfTv; }, "📺 " + nm(tv)); };
-CHG.jfServer = el => cambia(l => { l.jfServer = el.value; }, "🗄️ Jellyfin").then(() => { setTimeout(() => { MEM.clear(); CAT.t = 0; CAT.k = ""; render(); }, 400); });
+CHG.jfServer = el => cambia(l => { l.jfServer = el.value; }, "🗄️ " + (el.value === "emby" ? "Emby" : "Jellyfin")).then(() => { setTimeout(() => { MEM.clear(); CAT.t = 0; CAT.k = ""; render(); }, 400); });
 
 /* cosa serve per avere questa pagina («✨ Cosa puoi aggiungere», aggiungi.js) */
 const RICHIEDE = {
-  cosa: t("I tuoi film e le tue serie di Jellyfin con le locandine, la TV in diretta e «Guarda su» per farli partire sulla TV con un tocco.", "Your Jellyfin movies and series with posters, live TV and «Watch on» to start them on the TV with one tap."),
-  serve: t("Un server Jellyfin con l'integrazione ufficiale Jellyfin di Home Assistant.", "A Jellyfin server with Home Assistant's official Jellyfin integration."),
+  cosa: t("I tuoi film e le tue serie di Jellyfin o Emby con le locandine, la TV in diretta e «Guarda su» per farli partire sulla TV con un tocco.", "Your Jellyfin or Emby movies and series with posters, live TV and «Watch on» to start them on the TV with one tap."),
+  serve: t("Jellyfin o Emby: un server Jellyfin con l'integrazione ufficiale Jellyfin di Home Assistant, oppure un server Emby (indirizzo e chiave API, da scrivere qui).", "Jellyfin or Emby: a Jellyfin server with Home Assistant's official Jellyfin integration, or an Emby server (address and API key, entered here)."),
   integ: ["jellyfin"],
-  passi: [t("Nell'integrazione scrivi l'indirizzo del server Jellyfin, l'utente e la password.", "In the integration enter the Jellyfin server address, user and password."),
-    t("Apri l'app Jellyfin sulla TV una volta: in Home Assistant compare il suo lettore, e qui il pulsante per guardare sulla TV.", "Open the Jellyfin app on the TV once: its player shows up in Home Assistant, and here the button to watch on the TV.")],
+  scegli: ["jfEmbyApri", t("Collega Emby", "Connect Emby"), "🟢"],
+  scegliNota: t("Emby non ha un'integrazione da aggiungere in Home Assistant: indirizzo e chiave API si scrivono qui, e la pagina compare subito.", "Emby has no integration to add in Home Assistant: the address and API key are entered here, and the page shows up right away."),
+  passi: [t("Jellyfin: nell'integrazione scrivi l'indirizzo del server Jellyfin, l'utente e la password.", "Jellyfin: in the integration enter the Jellyfin server address, user and password."),
+    t("Emby: in Emby apri ⚙️ Impostazioni → Avanzate → Chiavi API (nelle versioni vecchie: Avanzate → Sicurezza) → ＋ Nuova chiave, nome «Nduja», e copiala.", "Emby: in Emby open ⚙️ Settings → Advanced → API Keys (older versions: Advanced → Security) → ＋ New key, name «Nduja», and copy it."),
+    t("Emby: tocca «Collega Emby» qui sotto e incolla l'indirizzo di Emby (es. http://192.168.1.20:8096) e la chiave. Se Emby è già nella configurazione di Home Assistant basta «Usa questo».", "Emby: tap «Connect Emby» below and paste the Emby address (e.g. http://192.168.1.20:8096) and the key. If Emby is already in Home Assistant's configuration, «Use this» is enough."),
+    t("Apri l'app Jellyfin o Emby sulla TV una volta: qui compare il pulsante per guardare sulla TV.", "Open the Jellyfin or Emby app on the TV once: the button to watch on the TV shows up here.")],
   anteprima: [["🎬", t("Il film di stasera", "Tonight's movie"), t("2 h · ★ 7,8", "2 h · ★ 7.8"), "", null], ["📺", t("TV soggiorno", "Living room TV"), t("In riproduzione · mancano 23 min", "Playing · 23 min left"), "", 70]],
-  manca: () => !haJellyfin() };
+  manca: () => !haServer() };
 page("film", { richiede: RICHIEDE, title: t("Film e TV", "Movies & TV"), short: t("Film", "Movies"), icon: "🎬", order: 34.7, editable: true,
-  show: () => libreriaVideo(), badge: () => inCorso().some(id => S[id].state === "playing"), render: pagina, after: dopo });
+  show: () => libreriaVideo(), badge: () => inCorso().some(x => EMBY() ? !x.gioca.pausa : S[x].state === "playing"), render: pagina, after: dopo });
 /* ✨ qBittorrent (facoltativo): «Cosa puoi aggiungere», solo quando c'è già la pagina */
 funzione("filmDownload", { pagina: "film", paginaNome: () => t("Film e TV", "Movies & TV"), icona: "⬇️", ord: 34.71, integ: ["qbittorrent"],
   titolo: () => t("Download dei film", "Movie downloads"),

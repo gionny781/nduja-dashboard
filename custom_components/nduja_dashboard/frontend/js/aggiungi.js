@@ -59,7 +59,7 @@ const chips = R => { const L = (R.integ || []).map(integ).filter(Boolean); retur
 /** i pulsanti diretti nel riquadro: fino a due integrazioni; con più alternative (le IA) solo la prima col suo nome, le altre in «Come fare» */
 const btnInteg = R => { const L = (R.integ || []).filter(integ); if (!L.length) return ""; const pri = !R.integDopo;
   return L.length > 2 ? pulsante(L[0], pri ? "pri" : "", true) : pulsanti(L, pri); };
-const scegliBtn = (R, cls = "") => R.scegli ? `<button class="btn sm ${cls}" data-act="${R.scegli[0]}">🔎 ${esc(R.scegli[1])}</button>` : "";
+const scegliBtn = (R, cls = "") => R.scegli ? `<button class="btn sm ${cls}" data-act="${R.scegli[0]}">${R.scegli[2] || "🔎"} ${esc(R.scegli[1])}</button>` : "";
 function riquadro(v) {
   const R = v.R;
   return `<div class="ag1v">
@@ -109,7 +109,7 @@ function passi(k) {
     ${(R.passi || []).length ? `${I.length && !R.integDopo ? `<div class="fl1">${t("Poi", "Then")}</div>` : ""}<ol class="ag1st">${R.passi.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}
     ${(R.link || []).length || R.scegli ? `<div class="ag1vb">${(R.link || []).map(([n, u], i) => linkBtn(esc(n), u, i === 0 && !I.length ? "pri" : "")).join("")}${scegliBtn(R, R.integDopo ? "pri" : "")}</div>` : ""}
     ${R.integDopo ? `<div class="fl1">${t("Oppure", "Or")}</div>${blocchi}` : ""}
-    ${R.scegli ? `<p class="small muted" style="margin-top:8px">🔎 ${t("Se in Home Assistant ce l'hai già ma non l'ho riconosciuto da solo, sceglilo tu: la pagina compare subito.", "If Home Assistant already has it but I didn't recognise it, pick it yourself: the page shows up right away.")}</p>` : ""}
+    ${R.scegli ? `<p class="small muted" style="margin-top:8px">${R.scegliNota ? esc(R.scegliNota) : `🔎 ${t("Se in Home Assistant ce l'hai già ma non l'ho riconosciuto da solo, sceglilo tu: la pagina compare subito.", "If Home Assistant already has it but I didn't recognise it, pick it yourself: the page shows up right away.")}`}</p>` : ""}
     <p class="small muted" style="margin-top:8px">${v.altro ? (R.quando || "") : v.home ? t("Quando c'è quello che serve, la scheda compare da sola nella Home.", "When it's there, the card shows up on Home by itself.") : t("Quando c'è quello che serve, la pagina compare da sola nel menu.", "When it's there, the page shows up in the menu by itself.")}
       ${(R.link || []).some(([, u]) => u.includes("my.home-assistant.io")) || I.length ? t(" I link «my» aprono il tuo Home Assistant: la prima volta chiedono il suo indirizzo.", " «my» links open your Home Assistant: the first time they ask for its address.") : ""}</p>`;
 }
