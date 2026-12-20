@@ -26,3 +26,12 @@ Parlare alla casa in ogni stanza come a una persona: la casa capisce **chi** par
 4. Riconoscimento di chi parla e permessi per persona.
 
 Nessuna attività programmata: si decide insieme.
+
+## Idee in più dal manuale di un prodotto simile (20 dicembre, solo idee, niente codice)
+1. **Ruoli e permessi, anche a tempo**: amministratore, familiare, ospite, bambino; «dai a Luca il cancello fino a domenica», bambini che non comandano serrature e allarme. Serve anche all'app con più persone (0.25.0).
+2. **Sottovoce → risposta a volume basso** per un paio di minuti.
+3. **Messaggi in un'altra stanza**: «di' in cameretta che è pronto», «di' a tutti che usciamo» (anche con gli Echo/Alexa che ci sono già).
+4. **Rispondere all'avviso della telecamera** con «falso allarme» o «sono io»: la casa impara da lì.
+5. **Emergenza silenziosa**: parola o PIN d'emergenza che disattiva davvero l'allarme ma avvisa di nascosto gli altri.
+6. **Quando capisce a metà chiede** («Vuoi che accenda la stufetta?») invece di indovinare — anche per l'assistente scritto di 'Nduja.
+7. **IA economica**: mandare all'IA solo i dispositivi utili alla richiesta, non l'elenco intero (verificare cosa fa oggi l'assistente di 'Nduja).
