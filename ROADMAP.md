@@ -180,10 +180,10 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.42 ✅ | dom 20 dic | 🎬 Film e TV anche con Emby (richiesta da Facebook) ([scheda](docs/sviluppo/0.8.42.md)) |
 | 0.8.43 | lun 21 dic | 🚨 livelli delle notifiche sull'app: critiche (fumo, gas, acqua), urgenti (citofono), normali ([scheda](docs/sviluppo/0.8.43.md)) |
 | 0.8.44 | mar 22 dic | 🐞 correzioni promesse: allagamento a raffica (#51), meteo che si contraddice (#49), tasto Programma (#1), pavimenti esterni (#44), tab (#48), TV e pozzetto in 3D (#55) ([scheda](docs/sviluppo/0.8.44.md)) |
-| 0.8.45 | mer 23 dic | 👷 ore di lavoro per chi lavora in giro, foto Arlo e resoconto (#48) · ⏰ promemoria qualche ora prima (#47) ([scheda](docs/sviluppo/0.8.45.md)) |
+| 0.8.45 | mer 23 dic | 👷 ore di lavoro per chi lavora in giro, foto Arlo e resoconto (#48) · ⏰ promemoria qualche ora prima (#47) · 📨 pagina «Messaggi delle automazioni» con App / Telegram / tutti e due ([scheda](docs/sviluppo/0.8.45.md)) |
 | 0.8.46 | gio 24 dic | 🔊 «finito» su Alexa e 📷 telecamere on/off (#45) · ❄️ consumo del condizionatore (#31) ([scheda](docs/sviluppo/0.8.46.md)) |
 | 0.8.47 | ven 25 dic | 📺 canali preferiti della TV (#52) ([scheda](docs/sviluppo/0.8.47.md)) |
-| 0.8.48 | sab 26 dic | 🗺️ mappa con più tracker (#53) · 📨 «solo sull'app» ([scheda](docs/sviluppo/0.8.48.md)) |
+| 0.8.48 | sab 26 dic | 🗺️ mappa con più tracker (#53) ([scheda](docs/sviluppo/0.8.48.md)) |
 | 0.8.49 | dom 27 dic | 🏠 Casa 3D: le idee di erikamrc84 (#54) ([scheda](docs/sviluppo/0.8.49.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
