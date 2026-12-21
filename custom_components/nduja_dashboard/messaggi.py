@@ -188,7 +188,7 @@ class Messaggi:
         self.raffica[(chiave, impronta)] = ora
         ids = an.destinatari(self.hass, regola.get("persone") or [], regola.get("telefoni") or [])
         if ids:
-            self.hass.async_create_task(an.invia_a(self.hass, ids, titolo, testo, "home", False), "nduja messaggio all'app")
+            self.hass.async_create_task(an.invia_a(self.hass, ids, titolo, testo, "home", False, tipo="messaggi"), "nduja messaggio all'app")
 
     def _visto(self, M: dict[str, Any], chiave: str, nome: str, azione: str) -> None:
         V = M["visti"]

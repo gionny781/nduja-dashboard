@@ -25,6 +25,12 @@ telecamera (camera.* per la diretta tenendo premuta la notifica), categoria e az
 uguale nell'app e nel ponte. Arrivano solo ai telefoni con l'app 0.15.0 o successiva: agli altri parte la notifica di prima (titolo e testo).
 «origine» (l'entità che ha fatto partire l'avviso, dall'automazione «'Nduja · avvisi») serve a non mandare due volte lo stesso
 garage aperto a chi lo riceve già con foto e pulsanti (ricche.py).
+
+🚨 Livelli (0.8.43, app 0.21.0): ogni notifica ha un livello, «critico» (suona sempre, anche in silenzioso), «urgente» (passa la
+Concentrazione), «normale» o «passivo» (arriva senza suono e senza accendere lo schermo). Il servizio accetta «livello» (vince lui)
+e «tipo» (il tipo di avviso: il livello è quello scelto da un amministratore in ⚙️ → Notifiche sull'iPhone, altrimenti quello
+predefinito di LIVELLI_DEF). Nelle ore di silenzio le «normali» diventano «passive». Il campo «livello» va al ponte solo per i
+telefoni con l'app 0.21.0 o successiva: agli altri parte esattamente la notifica di prima.
 """
 from __future__ import annotations
 
@@ -73,6 +79,16 @@ SERVIZIO_AZIONE = re.compile(r"^([a-z_]+)\.[a-z0-9_]+$")
 IMMAGINE = re.compile(r"^(camera\.[a-z0-9_]+|/\S*|https://\S+)$")
 TELECAMERA = re.compile(r"^camera\.[a-z0-9_]+$")
 MAX_AZIONI = 4
+# 🚨 livelli (0.8.43): servono l'app 0.21.0 e il ponte che li traduce in interruption-level
+VERSIONE_LIVELLI = (0, 21, 0)
+LIVELLI = ("passivo", "normale", "urgente", "critico")
+TIPO = re.compile(r"^[a-z_]{1,32}$")
+# il livello di base per ogni tipo di avviso; i tipi sconosciuti sono «normali» (o «critici» se chi chiama dice critico)
+LIVELLI_DEF = {"pericolo": "critico", "allarme": "critico", "citofono": "urgente", "varco": "urgente", "porta": "urgente",
+               "pioggia": "urgente", "persona": "normale", "elettro": "normale", "stampa": "normale", "batteria": "normale",
+               "messaggi": "normale", "aggiornamento": "passivo"}
+# tipi dell'automazione «'Nduja · avvisi» che valgono come un altro
+TIPI_UGUALI = {"batteria_attr": "batteria", "batteria_bassa": "batteria"}
 
 
 def versione(tel: dict[str, Any]) -> tuple[int, ...]:
@@ -84,6 +100,31 @@ def versione(tel: dict[str, Any]) -> tuple[int, ...]:
 def ricco(tel: dict[str, Any]) -> bool:
     """il telefono ha l'app 0.15.0 o successiva (foto, pulsanti, telecamera in diretta)?"""
     return versione(tel) >= VERSIONE_RICCA
+
+
+def con_livelli(tel: dict[str, Any]) -> bool:
+    """il telefono ha l'app 0.21.0 o successiva (avvisi critici, urgenti, passivi)?"""
+    return versione(tel) >= VERSIONE_LIVELLI
+
+
+def scelte_livelli(v: Any) -> dict[str, str]:
+    """le scelte salvate, solo quelle valide: { tipo: livello }"""
+    if not isinstance(v, dict):
+        return {}
+    return {k: x for k, x in v.items() if isinstance(k, str) and k in LIVELLI_DEF and x in LIVELLI}
+
+
+def livello_di(hass: HomeAssistant, tipo: str | None, livello: str | None = None, critico: bool = False) -> str:
+    """il livello di una notifica: quello chiesto, altrimenti quello scelto per il tipo, altrimenti quello di base"""
+    if livello in LIVELLI:
+        return livello
+    tipo = TIPI_UGUALI.get(tipo or "", tipo or "")
+    scelto = ((_dati(hass) or {}).get("livelli") or {}).get(tipo)
+    if scelto in LIVELLI:
+        return scelto
+    if tipo in LIVELLI_DEF:
+        return LIVELLI_DEF[tipo]
+    return "critico" if critico else "normale"
 
 
 def azione_valida(a: Any) -> dict[str, Any] | None:
@@ -179,11 +220,11 @@ async def async_setup_app(hass: HomeAssistant) -> None:
         from .messaggi import carica   # 📨 messaggi delle automazioni anche sull'app (messaggi.py, 0.8.40)
         from .ricche import carica as carica_ricche   # 🔔 foto e pulsanti: le scelte (ricche.py, 0.8.41)
         data["app"] = {"telefoni": tel, "silenzio": sil, "attivita": att, "messaggi": carica(dati.get("messaggi")),
-                       "ricche": carica_ricche(dati.get("ricche"))}
+                       "ricche": carica_ricche(dati.get("ricche")), "livelli": scelte_livelli(dati.get("livelli"))}
     if not data.get("app_comandi"):
         data["app_comandi"] = True
         hass.http.register_view(NdujaAppTokenView())
-        for cmd in (ws_app_telefoni, ws_app_prova, ws_app_togli, ws_app_silenzio):
+        for cmd in (ws_app_telefoni, ws_app_prova, ws_app_togli, ws_app_silenzio, ws_app_livelli):
             websocket_api.async_register_command(hass, cmd)
 
     if not hass.services.has_service(DOMAIN, SERVIZIO):
@@ -194,7 +235,8 @@ async def async_setup_app(hass: HomeAssistant) -> None:
                 gia = hanno_gia(hass, call.data["origine"])
                 ids = [i for i in ids if i not in gia]
             esiti = await invia_a(hass, ids, call.data.get("titolo") or "'Nduja", call.data["testo"],
-                                  call.data.get("pagina") or "home", bool(call.data.get("critico")), campi_ricchi(call.data))
+                                  call.data.get("pagina") or "home", bool(call.data.get("critico")), campi_ricchi(call.data),
+                                  tipo=call.data.get("tipo") or None, livello=call.data.get("livello") or None)
             return {"inviate": sum(1 for e in esiti.values() if e == "ok"), "esiti": esiti}
 
         hass.services.async_register(DOMAIN, SERVIZIO, notifica, schema=vol.Schema({
@@ -210,6 +252,9 @@ async def async_setup_app(hass: HomeAssistant) -> None:
             vol.Optional("categoria"): vol.Any(None, "", vol.In(CATEGORIE)),
             vol.Optional("azioni"): vol.Any(None, _azioni_schema),
             vol.Optional("origine"): vol.Any(None, "", cv.entity_id),
+            # 🚨 livelli (0.8.43, app 0.21.0)
+            vol.Optional("livello"): vol.Any(None, "", vol.In(LIVELLI)),
+            vol.Optional("tipo"): vol.Any(None, "", vol.All(cv.string, vol.Match(TIPO))),
         }), supports_response=SupportsResponse.OPTIONAL)
 
 
@@ -326,23 +371,36 @@ def destinatari(hass: HomeAssistant, persone: list[str], scelti: list[str]) -> l
 
 
 async def invia_a(hass: HomeAssistant, ids: list[str], titolo: str, testo: str, pagina: str = "home",
-                  critico: bool = False, ricchi: dict[str, Any] | None = None) -> dict[str, str]:
+                  critico: bool = False, ricchi: dict[str, Any] | None = None, *, tipo: str | None = None,
+                  livello: str | None = None) -> dict[str, str]:
     """Manda a più telefoni insieme: { id: "ok" | "tolto" | "errore: …" }."""
     if not ids:
         return {}
-    esiti = await asyncio.gather(*(invia(hass, pid, titolo, testo, pagina, critico, ricchi) for pid in ids))
+    esiti = await asyncio.gather(*(invia(hass, pid, titolo, testo, pagina, critico, ricchi, tipo=tipo, livello=livello) for pid in ids))
     return dict(zip(ids, esiti))
 
 
+def corpo_livello(hass: HomeAssistant, critico: bool, tipo: str | None, livello: str | None) -> dict[str, Any]:
+    """🚨 per i telefoni con l'app 0.21.0: livello, suono e critico che vanno al ponte. Nelle ore di silenzio le «normali» diventano
+    «passive» e suonano solo le «critiche»; le «passive» non suonano mai."""
+    liv, sil = livello_di(hass, tipo, livello, critico), _in_silenzio(hass)
+    if sil and liv == "normale":
+        liv = "passivo"
+    return {"livello": liv, "critico": liv == "critico", "suono": liv == "critico" or (liv != "passivo" and not sil)}
+
+
 async def invia(hass: HomeAssistant, pid: str, titolo: str, testo: str, pagina: str = "home", critico: bool = False,
-                ricchi: dict[str, Any] | None = None) -> str:
+                ricchi: dict[str, Any] | None = None, *, tipo: str | None = None, livello: str | None = None) -> str:
     """Manda una notifica a un telefono passando dal ponte. "ok", "tolto" (app tolta dal telefono) o "errore: …".
-    ricchi: immagine, telecamera, categoria, azioni (0.8.41): solo ai telefoni con l'app 0.15.0, agli altri la notifica di sempre."""
+    ricchi: immagine, telecamera, categoria, azioni (0.8.41): solo ai telefoni con l'app 0.15.0, agli altri la notifica di sempre.
+    tipo, livello (0.8.43): solo ai telefoni con l'app 0.21.0; agli altri il corpo resta quello di prima (suono e critico)."""
     tel = telefoni(hass).get(pid)
     if tel is None:
         return "errore: telefono sconosciuto"
     corpo = {"token": tel["token"], "titolo": _testo(titolo, 120) or "'Nduja", "testo": _testo(testo, 600),
              "pagina": pagina or "home", "suono": critico or not _in_silenzio(hass), "gruppo": "avvisi", "critico": bool(critico)}
+    if con_livelli(tel):
+        corpo.update(corpo_livello(hass, critico, tipo, livello))
     if ricchi and ricco(tel):
         corpo.update(campi_ricchi(ricchi))
     try:
@@ -401,6 +459,7 @@ async def ws_app_telefoni(hass: HomeAssistant, connection, msg) -> None:
                     "ambiente": v.get("ambiente"), "utente": nomi.get(v.get("utente"), ""), "mio": v.get("utente") == connection.user.id,
                     "creato": v.get("creato"), "visto": v.get("visto"), "ultimo": v.get("ultimo"), "entita": ent.get(pid),
                     "ricco": ricco(v),   # 🔔 app 0.15.0: foto e pulsanti (0.8.41)
+                    "livelli": con_livelli(v),   # 🚨 app 0.21.0: critici, urgenti, passivi (0.8.43)
                     # ⏱️ attività in corso: None = app più vecchia della 0.13.0 (mai i token)
                     "attivita": None if not isinstance(v.get("attivita_tipi"), list) else {
                         "on": not v.get("attivita_no"), "remoto": bool(v.get("attivita_start")), "tipi": v["attivita_tipi"],
@@ -408,7 +467,9 @@ async def ws_app_telefoni(hass: HomeAssistant, connection, msg) -> None:
     out.sort(key=lambda x: (not x["mio"], str(x["nome"]).lower()))
     from .attivita import riassunto   # qui per non legare i due moduli all'avvio
     connection.send_result(msg["id"], {"telefoni": out, "silenzio": (_dati(hass) or {}).get("silenzio"), "attivita": riassunto(hass),
-                                       "ricche": True})   # 🔔 0.8.41: il servizio conosce «origine» e i campi ricchi
+                                       "ricche": True,   # 🔔 0.8.41: il servizio conosce «origine» e i campi ricchi
+                                       # 🚨 0.8.43: il servizio conosce «tipo» e «livello»; scelte di un amministratore e predefiniti
+                                       "livelli": {"scelte": (_dati(hass) or {}).get("livelli") or {}, "predefiniti": LIVELLI_DEF}})
 
 
 @callback
@@ -423,7 +484,8 @@ def entita(hass: HomeAssistant) -> dict[str, str]:
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_prova", vol.Required("telefono"): ID,
                                   vol.Optional("titolo"): vol.All(str, vol.Length(max=120)),
-                                  vol.Optional("testo"): vol.All(str, vol.Length(max=600))})
+                                  vol.Optional("testo"): vol.All(str, vol.Length(max=600)),
+                                  vol.Optional("livello"): vol.In(LIVELLI)})
 @websocket_api.async_response
 async def ws_app_prova(hass: HomeAssistant, connection, msg) -> None:
     """«Manda una prova» a un telefono (il proprio, o qualsiasi per un amministratore)."""
@@ -436,7 +498,8 @@ async def ws_app_prova(hass: HomeAssistant, connection, msg) -> None:
     it = str(hass.config.language or "it").lower().startswith("it")
     esito = await invia(hass, msg["telefono"], msg.get("titolo") or "🌶️ 'Nduja",
                         msg.get("testo") or ("Prova riuscita: le notifiche arrivano anche ad app chiusa." if it
-                                             else "Test worked: notifications arrive even with the app closed."), "impostazioni")
+                                             else "Test worked: notifications arrive even with the app closed."), "impostazioni",
+                        livello=msg.get("livello") or "normale")
     connection.send_result(msg["id"], {"esito": esito})
 
 
@@ -465,3 +528,16 @@ def ws_app_silenzio(hass: HomeAssistant, connection, msg) -> None:
     _dati(hass)["silenzio"] = {"on": msg["on"], "da": msg["da"], "a": msg["a"]}
     _salva(hass)
     connection.send_result(msg["id"], {"silenzio": _dati(hass)["silenzio"]})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_livelli",
+                                  vol.Required("scelte"): {vol.In(list(LIVELLI_DEF)): vol.In(LIVELLI)}})
+@callback
+def ws_app_livelli(hass: HomeAssistant, connection, msg) -> None:
+    """🚨 Livelli per tipo di avviso, per tutta la casa (amministratori). Si salvano solo quelli diversi dal predefinito."""
+    if not _pronto(hass, connection, msg):
+        return
+    _dati(hass)["livelli"] = {k: v for k, v in msg["scelte"].items() if LIVELLI_DEF.get(k) != v}
+    _salva(hass)
+    connection.send_result(msg["id"], {"scelte": _dati(hass)["livelli"], "predefiniti": LIVELLI_DEF})

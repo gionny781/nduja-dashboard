@@ -86,5 +86,5 @@ class TelefonoNduja(NotifyEntity):
         return a
 
     async def async_send_message(self, message: str, title: str | None = None) -> None:
-        await invia(self.hass, self._pid, title or "'Nduja", message)
+        await invia(self.hass, self._pid, title or "'Nduja", message, tipo="messaggi")
 

@@ -235,12 +235,12 @@ function schedaNotifiche() {
     <div class="small muted" style="margin-top:6px">🧺 ${t("Quando un elettrodomestico è in funzione o ha finito lo decidi tu, per ognuno: pagina Elettrodomestici → ✏️.", "When an appliance is running or done is up to you, for each one: Appliances page → ✏️.")}<br>🚪 ${t("Dopo quanti minuti avvisarti di una porta aperta lo scegli con ⚙️ nella scheda Avvisi.", "After how many minutes to tell you about an open door is set with ⚙️ on the Alerts card.")}</div>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="avnSave">💾 ${t("Salva in Home Assistant", "Save to Home Assistant")}</button>${telefonoAttivo() ? `<button class="btn bad" data-act="avnOff">${t("Spegni gli avvisi sul telefono", "Turn off phone alerts")}</button>` : ""}</div>`;
 }
-/* 🔔 Home Assistant con la 0.8.41 (il servizio conosce «origine»): chiesto a Home Assistant al momento, non alla cache */
-async function conOrigine(c) {
-  if (!c.app?.length) return false;
-  try { return (await ws({ type: "nduja_dashboard/app_telefoni" }))?.ricche === true; } catch { return false; }
+/* 🔔 cosa conosce il servizio di Home Assistant, chiesto al momento e non alla cache: «origine» (0.8.41), «tipo» per i livelli (0.8.43) */
+async function capacita(c) {
+  if (!c.app?.length) return {};
+  try { const r = await ws({ type: "nduja_dashboard/app_telefoni" }); return { origine: r?.ricche === true, livelli: !!r?.livelli }; } catch { return {}; }
 }
-function automazione(c, origine = false) {
+function automazione(c, { origine = false, livelli = false } = {}) {
   const T = [], tipo = k => c.tipi[k] !== false, R = regole();
   /* pericoli: per tipo, corretti dalle scelte della pagina Sicurezza → ⚙️ (LAYOUT.sicurezza: noPericoli tolti, pericoli aggiunti) */
   const sic = LAYOUT.sicurezza || {}, noP = new Set(sic.noPericoli || []);
@@ -279,16 +279,19 @@ function automazione(c, origine = false) {
       ...(c.app?.length ? [{ action: "nduja_dashboard.notifica_app", data: { titolo: "🌶️ 'Nduja", testo: msg, telefoni: [...c.app], critico: "{{ trigger.id in ['pericolo', 'allarme'] }}",
         pagina: "{{ " + JSON.stringify(Object.fromEntries(Object.entries(PAGINA_N).filter(([, p]) => PAGES[p]))) + ".get(trigger.id, 'home') }}",
         /* 🔔 0.8.41: il garage aperto non arriva due volte a chi lo riceve già con foto e «Chiudi» (ricche.py) */
-        ...(origine ? { origine: "{{ trigger.entity_id if trigger.id == 'porta' else '' }}" } : {}) } }] : [])], mode: "queued", max: 20 };
+        ...(origine ? { origine: "{{ trigger.entity_id if trigger.id == 'porta' else '' }}" } : {}),
+        /* 🚨 0.8.43: il tipo di avviso; il livello (critico, urgente, normale, passivo) lo sceglie Home Assistant al momento, così
+           cambiarlo in ⚙️ → Notifiche sull'iPhone vale subito. Ai telefoni con l'app più vecchia della 0.21.0 non cambia niente */
+        ...(livelli ? { tipo: "{{ trigger.id }}" } : {}) } }] : [])], mode: "queued", max: 20 };
 }
 /** dopo aver cambiato le soglie di un elettrodomestico: se gli avvisi sul telefono sono attivi, riscrivo l'automazione */
 export async function aggiornaAvvisiTelefono() {
   if (!telefonoAttivo()) return false;
-  const c = { tipi: {}, servizi: [], ...LAYOUT.notifiche }, cfg = automazione(c, await conOrigine(c));
+  const c = { tipi: {}, servizi: [], ...LAYOUT.notifiche }, cfg = automazione(c, await capacita(c));
   if (!cfg.triggers.length) return false;
   try { await api("POST", "/api/config/automation/config/nduja_avvisi", cfg); return true; } catch { return false; }
 }
-VISTE.aggiornaAvvisiTelefono = aggiornaAvvisiTelefono;   // 🔔 appnotifiche.js, dopo «Foto e pulsanti»
+VISTE.aggiornaAvvisiTelefono = aggiornaAvvisiTelefono;   // 🔔 appnotifiche.js, dopo «Foto e pulsanti» e dopo i 🚨 livelli
 Object.assign(ACT, {
   avNotif: () => { NB = JSON.parse(JSON.stringify(LAYOUT.notifiche || { servizi: [], tipi: {} })); NB.tipi = NB.tipi || {}; NB.servizi = NB.servizi || []; NB.app = NB.app || []; openSheet(schedaNotifiche); },
   avnS: el => { const k = el.dataset.k, i = NB.servizi.indexOf(k); i < 0 ? NB.servizi.push(k) : NB.servizi.splice(i, 1); render(); },
@@ -297,7 +300,7 @@ Object.assign(ACT, {
   avnSave: async () => {
     const c = JSON.parse(JSON.stringify(NB)); if (!c.app?.length) delete c.app;   // senza telefoni dell'app: le scelte restano come prima di questa versione
     if (!telefonoAttivo(c)) return toast(t("Scegli almeno un telefono", "Choose at least one phone"), true);
-    const cfg = automazione(c, await conOrigine(c)); if (!cfg.triggers.length) return toast(t("Niente da controllare in casa tua per questi avvisi", "Nothing to watch in your home for these alerts"), true);
+    const cfg = automazione(c, await capacita(c)); if (!cfg.triggers.length) return toast(t("Niente da controllare in casa tua per questi avvisi", "Nothing to watch in your home for these alerts"), true);
     const nuova = !telefonoAttivo();
     try { await api("POST", "/api/config/automation/config/nduja_avvisi", cfg);
       if (nuova) etichettaNduja(() => Object.keys(S).find(e => e.startsWith("automation.") && attr(e, "id") === "nduja_avvisi"));   // nuova: etichetta «'Nduja»

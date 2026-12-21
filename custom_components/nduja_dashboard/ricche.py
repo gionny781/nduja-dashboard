@@ -222,7 +222,7 @@ class Ricche:
                 if prova_per is not None:   # prova: stessi pulsanti, ma aprono solo l'app
                     ok_apri = [{"id": a["id"], "titolo": a["titolo"]} for a in ok_apri]
                 r["azioni"] = ok_apri + [{"id": "ignora", "titolo": "Ignora" if it else "Ignore"}]
-            esiti[pid] = await an.invia(hass, pid, "🔔 " + nome, testo, "citofono", False, r)
+            esiti[pid] = await an.invia(hass, pid, "🔔 " + nome, testo, "citofono", False, r, tipo="citofono")
 
         await asyncio.gather(*(uno(p) for p in ids))
         return esiti
@@ -261,7 +261,7 @@ class Ricche:
                                                               {"id": "ignora", "titolo": "Ignora" if it else "Ignore"}]})
         ids = [x for x in destinatari(hass) if prova_per is None or an.telefoni(hass)[x].get("utente") == prova_per]
         return await an.invia_a(hass, ids, "👤 " + nome, "C'è una persona davanti alla telecamera" if it else "There's a person in front of the camera",
-                                "telecamere", False, ricchi)
+                                "telecamere", False, ricchi, tipo="persona")
 
     # --- 🚗 garage e cancelli ---
     def _cerca(self) -> None:
@@ -322,7 +322,7 @@ class Ricche:
             ricchi.update({"categoria": "varco_aperto", "azioni": [chiudi, {"id": "ignora", "titolo": "Ignora" if it else "Ignore"}]})
         ids = [x for x in destinatari(hass) if prova_per is None or an.telefoni(hass)[x].get("utente") == prova_per]
         testo = (f"Aperto da {minuti} minuti" if minuti != 1 else "Aperto da 1 minuto") if it else (f"Open for {minuti} minutes" if minuti != 1 else "Open for 1 minute")
-        return await an.invia_a(hass, ids, f"{ic} {nome}", testo, "sicurezza", False, ricchi)
+        return await an.invia_a(hass, ids, f"{ic} {nome}", testo, "sicurezza", False, ricchi, tipo="varco")
 
     def chiavi_varco(self, origine: str) -> bool:
         """l'entità «origine» di un avviso è un varco che seguo qui?"""

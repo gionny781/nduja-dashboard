@@ -331,6 +331,26 @@ notifica_app:
         [{"id": "apri_cancello", "titolo": "Apri cancello", "servizio": "cover.open_cover", "entity_id": "cover.cancello"}, {"id": "ignora", "titolo": "Ignora"}]
       selector:
         object:
+    livello:
+      name: Livello
+      description: >-
+        Solo con l'app 0.21.0 o successiva (le altre ricevono la notifica di sempre). critico: suona sempre, anche in silenzioso e con
+        Non disturbare (serve il permesso di Apple, senza arriva come urgente); urgente: passa la Full immersion; normale; passivo: arriva
+        senza suono e senza accendere lo schermo. Vuoto = quello scelto per il tipo in ⚙️ → Notifiche sull'iPhone, altrimenti normale
+        (critico se «Importante» è acceso). Nelle ore di silenzio le normali arrivano passive.
+      required: false
+      selector:
+        select:
+          options: [passivo, normale, urgente, critico]
+    tipo:
+      name: Tipo di avviso
+      description: >-
+        Solo con l'app 0.21.0 o successiva. Il tipo di avviso (pericolo, allarme, citofono, varco, porta, pioggia, persona, elettro, stampa,
+        batteria, messaggi, aggiornamento): se non scegli il livello, usa quello scelto per questo tipo in ⚙️ → Notifiche sull'iPhone.
+      required: false
+      example: elettro
+      selector:
+        text:
 posta:
   name: Posta nella cassetta
   description: >-

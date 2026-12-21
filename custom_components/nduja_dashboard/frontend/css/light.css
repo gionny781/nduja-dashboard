@@ -596,6 +596,7 @@ body.light .fc1f{background:rgba(0,0,0,0.025)!important}
 body.light .fc1f.vista{border-color:rgba(0,0,0,0.056)!important}
 body.light .fc1n{background:rgba(0,0,0,0.040)!important;border:1px solid rgba(0,0,0,0.070)!important}
 body.light .fc1n em{background:rgba(0,0,0,0.050)!important}
+body.light .an1lv>div{background:rgba(0,0,0,0.020)!important;border:1px solid rgba(0,0,0,0.056)!important}
 :where(body.light) .pillv.sun{color:#756200}
 :where(body.light) .pillv.grid{color:#ce0b00}
 :where(body.light) .pillv.exp{color:#1a7631}

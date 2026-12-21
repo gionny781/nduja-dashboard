@@ -13,7 +13,11 @@
    Di base tutto spento.
    🖼️ Foto e pulsanti (0.8.41, ricche.py, solo amministratori, app 0.15.0): il citofono che suona con la foto e «Apri cancello»,
    il garage rimasto aperto con «Chiudi», la persona davanti a una telecamera (spenta di base). Finché non si salva qui non parte niente;
-   senza telefoni con l'app 0.15.0 si vede solo una riga «come averla». */
+   senza telefoni con l'app 0.15.0 si vede solo una riga «come averla».
+   🚨 Livelli (0.8.43, app_notifiche.py, solo amministratori, app 0.21.0): per ogni tipo di avviso critico, urgente, normale o passivo,
+   con una spiegazione semplice e una prova per livello sui propri iPhone. Le scelte valgono per tutta la casa e Home Assistant le usa al
+   momento dell'invio (l'automazione «'Nduja · avvisi» passa solo il tipo). Senza telefoni con l'app 0.21.0 si vede solo una riga
+   «come averla»; ai telefoni con l'app più vecchia arriva la notifica di sempre. */
 import { ACT, CHG, VISTE, S, t, esc, ws, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO, ents, nm, idsDi } from "./core.js";
 import { funzione } from "./integrazioni.js";
 
@@ -86,6 +90,87 @@ function attivita(D) {
     + (isAdmin() ? `<div class="row" style="gap:8px;flex-wrap:wrap">${TIPI_ATT().map(ck).join("")}</div>` : "")
     + `<p class="small muted" style="margin:6px 0 0;line-height:1.45">${t(`Partono da sole: lavatrice, asciugatrice e lavastoviglie quando partono (con il tempo rimanente, se il produttore lo dà), l'auto quando carica, il garage o il cancello quando restano aperti più di ${A.porta_min || 10} minuti (si cambia in Home → Avvisi → ⚙️), la stampa 3D. Si chiudono da sole alla fine. Nell'app (⚙️ → Attività in corso) ognuno sceglie quali vuole sul suo telefono.`, `They start by themselves: washer, dryer and dishwasher when they start (with the time left, if the maker provides it), the car when it charges, the garage or gate when left open more than ${A.porta_min || 10} minutes (change it in Home → Alerts → ⚙️), the 3D print. They close by themselves at the end. In the app (⚙️ → Live activities) everyone picks which ones they want on their phone.`)}${isAdmin() ? " " + t("I tipi spenti qui non partono su nessun telefono.", "Types turned off here don't start on any phone.") : ""}</p>`;
 }
+
+/* ---------- 🚨 livelli delle notifiche (0.8.43, app 0.21.0) ---------- */
+const VERS_LIV = "0.21.0";
+/** i livelli: [chiave, pallino, nome, cosa vuol dire] */
+const LIV = () => [
+  ["critico", "🔴", t("Critico", "Critical"), t("Suona sempre, anche con l'iPhone in silenzioso e con Non disturbare. Solo per i pericoli veri.", "Always sounds, even with the iPhone on silent and Do Not Disturb. Only for real dangers.")],
+  ["urgente", "🟠", t("Urgente", "Urgent"), t("Passa le modalità Concentrazione (se lo permetti nell'app) e si nota di più tra le altre.", "Gets through Focus modes (if you allow it in the app) and stands out among the others.")],
+  ["normale", "🔵", t("Normale", "Normal"), t("La notifica di sempre: suono e banner, ma rispetta Concentrazione e silenzioso.", "The usual notification: sound and banner, but it respects Focus and silent mode.")],
+  ["passivo", "⚪", t("Passivo", "Passive"), t("Arriva senza suono e senza accendere lo schermo: la trovi nel Centro notifiche.", "Arrives without sound and without lighting up the screen: you'll find it in Notification Center.")],
+];
+/** i tipi di avviso: [chiave, icona, nome] (le chiavi sono quelle di LIVELLI_DEF in app_notifiche.py) */
+const TIPI_LIV = () => [
+  ["pericolo", "🚨", t("Fumo, gas, acqua, manomissione", "Smoke, gas, water, tamper")],
+  ["allarme", "🛡️", t("Allarme che suona", "Alarm going off")],
+  ["citofono", "🔔", t("Suonano al citofono", "Someone rings the intercom")],
+  ["varco", "🚗", t("Garage o cancello rimasto aperto", "Garage or gate left open")],
+  ["porta", "🚪", t("Porta o finestra aperta da troppo", "Door or window open too long")],
+  ["pioggia", "🌧️", t("Pioggia con finestre aperte", "Rain with windows open")],
+  ["persona", "👤", t("Persona davanti a una telecamera", "Person in front of a camera")],
+  ["elettro", "🧺", t("Elettrodomestico finito", "Appliance done")],
+  ["stampa", "🖨️", t("Stampa 3D finita o con errore", "3D print finished or failed")],
+  ["batteria", "🪫", t("Pile scariche", "Low batteries")],
+  ["messaggi", "📨", t("Messaggi delle tue automazioni", "Messages from your automations")],
+  ["aggiornamento", "⬆️", t("Aggiornamenti disponibili", "Updates available")],
+];
+const LL = { lav: "", prova: "" };
+function livelli(D) {
+  const testa = `<div class="fl1" style="margin-top:14px">🚨 ${t("Livelli degli avvisi", "Alert levels")}</div>`;
+  const L = D.telefoni || [], conLiv = L.filter(p => p.livelli);
+  if (!conLiv.length) return testa + `<p class="small muted" style="margin:0;line-height:1.45">${t(`Con l'app «Nduja Casa» ${VERS_LIV} o successiva ogni avviso ha un livello: fumo, gas e acqua suonano anche con l'iPhone in silenzioso, il citofono passa la Concentrazione, gli aggiornamenti arrivano senza disturbare. Qui sceglierai il livello di ogni tipo. Aggiorna l'app e riaprila.`, `With the «Nduja Casa» app ${VERS_LIV} or later every alert has a level: smoke, gas and water sound even with the iPhone on silent, the intercom gets through Focus, updates arrive without disturbing. Here you'll pick the level of each type. Update the app and reopen it.`)}</p>`;
+  if (!D.livelli) return testa + `<p class="small" style="margin:0">⚠️ ${t("Riavvia Home Assistant (Impostazioni → Sistema → ⏻ → Riavvia) per finire l'aggiornamento 0.8.43.", "Restart Home Assistant (Settings → System → ⏻ → Restart) to finish the 0.8.43 update.")}</p>`;
+  const sc = D.livelli.scelte || {}, def = D.livelli.predefiniti || {}, dis = LL.lav ? "disabled" : "";
+  const liv = k => sc[k] || def[k] || "normale", info = k => LIV().find(x => x[0] === k) || LIV()[2];
+  const spiega = `<div class="an1lv">${LIV().map(([k, p, n, d]) => `<div><b>${p} ${n}</b><span>${d}</span></div>`).join("")}</div>`;
+  const righe = TIPI_LIV().map(([k, ic, n]) => { const v = liv(k), cambiato = sc[k] && sc[k] !== def[k];
+    return `<div class="li an1lr"><span class="ic">${ic}</span><div class="tx"><b>${esc(n)}</b><span>${cambiato ? t("scelto da te", "your choice") + " · " + t("di base", "default") + " " + info(def[k])[1] + " " + info(def[k])[2].toLowerCase() : t("di base", "default")}</span></div>
+      <label class="fld1"><select data-chg="anLiv" data-k="${k}" aria-label="${esc(n)}" ${dis}>${LIV().map(([l, p, nn]) => `<option value="${l}" ${l === v ? "selected" : ""}>${p} ${nn}</option>`).join("")}</select></label></div>`; }).join("");
+  const miei = conLiv.filter(p => p.mio);
+  const prova = miei.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px"><span class="small muted">${t("Prova sul mio iPhone:", "Test on my iPhone:")}</span>${LIV().map(([l, p, n]) => `<button class="btn sm" data-act="anLivProva" data-k="${l}" ${LL.prova ? "disabled" : ""}>${LL.prova === l ? "⏳" : p} ${n}</button>`).join("")}</div>` : "";
+  const vecchi = L.length - conLiv.length;
+  return testa + `<p class="small muted" style="margin:0 0 8px;line-height:1.45">${t("Quanto deve insistere ogni avviso sull'iPhone. Vale per tutta la casa.", "How hard each alert should push on the iPhone. It applies to the whole home.")}</p>`
+    + spiega + `<div class="stack" style="margin-top:10px">${righe}</div>`
+    + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${Object.keys(sc).length ? `<button class="btn sm" data-act="anLivBase" ${dis}>↺ ${t("Torna ai livelli di base", "Back to default levels")}</button>` : ""}</div>`
+    + prova
+    + `<p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("🔴 Critico ha bisogno di un permesso speciale di Apple per l'app: finché non c'è, arriva come urgente. Nelle ore di silenzio gli avvisi normali arrivano come passivi; i critici suonano sempre.", "🔴 Critical needs a special Apple permission for the app: until it's granted, it arrives as urgent. During quiet hours normal alerts arrive as passive; critical ones always sound.")}${vecchi ? " " + t(`${vecchi === 1 ? "Un telefono ha" : vecchi + " telefoni hanno"} l'app più vecchia della ${VERS_LIV}: riceve${vecchi === 1 ? "" : "no"} le notifiche di sempre.`, `${vecchi === 1 ? "One phone has" : vecchi + " phones have"} an app older than ${VERS_LIV}: ${vecchi === 1 ? "it gets" : "they get"} the usual notifications.`) : ""} ${t("Nelle tue automazioni: «livello» nell'azione «nduja_dashboard.notifica_app».", "In your own automations: «livello» in the «nduja_dashboard.notifica_app» action.")}</p>`;
+}
+async function salvaLivelli(scelte, msg) {
+  if (!isAdmin() || LL.lav) return;
+  if (ESEMPIO) return toast("🏡 " + t("Nella casa di esempio non cambia niente", "Nothing changes in the sample home"));
+  LL.lav = "1"; render();
+  try {
+    await ws({ type: "nduja_dashboard/app_livelli", scelte });
+    uncache(K); await VISTE.aggiornaAvvisiTelefono?.();   // l'automazione «'Nduja · avvisi» passa il tipo: da qui in poi vale il livello scelto
+    toast("🚨 " + msg);
+  } catch (e) { toast(e?.code === "unknown_command" ? t("Riavvia Home Assistant per finire l'aggiornamento 0.8.43", "Restart Home Assistant to finish the 0.8.43 update") : t("Non salvato: ", "Not saved: ") + (e?.message || e?.code || "?"), true); }
+  LL.lav = ""; uncache(K); render();
+}
+Object.assign(CHG, {
+  anLiv: el => {
+    const D = datiApp(), k = el.dataset.k, v = el.value; if (!D?.livelli || !LIV().some(x => x[0] === v)) return;
+    const sc = { ...(D.livelli.scelte || {}), [k]: v }, n = TIPI_LIV().find(x => x[0] === k)?.[2] || k, l = LIV().find(x => x[0] === v);
+    salvaLivelli(sc, `${n}: ${l[1]} ${l[2].toLowerCase()}`);
+  },
+});
+Object.assign(ACT, {
+  anLivBase: el => { if (!sicuro(el, t("Tocca ancora per tornare ai livelli di base", "Tap again to go back to default levels"))) return; salvaLivelli({}, t("Livelli di base", "Default levels")); },
+  anLivProva: async el => {
+    if (LL.prova) return;
+    if (ESEMPIO) return toast("🏡 " + t("Nella casa di esempio non parte nessuna notifica", "In the sample home no notification is sent"));
+    const l = LIV().find(x => x[0] === el.dataset.k), miei = (datiApp()?.telefoni || []).filter(p => p.mio && p.livelli);
+    if (!l || !miei.length) return;
+    LL.prova = l[0]; render();
+    try {
+      const E = await Promise.all(miei.map(p => ws({ type: "nduja_dashboard/app_prova", telefono: p.id, livello: l[0],
+        titolo: `${l[1]} ${t("Prova", "Test")}: ${l[2].toLowerCase()}`, testo: l[3] }).then(r => r?.esito)));
+      if (E.every(x => x === "ok")) toast(`${l[1]} ` + t("Prova mandata: guarda l'iPhone", "Test sent: look at the iPhone"));
+      else { const x = esitoTesto(E.find(x => x !== "ok")); toast("⚠️ " + x.charAt(0).toUpperCase() + x.slice(1), true); }
+    } catch (e) { toast(t("Non riuscito: ", "Didn't work: ") + (e?.message || e?.code || "?"), true); }
+    LL.prova = ""; uncache(K); render();
+  },
+});
 
 /* ---------- 📨 messaggi delle tue automazioni (0.8.40) ---------- */
 const KM = "app:msg";
@@ -317,6 +402,7 @@ export function appNotificheCard() {
     + `<p class="small muted" style="margin:10px 0 0;line-height:1.45">${isAdmin() ? t("Gli avvisi della casa (porte aperte, lavatrice finita, pioggia, pile scariche…) arrivano qui scegliendo i telefoni 🌶️ in Home → Avvisi → 📱.", "Home alerts (open doors, washing done, rain, low batteries…) arrive here by picking the 🌶️ phones in Home → Alerts → 📱.")
       : t("Gli avvisi della casa arrivano qui quando un amministratore sceglie il tuo telefono 🌶️ in Home → Avvisi → 📱.", "Home alerts arrive here when an administrator picks your 🌶️ phone in Home → Alerts → 📱.")} ${t("Nelle tue automazioni usa l'entità del telefono con «notify.send_message», oppure l'azione «nduja_dashboard.notifica_app».", "In your own automations use the phone's entity with «notify.send_message», or the «nduja_dashboard.notifica_app» action.")}</p>`
     + (isAdmin() && L.length ? ricche(D) : "")
+    + (isAdmin() && L.length ? livelli(D) : "")
     + (isAdmin() && L.length ? messaggi(D) : "")
     + (isAdmin() && L.length ? silenzio(D.silenzio) : "") + `</section>`;
 }
@@ -375,6 +461,6 @@ CHG.anSilOra = el => { if (!/^\d\d:\d\d$/.test(el.value)) return; const s = LAV.
 /* «✨ Cosa puoi aggiungere»: come avere le notifiche ad app chiusa */
 funzione("appNotifiche", { pagina: "impostazioni", paginaNome: () => t("Impostazioni · 🔔 Notifiche sull'iPhone", "Settings · 🔔 Notifications on iPhone"), icona: "🌶️", ord: 95.5, integ: ["nduja_casa"],
   titolo: () => t("Notifiche anche ad app chiusa sull'iPhone", "Notifications on iPhone even with the app closed"),
-  cosa: () => t("Con l'app «Nduja Casa» per iPhone gli avvisi della casa (porte aperte, lavatrice finita, pioggia con finestre aperte, pile scariche, allarme…) arrivano sul telefono anche quando l'app è chiusa. Con l'app 0.13.0 o successiva, in più, lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla schermata di blocco e nella Dynamic Island con il conto alla rovescia (⏱️ attività in corso). E i messaggi che mandano le tue automazioni (Telegram, app di Home Assistant, qualsiasi notify) possono arrivare anche lì, scegliendo quali, senza toccarle. Con l'app 0.15.0 o successiva le notifiche portano anche la foto della telecamera e i pulsanti: «Apri cancello» quando suonano al citofono, «Chiudi» quando il garage resta aperto. Senza l'app non cambia niente.", "With the «Nduja Casa» iPhone app, home alerts (open doors, washing done, rain with windows open, low batteries, alarm…) reach the phone even when the app is closed. With app 0.13.0 or later the washer, the car charging, the garage left open and the 3D print also show up on the lock screen and in the Dynamic Island with a countdown (⏱️ live activities). And the messages your automations send (Telegram, Home Assistant app, any notify) can arrive there too, picking which ones, without touching them. With app 0.15.0 or later notifications also carry the camera photo and buttons: «Open gate» when someone rings the intercom, «Close» when the garage is left open. Without the app nothing changes."),
-  quando: () => t("Appena apri l'app, il telefono si registra da solo: lo trovi in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone, con «Manda una prova», le ⏱️ attività in corso, 🖼️ «Foto e pulsanti» (scegli lì la telecamera del citofono) e 📨 «Messaggi delle tue automazioni».", "As soon as you open the app the phone registers by itself: you'll find it in ⚙️ Settings → 🔔 Notifications on iPhone, with «Send a test», the ⏱️ live activities, 🖼️ «Photos and buttons» (pick the intercom camera there) and 📨 «Messages from your automations»."),
+  cosa: () => t("Con l'app «Nduja Casa» per iPhone gli avvisi della casa (porte aperte, lavatrice finita, pioggia con finestre aperte, pile scariche, allarme…) arrivano sul telefono anche quando l'app è chiusa. Con l'app 0.13.0 o successiva, in più, lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla schermata di blocco e nella Dynamic Island con il conto alla rovescia (⏱️ attività in corso). E i messaggi che mandano le tue automazioni (Telegram, app di Home Assistant, qualsiasi notify) possono arrivare anche lì, scegliendo quali, senza toccarle. Con l'app 0.15.0 o successiva le notifiche portano anche la foto della telecamera e i pulsanti: «Apri cancello» quando suonano al citofono, «Chiudi» quando il garage resta aperto. Con l'app 0.21.0 o successiva ogni avviso ha il suo livello: fumo, gas e acqua suonano anche con l'iPhone in silenzioso, il citofono passa la Concentrazione, gli aggiornamenti arrivano senza disturbare. Senza l'app non cambia niente.", "With the «Nduja Casa» iPhone app, home alerts (open doors, washing done, rain with windows open, low batteries, alarm…) reach the phone even when the app is closed. With app 0.13.0 or later the washer, the car charging, the garage left open and the 3D print also show up on the lock screen and in the Dynamic Island with a countdown (⏱️ live activities). And the messages your automations send (Telegram, Home Assistant app, any notify) can arrive there too, picking which ones, without touching them. With app 0.15.0 or later notifications also carry the camera photo and buttons: «Open gate» when someone rings the intercom, «Close» when the garage is left open. With app 0.21.0 or later every alert has its own level: smoke, gas and water sound even with the iPhone on silent, the intercom gets through Focus, updates arrive without disturbing. Without the app nothing changes."),
+  quando: () => t("Appena apri l'app, il telefono si registra da solo: lo trovi in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone, con «Manda una prova», le ⏱️ attività in corso, 🖼️ «Foto e pulsanti» (scegli lì la telecamera del citofono), 🚨 «Livelli degli avvisi» e 📨 «Messaggi delle tue automazioni».", "As soon as you open the app the phone registers by itself: you'll find it in ⚙️ Settings → 🔔 Notifications on iPhone, with «Send a test», the ⏱️ live activities, 🖼️ «Photos and buttons» (pick the intercom camera there), 🚨 «Alert levels» and 📨 «Messages from your automations»."),
   manca: () => true });
