@@ -539,16 +539,19 @@ function automazione(c) {
   if (c.fine !== false && tt.length) T.push({ trigger: "state", entity_id: tt, from: "IN", to: "POST", id: "tt_fine" });
   if (c.gol !== false && nomiCL.length) T.push({ trigger: "event", event_type: "calcio_live_goal", id: "cl_gol" });
   if (c.fine !== false && nomiCL.length) T.push({ trigger: "event", event_type: "calcio_live_match_finished", id: "cl_fine" });
-  const N = JSON.stringify(nomiCL);
-  const cond = "{% if trigger.id == 'tt_gol' %}{{ trigger.from_state is not none and trigger.to_state.state == 'IN' and (trigger.to_state.attributes.get(trigger.attribute) | int(0)) > (trigger.from_state.attributes.get(trigger.attribute) | int(0)) }}"
-    + "{% elif trigger.id in ['cl_gol', 'cl_fine'] %}{% set d = trigger.event.data %}{% set x = ((d.home_team or '') ~ ' ' ~ (d.away_team or '')) | lower %}{{ " + N + " | select('in', x) | list | count > 0 }}"
-    + "{% else %}true{% endif %}";
+  const N = JSON.stringify(nomiCL), ids = [...new Set(T.map(x => x.id))], c_ = k => ids.includes(k);
+  /* 0.8.44: solo i rami dei trigger che ci sono (Spook segnalava cl_gol e cl_fine usati ma non generati) */
+  const rami = (L, finale) => { L = L.filter(([k]) => k.some(c_)); if (!L.length) return finale;
+    return L.map(([k, x], i) => (i ? "{% elif " : "{% if ") + (k.length > 1 ? "trigger.id in " + JSON.stringify(k.filter(c_)) : `trigger.id == '${k[0]}'`) + " %}" + x).join("") + (finale ? "{% else %}" + finale : "") + "{% endif %}"; };
+  const cond = rami([[["tt_gol"], "{{ trigger.from_state is not none and trigger.to_state.state == 'IN' and (trigger.to_state.attributes.get(trigger.attribute) | int(0)) > (trigger.from_state.attributes.get(trigger.attribute) | int(0)) }}"],
+    [["cl_gol", "cl_fine"], "{% set d = trigger.event.data %}{% set x = ((d.home_team or '') ~ ' ' ~ (d.away_team or '')) | lower %}{{ " + N + " | select('in', x) | list | count > 0 }}"]], "true");
   const tt0 = "{% set s = trigger.to_state.attributes %}{% set c = s.team_homeaway != 'away' %}{% set h = s.team_name if c else s.opponent_name %}{% set a = s.opponent_name if c else s.team_name %}"
     + "{% set hs = s.team_score if c else s.opponent_score %}{% set as_ = s.opponent_score if c else s.team_score %}";
-  const msg = "{% if trigger.id == 'tt_gol' %}" + tt0 + "⚽ " + t("GOL", "GOAL") + " {{ s.team_name if trigger.attribute == 'team_score' else s.opponent_name }}! {{ h }} {{ hs }}–{{ as_ }} {{ a }}{% if s.clock %} ({{ s.clock }}){% endif %}"
-    + "{% elif trigger.id == 'tt_fine' %}" + tt0 + "🏁 " + t("Finita", "Full time") + ": {{ h }} {{ hs }}–{{ as_ }} {{ a }}"
-    + "{% elif trigger.id == 'cl_gol' %}{% set d = trigger.event.data %}⚽ " + t("GOL", "GOAL") + " {{ d.team }}! {{ d.home_team }} {{ d.home_score }}–{{ d.away_score }} {{ d.away_team }}{% if d.player and d.player != 'N/A' %} · {{ d.player }}{% endif %}{% if d.minute and d.minute != 'N/A' %} {{ d.minute }}{% endif %}"
-    + "{% else %}{% set d = trigger.event.data %}🏁 " + t("Finita", "Full time") + ": {{ d.home_team }} {{ d.home_score }}–{{ d.away_score }} {{ d.away_team }}{% if d.goal_scorers_str and d.goal_scorers_str != 'N/A' %} · {{ d.goal_scorers_str }}{% endif %}{% endif %}";
+  const RM = [[["tt_gol"], tt0 + "⚽ " + t("GOL", "GOAL") + " {{ s.team_name if trigger.attribute == 'team_score' else s.opponent_name }}! {{ h }} {{ hs }}–{{ as_ }} {{ a }}{% if s.clock %} ({{ s.clock }}){% endif %}"],
+    [["tt_fine"], tt0 + "🏁 " + t("Finita", "Full time") + ": {{ h }} {{ hs }}–{{ as_ }} {{ a }}"],
+    [["cl_gol"], "{% set d = trigger.event.data %}⚽ " + t("GOL", "GOAL") + " {{ d.team }}! {{ d.home_team }} {{ d.home_score }}–{{ d.away_score }} {{ d.away_team }}{% if d.player and d.player != 'N/A' %} · {{ d.player }}{% endif %}{% if d.minute and d.minute != 'N/A' %} {{ d.minute }}{% endif %}"],
+    [["cl_fine"], "{% set d = trigger.event.data %}🏁 " + t("Finita", "Full time") + ": {{ d.home_team }} {{ d.home_score }}–{{ d.away_score }} {{ d.away_team }}{% if d.goal_scorers_str and d.goal_scorers_str != 'N/A' %} · {{ d.goal_scorers_str }}{% endif %}"]].filter(([k]) => k.some(c_));
+  const msg = RM.length === 1 ? RM[0][1] : rami(RM.slice(0, -1), RM[RM.length - 1]?.[1] || "");
   return { id: AUT, alias: "'Nduja · " + t("squadra", "team"), description: t("Creata da 'Nduja Dashboard (La mia squadra → 📱)", "Created by 'Nduja Dashboard (My team → 📱)"),
     triggers: T, conditions: [{ condition: "template", value_template: cond }],
     actions: c.servizi.map(s => ({ action: "notify." + s, data: { title: "⚽ 'Nduja", message: msg } })), mode: "queued", max: 10 };

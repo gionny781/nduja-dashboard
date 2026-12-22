@@ -226,6 +226,8 @@ export function allerte(w = weatherEnt()) {
   return L.filter(a => { const k = a.lv + "|" + a.titolo.toLowerCase() + "|" + (a.da || "") + "|" + (a.a || ""); if (visti.has(k)) return false; visti.add(k); return true; })
     .sort((x, y) => y.lv - x.lv || (Date.parse(x.da) || 0) - (Date.parse(y.da) || 0));
 }
+/** un'allerta che parla di pioggia, temporali, alluvioni o neve (per non contraddirla con «niente pioggia», #49) */
+const allertaPioggia = a => /🌧️|⛈️|🌊|❄️/.test(a.ic || "") || /piogg|precipit|rain|temporal|thunder|idrogeo|idraul|alluvion|flood|neve|snow/i.test(a.titolo || "");
 const quando = a => {
   const d = Date.parse(a.da), f = Date.parse(a.a), fmt = ms => { const x = new Date(ms), oggi = giornoDi(ms) === inizioOggi(), dom = giornoDi(ms) === inizioOggi() + G;
     return (oggi ? t("oggi", "today") : dom ? t("domani", "tomorrow") : x.toLocaleDateString(LOC, { weekday: "short", day: "numeric" })) + " " + hhmm(ms); };
@@ -734,7 +736,11 @@ function adesso(w, D, H, X) {
   const fuori = !X && w === weatherEnt() ? sensore("temp") : null, tf = fuori ? num(S[fuori].state) : null;
   const hiLo = oggi && (oggi.temperature != null || oggi.templow != null) ? `${oggi.temperature != null ? "↑ " + gr(num(oggi.temperature)) : ""}${oggi.templow != null ? "  ↓ " + gr(num(oggi.templow)) : ""}` : "";
   const pioggia = (() => { const r = pioggiaInArrivo(S[w].state, H); if (!r) return "";
-    if (r.k === "no") return "☀️ " + t("niente pioggia nelle prossime 24 ore", "no rain in the next 24 hours");
+    if (r.k === "no") {
+      /* 0.8.44 (#49): con un'allerta ufficiale di pioggia o temporali in zona le due righe non devono dire cose opposte */
+      const al = allerte(w).find(allertaPioggia), sp = soglPioggia();
+      return al ? `${LIV()[al.lv]?.[2] || "⚠️"} ${esc(al.titolo || t("Allerta pioggia", "Rain warning"))} ${t("nella zona", "in the area")} · ${t(`il tuo meteo non dà pioggia sopra il ${sp}% nelle prossime 24 ore`, `your forecast shows no rain above ${sp}% in the next 24 hours`)}`
+        : "☀️ " + t("niente pioggia nelle prossime 24 ore", "no rain in the next 24 hours"); }
     if (r.k === "ora") return "☂️ " + (r.fine ? t("dovrebbe smettere verso le ", "should stop around ") + hhmm(r.fine) : t("continua per tutto il giorno", "keeps going all day"));
     return "🌂 " + (r.neve ? t("neve", "snow") : t("pioggia", "rain")) + t(" probabile verso le ", " likely around ") + hhmm(r.ms) + (r.p != null ? ` (${Math.round(r.p)}%)` : ""); })();
   const chi = meteiTutti().length > 1 || sGet("meteoEnt");

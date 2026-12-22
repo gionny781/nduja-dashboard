@@ -373,3 +373,34 @@ posta:
       example: Laura
       selector:
         text:
+avviso_nuovo:
+  name: Avviso nuovo?
+  description: >-
+    Lo usa l'automazione «'Nduja · avvisi sul telefono» per mandare un avviso una volta sola per evento: risponde «nuovo» se il
+    pericolo, la pioggia o l'elettrodomestico finito sono davvero un evento nuovo (sensore tornato tranquillo per i minuti scelti,
+    ciclo vero e non un giro antipiega). Senza cronologia di Home Assistant risponde sempre «nuovo».
+  fields:
+    tipo:
+      name: Tipo
+      description: pericolo, pioggia oppure elettro (gli altri sono sempre nuovi).
+      required: true
+      example: pericolo
+      selector:
+        text:
+    entita:
+      name: Entità
+      description: L'entità che ha fatto partire l'avviso.
+      required: false
+      example: binary_sensor.sensore_allagamento
+      selector:
+        entity:
+    ripeti:
+      name: Minuti tranquillo
+      description: Per pericolo e pioggia, quanti minuti deve restare tranquillo prima di un nuovo avviso (0 = avvisa sempre).
+      required: false
+      example: 30
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: min

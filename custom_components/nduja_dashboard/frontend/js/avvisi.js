@@ -21,10 +21,10 @@
    l'avviso torna se la situazione cambia. Le notifiche sul telefono partono da sole quando cambia lo stato (automazione «'Nduja · avvisi»),
    non da qui: cancellarne uno non ne manda un altro. Allarme e pericoli (fumo, gas, acqua) non si cancellano tutti insieme, solo uno alla volta. */
 import { climaLavora, S, ACT, CHG, LAYOUT, PAGES, VISTE, utenteCfg, t, esc, nm, ok, val, W, attr, ents, allEnts, isOn, ago, deviceClass, areaOf, openings, shortName, card, render, sGet, sSet, weatherEnt, forecast,
-  ws, cached, api, toast, openSheet, closeSheet, isAdmin, etichettaNduja, idsDi, sicuro } from "./core.js";
+  ws, cached, api, toast, openSheet, closeSheet, isAdmin, etichettaNduja, idsDi, sicuro, HOOKS, pronto, ESEMPIO } from "./core.js";
 import { cambia } from "./edit.js";
 import { ritiri, chip, haRaccolta } from "./raccolta.js";
-import { pericoli } from "./pages/sicurezza.js";
+import { pericoli, sensorePioggia } from "./pages/sicurezza.js";
 import { novitaAvvisi } from "./novita.js";
 import { daCambiare, perAutomazione, tTipo } from "./batterie.js";
 import { info } from "./people.js";
@@ -36,9 +36,9 @@ const vecchio = id => Date.now() - new Date(S[id].last_changed).getTime();
 const nascosti = () => { try { return JSON.parse(sGet("dismiss") || "{}"); } catch { return {}; } };
 
 /* --- regole scelte dall'amministratore (⚙️ nella scheda Avvisi): senza scelte, i valori di sempre --- */
-export const REGOLE_DEF = { portaMin: 10, pioggiaOre: 3, pioggiaPr: 60, finitoOre: 6, telBatt: 20, raccoltaOra: 17, backupGiorni: 8 };
+export const REGOLE_DEF = { portaMin: 10, pioggiaOre: 3, pioggiaPr: 60, finitoOre: 6, telBatt: 20, raccoltaOra: 17, backupGiorni: 8, ripetiMin: 30 };
 /* limiti dei campi: [minimo, massimo] */
-export const REGOLE_LIM = { portaMin: [1, 1440], pioggiaOre: [1, 24], pioggiaPr: [5, 100], finitoOre: [1, 48], telBatt: [1, 99], raccoltaOra: [0, 23], backupGiorni: [1, 90] };
+export const REGOLE_LIM = { portaMin: [1, 1440], pioggiaOre: [1, 24], pioggiaPr: [5, 100], finitoOre: [1, 48], telBatt: [1, 99], raccoltaOra: [0, 23], backupGiorni: [1, 90], ripetiMin: [0, 1440] };
 /** i numeri degli avvisi: { portaMin, pioggiaOre, pioggiaPr, finitoOre, telBatt, raccoltaOra, backupGiorni } */
 export function regole() {
   const a = LAYOUT.avvisi || {}, r = {};
@@ -240,16 +240,23 @@ async function capacita(c) {
   if (!c.app?.length) return {};
   try { const r = await ws({ type: "nduja_dashboard/app_telefoni" }); return { origine: r?.ricche === true, livelli: !!r?.livelli }; } catch { return {}; }
 }
-function automazione(c, { origine = false, livelli = false } = {}) {
+/* 🔔 0.8.44 (#51 #58): un avviso una volta sola per evento. Pericoli, pioggia ed elettrodomestici passano prima dal servizio
+   nduja_dashboard.avviso_nuovo (avvisi.py), che guarda la cronologia: un sensore che si accende e si spegne di continuo non avvisa di nuovo
+   finché non resta tranquillo per i minuti scelti in ⚙️ («ripetiMin»), e un giro antipiega dopo la fine non è un altro «ha finito».
+   I trigger che tornano da «non disponibile» (riavvio, sensore che perde il segnale) non contano. Il messaggio e le pagine hanno solo i rami
+   dei trigger che ci sono davvero (Spook segnalava i trigger id mancanti). */
+const DECIDE = ["pericolo", "pioggia", "elettro"];
+const NON_OK = ["unavailable", "unknown"];
+function automazione(c, { origine = false, livelli = false, decide = false } = {}) {
   const T = [], tipo = k => c.tipi[k] !== false, R = regole();
   /* pericoli: per tipo, corretti dalle scelte della pagina Sicurezza → ⚙️ (LAYOUT.sicurezza: noPericoli tolti, pericoli aggiunti) */
   const sic = LAYOUT.sicurezza || {}, noP = new Set(sic.noPericoli || []);
-  const danger = [...new Set([...allEnts("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture", "tamper", "safety"].includes(deviceClass(id))), ...(sic.pericoli || []).filter(id => S[id])])].filter(id => !noP.has(id));
-  if (tipo("pericolo") && danger.length) T.push({ trigger: "state", entity_id: danger, to: "on", id: "pericolo" });
-  const al = allEnts("alarm_control_panel"); if (tipo("allarme") && al.length) T.push({ trigger: "state", entity_id: al, to: "triggered", id: "allarme" });
-  const op = ents("binary_sensor", id => ["door", "window", "garage_door", "opening"].includes(deviceClass(id))); if (tipo("porta") && op.length) T.push({ trigger: "state", entity_id: op, to: "on", for: { minutes: R.portaMin }, id: "porta" });
+  const danger = [...new Set([...allEnts("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture", "tamper", "safety"].includes(deviceClass(id)) && !sensorePioggia(id)), ...(sic.pericoli || []).filter(id => S[id])])].filter(id => !noP.has(id)).sort();
+  if (tipo("pericolo") && danger.length) T.push({ trigger: "state", entity_id: danger, from: "off", to: "on", id: "pericolo" });
+  const al = allEnts("alarm_control_panel").sort(); if (tipo("allarme") && al.length) T.push({ trigger: "state", entity_id: al, to: "triggered", not_from: NON_OK, id: "allarme" });
+  const op = ents("binary_sensor", id => ["door", "window", "garage_door", "opening"].includes(deviceClass(id))).sort(); if (tipo("porta") && op.length) T.push({ trigger: "state", entity_id: op, from: "off", to: "on", for: { minutes: R.portaMin }, id: "porta" });
   /* elettrodomestici: ognuno con le sue soglie (pagina Elettrodomestici → ✏️); raggruppo quelli con le stesse */
-  const el = elettro().filter(id => soglie(id).avviso), gruppi = {};
+  const el = elettro().filter(id => soglie(id).avviso).sort(), gruppi = {};
   for (const id of el) { const g = soglie(id), k = g.off + "/" + g.min; (gruppi[k] = gruppi[k] || { below: g.off, min: g.min, ids: [] }).ids.push(id); }
   if (tipo("elettro")) for (const g of Object.values(gruppi)) T.push({ trigger: "numeric_state", entity_id: g.ids, below: g.below, for: { minutes: g.min }, id: "elettro" });
   const sopra = Object.fromEntries(el.map(id => [id, soglie(id).on]));
@@ -260,37 +267,95 @@ function automazione(c, { origine = false, livelli = false } = {}) {
     for (const [sg, L] of Object.entries(B.attributi)) T.push({ trigger: "numeric_state", entity_id: L, attribute: "battery_level", below: +sg, id: "batteria_attr" });
     if (B.basse.length) T.push({ trigger: "state", entity_id: B.basse, from: "off", to: "on", id: "batteria_bassa" });
   }
-  const fin = ents("binary_sensor", id => deviceClass(id) === "window"), w = weatherEnt();
-  if (tipo("pioggia") && fin.length && w) T.push({ trigger: "state", entity_id: w, to: ["rainy", "pouring", "lightning-rainy", "hail", "snowy-rainy"], not_from: ["rainy", "pouring", "lightning-rainy", "hail", "snowy-rainy"], id: "pioggia" });
-  const up = idsDi("update").slice();   // gli update hanno quasi sempre una categoria (config): allEnts li scarterebbe
+  const fin = ents("binary_sensor", id => deviceClass(id) === "window").sort(), w = weatherEnt(), PIOVE = ["rainy", "pouring", "lightning-rainy", "hail", "snowy-rainy"];
+  if (tipo("pioggia") && fin.length && w) T.push({ trigger: "state", entity_id: w, to: PIOVE, not_from: [...PIOVE, ...NON_OK], id: "pioggia" });
+  const up = idsDi("update").slice().sort();   // gli update hanno quasi sempre una categoria (config): allEnts li scarterebbe
   if (tipo("aggiornamento") && up.length) T.push({ trigger: "state", entity_id: up, from: "off", to: "on", id: "aggiornamento" });
   /* stampa 3D finita o con errore (pages/stampante3d.js, 0.8.33): solo se prima stava stampando (niente avvisi dopo un riavvio) */
   const sp = VISTE.statiStampa?.() || [];
   if (tipo("stampa") && sp.length) T.push({ trigger: "state", entity_id: sp, from: ["running", "pause", "prepare", "slicing", "init"], to: ["finish", "failed"], id: "stampa" });
-  const msg = "{% set n = trigger.to_state.name %}{% if trigger.id == 'pericolo' %}🚨 {{ n }}: " + t("rilevato!", "detected!") + "{% elif trigger.id == 'allarme' %}🚨 " + t("Allarme scattato", "Alarm triggered") + ": {{ n }}{% elif trigger.id == 'porta' %}🚪 {{ n }} " + t(`aperta da ${R.portaMin} minuti`, `open for ${R.portaMin} minutes`) + "{% elif trigger.id == 'elettro' %}🧺 {{ n | regex_replace('(?i)\\s*(power|potenza|consumo)$', '') }} " + t("ha finito", "is done") + "{% elif trigger.id == 'pioggia' %}🌧️ " + t("Inizia a piovere e ci sono finestre aperte", "It's starting to rain and windows are open") + "{% elif trigger.id == 'aggiornamento' %}⬆️ " + t("Aggiornamento disponibile", "Update available") + ": {{ state_attr(trigger.entity_id, 'title') or n }} {{ state_attr(trigger.entity_id, 'latest_version') or '' }}{% elif trigger.id == 'stampa' %}🖨️ {{ n | regex_replace('(?i)\\s*(print status|stato( di)? stampa)$', '') }}: {% if trigger.to_state.state == 'finish' %}" + t("stampa finita", "print finished") + "{% else %}" + t("la stampa si è fermata per un errore", "the print stopped with an error") + "{% endif %}{% elif trigger.id == 'batteria_bassa' %}🪫 {{ n | regex_replace('(?i)\\s*(battery|batteria)(\\s*(low|bassa))?$', '') }}: " + t("pila scarica", "battery low") + "{% elif trigger.id == 'batteria_attr' %}🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.attributes.battery_level }}%{% else %}🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.state }}%{% endif %}";
+  const ids = [...new Set(T.map(x => x.id))], c_ = k => ids.includes(k);
+  /* il testo: solo i rami dei trigger presenti (l'ultimo è l'«else») */
+  const RAMI = [
+    ["pericolo", "🚨 {{ n }}: " + t("rilevato!", "detected!")],
+    ["allarme", "🚨 " + t("Allarme scattato", "Alarm triggered") + ": {{ n }}"],
+    ["porta", "🚪 {{ n }} " + t(`aperta da ${R.portaMin} minuti`, `open for ${R.portaMin} minutes`)],
+    ["elettro", "🧺 {{ n | regex_replace('(?i)\\s*(power|potenza|consumo)$', '') }} " + t("ha finito", "is done")],
+    ["pioggia", "🌧️ " + t("Inizia a piovere e ci sono finestre aperte", "It's starting to rain and windows are open")],
+    ["aggiornamento", "⬆️ " + t("Aggiornamento disponibile", "Update available") + ": {{ state_attr(trigger.entity_id, 'title') or n }} {{ state_attr(trigger.entity_id, 'latest_version') or '' }}"],
+    ["stampa", "🖨️ {{ n | regex_replace('(?i)\\s*(print status|stato( di)? stampa)$', '') }}: {% if trigger.to_state.state == 'finish' %}" + t("stampa finita", "print finished") + "{% else %}" + t("la stampa si è fermata per un errore", "the print stopped with an error") + "{% endif %}"],
+    ["batteria_bassa", "🪫 {{ n | regex_replace('(?i)\\s*(battery|batteria)(\\s*(low|bassa))?$', '') }}: " + t("pila scarica", "battery low")],
+    ["batteria_attr", "🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.attributes.battery_level }}%"],
+    ["batteria", "🪫 {{ n }} " + t("al", "at") + " {{ trigger.to_state.state }}%"],
+  ].filter(([k]) => c_(k));
+  const msg = "{% set n = trigger.to_state.name %}" + (RAMI.length < 2 ? (RAMI[0]?.[1] || "{{ n }}")
+    : RAMI.map(([k, x], i) => (i === RAMI.length - 1 ? "{% else %}" : (i ? "{% elif" : "{% if") + ` trigger.id == '${k}' %}`) + x).join("") + "{% endif %}");
+  const pagine = Object.fromEntries(Object.entries(PAGINA_N).filter(([k, p]) => PAGES[p] && c_(k)));
+  /* le pile e i trigger numerici che tornano da «non disponibile» non sono un avviso nuovo */
+  const numerici = ["batteria", "batteria_attr"].filter(c_);
+  const daDecidere = decide ? DECIDE.filter(c_) : [];
+  const soglieEl = Object.fromEntries(el.map(id => { const g = soglie(id); return [id, [g.on, g.off, g.min, g.ciclo, g.quiete]]; }));
   return { id: "nduja_avvisi", alias: "'Nduja · " + t("avvisi sul telefono", "phone alerts"), description: t("Creata da 'Nduja Dashboard (Home → Avvisi → 📱)", "Created by 'Nduja Dashboard (Home → Alerts → 📱)"),
     triggers: T, conditions: [
       /* elettrodomestico finito solo se prima stava davvero lavorando (sopra 10 W): così il consumo a riposo che oscilla
          intorno ai 5 W, o la presa che torna disponibile dopo un riavvio, non manda avvisi a caso */
-      ...(el.length && tipo("elettro") ? [{ condition: "template", value_template: "{{ trigger.id != 'elettro' or (trigger.from_state.state | float(0)) > " + JSON.stringify(sopra) + ".get(trigger.entity_id, 15) }}" }] : []),
-      ...(fin.length && tipo("pioggia") ? [{ condition: "template", value_template: "{{ trigger.id != 'pioggia' or " + JSON.stringify(fin) + " | select('is_state', 'on') | list | count > 0 }}" }] : [])],
-    actions: [...(c.servizi || []).map(s => ({ action: "notify." + s, data: { title: "🌶️ 'Nduja", message: msg } })),
+      ...(el.length && c_("elettro") ? [{ condition: "template", value_template: "{{ trigger.id != 'elettro' or (trigger.from_state.state | float(0)) > " + JSON.stringify(sopra) + ".get(trigger.entity_id, 15) }}" }] : []),
+      ...(numerici.length ? [{ condition: "template", value_template: "{{ trigger.id not in " + JSON.stringify(numerici) + " or trigger.from_state is none or trigger.from_state.state not in " + JSON.stringify(NON_OK) + " }}" }] : []),
+      ...(fin.length && c_("pioggia") ? [{ condition: "template", value_template: "{{ trigger.id != 'pioggia' or " + JSON.stringify(fin) + " | select('is_state', 'on') | list | count > 0 }}" }] : [])],
+    actions: [
+      /* 🔔 0.8.44: pericoli, pioggia ed elettrodomestici solo se è un evento nuovo. Se il servizio non risponde, l'avviso parte lo stesso */
+      /* al primo livello (una condizione dentro un «if» fermerebbe solo quel ramo): per gli altri tipi il servizio risponde sempre «nuovo» */
+      ...(daDecidere.length ? [
+        { action: "nduja_dashboard.avviso_nuovo", data: { tipo: "{{ trigger.id if trigger.id in " + JSON.stringify(daDecidere) + " else 'altro' }}", entita: "{{ trigger.entity_id }}", ripeti: R.ripetiMin,
+            ...(daDecidere.includes("elettro") ? { soglie: soglieEl } : {}) }, response_variable: "nuovo", continue_on_error: true },
+        { condition: "template", value_template: "{{ nuovo is not defined or nuovo.nuovo is not defined or nuovo.nuovo }}" }] : []),
+      ...(c.servizi || []).map(s => ({ action: "notify." + s, data: { title: "🌶️ 'Nduja", message: msg } })),
       /* app «Nduja Casa» (0.8.33.1): un'azione sola per tutti i telefoni scelti; pericoli e allarme suonano anche nelle ore di silenzio */
-      ...(c.app?.length ? [{ action: "nduja_dashboard.notifica_app", data: { titolo: "🌶️ 'Nduja", testo: msg, telefoni: [...c.app], critico: "{{ trigger.id in ['pericolo', 'allarme'] }}",
-        pagina: "{{ " + JSON.stringify(Object.fromEntries(Object.entries(PAGINA_N).filter(([, p]) => PAGES[p]))) + ".get(trigger.id, 'home') }}",
+      ...(c.app?.length ? [{ action: "nduja_dashboard.notifica_app", data: { titolo: "🌶️ 'Nduja", testo: msg, telefoni: [...c.app],
+        critico: c_("pericolo") || c_("allarme") ? "{{ trigger.id in " + JSON.stringify(["pericolo", "allarme"].filter(c_)) + " }}" : false,
+        pagina: "{{ " + JSON.stringify(pagine) + ".get(trigger.id, 'home') }}",
         /* 🔔 0.8.41: il garage aperto non arriva due volte a chi lo riceve già con foto e «Chiudi» (ricche.py) */
-        ...(origine ? { origine: "{{ trigger.entity_id if trigger.id == 'porta' else '' }}" } : {}),
+        ...(origine && c_("porta") ? { origine: "{{ trigger.entity_id if trigger.id == 'porta' else '' }}" } : {}),
         /* 🚨 0.8.43: il tipo di avviso; il livello (critico, urgente, normale, passivo) lo sceglie Home Assistant al momento, così
            cambiarlo in ⚙️ → Notifiche sull'iPhone vale subito. Ai telefoni con l'app più vecchia della 0.21.0 non cambia niente */
         ...(livelli ? { tipo: "{{ trigger.id }}" } : {}) } }] : [])], mode: "queued", max: 20 };
 }
+/** il servizio «un avviso una volta sola» c'è? (Home Assistant riavviato dopo l'aggiornamento alla 0.8.44) */
+const haDecide = () => { const s = cached("services", 3600e3, () => ws({ type: "get_services" })); return !!s?.nduja_dashboard?.avviso_nuovo; };
+/** impronta di quello che fa l'automazione, senza i testi (che dipendono dalla lingua di chi la salva) */
+const firmaAvvisi = cfg => { let h = 7; for (const ch of JSON.stringify([cfg.triggers, cfg.conditions, cfg.actions.map(a => [a.action, a.condition, a.value_template, a.data?.telefoni, a.data?.tipo, a.data?.origine, a.data?.pagina, a.data?.ripeti, a.data?.soglie])])) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+/** scrive l'automazione e si segna la sua impronta */
+async function scriviAvvisi(c) {
+  const cfg = automazione(c, { ...(await capacita(c)), decide: haDecide() });
+  if (!cfg.triggers.length) return null;
+  await api("POST", "/api/config/automation/config/nduja_avvisi", cfg);
+  return firmaAvvisi(cfg);
+}
 /** dopo aver cambiato le soglie di un elettrodomestico: se gli avvisi sul telefono sono attivi, riscrivo l'automazione */
 export async function aggiornaAvvisiTelefono() {
   if (!telefonoAttivo()) return false;
-  const c = { tipi: {}, servizi: [], ...LAYOUT.notifiche }, cfg = automazione(c, await capacita(c));
-  if (!cfg.triggers.length) return false;
-  try { await api("POST", "/api/config/automation/config/nduja_avvisi", cfg); return true; } catch { return false; }
+  const c = { tipi: {}, servizi: [], ...LAYOUT.notifiche };
+  try { const f = await scriviAvvisi(c); if (!f) return false;
+    const fp = firmaAvvisi(automazione(c, { decide: haDecide(), livelli: true, origine: true }));
+    if (f !== LAYOUT.notifiche?.firma || fp !== LAYOUT.notifiche?.firmaPiena) await cambia(l => { if (l.notifiche) l.notifiche = { ...l.notifiche, firma: f, firmaPiena: fp }; });
+    return true; } catch { return false; }
 }
+/* 🔄 0.8.44: l'automazione si aggiorna da sola (amministratore, plancia aperta) quando cambia quello che deve controllare: un aggiornamento
+   o un sensore che compare o sparisce, un'integrazione tolta (Spook segnalava le entità che non c'erano più), o la versione nuova delle regole.
+   Al massimo una volta ogni 10 minuti e solo a pagine caricate; un'impronta che non si riesce a scrivere non si riprova. */
+let riscrivendo = false, provato = 0; const fallite = new Set();
+async function allineaAvvisi() {
+  if (!isAdmin() || ESEMPIO || riscrivendo || !pronto() || !telefonoAttivo() || Date.now() - provato < 10 * MIN) return;
+  if (!cached("services", 3600e3, () => ws({ type: "get_services" }))) return;   // aspetto l'elenco dei servizi
+  provato = Date.now();
+  const c = { tipi: {}, servizi: [], ...LAYOUT.notifiche };
+  const f = firmaAvvisi(automazione(c, { decide: haDecide(), livelli: true, origine: true }));
+  if (f === LAYOUT.notifiche?.firmaPiena || fallite.has(f)) return;
+  riscrivendo = true;
+  try { const g = await scriviAvvisi(c); if (g) await cambia(l => { if (l.notifiche) l.notifiche = { ...l.notifiche, firma: g, firmaPiena: f }; }); }
+  catch (e) { fallite.add(f); console.warn("nduja avvisi sul telefono", e); } finally { riscrivendo = false; }
+}
+HOOKS.push(() => { allineaAvvisi(); });
 VISTE.aggiornaAvvisiTelefono = aggiornaAvvisiTelefono;   // 🔔 appnotifiche.js, dopo «Foto e pulsanti» e dopo i 🚨 livelli
 Object.assign(ACT, {
   avNotif: () => { NB = JSON.parse(JSON.stringify(LAYOUT.notifiche || { servizi: [], tipi: {} })); NB.tipi = NB.tipi || {}; NB.servizi = NB.servizi || []; NB.app = NB.app || []; openSheet(schedaNotifiche); },
@@ -300,8 +365,9 @@ Object.assign(ACT, {
   avnSave: async () => {
     const c = JSON.parse(JSON.stringify(NB)); if (!c.app?.length) delete c.app;   // senza telefoni dell'app: le scelte restano come prima di questa versione
     if (!telefonoAttivo(c)) return toast(t("Scegli almeno un telefono", "Choose at least one phone"), true);
-    const cfg = automazione(c, await capacita(c)); if (!cfg.triggers.length) return toast(t("Niente da controllare in casa tua per questi avvisi", "Nothing to watch in your home for these alerts"), true);
+    const cfg = automazione(c, { ...(await capacita(c)), decide: haDecide() }); if (!cfg.triggers.length) return toast(t("Niente da controllare in casa tua per questi avvisi", "Nothing to watch in your home for these alerts"), true);
     const nuova = !telefonoAttivo();
+    c.firma = firmaAvvisi(cfg); c.firmaPiena = firmaAvvisi(automazione(c, { decide: haDecide(), livelli: true, origine: true }));
     try { await api("POST", "/api/config/automation/config/nduja_avvisi", cfg);
       if (nuova) etichettaNduja(() => Object.keys(S).find(e => e.startsWith("automation.") && attr(e, "id") === "nduja_avvisi"));   // nuova: etichetta «'Nduja»
       await cambia(l => { l.notifiche = c; }); closeSheet(); toast("📱 " + t("Avvisi sul telefono attivi", "Phone alerts on")); }
@@ -325,6 +391,9 @@ function schedaRegole() {
     <div class="fl1">🌧️ ${t("Pioggia con finestre aperte", "Rain with windows open")}</div>
     <div class="apn1">${num("pioggiaOre", t("Guarda le prossime (ore)", "Look ahead (hours)"))}${num("pioggiaPr", t("Pioggia probabile da (%)", "Rain likely from (%)"))}</div>
     ${aiuto(t("Avviso se piove già o se le previsioni orarie danno pioggia, o almeno questa probabilità, nelle prossime ore.", "Alert if it's already raining or the hourly forecast shows rain, or at least this chance, in the next hours.") + (w ? ` ${t("Meteo usato", "Weather used")}: <b>${esc(nm(w))}</b>.` : ` ⚠️ ${t("Nessun meteo in casa.", "No weather in your home.")}`))}
+    <div class="fl1">🔁 ${t("Avvisi sul telefono che si ripetono", "Repeated phone alerts")}</div>
+    <div class="apn1">${num("ripetiMin", t("Di nuovo solo dopo (minuti tranquillo)", "Again only after (quiet minutes)"))}</div>
+    ${aiuto(t("Fumo, gas, acqua e pioggia avvisano una volta sola: un sensore che si accende e si spegne di continuo avvisa di nuovo solo se nel frattempo è rimasto tranquillo per questi minuti (0 = avvisa ogni volta). Nella Home l'avviso resta finché il pericolo c'è. Gli elettrodomestici seguono «Ciclo più breve» e «Quiete dopo la fine» della pagina Elettrodomestici → ✏️.", "Smoke, gas, water and rain alert only once: a sensor that keeps going on and off alerts again only if it stayed quiet for these minutes in between (0 = alert every time). On Home the alert stays while the danger is there. Appliances follow «Shortest cycle» and «Quiet after the end» on the Appliances page → ✏️."))}
     <div class="fl1">🧺 ${t("Elettrodomestici", "Appliances")}</div>
     <div class="apn1">${num("finitoOre", t("«Ha finito» resta per (ore)", "«Done» stays for (hours)"))}</div>
     ${aiuto(t("Dopo questo tempo l'avviso sparisce da solo; sparisce prima se «Finito» sulla scheda dell'elettrodomestico dura meno, o se parte un altro ciclo. Le soglie di ogni elettrodomestico sono nella pagina Elettrodomestici → ✏️.", "After this time the alert goes away by itself; it goes earlier if «Done» on the appliance card lasts less, or if another cycle starts. Each appliance's thresholds are on the Appliances page → ✏️."))}
@@ -357,12 +426,12 @@ Object.assign(ACT, {
     const a = {}; for (const k in REGOLE_DEF) if (RB[k] !== REGOLE_DEF[k]) a[k] = RB[k];
     if (RB.off.length) a.off = [...RB.off];
     if (modoCanc(RB.cancella) !== "entrambi") a.cancella = RB.cancella;
-    const porta = regole().portaMin;
+    const porta = regole().portaMin, ripeti = regole().ripetiMin;
     await cambia(l => { if (Object.keys(a).length) l.avvisi = a; else delete l.avvisi; });
     if (JSON.stringify(LAYOUT.avvisi || {}) !== JSON.stringify(a)) return;   // non salvato: l'errore l'ha già detto cambia()
     closeSheet();
     /* l'automazione del telefono usa i minuti della porta: la riscrivo se sono cambiati */
-    const tel = regole().portaMin !== porta && await aggiornaAvvisiTelefono();
+    const tel = (regole().portaMin !== porta || regole().ripetiMin !== ripeti) && await aggiornaAvvisiTelefono();
     toast("⚙️ " + t("Regole salvate", "Rules saved") + (tel ? " · 📱 " + t("automazione aggiornata", "automation updated") : ""));
   },
 });

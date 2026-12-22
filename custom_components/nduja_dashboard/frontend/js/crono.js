@@ -218,7 +218,7 @@ VISTE.climaProg = id => {
   const c = cfg(id), nt = netatmo(id) ? programmiNetatmo(id) : null, pm = attr(id, "preset_mode");
   let tx = "", sub = "", vuoto = false;
   if (c.on && programmabile(id)) { tx = statoProgramma(id); sub = "'Nduja"; }
-  else if (nt?.attivo) { tx = "📅 " + nt.attivo; sub = pm && chiave(pm) !== "schedule" ? nomePreset(pm)[1] + " " + nomePreset(pm)[0] : "Netatmo"; }
+  else if (nt?.attivo) { tx = "📅 " + nt.attivo; sub = pm && !["schedule", "home"].includes(chiave(pm)) ? nomePreset(pm)[1] + " " + nomePreset(pm)[0] : "Netatmo"; }
   else if (isAdmin() && UI.page === "clima" && programmabile(id)) { tx = "📅 " + t("Programma settimanale", "Weekly schedule"); vuoto = true; }
   else return "";
   return `<button class="cr1b ${vuoto ? "vuoto" : ""}" data-act="crApri" data-id="${esc(id)}"><span>${esc(tx)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}<i aria-hidden="true">›</i></button>`;
@@ -236,6 +236,16 @@ export function rigaProgramma(id) {
       ${oggi ? `<div class="cr1bar cr1mini" aria-hidden="true">${[...oggi].map(l => `<i class="l-${l}"></i>`).join("")}<b class="cr1now" style="left:${adesso.toFixed(2)}%"></b></div>` : ""}</div><span class="st">›</span></button>`;
 }
 
+/* 📅 0.8.44 (#1): il tasto «Programma» acceso. Netatmo (Smarther) quando segue il programma non sempre dice preset «Schedule»: a volte
+   «home» o niente, con la modalità «auto». Se nessun tasto corrisponde al preset di adesso e il termostato è in «auto» (o Netatmo dice
+   «home»), è acceso il tasto del programma; prima restava spento subito dopo averlo premuto. */
+const comeProgramma = p => /schedul|program|planning|zeitplan/i.test(String(p ?? ""));
+function presetAcceso(id, P, pm) {
+  const k = chiave(pm);
+  if (P.some(p => chiave(p) === k)) return k;
+  const prog = P.find(comeProgramma);
+  return prog && (S[id]?.state === "auto" || (netatmo(id) && ["home", "", "none", "null"].includes(k))) ? chiave(prog) : k;
+}
 /* ================= sezione nella scheda del termostato (clima.js, extra) e nel foglio ================= */
 const btnP = (act, id, v, txt, ic, on, off) => `<button class="${on ? "act" : ""}" data-act="${act}" data-id="${esc(id)}" data-v="${esc(v)}" ${off ? "disabled" : ""} aria-pressed="${!!on}"><i>${ic}</i>${esc(txt)}</button>`;
 /** programmi Netatmo e modalità del termostato. pieno: anche «fino a…» e le spiegazioni (nel foglio del programma) */
@@ -246,8 +256,8 @@ export function sezioneTermostato(id, pieno) {
   if (nt && nt.elenco.length) h += `<div class="fl1">📅 ${t("Programmi di Netatmo", "Netatmo schedules")}</div>
     <div class="cr1np">${nt.elenco.map(p => btnP("crNtProg", id, p, p, p === nt.attivo ? "✓" : "📅", p === nt.attivo, off)).join("")}</div>`;
   if (P.length) {
-    const manuale = chiave(pm) === "manual";
-    h += `<div class="fl1">${t("Preimpostazioni", "Presets")}</div><div class="og1md cr1md">${P.map(p => { const [n, ic] = nomePreset(p); return btnP("crPreset", id, p, n, ic, chiave(p) === chiave(pm), off); }).join("")}</div>`;
+    const manuale = chiave(pm) === "manual", pmE = presetAcceso(id, P, pm);
+    h += `<div class="fl1">${t("Preimpostazioni", "Presets")}</div><div class="og1md cr1md">${P.map(p => { const [n, ic] = nomePreset(p); return btnP("crPreset", id, p, n, ic, chiave(p) === pmE, off); }).join("")}</div>`;
     if (manuale) h += `<div class="cr1nota">✋ ${t("Adesso la temperatura è scelta a mano.", "The temperature is set by hand right now.")}${nt ? ` <button class="btn sm" data-act="crNtTorna" data-id="${esc(id)}" ${off ? "disabled" : ""}>↩ ${t("Torna al programma", "Back to the schedule")}</button>` : ""}</div>`;
   }
   if (nt && pieno) {

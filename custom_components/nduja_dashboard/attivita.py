@@ -203,6 +203,7 @@ class Fonti:
         self.layout_id = None
         self.c: dict[str, list] = {}
         self.isteresi: dict[str, dict[str, float]] = {}
+        self.quiete: dict[str, float] = {}   # 🧺 fine dell'ultima attività di ogni elettrodomestico (per i giri antipiega, 0.8.44)
 
     # --- registro ---
     def _cerca(self) -> None:
@@ -238,7 +239,8 @@ class Fonti:
                 if any(r.search(cosa) for _, r in LAVA) and (a.get("power") or a.get("status")):
                     lav.append({"chiave": str(a.get("id") or a.get("power") or a.get("status")), "nome": str(a.get("nome") or ""),
                                 "power": a.get("power"), "status": a.get("status"), "end": a.get("end"),
-                                "soglia": _pos(a.get("threshold"), 10), "fine_min": _pos(a.get("fineMin"), 3)})
+                                "soglia": _pos(a.get("threshold"), 10), "fine_min": _pos(a.get("fineMin"), 3),
+                                "ciclo": _min0(a.get("cicloMin"), 10), "quiete": _min0(a.get("quiete"), 60)})
         else:
             for k, r in LAVA:
                 E = [x for x in visibili if re.match(r"(sensor|switch|binary_sensor)\.", x) and r.search(_testo(hass, x))]
@@ -252,7 +254,8 @@ class Fonti:
                 if not pw and not st:
                     continue
                 best = next((x for x in pw if (_watt(hass, x) or 0) > 0), None) or next((x for x in pw if _st(hass, x)), None) or (pw[0] if pw else None)
-                lav.append({"chiave": k, "nome": "", "power": best, "status": st[0] if st else None, "end": fi[0] if fi else None, "soglia": 10, "fine_min": 3})
+                lav.append({"chiave": k, "nome": "", "power": best, "status": st[0] if st else None, "end": fi[0] if fi else None, "soglia": 10, "fine_min": 3,
+                            "ciclo": 10, "quiete": 60})
         for a in lav:
             vicini = fratelli([a["power"], a["status"], a["end"]])
             a["avanz"] = next((x for x in vicini if x.startswith("sensor.") and _unita(hass, x) == "%" and AVANZ.search(_testo(hass, x)) and not AVANZ_NO.search(_testo(hass, x))), None)
@@ -342,7 +345,20 @@ class Fonti:
             w = _watt(hass, a["power"])
             picco = w is not None and w > a["soglia"]
             dal_stato = bool(s and ATTIVO.search(s.state) and not FERMO.search(s.state))
-            on, da = self._passa("lav:" + a["chiave"], dal_stato or picco, 0 if dal_stato else 60, max(60, a["fine_min"] * 60), ora)
+            # 🧺 0.8.44 (#58): dopo la fine, nei minuti di «Quiete dopo la fine», un consumo deve durare almeno «Ciclo più breve» per essere
+            # un ciclo nuovo (come la pagina Elettrodomestici): così i giri antipiega dell'asciugatrice ferma non riaprono l'attività
+            # sulla schermata di blocco (con il suo avviso). Ogni giro breve fa ripartire la quiete.
+            k = "lav:" + a["chiave"]
+            fine0 = self.quiete.get(k, 0.0)
+            in_quiete = bool(fine0) and a["quiete"] > 0 and ora - fine0 < a["quiete"] * 60
+            accendi = 0 if dal_stato else max(60, a["ciclo"] * 60) if in_quiete else 60
+            prima = bool(self.isteresi.get(k, {}).get("on"))
+            su0 = self.isteresi.get(k, {}).get("su", 0.0)
+            on, da = self._passa(k, dal_stato or picco, accendi, max(60, a["fine_min"] * 60), ora)
+            if prima and not on:
+                self.quiete[k] = ora   # appena finita
+            elif in_quiete and not on and su0 and not (dal_stato or picco):
+                self.quiete[k] = ora   # un giro breve nella quiete: la quiete riparte da qui
             if not on:
                 continue
             tipo = next((k for k, r in LAVA if r.search(f"{a['chiave']} {a['nome']} {a['power'] or ''} {a['status'] or ''}")), "lavatrice")
@@ -472,6 +488,15 @@ def stato_varco(hass: HomeAssistant, a: dict[str, Any]) -> tuple[Any, bool]:
     return None, False
 
 
+def _min0(v: Any, predef: float) -> float:
+    """minuti scelti nella plancia, anche 0 (= spento); fino a un giorno"""
+    try:
+        n = float(str(v).replace(",", "."))
+    except (TypeError, ValueError):
+        return predef
+    return min(1440.0, n) if n >= 0 else predef
+
+
 def _pos(v: Any, predef: float, massimo: float = 1e9) -> float:
     try:
         n = float(str(v).replace(",", "."))
@@ -588,6 +613,18 @@ class Attivita:
         tel = an.telefoni(hass)[pid]
         rec = tel.setdefault("attivita", {})
         out = []
+        # 0.8.44 (#58): una chiusura che non è arrivata (ponte o rete giù) si riprova ogni minuto, fino a 10 volte: altrimenti
+        # l'attività restava sulla schermata di blocco con «non aggiornata»
+        da_chiudere = tel.get("attivita_chiudi") if isinstance(tel.get("attivita_chiudi"), dict) else {}
+        for aid, c in list(da_chiudere.items()):
+            if ora < float(c.get("dopo") or 0):
+                continue
+            da_chiudere.pop(aid)
+            if c.get("token") and int(c.get("prove") or 0) < 10:
+                out.append(self._manda(pid, aid, "end", c["token"], {"tipo": c.get("tipo") or "generico", "attributi": {}},
+                                       c.get("stato") or {"titolo": "'Nduja"}, chiudi=max(int(c.get("chiudi") or 0), int(ora + 60)), prove=int(c.get("prove") or 0)))
+        if not da_chiudere:
+            tel.pop("attivita_chiudi", None)
         for aid, att in self.adesso.items():
             r = rec.get(aid)
             if not _vuole(hass, tel, att["tipo"]):
@@ -625,7 +662,8 @@ class Attivita:
             an.salva(hass)
         return out
 
-    async def _manda(self, pid: str, aid: str, evento: str, token: str, att: dict[str, Any], stato: dict[str, Any], chiudi: int | None = None) -> str:
+    async def _manda(self, pid: str, aid: str, evento: str, token: str, att: dict[str, Any], stato: dict[str, Any], chiudi: int | None = None,
+                     prove: int = 0) -> str:
         hass, ora = self.hass, time.time()
         corpo: dict[str, Any] = {"tipo": "attivita", "token": token, "evento": evento, "stato": stato}
         if evento == "start":
@@ -651,6 +689,10 @@ class Attivita:
             _LOGGER.warning("'Nduja: attività «%s» (%s) al telefono «%s» non consegnata: %s", att.get("tipo"), evento, tel.get("nome"), motivo or stato_http)
             if evento == "start" and aid in (tel.get("attivita") or {}):   # riprovo tra 5 minuti, non a ogni giro
                 tel["attivita"][aid]["riprova"] = ora + 300
+            elif evento == "end":   # la chiusura la riprovo tra un minuto (giro dopo giro, fino a 10 volte)
+                tel.setdefault("attivita_chiudi", {})[aid] = {"token": token, "stato": stato, "tipo": att.get("tipo"), "chiudi": corpo.get("chiudi_alle"),
+                                                              "prove": prove + 1, "dopo": ora + 60}
+                an.salva(hass)
             return "errore"
         return "ok"
 

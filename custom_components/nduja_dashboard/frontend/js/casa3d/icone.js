@@ -101,7 +101,8 @@ export function datiStanza(s) {
    Solo quelli che l'utente mette a mano (dallo strumento «📍 Dispositivi»): clima, ventilatori, sensori, telecamere, prese, serrature…
    Le luci hanno già il loro posto (piani[f].luci) e le lampade della libreria. */
 const BIN = { motion: "🚶", occupancy: "🚶", presence: "🚶", smoke: "💨", moisture: "💧", gas: "⚠️", carbon_monoxide: "⚠️", vibration: "📳", sound: "🔊", door: "🚪", window: "🪟", garage_door: "🚗" };
-const SEN = { temperature: "🌡️", humidity: "💧", carbon_dioxide: "🫧", pm25: "🌫️", pm10: "🌫️", illuminance: "🔆", power: "⚡", volatile_organic_compounds: "🫧", aqi: "🌫️" };
+/* moisture (0.8.44, #56): umidità del terreno (Ecowitt WH51, Mi Flora…), vicino a terra e col valore in % */
+const SEN = { temperature: "🌡️", humidity: "💧", carbon_dioxide: "🫧", pm25: "🌫️", pm10: "🌫️", illuminance: "🔆", power: "⚡", volatile_organic_compounds: "🫧", aqi: "🌫️", moisture: "🌱" };
 /** che tipo di dispositivo è: { ic, h (altezza di partenza), val (si mostra il valore) } o null se non si mette */
 export function tipoDisp(id) {
   const d = id.split(".")[0], dc = deviceClass(id);
@@ -119,7 +120,7 @@ export function tipoDisp(id) {
   if (d === "switch") return { ic: "🔌", h: .3 };
   if (d === "cover") return { ic: dc === "garage" ? "🚗" : dc === "gate" ? "🚧" : "🪟", h: 1.2 };
   if (d === "binary_sensor" && BIN[dc]) return { ic: BIN[dc], h: dc === "smoke" || dc === "motion" || dc === "occupancy" || dc === "presence" ? 2.3 : dc === "moisture" ? .05 : 1.2 };
-  if (d === "sensor" && SEN[dc]) return { ic: SEN[dc], h: 1.5, val: true };
+  if (d === "sensor" && SEN[dc]) return { ic: SEN[dc], h: dc === "moisture" ? .1 : 1.5, val: true };
   return null;
 }
 /** i dispositivi di un'area che si possono mettere sulla pianta (le luci no: hanno già il loro posto) */

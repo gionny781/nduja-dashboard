@@ -22,6 +22,9 @@ import { storia, intervalliCaldo, unisci, tipoRiga } from "../accensioni.js";
 
 /* ---------- integrazioni e nomi ---------- */
 const PIATT = /^(ariston|aristonnet|ariston_net|aristonremotethermo|mypyllant|myvaillant|vaillant|multimatic|vaillant_vsmart|vicare|viessmann|bosch|bosch_thermostat|nefit|nefiteasy|easycontrol|buderus|remeha_home|remeha|bdr_thermea|baxi|dedietrich|de_dietrich|immergas|dominus|beretta|riello|ebusd|opentherm_gw|opentherm|otgw|ems_esp|emsesp|wolflink|intergas|atag|elco|ferroli|chaffoteaux|saunier_duval|plugwise|netatmo)$/;
+/* marche di PIATT che danno a Home Assistant solo il termostato da stanza, senza i dati della caldaia (0.8.44, #56). Le altre (Plugwise,
+   Bosch, Nefit, Remeha…) hanno un dispositivo «caldaia» con i suoi sensori: restano come prima, per non far sparire la pagina a chi ce l'ha */
+const TERMOSTATI = /^(netatmo)$/;
 /* pompe di calore: hanno l'acqua calda ma non sono una caldaia */
 const POMPE = /^(daikin|daikin_onecta|daikin_altherma|aquarea|panasonic_aquarea|nibe|nibe_heatpump|myuplink|stiebel_eltron|ecodan|melcloud|luxtronik|ecoforest|idm|weheat|hitachi_yutaki)$/;
 const NOME = /caldaia|boiler|chaudi[eè]re|kessel|ariston|vaillant|viessmann|vito(dens|pend|crossal)|ecotec|bosch|buderus|junkers|baxi|dietrich|immergas|beretta|riello|ferroli|\bsime\b|chaffoteaux|saunier|hermann|nefit|remeha|intergas|opentherm|\botgw\b|ebus|\bems\b|heater.?central|scaldabagno|scaldacqua|water.?heater/i;
@@ -113,6 +116,9 @@ function eCaldaia(k, E) {
   if (POMPE.test(pl) || vietati(E)) return false;
   if (E.some(x => x.startsWith("water_heater."))) return true;
   const p = punti(E);
+  /* 0.8.44 (#56): Netatmo (anche BTicino Smarther with Netatmo) è una caldaia solo con un segno vero della caldaia (fiamma, modulazione,
+     mandata o ritorno; lo scaldacqua è già sopra), non per un nome o un sensore qualsiasi */
+  if (TERMOSTATI.test(pl)) return E.some(x => isFiamma(x) || isMod(x) || isMandata(x) || isRitorno(x));
   if ((PIATT.test(pl) || NOME.test(testoDev(k, E))) && p >= 1) return true;
   return p >= 3 && E.some(x => isFiamma(x) || isMod(x));   // OpenTherm fatto in casa (ESPHome, MQTT): fiamma o modulazione e altri due segni
 }

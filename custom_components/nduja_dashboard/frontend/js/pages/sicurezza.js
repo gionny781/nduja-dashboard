@@ -19,8 +19,12 @@ const aggiunti = () => (sc().pericoli || []).filter(id => S[id] && !excluded(id)
 /** sensori che danno l'allarme: trovati dalla device_class più quelli aggiunti in ⚙️, meno quelli a cui l'utente ha tolto la spunta */
 export function sensoriPericolo() {
   const no = new Set(sc().noPericoli || []);
-  return [...new Set([...ents("binary_sensor", id => PERICOLO.includes(deviceClass(id))), ...aggiunti()])].filter(id => !no.has(id));
+  return [...new Set([...ents("binary_sensor", id => PERICOLO.includes(deviceClass(id)) && !sensorePioggia(id)), ...aggiunti()])].filter(id => !no.has(id));
 }
+/** 🌧️ 0.8.44 (#51 #58): il sensore di pioggia di una stazione meteo (Ecowitt piezo…) ha spesso la classe «moisture» ma non è un allagamento:
+    non è più un pericolo da solo (resta nella pagina Meteo; chi lo vuole lo aggiunge in Sicurezza → ⚙️) */
+export const sensorePioggia = id => deviceClass(id) === "moisture" && /rain|pioggia|piogg|piov|precipit/i.test(id + " " + nm(id)) && !NOME_ACQUA_PERDITA.test(id + " " + nm(id));
+const NOME_ACQUA_PERDITA = /allag|leak|perdit|flood|bagnat|pozzett|lavatric|lavastovigl|boiler|caldaia|scaldabagno/i;
 export const pericoli = () => sensoriPericolo().filter(isOn);
 /* 💧 i sensori di allagamento tra quelli di pericolo (0.8.13, #39): il gruppo «Allagamento» del Colpo d'occhio usa questi, così tessera e avvisi dicono la stessa cosa.
    D'acqua = device_class moisture, oppure aggiunto a mano con un nome che lo dice */
@@ -469,7 +473,7 @@ const cfgBtn = () => isAdmin() ? `<button class="btn sm" data-act="siCfg" title=
 function pagina() {
   allineaCasaVuota();   // 🏠 automazioni di arrivi, uscita e movimento (fuoricasa.js: al massimo una volta al minuto, solo amministratori)
   const A = ordina(ents("alarm_control_panel"), "allarmi"), AC = accessi(), O = openings(), aperte = O.filter(isOn), no = new Set(sc().noPericoli || []);
-  const P = ordina([...new Set([...ents("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture"].includes(deviceClass(id))), ...aggiunti()])], "pericoli");
+  const P = ordina([...new Set([...ents("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture"].includes(deviceClass(id)) && !sensorePioggia(id)), ...aggiunti()])], "pericoli");
   const nM = quantiMov(), M = ents("binary_sensor", id => MOVIMENTO.includes(deviceClass(id))).sort((a, b) => new Date(S[b].last_changed) - new Date(S[a].last_changed)).slice(0, nM);
   const PB = pericoli();
   return `<div class="g g3" ${UI.edit && A.length > 1 ? `data-tr="allarmi"` : ""}>
@@ -493,7 +497,7 @@ TRASCINA.accessi = { nome: id => nomeDi({ ...(conf().voci?.[id] || {}), id }), s
 COLPO.allarme = { title: () => t("Allarme", "Alarm"), icon: "🛡️", pagina: "sicurezza", show: () => ents("alarm_control_panel").length > 0,
   render: () => ordina(ents("alarm_control_panel"), "allarmi").map(allarme).join("") };
 TRASCINA.allarmi = { nome: nm, salva: ({ ids }) => salvaOrdine("allarmi", ordina(ents("alarm_control_panel"), "allarmi"), ids) };
-TRASCINA.pericoli = { nome: nm, salva: ({ ids }) => salvaOrdine("pericoli", ordina([...new Set([...ents("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture"].includes(deviceClass(id))), ...aggiunti()])], "pericoli"), ids) };
+TRASCINA.pericoli = { nome: nm, salva: ({ ids }) => salvaOrdine("pericoli", ordina([...new Set([...ents("binary_sensor", id => ["smoke", "gas", "carbon_monoxide", "moisture"].includes(deviceClass(id)) && !sensorePioggia(id)), ...aggiunti()])], "pericoli"), ids) };
 
 /* ---------- ⚙️ scelte della pagina (amministratori, valgono per tutta la casa) ---------- */
 const sicCambia = (fn, msg) => cambia(l => { const c = JSON.parse(JSON.stringify(l.sicurezza || {})); fn(c);
@@ -502,7 +506,7 @@ const sicCambia = (fn, msg) => cambia(l => { const c = JSON.parse(JSON.stringify
 /* sensori di sicurezza tolti con ✕ (in ＋ Aggiungi compaiono solo porte e finestre): qui si rimettono */
 const tolti = () => (LAYOUT.exclude || []).filter(id => id.startsWith("binary_sensor.") && S[id] && ([...PERICOLO, ...MOVIMENTO].includes(deviceClass(id)) || (sc().pericoli || []).includes(id)));
 function foglioCfg() {
-  const no = new Set(sc().noPericoli || []), agg = aggiunti(), trovati = ents("binary_sensor", id => PERICOLO.includes(deviceClass(id))), T = [...new Set([...trovati, ...agg])];
+  const no = new Set(sc().noPericoli || []), agg = aggiunti(), trovati = ents("binary_sensor", id => PERICOLO.includes(deviceClass(id)) && !sensorePioggia(id)), T = [...new Set([...trovati, ...agg])];
   const statoP = id => !ok(id) ? t("non raggiungibile", "unavailable") : isOn(id) ? "⚠️ " + t("attivo adesso", "active now") : t("tutto ok", "all good");
   const nMov = ents("binary_sensor", id => MOVIMENTO.includes(deviceClass(id))).length, q = quantiMov();
   const G = gruppiCam(), cv = sc().camere === "no" ? "no" : G.some(g => g.id === sc().camere) ? sc().camere : "";
@@ -524,13 +528,13 @@ function foglioCfg() {
 /* l'automazione degli avvisi sul telefono (avvisi.js), se è attiva, si riscrive con i sensori nuovi */
 const telefono = () => import("../avvisi.js").then(m => m.aggiornaAvvisiTelefono()).catch(() => {});
 CHG.siPer = el => { const id = el.dataset.id, on = el.checked;
-  sicCambia(c => { if ((c.pericoli || []).includes(id) && !ents("binary_sensor", x => x === id && PERICOLO.includes(deviceClass(x))).length) { if (!on) c.pericoli = c.pericoli.filter(x => x !== id); return; }   // aggiunto a mano: togliere la spunta lo toglie
+  sicCambia(c => { if ((c.pericoli || []).includes(id) && !ents("binary_sensor", x => x === id && PERICOLO.includes(deviceClass(x)) && !sensorePioggia(x)).length) { if (!on) c.pericoli = c.pericoli.filter(x => x !== id); return; }   // aggiunto a mano: togliere la spunta lo toglie
     c.noPericoli = on ? (c.noPericoli || []).filter(x => x !== id) : [...new Set([...(c.noPericoli || []), id])]; }, (on ? "🚨 " : "🔕 ") + nm(id)).then(telefono); };
 CHG.siMov = el => { const n = +el.value; sicCambia(c => { if (n === 12) delete c.movimenti; else c.movimenti = n; }, "🏃 " + (n ? n : t("Scheda nascosta", "Card hidden"))); };
 Object.assign(ACT, {
   siCfg: () => openSheet(foglioCfg),
   siCam: el => { const v = el.dataset.v; sicCambia(c => { if (v) c.camere = v; else delete c.camere; }, "📷 " + el.textContent.trim()); },
-  siPerAdd: () => { const gia = new Set([...ents("binary_sensor", id => PERICOLO.includes(deviceClass(id))), ...aggiunti()]);
+  siPerAdd: () => { const gia = new Set([...ents("binary_sensor", id => PERICOLO.includes(deviceClass(id)) && !sensorePioggia(id)), ...aggiunti()]);
     scegli({ titolo: "🚨 " + t("Sensore di pericolo", "Danger sensor"), sotto: t("Un sensore sì/no: acceso vuol dire pericolo (allagamento, fumo, gas, guasto…).", "A yes/no sensor: on means danger (leak, smoke, gas, fault…)."),
       filtro: id => id.startsWith("binary_sensor.") && !gia.has(id), auto: false, attuale: null,
       onPick: id => { if (!id) return openSheet(foglioCfg); sicCambia(c => { c.pericoli = [...new Set([...(c.pericoli || []), id])]; c.noPericoli = (c.noPericoli || []).filter(x => x !== id); }, "＋ " + nm(id)).then(() => { openSheet(foglioCfg); telefono(); }); } }); },

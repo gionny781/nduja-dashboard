@@ -717,3 +717,7 @@ node tools/mock/v0832.mjs /tmp/v0832        # L=1 per il tema chiaro
 ```bash
 node tools/mock/casa3d_sposta.mjs /tmp/c3sp tutti   # anche: icone | scala | sposta | foto (separati da virgole); L=1 tema chiaro; W=390 H=844
 ```
+
+**Un avviso una volta sola** (0.8.44, #51 #58): `node tools/mock/avvisi_una_volta.mjs` scrive l'automazione «'Nduja · avvisi sul telefono» con funzioni
+accese e spente e controlla trigger id, entità, «non disponibile» e il servizio `nduja_dashboard.avviso_nuovo` (con `mockNoServAvvisi` in `LS` il servizio
+non c'è, come prima del riavvio di Home Assistant). `node tools/mock/squadra_avvisi.mjs` fa lo stesso per «'Nduja · squadra».

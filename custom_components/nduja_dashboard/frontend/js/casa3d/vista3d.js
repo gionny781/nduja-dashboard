@@ -850,11 +850,14 @@ function collegatoSotto(cx, cy) {
   }
   return best?.it || null;
 }
-/** le lampade si accendono e si spengono; gli altri oggetti (TV, clima, termosifoni, tende, robot…) aprono la scheda del dispositivo */
+/** le lampade si accendono e si spengono, la TV spenta si accende; gli altri oggetti (TV accesa, clima, termosifoni, tende, robot…) aprono la scheda del dispositivo */
 export function comandaOggetto(id, luce) {
   if (!id || !S[id]) return;
   const dom = id.split(".")[0];
   if (luce && ["light", "switch"].includes(dom)) { if (ok(id)) svc(dom, "toggle", {}, { entity_id: id }); return; }
+  /* 📺 0.8.44 (#55): la TV spenta si accende col tocco, anche senza l'icona sopra; accesa apre la sua scheda (niente spegnimenti per sbaglio) */
+  if (dom === "media_player" && ok(id) && ["off", "standby"].includes(S[id].state) && ((+attr(id, "supported_features") || 0) & 128)) {
+    svc("media_player", "turn_on", {}, { entity_id: id }).then(() => toast("📺 " + nm(id) + " · " + t("accendo", "turning on"))).catch(() => {}); return; }
   moreInfo(id);
 }
 /* un gesto che parte da un'icona: un tocco resta all'icona; se il dito si muove (o è la rotellina) passa alla casa, che gira o ingrandisce.

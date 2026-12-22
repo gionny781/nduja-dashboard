@@ -755,8 +755,11 @@ function datiModello() {
     R.push(`{% set cb = namespace(l=[]) %}`);
     for (const x of P.carburante.L) {
       const tr = x.ids.trend, mi = x.ids.min || x.ids.top; if (!tr || !mi) continue;
-      const T = jNum(tr), M = jNum(mi), A = k => `state_attr(${JSON.stringify(mi)}, ${JSON.stringify(k)})`, L0 = `((${A("stations")} or [{}])[0])`;
-      R.push(`{% if ${T} | is_number and ${M} | is_number and (${T} | float | abs) >= ${so} %}{% set st = ${A("cheapest_station")} or ${L0}.name %}{% set ind = ${A("cheapest_station_address")} or ${L0}.address %}{% set d = ${A("cheapest_station_distance_km")} or ${L0}.distance_km %}`
+      /* 0.8.44: «stations» c'è solo nel sensore della classifica (top), non in quello del minimo: lo leggo da lì, con .get(), così se manca
+         la riga salta il distributore senza errori nei log */
+      const T = jNum(tr), M = jNum(mi), A = k => `state_attr(${JSON.stringify(mi)}, ${JSON.stringify(k)})`;
+      const LS = x.ids.top ? `state_attr(${JSON.stringify(x.ids.top)}, 'stations')` : "none";
+      R.push(`{% if ${T} | is_number and ${M} | is_number and (${T} | float | abs) >= ${so} %}{% set ls = ${LS} %}{% set l0 = ls[0] if ls is sequence and ls is not string and ls | count > 0 else {} %}{% set l0 = l0 if l0 is mapping else {} %}{% set st = ${A("cheapest_station")} or l0.get('name') %}{% set ind = ${A("cheapest_station_address")} or l0.get('address') %}{% set d = ${A("cheapest_station_distance_km")} or l0.get('distance_km') %}`
         + `{% set cb.l = cb.l + [${J(x.nome)} ~ (${J(t(" oggi costa meno del solito (", " costs less than usual today ("))} if (${T} | float) < 0 else ${J(t(" oggi costa più del solito (", " costs more than usual today ("))}) ~ ('+' if (${T} | float) > 0 else '−') ~ ((${T} | float | abs) | round(1)) ~ '%' ~ ${J(t(" sulla media degli ultimi giorni): il più basso in zona è ", " on the recent average): the lowest in the area is "))} ~ ((${M} | float) | round(3)) ~ ' ' ~ ${J(x.u)}`
         + ` ~ ((${J(t(" da ", " at "))} ~ st ~ ((', ' ~ ind) if ind else '') ~ ((${J(t(", a ", ", "))} ~ (d | round(1)) ~ ${J(t(" km", " km away"))}) if d is number else '')) if st else '')] %}{% endif %}`);
     }
