@@ -185,6 +185,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.47 | ven 25 dic | 📺 canali preferiti della TV (#52) ([scheda](docs/sviluppo/0.8.47.md)) |
 | 0.8.48 | sab 26 dic | 🗺️ mappa con più tracker (#53) ([scheda](docs/sviluppo/0.8.48.md)) |
 | 0.8.49 | dom 27 dic | 🏠 Casa 3D: le idee di erikamrc84 (#54) ([scheda](docs/sviluppo/0.8.49.md)) |
+| 0.8.50 | lun 28 dic | 📨 pagina «Messaggi delle automazioni» con App / Telegram / tutti e due (rimasta fuori dalla 0.8.45) · 🏠 pavimenti esterni che sfarfallano nella Casa 3D (#44, rimasti fuori dalla 0.8.44) ([scheda](docs/sviluppo/0.8.50.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
