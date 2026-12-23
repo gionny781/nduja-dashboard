@@ -1064,7 +1064,7 @@ export const PAGINE = [
       tocchi: [
         "**✏️ Raccolta differenziata**: «✨ Automatico», «✋ Scelgo io» o «🚫 Nessuna»; valgono solo i ritiri veri, gli altri eventi restano nell'Agenda col loro titolo. Per crearla da zero: **♻️ Imposta la raccolta** (capitolo dopo).",
         "**Oggi · Settimana · Mese**: ogni dispositivo ricorda la vista.",
-        "**＋ Evento**: aggiungi un impegno (mai da solo nella raccolta).",
+        "**＋ Evento**: aggiungi un impegno (mai da solo nella raccolta). **⏰**: promemoria qualche ora prima.",
         "**✏️ Calendari** (anche dalla ✏️ dell'Agenda in Home): quali mostrare, colori, quanti giorni ed eventi nell'Agenda della Home. I ritiri della raccolta stanno nella loro scheda e non occupano l'Agenda.",
       ],
       sola: "Usa tutti i calendari che hai in Home Assistant (Google, Local Calendar, CalDAV…).",
@@ -1078,7 +1078,7 @@ export const PAGINE = [
       tocchi: [
         "**✏️ Waste collection**: «✨ Automatic», «✋ I choose» or «🚫 None»; only real pickups count, other events stay in the Agenda with their own title. To create it from scratch: **♻️ Set up collection** (next chapter).",
         "**Today · Week · Month**: each device remembers the view.",
-        "**＋ Event**: add an event (never into the collection by itself).",
+        "**＋ Event**: add an event (never into the collection by itself). **⏰**: reminder a few hours before.",
         "**✏️ Calendars** (also from the Agenda's ✏️ on Home): which to show, colours, how many days and events in the Home Agenda. Waste pickups live in their own card and don't take up the Agenda.",
       ],
       sola: "It uses every calendar you have in Home Assistant (Google, Local Calendar, CalDAV…).",
@@ -1161,7 +1161,7 @@ export const PAGINE = [
       ],
       sola: "Le salva in una lista di Home Assistant: non ce l'hai? «Crea la lista Scadenze» la crea con un tocco.",
       consigli: [
-        "Nella notifica del telefono ci sono «✓ Fatto» e «⏰ Ricordamelo domani».",
+        "Nella notifica del telefono ci sono «✓ Fatto» e «⏰ Ricordamelo domani». Per quelle con l'ora anche **⏰ qualche ora prima**.",
       ],
     },
     en: {
@@ -1174,7 +1174,7 @@ export const PAGINE = [
       ],
       sola: "It saves them in a Home Assistant list: don't have one? «Create the Deadlines list» makes it in one tap.",
       consigli: [
-        "The phone notification has «✓ Done» and «⏰ Remind me tomorrow».",
+        "The phone notification has «✓ Done» and «⏰ Remind me tomorrow». For those with a time also **⏰ a few hours before**.",
       ],
     },
   },
@@ -1191,6 +1191,7 @@ export const PAGINE = [
       sola: "Con l'elenco vuoto propone qualche esempio (bagno, aspirapolvere, spazzatura…). Chiunque in casa può aggiungerle e segnarle.",
       consigli: [
         "Dal tablet di casa la plancia chiede chi l'ha fatta.",
+        "**⏰ Promemoria** sul telefono qualche ora o giorno prima: in ⚙️ per tutte, in ✏️ per una sola.",
       ],
     },
     en: {
@@ -1204,6 +1205,7 @@ export const PAGINE = [
       sola: "With an empty list it suggests a few examples (bathroom, vacuuming, bins…). Anyone at home can add and tick them.",
       consigli: [
         "From the household tablet the dashboard asks who did it.",
+        "**⏰ Reminders** on the phone a few hours or days before: in ⚙️ for all, in ✏️ for just one.",
       ],
     },
   },
@@ -1737,7 +1739,7 @@ export const PAGINE = [
       sotto: "Entrate, uscite, ore e straordinari contati da soli con la posizione del telefono.",
       serve: "Tocca una **persona** (scheda Persone della Home): nella sezione **👔 Lavoro** vedi se è **dentro** e da che ora, le ore di **oggi** con la barra delle ore previste, la **settimana** e il **mese** con gli **straordinari**, le ferie e la malattia, e i giorni lavorativi **da segnare** (senza presenze né assenza). Entrate e uscite le registra **Home Assistant**, anche a plancia chiusa: quando arriva nella zona di lavoro e ci resta qualche minuto. In Home la scheda **«Lavoro»** con le ore di oggi e della settimana: la vede solo la persona stessa.",
       tocchi: [
-        "**👔 Attiva** (o **✏️**): la zona di lavoro (anche più d'una), i minuti per contare entrata e uscita, l'**orario fisso** (inizio, fine, pausa) o **a turni** con il calendarietto, i giorni lavorativi, le ore previste, da quanti minuti conta lo straordinario e i tipi di assenza.",
+        "**👔 Attiva** (o **✏️**): la zona di lavoro (anche più d'una), i minuti per contare entrata e uscita, l'**orario fisso** (inizio, fine, pausa) o **a turni** con il calendarietto, i giorni lavorativi, le ore previste, da quanti minuti conta lo straordinario, i tipi di assenza e **🚑 in giro** (uscite nel turno non contate).",
         "**📋 Registro**: il mese giorno per giorno. Tocca un giorno per **aggiungere, spostare o togliere** un'entrata o un'uscita (per quando il GPS sbaglia, con una nota) o segnarlo come **ferie, malattia, permesso, altro**.",
         "**🏖 Assenza**: dal… al…, anche in anticipo. **⬇️ CSV**: il mese in un file per Excel o LibreOffice.",
       ],
@@ -1752,7 +1754,7 @@ export const PAGINE = [
       sotto: "Entries, exits, hours and overtime counted automatically from the phone's location.",
       serve: "Tap a **person** (People card on Home): the **👔 Work** section shows whether they're **in** and since when, **today's** hours with a bar of the expected ones, the **week** and the **month** with **overtime**, holidays and sick leave, and the working days **to mark** (no attendance and no absence). Entries and exits are recorded by **Home Assistant**, even with the dashboard closed: when they reach the work zone and stay a few minutes. On Home the **«Work»** card with today's and this week's hours: only the person themselves sees it.",
       tocchi: [
-        "**👔 Turn on** (or **✏️**): the work zone (more than one too), the minutes to count entry and exit, **fixed hours** (start, end, break) or **shifts** with the small calendar, working days, expected hours, from how many minutes overtime counts and the absence types.",
+        "**👔 Turn on** (or **✏️**): the work zone (more than one too), the minutes to count entry and exit, **fixed hours** (start, end, break) or **shifts** with the small calendar, working days, expected hours, from how many minutes overtime counts, the absence types and **🚑 out and about** (exits during the shift not counted).",
         "**📋 Log**: the month day by day. Tap a day to **add, move or remove** an entry or exit (for when GPS gets it wrong, with a note) or mark it as **holiday, sick leave, leave, other**.",
         "**🏖 Absence**: from… to…, in advance too. **⬇️ CSV**: the month in a file for Excel or LibreOffice.",
       ],

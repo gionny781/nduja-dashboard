@@ -12,12 +12,12 @@ import { SEZ_PERSONA } from "./people.js";
 import { funzione } from "./integrazioni.js";
 
 /* ================= dati ================= */
-const LV = { stato: null, carico: false, persone: {}, attese: {}, err: null };
+const LV = { stato: null, carico: false, persone: {}, attese: {}, giro: {}, err: null };
 async function carica() {
   LV.carico = true;
   try {
     const r = await ws({ type: "nduja_dashboard/lavoro_get" });
-    Object.assign(LV, { stato: "ok", persone: r.persone || {}, attese: r.attese || {}, err: null });
+    Object.assign(LV, { stato: "ok", persone: r.persone || {}, attese: r.attese || {}, giro: r.giro || {}, err: null });
   } catch (e) { if (LV.stato !== "ok") LV.stato = "errore"; LV.err = e?.code || e?.message || String(e); }
   finally { LV.carico = false; }
   render();
@@ -136,7 +136,8 @@ function stato(pid) {
   const tx = d != null ? t("Dentro dalle ", "In since ") + ora2(d) : g.ass ? tipoDi(cfg(pid), g.ass.k)[2] + " " + tipoDi(cfg(pid), g.ass.k)[1] : t("Fuori", "Out");
   const sotto = t("oggi ", "today ") + oreTesto(g.fatte) + (g.prevTot ? t(" di ", " of ") + oreTesto(g.prevTot) : "") + (g.st ? ` · <b class="lv1x">${t("straordinario", "overtime")} ${oreTesto(g.st, true)}</b>` : "");
   return `<div class="lv1o ${d != null ? "in" : ""}"><span class="lv1p" aria-hidden="true"></span><div class="tx"><b>${esc(tx)}</b><span>${sotto}</span>
-    ${att ? `<small>⏳ ${att === "in" ? t("appena arrivato al lavoro: l'entrata si conta tra pochi minuti", "just arrived at work: the entry counts in a few minutes") : t("appena uscito: l'uscita si conta tra pochi minuti", "just left: the exit counts in a few minutes")}</small>` : ""}</div></div>${barra(g.fatte, g.prevTot)}`;
+    ${att === "out" && dati().giro?.[pid] ? `<small>🚑 ${t("in giro: l'uscita si conta a fine turno, alle ", "out and about: the exit counts at the end of the shift, at ")}${esc(ora2(dati().giro[pid] * 1000))}</small>`
+      : att ? `<small>⏳ ${att === "in" ? t("appena arrivato al lavoro: l'entrata si conta tra pochi minuti", "just arrived at work: the entry counts in a few minutes") : t("appena uscito: l'uscita si conta tra pochi minuti", "just left: the exit counts in a few minutes")}</small>` : ""}</div></div>${barra(g.fatte, g.prevTot)}`;
 }
 function riquadri(pid) {
   const c = cfg(pid), k = oggi(), W = periodo(pid, lunedi(k), k), M = periodo(pid, meseDi(k) + "-01", k);
@@ -324,6 +325,8 @@ function schedaImpostazioni() {
     <label class="fld1"><span>${t("Posizione da", "Location from")}</span><select data-chg="lvImpV" data-k="tracker"><option value="">${t("La persona (tutti i suoi tracker)", "The person (all their trackers)")}</option>${TR.map(id => `<option value="${id}" ${b.tracker === id ? "selected" : ""}>${esc(nm(id))}</option>`).join("")}</select></label>
     <div class="row lv1d2">${num("minIn", t("Minuti dentro per contare l'entrata", "Minutes inside to count the entry"), 0, 240)}${num("minOut", t("Minuti fuori per contare l'uscita", "Minutes outside to count the exit"), 0, 240)}</div>
     <div class="small muted">${t("Così un passaggio veloce davanti al lavoro non conta. L'ora registrata resta quella vera dell'arrivo e dell'uscita.", "So quickly passing by work doesn't count. The recorded time stays the real arrival and exit time.")}</div>
+    <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="lvImpGiro" ${b.giro ? "checked" : ""}> 🚑 ${t("Lavora anche in giro: durante il turno le uscite non contano", "Also works out and about: exits during the shift don't count")}</label>
+    <div class="small muted">${t("Per chi esce col mezzo (ambulanza, autisti, tecnici): l'uscita si conta a fine turno, o quando arriva a casa se è prima. Fuori turno conta come sempre.", "For who leaves with a vehicle (ambulance, drivers, technicians): the exit counts at the end of the shift, or on getting home if earlier. Outside the shift it counts as usual.")}</div>
     <div class="fl1">🕘 ${t("Orario", "Schedule")}</div>
     <div class="seg" role="group"><button class="${b.turno !== "turni" ? "act" : ""}" data-act="lvTurnoTipo" data-v="fisso">${t("Orario fisso", "Fixed hours")}</button><button class="${b.turno === "turni" ? "act" : ""}" data-act="lvTurnoTipo" data-v="turni">${t("A turni", "Shifts")}</button></div>
     ${b.turno === "turni" ? `<div class="lv1tl">${(b.turni || []).map((tu, i) => `<div class="lv1tr lvc${i % 4}"><input type="text" maxlength="24" value="${esc(tu.nome)}" data-chg="lvImpV" data-k="turni.${i}.nome" aria-label="${t("Nome del turno", "Shift name")}">
@@ -346,6 +349,7 @@ function schedaImpostazioni() {
 const imp = fn => { fn(IM.b); render(); };
 CHG.lvImpV = el => imp(b => { let v = el.value; if (el.dataset.n) v = v === "" ? (el.dataset.k === "ore" ? null : 0) : Math.max(0, +v); if (el.dataset.k === "tracker" && !v) v = undefined; metti(b, el.dataset.k, v); });
 CHG.lvImpOn = el => imp(b => { b.on = el.checked; });
+CHG.lvImpGiro = el => imp(b => { b.giro = el.checked || undefined; });
 CHG.lvImpPausa = el => imp(b => { b.pausaAuto = el.checked ? undefined : false; });
 CHG.lvImpHome = el => imp(b => { b.noHome = el.checked ? undefined : true; });
 CHG.lvImpTipi = el => imp(b => { const L = el.value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 10); b.tipi = L.length ? L : undefined; });

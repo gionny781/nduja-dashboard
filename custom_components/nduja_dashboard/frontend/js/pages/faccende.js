@@ -6,6 +6,7 @@
 import { S, ACT, CHG, UI, LAYOUT, HOME_EXTRA, IT, t, LOC, esc, nm, attr, ents, allEnts, card, page, toast, openSheet, closeSheet, render, sGet, sSet, sicuro, isAdmin } from "../core.js";
 import { casa, casaCambia, casaErrore } from "../casa.js";
 import { cambia } from "../edit.js";
+import { rigaPromemoria, sceltaFaccenda } from "../promemoria.js";
 
 const SEZ = "faccende";
 const MAX_STORIA = 12, MAX_LAVORI = 150;
@@ -191,7 +192,8 @@ const cfg = () => `<div class="sh-head"><div><h3>⚙️ ${t("Faccende", "Chores"
     <label class="fld1"><span>${t("Faccende nella scheda della Home", "Chores on the Home card")}</span><select data-chg="faInHome">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option value="${n}" ${inHome() === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
     <p class="small muted" style="margin:6px 0 0">${t("Le altre restano qui: in Home compare «e altre…». Prima quelle in ritardo e quelle che toccano a te.", "The others stay here: Home shows «and more…». Overdue ones and yours come first.")}</p>
     <label class="fld1"><span>${t("Mostra in anticipo", "Show ahead")}</span><select data-chg="faAnticipo">${[0, 1, 2, 3, 7].map(n => `<option value="${n}" ${anticipo() === n ? "selected" : ""}>${n === 0 ? t("Solo oggi e in ritardo", "Only today and overdue") : n === 1 ? t("Anche quelle di domani", "Also tomorrow's") : t(`Anche quelle dei prossimi ${n} giorni`, `Also the next ${n} days`)}</option>`).join("")}</select></label>
-    <p class="small muted" style="margin:6px 0 0">${t("Per prepararsi prima: quelle in anticipo vengono dopo quelle di oggi. Quelle appena fatte non ricompaiono.", "To get ready early: chores ahead come after today's. The ones just done don't show again.")}</p>`;
+    <p class="small muted" style="margin:6px 0 0">${t("Per prepararsi prima: quelle in anticipo vengono dopo quelle di oggi. Quelle appena fatte non ricompaiono.", "To get ready early: chores ahead come after today's. The ones just done don't show again.")}</p>
+    ${rigaPromemoria("faccende")}`;
 const faccSet = (k, v, def, msg) => cambia(l => { l.faccende = { ...(l.faccende || {}) }; if (v === def) delete l.faccende[k]; else l.faccende[k] = v; if (!Object.keys(l.faccende).length) delete l.faccende; }, msg);
 CHG.faInHome = el => faccSet("inHome", +el.value, 5, "🧹 " + t("In Home: ", "On Home: ") + el.value);
 CHG.faAnticipo = el => faccSet("anticipo", +el.value, 0, "🧹 " + el.selectedOptions[0]?.textContent);
@@ -226,6 +228,7 @@ function scheda() {
     <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><label class="row" style="gap:8px"><input type="checkbox" data-chg="faMai" ${F.mai ? "checked" : ""}> ${t("Mai fatto", "Never done")}</label>
       ${F.mai ? "" : `<input id="fa1d" class="fkn1 dt" type="date" max="${oggiISO()}" value="${esc(F.data)}" data-chg="faData" aria-label="${t("Ultima volta", "Last time")}">`}</div>
     <p class="small muted" style="margin:6px 0 0">${t("Prossima volta: ", "Next time: ")}<b>${esc(prossima)}</b></p>
+    ${sceltaFaccenda(F.prima, "faPrima")}
     <div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn pri" data-act="faSalva">💾 ${t("Salva", "Save")}</button>
       ${F.nuovo ? "" : `<button class="btn" data-act="faFattoDa" data-id="${esc(F.id)}">✓ ${t("Fatto da…", "Done by…")}</button>${(F.storia || []).length ? `<button class="btn" data-act="faAnnulla" data-id="${esc(F.id)}">↺ ${t("Annulla l'ultimo «Fatto»", "Undo the last «Done»")}</button>` : ""}
         <button class="btn bad" data-act="faDel" data-id="${esc(F.id)}">🗑 ${t("Elimina", "Delete")}</button>`}</div>
@@ -234,6 +237,7 @@ function scheda() {
 CHG.faF = el => { if (F) F[el.dataset.k] = el.value; };
 CHG.faOgni = el => { if (!F) return; F.ogni = Math.max(1, Math.min(365, Math.round(+el.value) || 1)); render(); };
 CHG.faTocca = el => { if (F) F.tocca = el.value; };
+CHG.faPrima = el => { if (F) F.prima = el.value === "" ? undefined : Math.max(0, Math.min(10080, Math.round(+el.value) || 0)); };
 CHG.faMai = el => { if (!F) return; F.mai = el.checked; if (!F.mai && !F.data) F.data = oggiISO(); render(); };
 CHG.faData = el => { if (!F) return; F.data = el.value && el.value <= oggiISO() ? el.value : oggiISO(); if (el.value !== F.data) el.value = F.data; render(); };
 const leggiCampi = () => { const n = document.getElementById("fa1n"); if (F && n) F.nome = n.value; };
@@ -256,12 +260,12 @@ Object.assign(ACT, {
     const orig = F.nuovo ? null : trova(F.id);
     /* ultima volta: se il giorno non cambia tengo l'ora vera; oggi = adesso; un altro giorno = a mezzogiorno */
     const ultima = F.mai ? null : orig?.ultima && dataLocale(orig.ultima) === F.data ? orig.ultima : F.data === oggiISO() ? new Date().toISOString() : new Date(F.data + "T12:00:00").toISOString();
-    const v = { nome, icona: F.icona || "🧹", ogni: F.ogni, chi: F.chi.filter(p => S[p]), modo: F.modo === "fisso" ? "fisso" : "turno", tocca: F.tocca || null, ultima };
+    const v = { nome, icona: F.icona || "🧹", ogni: F.ogni, chi: F.chi.filter(p => S[p]), modo: F.modo === "fisso" ? "fisso" : "turno", tocca: F.tocca || null, ultima, ...(F.prima != null ? { prima: F.prima } : {}) };
     const id = F.id, nuovo = F.nuovo;
     const ok = await casaCambia(SEZ, d => {
       d.lavori = d.lavori || [];
       const l = d.lavori.find(x => x.id === id);
-      if (l) Object.assign(l, v);
+      if (l) { Object.assign(l, v); if (!("prima" in v)) delete l.prima; }
       else { if (d.lavori.length >= MAX_LAVORI) { toast(t("Troppe faccende", "Too many chores"), true); return false; } d.lavori.push({ id, ...v, storia: [] }); }
     }, (nuovo ? "＋ " : "💾 ") + nome);
     if (ok) { F = null; closeSheet(); }

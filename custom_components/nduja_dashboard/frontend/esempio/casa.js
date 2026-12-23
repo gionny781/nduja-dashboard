@@ -1295,7 +1295,9 @@ export function casaFinta(O = {}) {
     const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");
     if (!C.lavoro) C.lavoro = { rev: 1, dati: localStorage.getItem("mockLavoro") && localStorage.getItem("mockLavoro") !== "spento" ? lavoroDemo() : { p: {} } };
     const salva = () => { C.lavoro.rev++; localStorage.setItem("mockCasa", JSON.stringify(C)); setTimeout(() => window.mockCasaEv?.({ sezione: "lavoro", rev: C.lavoro.rev }), 30); };
-    if (m.type.endsWith("lavoro_get")) { localStorage.setItem("mockCasa", JSON.stringify(C)); return { rev: C.lavoro.rev, persone: Object.fromEntries(Object.entries(C.lavoro.dati.p || {}).filter(([pid]) => puo(pid))), attese: {} }; }
+    if (m.type.endsWith("lavoro_get")) { localStorage.setItem("mockCasa", JSON.stringify(C)); /* mockLavoroGiro: Mario è uscito col mezzo durante il turno (🚑 in giro, l'uscita si conta alle 17:00) */
+      const giro = localStorage.getItem("mockLavoroGiro") && puo("person.mario") ? { "person.mario": Math.round(new Date().setHours(17, 0, 0, 0) / 1000) } : {};
+      return { rev: C.lavoro.rev, persone: Object.fromEntries(Object.entries(C.lavoro.dati.p || {}).filter(([pid]) => puo(pid))), attese: Object.fromEntries(Object.keys(giro).map(k => [k, "out"])), giro }; }
     if (!puo(m.persona)) throw { code: "unauthorized", message: "solo la persona o un amministratore" };
     if (m.type.endsWith("lavoro_imposta")) { LAYOUT.lavoro = { ...(LAYOUT.lavoro || {}) }; if (m.scelte) LAYOUT.lavoro[m.persona] = m.scelte; else delete LAYOUT.lavoro[m.persona];
       localStorage.setItem("mockLayout", JSON.stringify(LAYOUT)); console.log("LAVORO imposta", JSON.stringify(m)); return { lavoro: LAYOUT.lavoro }; }

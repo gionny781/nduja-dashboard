@@ -43,6 +43,7 @@ from .radio import async_remove_radio, async_setup_radio
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_remove_jellyfin, async_setup_jellyfin
 from .lavoro import SEZ as SEZ_LAVORO, async_remove_lavoro, async_setup_lavoro
+from .promemoria import async_remove_promemoria, async_setup_promemoria
 from .mealie import async_setup_mealie
 from .zigbeemappa import async_setup_zigbeemappa, async_unload_zigbeemappa
 from .telecamere import async_setup_telecamere
@@ -163,6 +164,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_attivita(hass)   # ⏱️ attività in corso sull'iPhone (Live Activity, app 0.13.0): lavatrice, auto, garage, stampa (attivita.py, 0.8.35.1)
     await async_setup_ricche(hass)   # 🔔 foto e pulsanti nelle notifiche dell'app 0.15.0: citofono, garage aperto, persona (ricche.py, 0.8.41)
     async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
+    await async_setup_promemoria(hass, _casa_leggi)   # ⏰ promemoria qualche ora prima: agenda, faccende, scadenze (promemoria.py, 0.8.45)
     async_setup_posta(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 📬 posta nella cassetta: arrivata e ritirata anche a plancia chiusa (posta.py, 0.8.38)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
@@ -231,6 +233,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_radio(hass)
     await async_remove_notizie(hass)
     async_remove_lavoro(hass)
+    async_remove_promemoria(hass)
     async_remove_posta(hass)
     await async_remove_app(hass)
     await async_remove_avvisi(hass)

@@ -3,6 +3,7 @@ import { S, ACT, CHG, LAYOUT, UI, t, LOC, esc, nm, ents, card, empty, page, svc,
 import { calendari, colore, COLORI, puoScrivere, eventi, nelGiorno, ora, nomeGiorno, allDay, inizio, calNomeRifiuti, perAgenda } from "../agenda.js";
 import { calRaccolta, eCalRaccolta } from "../raccolta.js";
 import { pulsante } from "../integrazioni.js";
+import { rigaPromemoria } from "../promemoria.js";
 
 /* giorni mostrati: scelta di questo dispositivo (oggi, settimana, mese) */
 const V = { giorni: [1, 7, 30].includes(+sGet("calGiorni")) ? +sGet("calGiorni") : 7 };
@@ -131,4 +132,4 @@ page("calendario", { richiede: RICHIEDE, title: t("Calendario", "Calendar"), sho
   render: () => `<div class="g g3">${card("📅 " + t("Calendario", "Calendar"), `
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:6px"><div class="seg">${[[1, t("Oggi", "Today")], [7, t("Settimana", "Week")], [30, t("Mese", "Month")]].map(([v, n]) => `<button class="${V.giorni === v ? "act" : ""}" data-act="calDays" data-v="${v}">${n}</button>`).join("")}</div>
         <span style="flex:1"></span>${ents("calendar").some(puoScrivere) ? `<button class="btn pri sm" data-act="evNew">＋ ${t("Evento", "Event")}</button>` : ""}${isAdmin() ? `<button class="btn sm" data-act="calEdit">✏️ ${t("Calendari", "Calendars")}</button>` : ""}</div>
-      ${elenco(V.giorni)}`, { cls: "span3" })}</div>` });
+      ${elenco(V.giorni)}${rigaPromemoria("agenda")}`, { cls: "span3" })}</div>` });

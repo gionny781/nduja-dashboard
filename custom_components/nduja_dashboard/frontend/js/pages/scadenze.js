@@ -16,6 +16,7 @@ import { S, REG, DEVICES, ACT, CHG, UI, VISTE, HOME_EXTRA, LAYOUT, PAGES, utente
   ready, toast, openSheet, closeSheet, render, sicuro, isAdmin, go, apriHA, etichettaNduja } from "../core.js";
 import { cambia } from "../edit.js";
 import { voci, cmd, leggi, listaKo, ESCLUSE } from "./liste.js";
+import { rigaPromemoria } from "../promemoria.js";
 
 /* funzioni delle liste di Home Assistant (TodoListEntityFeature) */
 const F_ADD = 1, F_DEL = 2, F_UPD = 4, F_DATA = 16, F_ORA = 32, F_DESC = 64;
@@ -256,7 +257,7 @@ function promemoriaCard() {
   return `<section class="card sc1p"><div class="ch"><h2>🔔 ${t("Promemoria", "Reminders")}</h2>${isAdmin() ? `<button class="btn sm" data-act="scProm">${on ? "✏️" : t("Attiva", "Turn on")}</button>` : ""}</div>
     ${on ? `<div class="sc1ps"><b>${esc(anticipiTesto(p.anticipi))}</b><span>${t("alle", "at")} ${esc(p.ora || "09:00")} · ${esc(chi.join(", ") || "—")}</span></div>
       <div class="small muted" style="margin-top:8px">${t("Sul telefono con «✓ Fatto» e «⏰ Ricordamelo domani».", "On the phone with «✓ Done» and «⏰ Remind me tomorrow».")}</div>`
-    : `<div class="small muted">${isAdmin() ? t("Una notifica sul telefono prima di ogni scadenza, anche a plancia chiusa.", "A phone notification before each deadline, even with the dashboard closed.") : t("Spenti. Li attiva un amministratore.", "Off. An admin can turn them on.")}</div>`}</section>`;
+    : `<div class="small muted">${isAdmin() ? t("Una notifica sul telefono prima di ogni scadenza, anche a plancia chiusa.", "A phone notification before each deadline, even with the dashboard closed.") : t("Spenti. Li attiva un amministratore.", "Off. An admin can turn them on.")}</div>`}${rigaPromemoria("scadenze")}</section>`;
 }
 function pagina() {
   const id = lista();

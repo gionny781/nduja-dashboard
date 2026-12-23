@@ -62,7 +62,13 @@ const cambiaTel = (c, k) => { const L = new Set(destinatari(c)); L.has(k) ? L.de
 const allarmi = () => ordina(ents("alarm_control_panel"), "allarmi");
 const allarmeDi = c => c.allarme && S[c.allarme] ? c.allarme : allarmi()[0] || null;
 /** l'allarme si inserisce «fuori casa» senza codice? (il tasto «Inserisci» della notifica non può chiederlo) */
-const armabile = a => !!a && (+attr(a, "supported_features") & 2) > 0 && (!attr(a, "code_format") || attr(a, "code_arm_required") === false);
+const senzaCodice = a => !attr(a, "code_format") || attr(a, "code_arm_required") === false;
+const armabile = a => !!a && (+attr(a, "supported_features") & 2) > 0 && senzaCodice(a);
+/** …e «in casa» (0.8.45, #48: chi ha un cane in casa lo inserisce parziale) */
+const armabileCasa = a => !!a && (+attr(a, "supported_features") & 1) > 0 && senzaCodice(a);
+/** i tasti della notifica del resoconto (LAYOUT.uscita.tasti: "away" | "home"; senza scelta solo «fuori casa», come prima),
+    solo quelli che l'allarme sa fare senza codice */
+const tastiUscita = (c, a) => (Array.isArray(c.tasti) ? c.tasti : ["away"]).filter(k => k === "away" ? armabile(a) : k === "home" ? armabileCasa(a) : false);
 function sceltaAllarme(c, act) {
   const A = allarmi(); if (A.length < 2) return "";
   const a = allarmeDi(c);
@@ -136,21 +142,23 @@ function messaggioUscita(c) {
 }
 function autUscita() {
   const c = conf("uscita"); if (c.on !== true || !persone().length) return null;
-  const km = kmUscita(c), a = allarmeDi(c), arma = armabile(a), T = destinatari(c);
+  const km = kmUscita(c), a = allarmeDi(c), K = tastiUscita(c, a), arma = K.length > 0, T = destinatari(c);
   if (!T.length) return null;
+  const TASTO = { away: ["NDUJA_USCITA_ARMA", "arma", "alarm_arm_away", K.length > 1 ? "🛡️ " + t("Fuori casa", "Away") : "🛡️ " + t("Inserisci l'allarme", "Arm the alarm")],
+    home: ["NDUJA_USCITA_ARMA_CASA", "arma_casa", "alarm_arm_home", "🏠 " + t("In casa", "Home")] };
   const notifica = conTasto => ({ repeat: { for_each: T, sequence: [{ action: "notify.{{ repeat.item }}", data: { title: "🚪 " + t("Siete usciti tutti", "Everyone has left"), message: "{{ testo }}",
-    data: { tag: "nduja_uscita", group: "nduja_uscita", ...(conTasto ? { actions: [{ action: "NDUJA_USCITA_ARMA", title: "🛡️ " + t("Inserisci l'allarme", "Arm the alarm") }] } : {}) } }, continue_on_error: true }] } });
+    data: { tag: "nduja_uscita", group: "nduja_uscita", ...(conTasto ? { actions: K.map(k => ({ action: TASTO[k][0], title: TASTO[k][3] })) } : {}) } }, continue_on_error: true }] } });
   return { id: "nduja_uscita", alias: "'Nduja · " + t("uscita", "leaving"),
     description: t(`Creata da 'Nduja Dashboard (Sicurezza → ⚙️ → 🚪 Resoconto quando uscite tutti): quando tutti sono fuori${km ? ` e a più di ${fnum(km, km % 1 ? 1 : 0)} km` : ""} manda il resoconto della casa. Si cambia dalla plancia.`,
       `Created by 'Nduja Dashboard (Security → ⚙️ → 🚪 Report when everyone leaves): when everyone is out${km ? ` and more than ${fnum(km, km % 1 ? 1 : 0)} km away` : ""} it sends the home report. Change it from the dashboard.`),
     triggers: [{ trigger: "template", value_template: tuttiFuori(km), for: { minutes: 1 }, id: "fuori" },
-      ...(arma ? [{ trigger: "event", event_type: "mobile_app_notification_action", event_data: { action: "NDUJA_USCITA_ARMA" }, id: "arma" }] : [])],
+      ...K.map(k => ({ trigger: "event", event_type: "mobile_app_notification_action", event_data: { action: TASTO[k][0] }, id: TASTO[k][1] }))],
     conditions: [],
     actions: [{ choose: [
       { conditions: [{ condition: "trigger", id: "fuori" }], sequence: [{ variables: { testo: messaggioUscita(c) } },
         arma ? { if: [{ condition: "state", entity_id: a, state: "disarmed" }], then: [notifica(true)], else: [notifica(false)] } : notifica(false)] },
-      ...(arma ? [{ conditions: [{ condition: "trigger", id: "arma" }, { condition: "state", entity_id: a, state: "disarmed" }],
-        sequence: [{ action: "alarm_control_panel.alarm_arm_away", target: { entity_id: a } }] }] : [])] }],
+      ...K.map(k => ({ conditions: [{ condition: "trigger", id: TASTO[k][1] }, { condition: "state", entity_id: a, state: "disarmed" }],
+        sequence: [{ action: "alarm_control_panel." + TASTO[k][2], target: { entity_id: a } }] }))] }],
     mode: "queued", max: 5 };
 }
 
@@ -162,10 +170,36 @@ const NO_CAM = /map|mappa|radar|_sub\b|sub_?stream|_sd\b|snapshot|istantan/i;
 export function camAuto(s) { const a = areaOf(s); if (!a) return null; return idsDi("camera").filter(id => S[id] && S[id].state !== "unavailable" && !NO_CAM.test(id) && areaOf(id) === a)[0] || null; }
 const camDi = (c, s) => { const x = c.cam?.[s]; return x === "no" ? null : x && S[x] ? x : camAuto(s); };
 const pausaMin = c => { const v = Math.round(+c.pausa); return c.pausa === 0 ? 0 : v >= 1 && v <= 60 ? v : 2; };
-/** la condizione «casa vuota»: allarme inserito fuori casa (o vacanza), oppure tutti fuori se non c'è allarme */
+/* 🛡️ quali allarmi e in che modo (0.8.45, #48: le Arlo attive, da sole o insieme all'allarme di casa).
+   LAYOUT.movimento.allarmi = [id…] (senza scelta: l'allarme di prima), .modi = { id: [stati] } (senza scelta: fuori casa o vacanza),
+   .tutti = true se devono essere inseriti tutti insieme (senza: basta uno). Senza scelte la condizione è identica a prima. */
+const MODI_ALL = () => [["away", ["armed_away", "armed_vacation"], 2 | 32, "🚶 " + t("Fuori casa", "Away")], ["home", ["armed_home"], 1, "🏠 " + t("In casa", "Home")],
+  ["night", ["armed_night"], 4, "🌙 " + t("Notte", "Night")], ["custom", ["armed_custom_bypass"], 16, "⚙️ " + t("Personalizzato", "Custom")]];
+const ORDINE = ["armed_away", "armed_vacation", "armed_home", "armed_night", "armed_custom_bypass"];
+const MODI_DEF = ["armed_away", "armed_vacation"];
+const allarmiMov = c => Array.isArray(c.allarmi) ? c.allarmi.filter(id => S[id]) : [allarmeDi(c)].filter(Boolean);
+const modiDi = (c, a) => { const L = c.modi?.[a]; return Array.isArray(L) && L.length ? ORDINE.filter(x => L.includes(x)) : MODI_DEF; };
+/** i modi che quel pannello sa fare (senza supported_features: fuori casa e in casa) */
+const modiPossibili = a => { const f = attr(a, "supported_features"); return MODI_ALL().filter(([, , b]) => f == null ? b & 3 : (+f & b) > 0); };
+const nomeModi = (c, a) => MODI_ALL().filter(([, L]) => L.some(x => modiDi(c, a).includes(x))).map(m => m[3].replace(/^\S+ /, "").toLowerCase()).join(" " + t("o", "or") + " ");
+/** la condizione «casa vuota»: gli allarmi scelti nei modi scelti, oppure tutti fuori se non c'è allarme */
 function vuota(c) {
-  const a = allarmeDi(c);
-  return a ? { condition: "state", entity_id: a, state: ["armed_away", "armed_vacation"] } : { condition: "template", value_template: tuttiFuori(0) };
+  const A = allarmiMov(c);
+  if (!A.length) return { condition: "template", value_template: tuttiFuori(0) };
+  const C = A.map(a => ({ condition: "state", entity_id: a, state: modiDi(c, a) }));
+  return C.length === 1 ? C[0] : { condition: c.tutti ? "and" : "or", conditions: C };
+}
+function sceltaAllarmiMov(c) {
+  const A = allarmi(), sc = allarmiMov(c);
+  if (!A.length) return "";
+  const riga = a => { const on = sc.includes(a), M = modiDi(c, a);
+    return `<div class="fc1s ${on ? "on" : ""}" style="flex-wrap:wrap">${ck(on, "fcMAx", a, esc(nm(a)))}
+      ${on ? `<div class="row" style="gap:6px;flex-wrap:wrap;flex-basis:100%;margin:2px 0 4px">${modiPossibili(a).map(([k, L, , n]) => `<button class="chip1 ${L.some(x => M.includes(x)) ? "on" : ""}" data-act="fcMMo" data-k="${esc(a)}" data-v="${k}">${n}</button>`).join("")}</div>` : ""}</div>`; };
+  return `<div class="fc1sl">${A.map(riga).join("")}</div>
+    ${sc.length > 1 ? `<div class="seg" role="group" style="margin-top:8px"><button class="${c.tutti ? "" : "act"}" data-act="fcMTutti" data-v="">${t("Basta uno", "Any one")}</button><button class="${c.tutti ? "act" : ""}" data-act="fcMTutti" data-v="1">${t("Tutti insieme", "All together")}</button></div>` : ""}
+    ${aiuto(sc.length ? sc.length === 1 ? t(`Solo con «${esc(nm(sc[0]))}» inserito ${nomeModi(c, sc[0])}.`, `Only with «${esc(nm(sc[0]))}» armed ${nomeModi(c, sc[0])}.`)
+      : (c.tutti ? t("Solo quando sono inseriti tutti, ognuno nei modi scelti.", "Only when all are armed, each in the chosen modes.") : t("Quando almeno uno è inserito nei modi scelti.", "When at least one is armed in the chosen modes.")) + " " + t("Anche le telecamere con la loro base (per esempio le Arlo: «fuori casa», «in casa», standby = disinserito).", "Cameras with their own base count too (for example Arlo: «away», «home», standby = disarmed).")
+      : t("Nessun allarme scelto: vale quando siete tutti fuori casa.", "No alarm chosen: it works when everyone is away."))}`;
 }
 const haServizio = sv => !!sv?.nduja_dashboard?.foto_movimento;
 function autMovimento(sv) {
@@ -353,8 +387,11 @@ function foglioUscita() {
     <div class="fl1">📱 ${t("A chi", "To")}</div>${sceltaTelefoni(c, "fcUTel")}
     <div class="fl1">👁 ${t("Anteprima, con la casa com'è adesso", "Preview, with the home as it is now")}</div>
     <div class="fc1n"><b>🚪 ${t("Siete usciti tutti", "Everyone has left")}</b>${R.map(([i, x]) => `<span>${i} ${esc(x)}</span>`).join("")}
-      ${a && armabile(a) ? `<em>🛡️ ${t("Inserisci l'allarme", "Arm the alarm")}</em>` : ""}</div>
-    ${aiuto(a ? armabile(a) ? t("Il tasto «Inserisci l'allarme» c'è solo se l'allarme è disinserito: lo inserisce «fuori casa».", "The «Arm the alarm» button is there only when the alarm is disarmed: it arms it «away».") : t("Il tuo allarme chiede il codice: dalla notifica non si può inserire, fallo dalla plancia.", "Your alarm asks for the code: it can't be armed from the notification, do it from the dashboard.") : t("Senza allarme in Home Assistant il resoconto non ne parla.", "Without an alarm in Home Assistant the report doesn't mention it."))}
+      ${a ? tastiUscita(c, a).map(k => `<em>${k === "away" ? tastiUscita(c, a).length > 1 ? "🛡️ " + t("Fuori casa", "Away") : "🛡️ " + t("Inserisci l'allarme", "Arm the alarm") : "🏠 " + t("In casa", "Home")}</em>`).join(" ") : ""}</div>
+    ${a && (armabile(a) || armabileCasa(a)) ? `<div class="fl1">🛡️ ${t("Tasti nella notifica", "Buttons in the notification")}</div><div class="cks1">${[["away", "🚶 " + t("Inserisci fuori casa", "Arm away"), armabile(a)], ["home", "🏠 " + t("Inserisci in casa", "Arm home"), armabileCasa(a)]]
+      .map(([k, n, si]) => `<button class="chip1 ${tastiUscita(c, a).includes(k) ? "on" : ""}" data-act="fcUTasto" data-k="${k}" ${si ? "" : "disabled"}>${n}</button>`).join("")}</div>` : ""}
+    ${aiuto(a ? tastiUscita(c, a).length ? t("I tasti ci sono solo se l'allarme è disinserito. «In casa» serve per esempio se resta il cane in casa: inserisce solo una parte.", "The buttons are there only when the alarm is disarmed. «Home» is handy for example if the dog stays in: it arms only part of it.")
+      : armabile(a) || armabileCasa(a) ? t("Nessun tasto scelto: la notifica dice solo com'è l'allarme.", "No button chosen: the notification only says how the alarm is.") : t("Il tuo allarme chiede il codice: dalla notifica non si può inserire, fallo dalla plancia.", "Your alarm asks for the code: it can't be armed from the notification, do it from the dashboard.") : t("Senza allarme in Home Assistant il resoconto non ne parla.", "Without an alarm in Home Assistant the report doesn't mention it."))}
     ${aiuto(t("L'automazione la scrive la plancia e si aggiorna da sola quando aggiungi luci, finestre o termostati: le modifiche fatte a mano in Home Assistant si perdono.", "The dashboard writes the automation and updates it by itself when you add lights, windows or thermostats: changes made by hand in Home Assistant are lost."))}`;
 }
 function foglioMov() {
@@ -368,7 +405,7 @@ function foglioMov() {
     ${avvisoServizio(sv)}${rigaFunzione("casaVuotaApp")}
     ${sw(c.on === true, "fcMOn", t("Foto quando c'è movimento", "Photos on motion"), c.on ? t("Acceso: la plancia ha creato l'automazione «'Nduja · movimento» in Home Assistant.", "On: the dashboard created the «'Nduja · motion» automation in Home Assistant.") : t("Spento: nessuna foto e nessuna automazione.", "Off: no photos and no automation."))}
     <div class="fl1">🛡️ ${t("Quando", "When")}</div>
-    ${a ? sceltaAllarme(c, "fcMAl") + aiuto(t(`Solo con «${nm(a)}» inserito fuori casa (o vacanza).`, `Only with «${nm(a)}» armed away (or vacation).`)) : rigaFunzione("casaVuotaAllarme") || `<div class="gr1err">🛡️ ${t("Nessun allarme in Home Assistant: vale quando siete tutti fuori casa. Per usare l'allarme aggiungi un pannello d'allarme (per esempio «Allarme manuale», ufficiale, o Alarmo da HACS).", "No alarm in Home Assistant: it works when everyone is away. To use the alarm add an alarm panel (for example «Manual alarm», official, or Alarmo from HACS).")}</div>`}
+    ${a ? sceltaAllarmiMov(c) : rigaFunzione("casaVuotaAllarme") || `<div class="gr1err">🛡️ ${t("Nessun allarme in Home Assistant: vale quando siete tutti fuori casa. Per usare l'allarme aggiungi un pannello d'allarme (per esempio «Allarme manuale», ufficiale, o Alarmo da HACS).", "No alarm in Home Assistant: it works when everyone is away. To use the alarm add an alarm panel (for example «Manual alarm», official, or Alarmo from HACS).")}</div>`}
     <div class="fl1">🏃 ${t("Sensori", "Sensors")}</div>
     <div class="fc1sl">${L.map(riga).join("") || `<div class="small muted">${t("Nessun sensore di movimento o di presenza in casa.", "No motion or presence sensor at home.")}</div>`}</div>
     ${aiuto(t("📷 ✨ = la telecamera della stessa stanza, trovata da sola; toccala per sceglierne un'altra o «solo testo».", "📷 ✨ = the camera in the same room, found by itself; tap it to pick another one or «text only»."))}
@@ -409,4 +446,17 @@ Object.assign(ACT, {
 CHG.fcUKm = el => { const v = +el.value; scelta("uscita", c => { c.km = v === 1 ? undefined : v; }, "📏 " + (v ? fnum(v, v % 1 ? 1 : 0) + " km" : t("tutti fuori casa", "everyone away"))); };
 CHG.fcUAl = el => scelta("uscita", c => { c.allarme = el.value || undefined; });
 CHG.fcMAl = el => scelta("movimento", c => { c.allarme = el.value || undefined; });
+Object.assign(ACT, {
+  fcMAx: el => scelta("movimento", c => { const a = el.dataset.k, L = new Set(allarmiMov(c)); L.has(a) ? L.delete(a) : L.add(a); c.allarmi = allarmi().filter(x => L.has(x));
+    if (c.allarmi.length === 1 && c.allarmi[0] === allarmeDi(c)) delete c.allarmi; if (!c.allarmi || c.allarmi.length < 2) delete c.tutti; }),
+  fcMMo: el => { const a = el.dataset.k, m = MODI_ALL().find(x => x[0] === el.dataset.v); if (!m) return;
+    const M = new Set(modiDi(conf("movimento"), a)), on = m[1].some(x => M.has(x));
+    m[1].forEach(x => on ? M.delete(x) : M.add(x));
+    if (!M.size) return toast(t("Scegli almeno un modo", "Pick at least one mode"), true);
+    scelta("movimento", c => { const L = ORDINE.filter(x => M.has(x)), mm = { ...(c.modi || {}) };
+      if (L.join() === MODI_DEF.join()) delete mm[a]; else mm[a] = L; c.modi = Object.keys(mm).length ? mm : undefined; }); },
+  fcMTutti: el => scelta("movimento", c => { c.tutti = el.dataset.v ? true : undefined; }),
+  fcUTasto: el => scelta("uscita", c => { const a = allarmeDi(c), L = new Set(tastiUscita(c, a)); L.has(el.dataset.k) ? L.delete(el.dataset.k) : L.add(el.dataset.k);
+    const v = ["away", "home"].filter(k => L.has(k)); c.tasti = v.join() === "away" ? undefined : v; }),
+});
 CHG.fcMPausa = el => { const v = Math.min(60, Math.max(0, Math.round(+el.value) || 0)); el.value = v; scelta("movimento", c => { c.pausa = v === 2 ? undefined : v; }, "⏱ " + v + " min"); };

@@ -15,6 +15,12 @@ Come conta: ascolta lo stato della persona (o del tracker scelto). Quando entra 
 se è ancora dentro registra l'entrata all'ora in cui è entrata davvero; un passaggio veloce non conta. Lo stesso per l'uscita
 con «minOut». All'avvio di Home Assistant rimette a posto: se è dentro e l'ultima voce è un'uscita (o non c'è), registra
 l'entrata dall'ora del cambio di stato, e viceversa.
+
+🚑 Chi lavora in giro (0.8.45, #48: ambulanza, autisti, tecnici): con «giro» acceso, un'uscita dalla zona durante il turno (da un'ora
+prima dell'inizio alla fine) non conta subito: si aspetta la fine del turno. Se a fine turno è ancora fuori, l'uscita si registra
+all'ora di fine turno; se rientra in zona, l'attesa si annulla e conta l'uscita vera dopo; se arriva a casa prima della fine, l'uscita
+vale dall'ora in cui ha lasciato il lavoro. Il turno è quello delle scelte (orario fisso o a turni, giorni abituali, calendario):
+fuori turno, o in un giorno senza turno, le uscite contano come sempre.
 """
 from __future__ import annotations
 
@@ -90,6 +96,50 @@ def minuti(c: dict[str, Any], k: str) -> int:
         return 5
 
 
+def _hm(s: Any) -> int | None:
+    try:
+        h, m = str(s or "").split(":")
+        return int(h) * 60 + int(m)
+    except (TypeError, ValueError):
+        return None
+
+
+def turno_del(c: dict[str, Any], g: date) -> dict[str, Any] | None:
+    """Il turno di quel giorno, con le stesse regole della plancia (lavoro.js, turnoDel)."""
+    abit = g.weekday() in (c.get("giorni") if isinstance(c.get("giorni"), list) else [0, 1, 2, 3, 4])
+    if c.get("turno") != "turni":
+        return (c.get("fisso") if isinstance(c.get("fisso"), dict) else {"da": "08:00", "a": "17:00"}) if abit else None
+    T = [x for x in (c.get("turni") or []) if isinstance(x, dict)]
+    v = (c.get("cal") or {}).get(g.isoformat()) if isinstance(c.get("cal"), dict) else None
+    if v == "r":
+        return None
+    if v:
+        return next((x for x in T if x.get("id") == v), None)
+    return T[0] if abit and T else None
+
+
+def finestra(c: dict[str, Any], g: date) -> tuple[datetime, datetime] | None:
+    """Inizio e fine del turno del giorno g (la fine può essere il giorno dopo, per la notte)."""
+    tu = turno_del(c, g)
+    da, a = (_hm(tu.get("da")), _hm(tu.get("a"))) if tu else (None, None)
+    if da is None or a is None:
+        return None
+    inizio = dt_util.start_of_local_day(g) + timedelta(minutes=da)
+    return inizio, inizio + timedelta(minutes=((a - da + 1440) % 1440) or 1440)
+
+
+def fine_turno(c: dict[str, Any], quando: datetime) -> datetime | None:
+    """Per chi lavora in giro: se «quando» cade in un turno (da un'ora prima dell'inizio alla fine), la fine di quel turno."""
+    if not c.get("giro"):
+        return None
+    g = dt_util.as_local(quando).date()
+    for x in (g - timedelta(days=1), g):
+        w = finestra(c, x)
+        if w and w[0] - timedelta(hours=1) <= quando < w[1]:
+            return w[1]
+    return None
+
+
 def entita(c: dict[str, Any], pid: str) -> str:
     tr = c.get("tracker")
     return tr if isinstance(tr, str) and tr.startswith("device_tracker.") else pid
@@ -148,6 +198,7 @@ class Presenze:
         self.attese: dict[str, tuple[str, Callable[[], None]]] = {}   # pid -> ("in"|"out", annulla)
         self.ascolto: Callable[[], None] | None = None
         self.mappa: dict[str, str] = {}   # entità ascoltata -> pid
+        self.giro: dict[str, tuple[datetime, datetime]] = {}   # pid -> (uscita vera, fine del turno) per chi lavora in giro
 
     @callback
     def rifai(self, riavvio: bool = False) -> None:
@@ -158,6 +209,7 @@ class Presenze:
         S = scelte(self.hass)
         for pid in [p for p in self.attese if p not in S]:
             self.attese.pop(pid)[1]()
+            self.giro.pop(pid, None)
         self.mappa = {entita(c, pid): pid for pid, c in S.items()}
         if self.mappa:
             self.ascolto = async_track_state_change_event(self.hass, list(self.mappa), self._cambio)
@@ -187,7 +239,13 @@ class Presenze:
         att = self.attese.get(pid)
         if att and att[0] != serve:
             self.attese.pop(pid)[1]()   # è tornato indietro prima del tempo: il passaggio non conta
+            self.giro.pop(pid, None)
             att = None
+        if att and serve == "out" and pid in self.giro and st.state == "home":
+            # in giro, ma è arrivato a casa prima della fine del turno: l'uscita vale da quando ha lasciato il lavoro
+            self.attese.pop(pid)[1]()
+            self.hass.async_create_task(self._registra(pid, "out", self.giro.pop(pid)[0], st.entity_id))
+            return None
         if serve is None or att:
             return None
         adesso = adesso or dt_util.utcnow()
@@ -195,15 +253,22 @@ class Presenze:
         if u is not None and da.timestamp() <= u.get("q", 0):
             da = dt_util.utc_from_timestamp(u.get("q", 0) + 60)   # mai prima dell'ultima voce
         quando = da + timedelta(minutes=minuti(c, "minIn" if serve == "in" else "minOut"))
+        fine = fine_turno(c, da) if serve == "out" and st.state != "home" else None
+        reg_da = da
+        if fine is not None:
+            quando, reg_da = max(quando, fine), max(da, fine)   # 🚑 in giro: si aspetta la fine del turno
         if quando <= adesso:
-            self.hass.async_create_task(self._registra(pid, serve, da, st.entity_id))
+            self.hass.async_create_task(self._registra(pid, serve, reg_da, st.entity_id))
             return None
-        self.attese[pid] = (serve, async_track_point_in_utc_time(self.hass, self._scade(pid, serve, da), quando))
+        if fine is not None:
+            self.giro[pid] = (da, fine)
+        self.attese[pid] = (serve, async_track_point_in_utc_time(self.hass, self._scade(pid, serve, reg_da), quando))
         return serve
 
     def _scade(self, pid: str, tipo: str, da: datetime):
         async def scatta(_ora: datetime) -> None:
             self.attese.pop(pid, None)
+            self.giro.pop(pid, None)
             c = scelte(self.hass).get(pid)
             st = self.hass.states.get(entita(c, pid)) if c else None
             if st is None:
@@ -230,6 +295,7 @@ class Presenze:
         for _t, annulla in self.attese.values():
             annulla()
         self.attese.clear()
+        self.giro.clear()
 
 
 # ---------------- permessi ----------------
@@ -318,7 +384,8 @@ def ws_lavoro_get(hass: HomeAssistant, connection, msg) -> None:
     d = lv.leggi(hass, SEZ)
     P = _vista(hass, connection.user, d["dati"] if isinstance(d["dati"], dict) else {})
     attese = {pid: a[0] for pid, a in lv.presenze.attese.items() if puo(hass, connection.user, pid)}
-    connection.send_result(msg["id"], {"rev": d["rev"], "persone": P, "attese": attese})
+    giro = {pid: int(g[1].timestamp()) for pid, g in lv.presenze.giro.items() if puo(hass, connection.user, pid)}
+    connection.send_result(msg["id"], {"rev": d["rev"], "persone": P, "attese": attese, "giro": giro})
 
 
 @websocket_api.websocket_command({
@@ -364,6 +431,7 @@ async def ws_lavoro_cambia(hass: HomeAssistant, connection, msg) -> None:
         a = lv.presenze.attese.pop(pid, None)
         if a:
             a[1]()
+        lv.presenze.giro.pop(pid, None)
         lv.presenze.controlla(pid, st)
     connection.send_result(msg["id"], {"rev": rev, "persona": p})
 
