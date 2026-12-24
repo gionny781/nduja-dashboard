@@ -67,7 +67,7 @@ TAG = re.compile(r"^[0-9a-zA-Z_-]{1,64}\Z")
 TIPI_IMG = ("Primary", "Backdrop", "Thumb", "Logo")
 TIMEOUT = 15
 IMG_MAX = 12 * 1024 * 1024
-IMG_VERSIONE = 2
+IMG_VERSIONE = 3      # 0.8.46: le copertine di Emby ora hanno il tag: i browser le riscaricano
 FIRMA_ORE = 24          # quanto vale un indirizzo firmato
 FIRMA_RIUSO_ORE = 8     # finché gli restano almeno 8 ore lo riuso (stesso indirizzo → cache del browser)
 FIRME_MAX = 6000
@@ -76,8 +76,10 @@ PAGINA_MAX = 120
 # sempre da soli. Nomi che non esistono (ProductionYear, UserData, ImageTags…) su alcuni server fanno rispondere 500 a tutta la richiesta.
 CAMPI = "Genres,DateCreated,ChildCount"
 CAMPI_SCHEDA = CAMPI + ",Overview,Taglines,People,Studios"
-# Emby (0.8.42): ChildCount non è tra i suoi «Fields» (documentazione di /Items); il resto sì
-CAMPI_EMBY = "Genres,DateCreated"
+# Emby (0.8.42): ChildCount non è tra i suoi «Fields» (documentazione di /Items); il resto sì.
+# 0.8.46: Emby, a differenza di Jellyfin, manda i tag delle immagini solo se li chiedi (ImageTags): senza, le locandine restavano vuote.
+# Solo per Emby: a Jellyfin ImageTags in «Fields» su alcuni server fa rispondere 500 (vedi sopra).
+CAMPI_EMBY = "Genres,DateCreated,ImageTags"
 CAMPI_SCHEDA_EMBY = CAMPI_EMBY + ",Overview,Taglines,People,Studios"
 ORDINI = {"nome": ("SortName", "Ascending"), "recenti": ("DateCreated", "Descending"),
           "voto": ("CommunityRating,SortName", "Descending"), "anno": ("ProductionYear,PremiereDate,SortName", "Descending")}

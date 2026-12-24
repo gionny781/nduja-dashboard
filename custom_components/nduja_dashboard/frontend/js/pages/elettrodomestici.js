@@ -5,9 +5,9 @@
    Aspetto per fermo, in funzione e finito: le animazioni della plancia (disegni.js), le tue immagini o GIF (/local/…) oppure l'icona.
    Lo stesso aspetto compare nella pagina, nella scheda della Home e nella mappa (nella stanza della presa o del sensore). */
 import { memoGen, memoVer, tutteLeEntita, S, REG, ACT, CHG, LAYOUT, UI, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, val, attr, allEnts, deviceClass, watts, W, fnum, ago, hhmm, card, empty, page, svc, toast,
-  openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet, ws, idsDispositivo, durata } from "../core.js";
+  openSheet, closeSheet, render, isAdmin, LOC, areaOf, go, ordina, domain, sGet, sSet, ws, idsDispositivo, durata, cached } from "../core.js";
 import { casa, casaCambia } from "../casa.js";
-import { ANN_EXTRA, automazioneAnnuncio, sceltaAnnunci, tutteCasse, nomeCassa, isAlexa, diGiorno, orariGiorno, ECHI } from "../annunci.js";
+import { ANN_EXTRA, automazioneAnnuncio, sceltaAnnunci, tutteCasse, nomeCassa, isAlexa, diGiorno, orariGiorno, ECHI, azioniParla, allinea as allineaAnnunci } from "../annunci.js";
 import { TRASCINA } from "../trascina.js";
 import { scegli, cambia, fileEsiste, indirizzoLocale } from "../edit.js";
 import { disegno, DISEGNI, riconosci } from "../disegni.js";
@@ -568,6 +568,55 @@ CHG.apAnnOra = el => { const v = el.value; if (!/^\d{2}:\d{2}$/.test(v)) return;
   if (!diGiorno(v)) { el.value = sanAnn().ora; const [g, n] = orariGiorno(); return toast("🌙 " + t(`Di notte no: scegli un orario tra le ${g} e le ${n}`, `Not at night: choose a time between ${g} and ${n}`), true); }
   annSet(s => { s.ora = v; }, "🕐 " + v); };
 
+/* 🔊 «ha finito» annunciato dalle casse (0.8.46, #45): una spunta in ✏️ di ogni elettrodomestico, senza fare un'automazione a parte.
+   La plancia scrive «'Nduja · annuncio · elettrodomestico finito» (id nduja_annuncio_finito): un trigger per elettrodomestico sul suo sensore di
+   potenza, con le sue soglie («Ha finito sotto» per «…per almeno»), solo se prima lavorava davvero e solo di giorno (gli orari del volume giorno e
+   notte, annunci.js). Con il servizio «avviso_nuovo» (avvisi.py, tipo elettro_voce) un giro antipiega non è un altro «ha finito».
+   Scelte nell'elettrodomestico: a.voce = { on, a: [media_player], tipo: "tts" (sugli Echo «Parla»), casa: false (anche se non c'è nessuno) } */
+const AUT_FIN = "nduja_annuncio_finito";
+const voceDi = a => a.voce?.on && a.power ? a.voce : null;
+const fraseFinito = a => (soggetto(a) || a.nome || t("L'elettrodomestico", "The appliance")).replace(/[{}%#]/g, "") + " " + t("ha finito", "is done");
+ANN_EXTRA[AUT_FIN] = () => {
+  const L = elenco().filter(a => voceDi(a) && S[a.power] && (voceDi(a).a || []).some(id => S[id]));
+  if (!L.length) return null;
+  const [daG, daN] = orariGiorno(), decide = !!cached("services", 3600e3, () => ws({ type: "get_services" }))?.nduja_dashboard?.avviso_nuovo;
+  const trig = L.map(a => { const g = soglie(a.power); return { trigger: "numeric_state", entity_id: a.power, below: g.off, for: { minutes: g.min }, id: a.id }; });
+  const rami = L.map(a => { const v = voceDi(a), g = soglie(a.power);
+    return { conditions: [{ condition: "trigger", id: a.id },
+        /* «ha finito» solo se prima stava lavorando: il consumo a riposo che oscilla o la presa che torna dopo un riavvio non contano */
+        { condition: "template", value_template: "{{ (trigger.from_state.state | float(0)) > " + g.on + " }}" },
+        ...(v.casa !== false ? [{ condition: "numeric_state", entity_id: "zone.home", above: 0 }] : [])],
+      sequence: [...(decide ? [{ action: "nduja_dashboard.avviso_nuovo", data: { tipo: "elettro_voce", entita: a.power, soglie: { [a.power]: [g.on, g.off, g.min, g.ciclo, g.quiete] } }, response_variable: "nuovo", continue_on_error: true },
+        { condition: "template", value_template: "{{ nuovo is not defined or nuovo.nuovo is not defined or nuovo.nuovo }}" }] : []),
+        ...azioniParla((v.a || []).filter(id => S[id]), fraseFinito(a), v.tipo)] }; });
+  return { id: AUT_FIN, alias: "'Nduja · " + t("annuncio", "announcement") + " · " + t("elettrodomestico finito", "appliance done"),
+    description: t("Creata da 'Nduja Dashboard (Elettrodomestici → ✏️ → 🔊 Annuncia «ha finito»): quando un elettrodomestico finisce il ciclo lo dice alle casse scelte, solo di giorno. Si cambia dalla plancia.",
+      "Created by 'Nduja Dashboard (Appliances → ✏️ → 🔊 Announce «is done»): when an appliance finishes its cycle it tells the chosen speakers, daytime only. Change it from the dashboard."),
+    triggers: trig, conditions: [{ condition: "time", after: daG + ":00", before: daN + ":00" }], actions: [{ choose: rami }], mode: "queued", max: 10 };
+};
+/** la parte di ✏️: spunta, casse, annuncio o voce, solo con qualcuno in casa, prova */
+function parteVoce(a) {
+  const C = tutteCasse(), [daG, daN] = orariGiorno();
+  if (!C.length) return `<p class="small muted" style="margin:6px 0 0;line-height:1.45">🔊 ${t("Per sentire «ha finito» anche dalle casse servono gli Echo (Alexa Media Player) o un altoparlante con la sintesi vocale: pagina Alexa → 📢 Annunci.", "To hear «is done» from the speakers too you need Echo devices (Alexa Media Player) or a speaker with text-to-speech: Alexa page → 📢 Announcements.")}</p>`;
+  const v = a.voce || {}, on = !!v.on, conAlexa = (v.a || []).some(isAlexa);
+  return `<label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" data-chg="apVoce" ${on ? "checked" : ""} ${a.power ? "" : "disabled"}> 🔊 ${t("Annuncia «ha finito» anche sulle casse", "Announce «is done» on the speakers too")}</label>
+    ${!a.power ? `<p class="small muted" style="margin:4px 0 0">${t("Serve il sensore di potenza (qui sopra): lo capisco da quello.", "It needs the power sensor (above): that's how I tell.")}</p>` : ""}
+    ${on && a.power ? `<div class="cks1" style="margin-top:6px">${C.map(id => `<button class="ck1 ${(v.a || []).includes(id) ? "on" : ""}" data-act="apVoceCassa" data-k="${esc(id)}"><span class="bx"></span><span class="tx"><b>${isAlexa(id) ? "🔵 " : "🔊 "}${esc(nomeCassa(id))}</b></span></button>`).join("")}</div>
+      ${conAlexa ? `<div class="seg" style="margin-top:8px">${[["announce", "📢 " + t("Annuncio", "Announce")], ["tts", "🗣️ " + t("Parla", "Speak")]].map(([k, n]) => `<button class="${(v.tipo || "announce") === k ? "act" : ""}" data-act="apVoceTipo" data-v="${k}">${n}</button>`).join("")}</div>` : ""}
+      <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" data-chg="apVoceCasa" ${v.casa !== false ? "checked" : ""}> 🏠 ${t("Solo se c'è qualcuno in casa", "Only if someone is home")}</label>
+      <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t(`Dice «${esc(fraseFinito(a))}» quando finisce il ciclo, con le soglie qui sopra. Solo di giorno: dalle ${daG} alle ${daN}, gli orari del volume giorno e notte (Alexa → 📢 Annunci). L'automazione «'Nduja · annuncio · elettrodomestico finito» la scrive la plancia quando salvi.`, `It says «${esc(fraseFinito(a))}» when the cycle ends, with the thresholds above. Daytime only: from ${daG} to ${daN}, the day and night volume times (Alexa → 📢 Announcements). The dashboard writes the «'Nduja · announcement · appliance done» automation when you save.`)}</p>
+      ${!(v.a || []).length ? `<div class="small" style="color:var(--orange);margin-top:6px">⚠️ ${t("Scegli almeno una cassa.", "Pick at least one speaker.")}</div>` : ""}
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-act="apVoceProva" ${(v.a || []).some(id => S[id]) ? "" : "disabled"}>▶ ${t("Provalo adesso", "Try it now")}</button></div>` : ""}`;
+}
+CHG.apVoce = el => { const v = { ...(bz.voce || {}), on: el.checked }; if (v.on && !(v.a || []).length) v.a = tutteCasse().slice(0, 1); if (!v.on && !(v.a || []).length) delete bz.voce; else bz.voce = v; render(); };
+CHG.apVoceCasa = el => { bz.voce = { ...(bz.voce || {}) }; if (el.checked) delete bz.voce.casa; else bz.voce.casa = false; };
+Object.assign(ACT, {
+  apVoceCassa: el => { const id = el.dataset.k, A = new Set(bz.voce?.a || []); A.has(id) ? A.delete(id) : A.add(id); bz.voce = { ...(bz.voce || {}), a: [...A] }; render(); },
+  apVoceTipo: el => { bz.voce = { ...(bz.voce || {}) }; if (el.dataset.v === "tts") bz.voce.tipo = "tts"; else delete bz.voce.tipo; render(); },
+  apVoceProva: async el => { const v = bz?.voce || {}, ids = (v.a || []).filter(id => S[id]); if (!ids.length) return;
+    el.disabled = true; try { await ECHI.manda?.(fraseFinito(bz), ids, v.tipo || "announce"); } finally { el.disabled = false; } },
+});
+
 /** avvisi della Home (avvisi.js): sanificazione da fare */
 VISTE.sanifAvvisi = () => { const L = elenco().map(a => { const st = sanStato(a); if (st) sanConta(a); return st?.tocca ? { k: "san:" + a.id + ":" + st.r.da, ic: "🧼", b: esc(a.nome) + ": " + t("fai un lavaggio di sanificazione", "run a sanitising wash"), s: esc(sanMotivo(st)), go: "elettrodomestici" } : null; }).filter(Boolean); sanDovute(elenco().filter(a => sanStato(a)?.tocca)); return L; };
 ACT.apSanOk = el => {
@@ -692,6 +741,7 @@ function config() {
       <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Solo se l'elettrodomestico non dice la sua fase: la ricavo dalla potenza e scrivo «stimata».", "Only if the appliance doesn't report its phase: I work it out from power and write «estimated».")} ${spiega}</p>
       <div class="apn1">${F.map(([k, n]) => `<label class="fld1"><span>${n}</span><input type="text" inputmode="decimal" value="${String(sogliaFase(a, k)).replace(".", ",")}" data-chg="apFs" data-k="${k}"></label>`).join("")}</div>`; })()}
     <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-chg="apAvviso" ${avvisoDi(a) ? "checked" : ""}> 🔔 ${t("Avvisami quando ha finito (Home e telefono)", "Tell me when it's done (Home and phone)")}</label>
+    ${isAdmin() && !continuo(a) ? parteVoce(a) : ""}
     <label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" data-chg="apMappa" ${a.mappa === false ? "" : "checked"}> ${t("Mostra nella mappa (nella stanza della presa o del sensore)", "Show on the map (in the plug's or sensor's room)")}</label>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" data-act="apSave">💾 ${t("Salva", "Save")}</button>${idx >= 0 ? `<button class="btn bad" data-act="apDel">🗑 ${t("Togli", "Remove")}</button>` : ""}</div>`;
 }
@@ -739,9 +789,9 @@ Object.assign(ACT, {
   apSave: () => { if (!bz.nome) return toast(t("Scrivi un nome", "Write a name"), true);
     const a = bz, I = Object.values(a.img || {}), manca = I.some(u => fileEsiste(u) === "no");
     const L = [...elenco()]; if (idx < 0) L.push(a); else L[idx] = a; closeSheet();
-    salva(L).then(() => aggiornaAvvisiTelefono()).then(() => toast(a.aspetto === "immagini" && !I.length ? "💾 " + t("Salvato: senza immagini uso l'animazione della plancia", "Saved: with no images I use the dashboard animation")
+    salva(L).then(() => aggiornaAvvisiTelefono()).then(() => (a.voce || (LAYOUT.annunci?.firme || {})[AUT_FIN]) && allineaAnnunci(true)).then(() => toast(a.aspetto === "immagini" && !I.length ? "💾 " + t("Salvato: senza immagini uso l'animazione della plancia", "Saved: with no images I use the dashboard animation")
       : manca ? "💾 " + t("Salvato, ma un'immagine non si trova", "Saved, but an image can't be found") : "💾 " + a.nome, manca)); },
-  apDel: () => { const L = elenco().filter((_, j) => j !== idx); closeSheet(); salva(L); },
+  apDel: () => { const L = elenco().filter((_, j) => j !== idx); closeSheet(); salva(L).then(() => (LAYOUT.annunci?.firme || {})[AUT_FIN] && allineaAnnunci(true)); },
   apAuto: () => cambia(l => { delete l.appliances; }),
   apSwitch: el => { const a = elenco()[+el.dataset.i], on = S[a.switch].state === "on";
     if (on && stato(a).k === "on" && !confirm(t("È in funzione: spegnendo la presa lo fermi. Continuo?", "It's running: switching off the plug will stop it. Continue?"))) return;

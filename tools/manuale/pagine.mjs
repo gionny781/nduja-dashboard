@@ -695,7 +695,7 @@ export const PAGINE = [
       sotto: "Lavatrice, asciugatrice, lavastoviglie, forno: cosa fanno e quando finiscono.",
       serve: "Ogni elettrodomestico è **animato secondo la fase**: sotto il disegno la fase in grande (pesatura, lavaggio, risciacquo, centrifuga, asciugatura, antipiega, finito), dall'elettrodomestico o **stimata dai consumi**, con l'**anello di avanzamento**, «fine alle 11:40», i passi del programma e i dettagli (temperatura, giri, risciacqui). Potenza, **kWh e costo del ciclo**, l'**ultimo ciclo** e i **cicli del mese e dell'anno**.",
       tocchi: [
-        "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️. In ✏️ anche **🔊 Sanificazione annunciata**: la ricordano le casse (Alexa, Google…) all'orario scelto, solo di giorno.",
+        "**🧼 Sanificazione** di lavatrice e lavastoviglie: lavaggi e giorni al prossimo lavaggio di sanificazione, «✓ Fatto» per azzerare; ogni quanti in ✏️. In ✏️ anche **🔊 Sanificazione annunciata** e **🔊 Annuncia «ha finito»**: lo dicono le casse (Alexa, Google…), solo di giorno.",
         "**Tocco**: la scheda grande con l'anello di quanto manca, «finisco alle…», pausa e riprendi quando si può.",
         "**✏️ → «Quando è in funzione e quando ha finito»**: watt e minuti, ciclo più breve, quiete dopo la fine e avviso; **«Fase stimata dai consumi»**: i watt di riscaldamento, centrifuga e asciugatura.",
         "✏️ → aspetto: animazioni della plancia, le tue immagini o GIF, oppure l'icona.",
@@ -709,7 +709,7 @@ export const PAGINE = [
       sotto: "Washing machine, dryer, dishwasher, oven: what they're doing and when they'll finish.",
       serve: "Each appliance is **animated by phase**: under the drawing the phase in large type (weighing, washing, rinsing, spinning, drying, anti-crease, done), from the appliance or **estimated from power**, with a **progress ring**, «ends at 11:40», the programme steps and details (temperature, spin, rinses). Power, the **cycle's kWh and cost**, the **last cycle** and **cycles this month and year**.",
       tocchi: [
-        "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️. Also in ✏️, **🔊 Announced sanitising wash**: the speakers (Alexa, Google…) remind you at the chosen time, daytime only.",
+        "**🧼 Sanitising wash** for washer and dishwasher: washes and days to the next one, «✓ Done» to reset; how often in ✏️. Also in ✏️, **🔊 Announced sanitising wash** and **🔊 Announce «is done»**: the speakers (Alexa, Google…) say it, daytime only.",
         "**Tap**: the big card with a ring showing what's left, «I'll finish at…», pause and resume when possible.",
         "**✏️ → «When it's running and when it's done»**: watts and minutes, shortest cycle, quiet time after the end and alert; **«Phase estimated from power»**: the heating, spin and drying watts.",
         "✏️ → look: the dashboard's animations, your own images or GIFs, or the icon.",
@@ -1327,7 +1327,7 @@ export const PAGINE = [
     id: "sicurezza", scatto: { p: "sicurezza" },
     it: {
       sotto: "Allarme, accessi, porte, fumo e acqua, movimento.",
-      serve: "L'**allarme** col tastierino; gli **Accessi** (cancello, garage, portone, serrature) con pulsanti grandi e disegni animati; porte e finestre, sensori di fumo, gas e acqua, movimento e le telecamere.",
+      serve: "L'**allarme** col tastierino; gli **Accessi** (cancello, garage, portone, serrature) con pulsanti grandi e disegni animati; porte e finestre, sensori di fumo, gas e acqua, movimento e le telecamere, che si **accendono e spengono** anche per gruppo (📹).",
       tocchi: [
         "**Accessi**: per aprire serve il **doppio tocco**; il tocco sul disegno apre la scheda grande (tocco lungo = apri e tieni aperto, se la centralina lo permette).",
         "**Allarme**: scegli come inserirlo (in casa, fuori casa, notte…) e scrivi il codice sul tastierino.",
@@ -1341,7 +1341,7 @@ export const PAGINE = [
     },
     en: {
       sotto: "Alarm, access, doors, smoke and water, motion.",
-      serve: "The **alarm** with its keypad; **Access** (gate, garage, front door, locks) with big buttons and animated drawings; doors and windows, smoke, gas and water sensors, motion and cameras.",
+      serve: "The **alarm** with its keypad; **Access** (gate, garage, front door, locks) with big buttons and animated drawings; doors and windows, smoke, gas and water sensors, motion and cameras, which you can **turn on and off**, by group too (📹).",
       tocchi: [
         "**Access**: opening needs a **double tap**; tapping the drawing opens the big card (long press = open and keep open, if the controller allows it).",
         "**Alarm**: choose how to arm it (home, away, night…) and type the code on the keypad.",

@@ -1,12 +1,13 @@
 /* Sicurezza: allarme (inserisci / disinserisci col codice), accessi (cancelli, garage, portoni, porte e serrature),
    telecamere (anteprime, diretta al tocco col lettore di video.js), porte e finestre aperte, fumo, gas, acqua, monossido, movimento. I sensori di pericolo accesi finiscono anche negli Avvisi della Home.
-   ⚙️ (amministratori): LAYOUT.sicurezza = { noPericoli:[] (trovati da soli ma senza allarme), pericoli:[] (aggiunti a mano), movimenti: quanti (0 = scheda nascosta), camere: "no" | id di un gruppo } */
+   ⚙️ (amministratori): LAYOUT.sicurezza = { noPericoli:[] (trovati da soli ma senza allarme), pericoli:[] (aggiunti a mano), movimenti: quanti (0 = scheda nascosta), camere: "no" | id di un gruppo,
+   camOnOff: { camera: { e: entità | "none", inv: true se acceso = telecamera spenta } } (0.8.46) } */
 import { S, REG, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, LOC, esc, fnum, nm, nmHA, ok, attr, ents, isOn, ago, card, empty, page, svc, toast, openSheet, closeSheet, render,
   deviceClass, openings, shortName, areaOf, AREAS, isAdmin, domain, sicuro, PAGES, excluded, myHA, ordina, COLPO, idsDispositivo } from "../core.js";
 import { item, addBtn, scegli, cambia } from "../edit.js";
 import { TRASCINA, riordina, salvaOrdine } from "../trascina.js";
 import { rqBtn, rqCls, rqAvvolgi } from "../misure.js";
-import { anteprima, telecamere, gruppiCam, gruppoDi } from "../video.js";
+import { anteprima, telecamere, gruppiCam, gruppoDi, flussi } from "../video.js";
 import { registra, tocca, schedeGrandi, quanto, em, frase } from "../oggetti.js";
 import { disegnoCancello, disegnoPorta } from "../disegni.js";
 import { codiceRiga, codiceAttivo, codiceChiudi, protetti } from "../codice.js";
@@ -464,6 +465,84 @@ function telecamereCard() {
     { cls: "span3", link: pag ? [t("Tutte", "All"), "telecamere"] : null });
 }
 
+/* ---------- 📷 telecamere accese e spente (0.8.46, #45) ----------
+   Come l'allarme: abilitare e disabilitare le telecamere dalla Sicurezza, una per una o per gruppo (i gruppi della pagina Telecamere).
+   Il comando lo trovo da solo sullo stesso dispositivo della telecamera: l'interruttore «privacy» (acceso = telecamera spenta, Ezviz, Tapo, Arlo…),
+   altrimenti quello che la arma o la abilita, altrimenti il rilevamento del movimento o la registrazione. In ⚙️ si sceglie a mano un altro
+   interruttore (anche un input_boolean), la telecamera stessa se sa accendersi e spegnersi, oppure nessuno. Senza nessun comando la scheda non c'è. */
+const NO_CMD = /luce|light|\bled\b|\bir\b|infrar|night|nott|siren|audio|microf|mic\b|suon|sound|chime|campanel|dnd|disturb|flip|ptz|track|segui|ftp|email|push|notif|allert|alert|spot|flood|faro|wifi|update|aggiorn|ota\b|riavvi|restart/i;
+const CMD_AUTO = [[/privac/i, true], [/\b(armed|armat[ao]|abilitat[ao]|enabled?|camera on|on.?off)\b/i, false], [/rilevament|motion.?detect|detection|movimento|motion|record|registraz/i, false]];
+const camCfg = id => sc().camOnOff?.[id] || {};
+const dispCam = id => { const f = flussi(id); return [...new Set([id, f.diretta, f.anteprima].filter(x => x && S[x]).map(x => REG[x]?.device).filter(Boolean))]; };
+/** il comando trovato da solo: { e, inv } o null */
+function cmdCamAuto(id) {
+  if (/fully_kiosk|browser_mod/.test(REG[id]?.platform || "")) return null;   // la «telecamera» di un tablet non è una telecamera di sicurezza
+  const L = dispCam(id).flatMap(d => idsDispositivo(d)).filter(x => x.startsWith("switch.") && S[x] && !NO_CMD.test(x + " " + nmHA(x)));
+  for (const [re, inv] of CMD_AUTO) { const x = L.find(e => re.test(e + " " + nmHA(e))); if (x) return { e: x, inv }; }
+  return null;
+}
+/** il comando di una telecamera: { e, inv, auto } o null */
+export function cmdCam(id) {
+  const c = camCfg(id);
+  if (c.e === "none") return null;
+  if (c.e && S[c.e]) return { e: c.e, inv: c.inv ?? /privac/i.test(c.e + " " + nmHA(c.e)), auto: false };
+  const a = cmdCamAuto(id); return a && { ...a, auto: true };
+}
+const camOnOff = id => (+attr(id, "supported_features") || 0) & 1;
+/** accesa (true), spenta (false) o non so (null) */
+function camAccesa(id) {
+  const c = cmdCam(id); if (!c || !ok(c.e)) return null;
+  const s = S[c.e].state; if (c.e.startsWith("camera.")) return s !== "off";
+  return s === "on" ? !c.inv : s === "off" ? !!c.inv : null;
+}
+const camComando = (id, accendi) => { const c = cmdCam(id); if (!c) return Promise.resolve();
+  const d = domain(c.e), su = c.e.startsWith("camera.") ? accendi : c.inv ? !accendi : accendi;
+  return svc(d, su ? "turn_on" : "turn_off", {}, { entity_id: c.e }); };
+/** le telecamere con un comando; due telecamere con lo stesso comando (la diretta e «ultima istantanea» dello stesso apparecchio) una volta sola */
+const camSpegnibili = () => { const visti = new Set(); return camQui().filter(id => { const c = cmdCam(id); if (!c || visti.has(c.e)) return false; visti.add(c.e); return true; }); };
+function camOnOffCard() {
+  const L = camSpegnibili(); if (!L.length) return "";
+  const G = gruppiCam().map(g => ({ k: g.id, n: g.nome, L: L.filter(id => gruppoDi(id) === g.id) })).filter(g => g.L.length);
+  const senza = L.filter(id => !gruppoDi(id));
+  const gruppi = G.length ? [...G, ...(senza.length ? [{ k: "_", n: t("Senza gruppo", "No group"), L: senza }] : [])] : [{ k: "*", n: t("Tutte", "All"), L }];
+  const acc = L.filter(id => camAccesa(id) === true).length;
+  const riga = id => { const a = camAccesa(id), na = a === null;
+    return `<div class="li co1 ${a === false ? "off" : ""}"><span class="ic">${na ? "❔" : a ? "📹" : "🚫"}</span><div class="tx"><b>${esc(nm(id))}</b><span>${na ? t("stato non noto", "state unknown") : a ? t("accesa", "on") : t("spenta", "off")} · ${esc(nm(cmdCam(id).e))}</span></div>
+      <button class="btn sm ${a ? "" : "pri"}" data-act="coCam" data-id="${esc(id)}" data-v="${a ? "0" : "1"}" ${!ok(cmdCam(id).e) ? "disabled" : ""}>⏻ ${a ? t("Spegni", "Turn off") : t("Accendi", "Turn on")}</button></div>`; };
+  const testa = g => { const n = g.L.filter(id => camAccesa(id) === true).length;
+    return `<div class="row between co1g"><b>${esc(g.n)} <span class="tag ${n === g.L.length ? "ok" : n ? "warn" : "info"}">${t(`${n} accese su ${g.L.length}`, `${n} on of ${g.L.length}`)}</span></b>
+      <span class="row" style="gap:6px">${n < g.L.length ? `<button class="btn sm pri" data-act="coGr" data-k="${esc(g.k)}" data-v="1">📹 ${t("Accendi", "Turn on")}${g.L.length > 1 ? " " + t("tutte", "all") : ""}</button>` : ""}${n ? `<button class="btn sm" data-act="coGr" data-k="${esc(g.k)}" data-v="0">🚫 ${t("Spegni", "Turn off")}${g.L.length > 1 ? " " + t("tutte", "all") : ""}</button>` : ""}</span></div>`; };
+  return card(`📹 ${t("Telecamere accese e spente", "Cameras on and off")} <span class="tag ${acc === L.length ? "ok" : acc ? "warn" : "info"}">${acc}/${L.length}</span>`,
+    gruppi.map(g => `${testa(g)}<div class="stack" style="margin:6px 0 12px">${g.L.map(riga).join("")}</div>`).join("") +
+    `<p class="small muted" style="margin:0">${t("Spenta: non riprende e non manda avvisi (privacy o rilevamento spento, dipende dalla telecamera). Per spegnere serve il doppio tocco.", "Off: it doesn't record or send alerts (privacy or detection off, depending on the camera). Turning off needs a double tap.")}</p>`, { right: cfgBtn() });
+}
+const camDelGruppo = k => { const L = camSpegnibili(); return k === "*" ? L : k === "_" ? L.filter(id => !gruppoDi(id)) : L.filter(id => gruppoDi(id) === k); };
+Object.assign(ACT, {
+  coCam: el => { const id = el.dataset.id, on = el.dataset.v === "1";
+    if (!on && !sicuro(el, t("Tocca ancora per spegnerla", "Tap again to turn it off"))) return;
+    camComando(id, on).then(() => toast((on ? "📹 " : "🚫 ") + nm(id) + (on ? t(": accesa", ": on") : t(": spenta", ": off")))).catch(() => {}); },
+  coGr: el => { const on = el.dataset.v === "1", L = camDelGruppo(el.dataset.k).filter(id => camAccesa(id) !== on && ok(cmdCam(id).e));
+    if (!L.length) return;
+    if (!on && !sicuro(el, t("Tocca ancora per spegnerle", "Tap again to turn them off"))) return;
+    Promise.all(L.map(id => camComando(id, on))).then(() => toast((on ? "📹 " : "🚫 ") + (on ? t(`Accese ${L.length} telecamere`, `${L.length} cameras on`) : t(`Spente ${L.length} telecamere`, `${L.length} cameras off`)))).catch(() => {}); },
+});
+/** ⚙️: il comando di ogni telecamera */
+function cfgOnOff() {
+  const L = camQui(); if (!L.length) return "";
+  return `<div class="fl1">📹 ${t("Accendere e spegnere le telecamere", "Turning cameras on and off")}</div>
+    <p class="small muted" style="margin:0 0 6px;line-height:1.45">${t("Il comando lo trovo da solo sulla telecamera (privacy, armata, rilevamento del movimento). Toccane una per sceglierne un altro o nessuno; «al contrario» vuol dire che acceso = telecamera spenta, come la privacy.", "I find the command by myself on the camera (privacy, armed, motion detection). Tap one to pick another or none; «reversed» means on = camera off, like privacy.")}</p>
+    <div class="stack">${L.map(id => { const c = cmdCam(id);
+      return `<div class="li"><button class="tx" data-act="coCfg" data-id="${esc(id)}" style="text-align:left;flex:1;background:none;border:0;color:inherit;padding:0"><b>${esc(nm(id))}</b><span>${c ? (c.auto ? "✨ " : "") + esc(nm(c.e)) : camCfg(id).e === "none" ? "🚫 " + t("nessun comando", "no command") : t("nessun comando trovato: tocca per sceglierlo", "no command found: tap to pick one")}</span></button>
+        ${c && !c.e.startsWith("camera.") ? `<label class="row small" style="gap:6px;white-space:nowrap"><input type="checkbox" data-chg="coInv" data-id="${esc(id)}" ${c.inv ? "checked" : ""}> ${t("al contrario", "reversed")}</label>` : ""}</div>`; }).join("")}</div>`;
+}
+const camCambia = (id, fn, msg) => sicCambia(c => { const M = c.camOnOff = { ...(c.camOnOff || {}) }; const v = M[id] = { ...(M[id] || {}) }; fn(v); if (!Object.keys(v).length) delete M[id]; if (!Object.keys(M).length) delete c.camOnOff; }, msg);
+CHG.coInv = el => { const id = el.dataset.id, c = cmdCam(id); if (!c) return;
+  camCambia(id, v => { v.e = c.e; v.inv = el.checked; }, "📹 " + nm(id)).then(() => openSheet(foglioCfg)); };
+ACT.coCfg = el => { const id = el.dataset.id, a = cmdCamAuto(id);
+  scegli({ titolo: "📹 " + nm(id), sotto: t("L'interruttore che accende e spegne questa telecamera (o la sua privacy).", "The switch that turns this camera (or its privacy) on and off."), area: areaOf(id),
+    filtro: x => /^(switch|input_boolean)\./.test(x) || (x === id && camOnOff(id)), attuale: camCfg(id).e || "", auto: a?.e || false, nessuno: true,
+    onPick: v => camCambia(id, c => { if (!v) { delete c.e; delete c.inv; } else c.e = v; if (v && v !== camCfg(id).e) delete c.inv; }, "📹 " + nm(id)).then(() => openSheet(foglioCfg)) }); };
+
 /* ---------- pezzi ---------- */
 /* quieto: sensore di pericolo a cui è stata tolta la spunta in ⚙️ (niente rosso) */
 const riga = (id, extra = "", quieto = false) => `<div class="li ${isOn(id) && !quieto ? "alert" : ""}" data-act="more" data-id="${id}" role="button"><span class="ic">${ICO[deviceClass(id)] || ((sc().pericoli || []).includes(id) ? "⚠️" : isOn(id) ? "🔓" : "🔒")}</span>
@@ -480,6 +559,7 @@ function pagina() {
     ${PB.length ? `<section class="card span3 al1 bad"><div class="ch"><h2>🚨 ${t("Attenzione", "Warning")}</h2>${cfgBtn()}</div><div class="stack">${PB.map(id => riga(id)).join("")}</div></section>` : ""}
     ${accessiCard()}
     ${telecamereCard()}
+    ${camOnOffCard()}
     ${A.map(id => item(id, allarme(id))).join("")}
     ${card(`🚪 ${t("Porte e finestre", "Doors and windows")} <span class="tag ${aperte.length ? "warn" : "ok"}">${aperte.length ? aperte.length + " " + t("aperte", "open") : t("tutte chiuse", "all closed")}</span>`,
       O.length ? `<div class="stack">${[...aperte, ...O.filter(id => !isOn(id))].map(id => item(id, riga(id, isOn(id) ? t("aperta", "open") : t("chiusa", "closed")))).join("")}</div>` : empty(t("Nessun sensore di porte o finestre.", "No door or window sensors.")))}
@@ -523,6 +603,7 @@ function foglioCfg() {
     ${telecamere().length ? `<div class="fl1">📷 ${t("Telecamere in questa pagina", "Cameras on this page")}</div>
     <div class="pkt1">${[["", t("Tutte", "All")], ...G.map(g => [g.id, g.nome]), ["no", t("Nessuna", "None")]].map(([k, n]) => `<button class="${cv === k ? "act" : ""}" data-act="siCam" data-v="${esc(k)}">${esc(n)}</button>`).join("")}</div>
     <p class="small muted" style="margin:6px 0 0">${t("I gruppi si creano nella pagina Telecamere (✏️ Modifica → 🗂 Gruppi). La pagina Telecamere resta com'è.", "Groups are made on the Cameras page (✏️ Edit → 🗂 Groups). The Cameras page stays as it is.")}</p>` : ""}
+    ${cfgOnOff()}
     ${tolti().length ? `<div class="fl1">✕ ${t("Tolti dalla pagina", "Removed from the page")}</div><div class="stack">${tolti().map(id => `<div class="li"><div class="tx"><b>${esc(nm(id))}</b><span>${esc(id)}</span></div><button class="btn sm" data-act="siRimetti" data-id="${id}">↺ ${t("Rimetti", "Restore")}</button></div>`).join("")}</div>` : ""}`;
 }
 /* l'automazione degli avvisi sul telefono (avvisi.js), se è attiva, si riscrive con i sensori nuovi */

@@ -216,13 +216,14 @@ async def main():
             corpo = await h.read()
             ok(h.status == 200 and corpo == GRANDE and "max-age=2592000" in h.headers.get("Cache-Control", ""),
                f"immagine firmata: arriva INTERA ({len(corpo)} di {len(GRANDE)} byte) con cache lunga ({h.status})")
-        ok("v=2" in u, "indirizzo delle immagini con la versione nuova (i browser non riusano le copie a metà)")
+        ok(f"v={J.IMG_VERSIONE}" in u and J.IMG_VERSIONE >= 3, "indirizzo delle immagini con la versione nuova (i browser non riusano le copie a metà)")
         async with sess.get(B + u.split("&authSig=")[0]) as h:
             ok(h.status == 401, "senza firma: 401")
         async with sess.get(B + u.replace("tag=tag0", "tag=altro")) as h:
             ok(h.status == 401, "firma di un'altra immagine: 401")
         r4 = await cmd(type="nduja_dashboard/jf_items", quanti=1)
         ok(r4["result"]["items"][0]["locandina"] == u, "la firma si riusa: stesso indirizzo, la cache del browser funziona")
+        ok(not any("ImageTags" in v for v in F.visti), "0.8.46: a Jellyfin mai ImageTags in «Fields» (su alcuni server risponde 500)")
         ok(not any(TOKEN in v for v in F.visti) and all("api_key" not in v for v in F.visti), "a Jellyfin la chiave va nell'intestazione, mai nell'indirizzo")
 
         r = await cmd(type="nduja_dashboard/jf_item", item=hx(3))

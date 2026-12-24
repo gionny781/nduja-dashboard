@@ -69,7 +69,7 @@ export function articolo(n) {
   if (!IT) return "the " + m;
   if (/^[aeiouàèéìòù]/i.test(m)) return "l'" + m;
   if (/^(s[^aeiou]|z|gn|ps|x|y)/i.test(m)) return "lo " + m;
-  if (/a$/i.test(m.split(" ")[0])) return "la " + m;
+  if (/(a|trice|stoviglie)$/i.test(m.split(" ")[0])) return "la " + m;   // 0.8.46: «la lavatrice», «la lavastoviglie» (prima «il»)
   if (/i$/i.test(m.split(" ")[0])) return "i " + m;
   return "il " + m;
 }

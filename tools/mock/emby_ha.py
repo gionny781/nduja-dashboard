@@ -59,8 +59,16 @@ SESSIONI = [
     {"Id": "777bbb", "DeviceName": "Programma di servizio", "Client": "Script", "DeviceId": "d4", "SupportsRemoteControl": False, "PlayableMediaTypes": []},
 ]
 # i nomi di «Fields» che la documentazione di Emby elenca per /Items (niente ChildCount né ChannelInfo)
-CAMPI_EMBY = set("Budget Chapters DateCreated Genres HomePageUrl IndexOptions MediaStreams Overview ParentId Path People ProviderIds PrimaryImageAspectRatio Revenue SortName Studios Taglines".split())
+CAMPI_EMBY = set("Budget Chapters DateCreated Genres HomePageUrl ImageTags IndexOptions MediaStreams Overview ParentId Path People ProviderIds PrimaryImageAspectRatio Revenue SortName Studios Taglines".split())
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000") + b"\x1f\x15\xc4\x89" + b"\x00" * 30
+
+
+def senza_tag(x):
+    if isinstance(x, list):
+        return [senza_tag(v) for v in x]
+    if isinstance(x, dict):
+        return {k: senza_tag(v) for k, v in x.items() if k != "ImageTags"}
+    return x
 
 
 class FintoEmby:
@@ -98,7 +106,11 @@ class FintoEmby:
         campi = [c for c in req.query.get("Fields", "").split(",") if c]
         if any(c not in CAMPI_EMBY for c in campi):
             return web.Response(status=500, text="Requested value '%s' was not found." % next(c for c in campi if c not in CAMPI_EMBY))
-        return await handler(req)
+        r = await handler(req)
+        # come Emby (0.8.46): nelle richieste dei titoli (Items, episodi) i tag delle immagini arrivano solo se «Fields» contiene ImageTags
+        if "ImageTags" not in campi and ("/Items" in req.path or req.path.startswith("/Shows/")) and r.content_type == "application/json" and r.body:
+            r = web.json_response(senza_tag(json.loads(r.body)), status=r.status)
+        return r
 
     async def canali(self, q):
         if q.query.get("Limit") == "0":
@@ -197,6 +209,7 @@ async def main():
         r = await anna(type="nduja_dashboard/jf_items", conteggi=True, quanti=5); X = r.get("result") or {}
         ok(r["success"] and X["conteggi"] == {"film": 9, "serie": 1} and len(X["items"]) == 5 and X["totale"] == 10, f"jf_items: conteggi e pagina, Fields accettati da Emby ({r.get('error')})")
         f0 = X["items"][0]
+        ok(all("ImageTags" in v for v in E.visti if "Fields=" in v and "/Items" in v), "0.8.46: a Emby le richieste dei titoli chiedono ImageTags")
         ok(f0["id"] == "100" and f0["min"] == 100 and f0["visto"] and f0["locandina"].startswith("/api/nduja_dashboard/jf_img/100/Primary?"), "id numerici di Emby: titolo e locandina")
         async with sess.get(B + f0["locandina"]) as h:
             ok(h.status == 200 and await h.read() == PNG, "immagine di Emby attraverso Home Assistant")

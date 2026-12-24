@@ -120,7 +120,7 @@ class Avvisi:
                     normale = (lambda s: s == "off") if tipo == "pericolo" else (lambda s: s not in PIOGGIA and s not in NON_OK)
                     ok = tranquillo(stati, normale, ultimo, ora, ripeti)
                     perche = "tornato tranquillo" if ok else "già avvisato"
-        elif tipo == "elettro":
+        elif tipo in ("elettro", "elettro_voce"):   # elettro_voce (0.8.46): l'annuncio sulle casse, con le sue chiavi
             s = (d.get("soglie") or {}).get(eid) or []
             try:
                 sopra, sotto, mn, ciclo, quiete = (float(x) for x in s)

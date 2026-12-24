@@ -167,8 +167,8 @@ page("clima", { richiede: RICHIEDE, title: t("Clima", "Climate"), short: t("Clim
    Nessuna soglia di partenza: finché l'utente non la scrive, conta come prima (acceso se non è spento). */
 VISTE.climaPot = id => {
   const P = LAYOUT.climaPot?.[id] || {}, s = potenzaClima(id), W = s && ok(s) ? +S[s].state : null;
-  return `<div class="card" style="margin-top:12px;padding:12px"><b>⚡ ${t("Acceso davvero, dalla potenza", "Really on, from power")}</b>
-    <div class="small muted" style="margin:4px 0 8px">${t("Utile se lo accendi anche col telecomando: sopra la soglia che scegli lo considero acceso.", "Useful if you also turn it on with the remote: above the threshold you choose I treat it as on.")}</div>
+  return `<div class="card" style="margin-top:12px;padding:12px"><b>⚡ ${t("Consumo, dalla presa che lo misura", "Power use, from the plug that measures it")}</b>
+    <div class="small muted" style="margin:4px 0 8px;line-height:1.45">${t("Scegli il sensore di potenza (W) della presa: sulla scheda vedi i watt di adesso e i kWh e il costo di oggi e del mese. Con la soglia lo considero acceso quando consuma, utile se lo accendi anche col telecomando.", "Pick the plug's power sensor (W): the card shows the watts now and today's and this month's kWh and cost. With the threshold I treat it as on when it draws power, useful if you also turn it on with the remote.")}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
       <button class="btn sm" data-act="cpSensore" data-id="${id}">🔌 ${s ? esc(nm(s)) + (W != null && !isNaN(W) ? ` · ${fnum(W, 0)} W` : "") : t("Scegli il sensore di potenza", "Pick the power sensor")}</button>
       ${s && !P.s ? `<span class="small muted">✨ ${t("trovato da solo", "found automatically")}</span>` : ""}
