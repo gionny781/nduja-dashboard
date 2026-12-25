@@ -877,6 +877,7 @@ export const PAGINE = [
         "**Tocco sullo schermo**: la scheda grande con la TV disegnata e il telecomando; **tocco lungo** = spegni.",
         "**Telecomando**: mostra solo i tasti che funzionano; in ✏️ dai a un tasto un comando tuo.",
         "**App**: un tocco la apre (su Android/Google TV).",
+        "**📡 Canali**: i canali preferiti come pulsanti, un tocco e la TV va su quel numero. In ✏️ «Scegli i canali»: con LG webOS li leggi dalla TV (🛰️ satellite e 📡 terrestre separati), con le altre li scrivi a mano.",
       ],
       sola: "Compare se hai TV, decoder, Apple TV, Chromecast, Fire TV, console o telecomandi; manda i comandi giusti per Android/Google TV, Apple TV, Samsung, LG, Sony, Philips e Fire TV.",
       consigli: [
@@ -890,6 +891,7 @@ export const PAGINE = [
         "**Tap the screen**: the big card with the TV drawn and the remote; **long press** = off.",
         "**Remote**: only the keys that work; in ✏️ give a key your own command.",
         "**Apps**: one tap opens it (on Android/Google TV).",
+        "**📡 Channels**: your favourite channels as buttons, one tap and the TV goes to that number. In ✏️ «Choose the channels»: with LG webOS you read them from the TV (🛰️ satellite and 📡 terrestrial kept apart), with the others you type them in.",
       ],
       sola: "It appears if you have TVs, set-top boxes, Apple TV, Chromecast, Fire TV, consoles or remotes; it sends the right commands for Android/Google TV, Apple TV, Samsung, LG, Sony, Philips and Fire TV.",
       consigli: [

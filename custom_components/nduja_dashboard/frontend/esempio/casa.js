@@ -3206,6 +3206,25 @@ export function casaFinta(O = {}) {
               const q = tid.endsWith("cancello") ? ["binary_sensor.citofono_cancello_cancello_aperto", 8000] : ["binary_sensor.citofono_cancello_serratura_aperta", 3000];
               setTimeout(() => manda(q[0], "on"), 600); setTimeout(() => manda(q[0], "off"), 600 + q[1]);
               return { response: null }; } }
+          /* LG webOS finto (0.8.47, #52): tv/getChannelList dà canali inventati (satellite, terrestre, cavo, una radio, uno nascosto), tv/openChannel
+             mette il nome in media_title; con la TV spenta i comandi falliscono come quella vera. mockLgCanali = "no": la risposta non ha la lista */
+          { const tid = [].concat(m.target?.entity_id || [])[0] || "", e = ENT[tid];
+            if (tid === "media_player.lg_camera" && e && m.domain === "media_player" && ["turn_on", "turn_off"].includes(m.service)) {
+              e.s = m.service === "turn_on" ? "on" : "off"; e.lc = Date.now() / 1000; window.mockStati?.({ c: { [tid]: { "+": { s: e.s, lc: e.lc } } } }); return { response: null }; }
+            if (tid === "media_player.lg_camera" && e && m.domain === "webostv" && m.service === "command") {
+              if (e.s === "off") throw { code: "home_assistant_error", message: "Error calling async_command on entity media_player.lg_camera, state:off" };
+              const C = [["1", "Canale Uno", "Terrestrial", "Terrestrial Digital TV"], ["2", "Canale Due", "Terrestrial", "Terrestrial Digital TV"], ["5", "Cinque Notizie", "Terrestrial", "Terrestrial Digital TV"],
+                ["20", "Venti Film", "Terrestrial", "Terrestrial Digital TV"], ["27", "Cartoni Ventisette", "Terrestrial", "Terrestrial Digital TV"], ["1", "Prima Sat HD", "Satellite", "Satellite Digital TV"],
+                ["101", "Sport Orbita", "Satellite", "Satellite Digital TV"], ["108", "Viaggi nel Mondo", "Satellite", "Satellite Digital TV"], ["301", "Cinema Stellare", "Satellite", "Satellite Digital TV"],
+                ["501", "Notizie dal Cielo", "Satellite", "Satellite Digital TV"], ["720", "Radio Lassù", "Satellite", "Satellite Digital Radio", 1], ["41", "Città Cavo", "Cable", "Cable Digital TV"],
+                ["999", "Prova nascosta", "Terrestrial", "Terrestrial Digital TV", 0, 1]]
+                .map(([n, nome, mode, type, r, inv], i) => ({ channelId: `${mode[0]}_${i}_${n}_0_0_${1000 + i}_0`, channelNumber: n, channelName: nome, channelMode: mode, channelType: type, Radio: !!r, Invisible: !!inv }));
+              const cmd = m.service_data?.command;
+              if (cmd === "tv/getChannelList") return { response: m.return_response ? { [tid]: localStorage.getItem("mockLgCanali") === "no" ? { returnValue: true } : { returnValue: true, channelList: C } } : null };
+              if (cmd === "tv/openChannel") { const x = C.find(y => y.channelId === m.service_data?.payload?.channelId);
+                if (!x) throw { code: "home_assistant_error", message: "Error calling tv/openChannel: channel not found" };
+                e.a = { ...e.a, source: "Live TV", media_title: x.channelName }; window.mockStati?.({ c: { [tid]: { "+": { a: e.a } } } }); return { response: null }; }
+              return { response: null }; } }
           if (BBF.svc(m, ENT, window.mockStati)) return { response: null };
           if (m.domain === "mealie") { const r = await MLF.svc(m); if (r) return { response: m.return_response ? r : null }; }
           if (JFF.svc(m, ENT, window.mockStati)) { console.log("SVC", JSON.stringify(m)); return { response: null }; }

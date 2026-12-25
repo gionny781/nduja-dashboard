@@ -1981,6 +1981,17 @@ body.rm .apd1 *,body.lite .apd1 *,body.rm .api1,body.lite .api1,body.rm .apv1 :i
 .md1ap.ora .md1lg{box-shadow:0 0 0 3px var(--tx),0 14px 30px -14px rgba(0,0,0,.9)}
 .md1ap.ora small::before{content:"● ";color:var(--green)}
 @media (max-width:520px){.md1aps{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.md1ap .md1lg{font-size:18px;border-radius:14px}}
+/* canali preferiti (0.8.47): il numero grande, il tuner in un angolo (🛰️ satellite, 📡 terrestre, 🔌 cavo) */
+.md1st{display:flex;flex-direction:column;gap:16px;min-width:0}
+.md1cns{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.md1cn .md1lg.md1cnl{font-size:30px}
+.md1cnl b{font-variant-numeric:tabular-nums}
+.md1cnl i,.md1cnl em{position:absolute;top:6px;font-style:normal;font-size:14px;line-height:1;z-index:1;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.md1cnl i{right:8px}.md1cnl em{left:8px}
+.md1cnb{flex:none;min-width:44px;height:32px;padding:0 8px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;background:var(--a1)}
+.md1cnl2{max-height:min(46vh,420px);overflow:auto;padding-right:2px}
+.md1cnr{width:100%;text-align:left}.md1cnr .ic{color:var(--tx3)}.md1cnr.sel .ic{color:#ffd60a}
+@media (max-width:520px){.md1cns{grid-template-columns:repeat(3,minmax(0,1fr))}.md1cn .md1lg.md1cnl{font-size:24px}}
 .md1ats{display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:1}
 .md1at{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.08);font-weight:600}
 .md1at span{font-size:11px;color:var(--tx3)}.md1at.ora{background:var(--blue);border-color:transparent;color:#fff}.md1at.ora span{color:#fff}

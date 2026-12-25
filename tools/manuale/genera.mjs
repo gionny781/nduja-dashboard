@@ -28,7 +28,7 @@ import { TESTI } from "./testi.mjs";
 const QUI = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(QUI, "../..");
 const DEST = join(ROOT, "custom_components/nduja_dashboard/frontend/manuale");
 const OUT = join(QUI, "out");
-const MAX = 6e6, Q = +(process.env.Q || 27);   // 0.8.38: 27, col badge della posta nella Home a 28 l'italiano arriva a 6,002 MB; 0.8.33.1: 28, con il capitolo delle notifiche sull'iPhone a 29 l'italiano arriva a 6,01 MB; 0.8.33: 29, con la pagina Stampante 3D a 31 l'italiano arriva a 6,05 MB; 0.8.27: 31, con il capitolo delle ore di lavoro a 33 l'italiano arriva a 6,03 MB; 0.8.25: 33, con il capitolo della bolletta a 35 l'italiano arriva a 6,06 MB   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
+const MAX = 6e6, Q = +(process.env.Q || 26);   // 0.8.47: 26, con i canali preferiti della pagina Media a 27 l'italiano arriva a 6,016 MB; 0.8.38: 27, col badge della posta nella Home a 28 l'italiano arriva a 6,002 MB; 0.8.33.1: 28, con il capitolo delle notifiche sull'iPhone a 29 l'italiano arriva a 6,01 MB; 0.8.33: 29, con la pagina Stampante 3D a 31 l'italiano arriva a 6,05 MB; 0.8.27: 31, con il capitolo delle ore di lavoro a 33 l'italiano arriva a 6,03 MB; 0.8.25: 33, con il capitolo della bolletta a 35 l'italiano arriva a 6,06 MB   // 6 MB = 6 milioni di byte (0.8.12: 45, con la schermata delle misure a 48 si superano)
 const ORA = "2026-11-25T11:00";            // stessa ora della galleria: un mercoledì mattina col sole
 const LINGUE = process.argv.slice(2).filter(l => ["it", "en"].includes(l));
 const versione = JSON.parse(readFileSync(join(ROOT, "custom_components/nduja_dashboard/manifest.json"), "utf8")).version;

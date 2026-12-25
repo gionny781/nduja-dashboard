@@ -246,6 +246,7 @@ body.light .aur1b{background:rgba(0,0,0,0.030)!important;border:1px solid rgba(0
 body.light .aur1b:hover,body.light .aur1b:focus-visible{background:rgba(0,0,0,0.050)!important}
 body.light .md1now{background:rgba(0,0,0,0.030)!important}
 body.light .md1pw{background:rgba(0,0,0,0.050)!important;border:1px solid rgba(0,0,0,0.070)!important}
+body.light .md1cnb{color:#1c1c1e!important}
 body.light .md1at{background:rgba(0,0,0,0.040)!important;border:1px solid rgba(0,0,0,0.056)!important}
 body.light .md1pad{background:radial-gradient(circle at 50% 30%,rgba(0,0,0,0.065),rgba(0,0,0,0.020) 70%)!important;border:1px solid rgba(0,0,0,0.070)!important}
 body.light .md1pad .md1k:active{background:rgba(0,0,0,0.040)!important}
@@ -702,6 +703,7 @@ body.light .an1lv>div{background:rgba(0,0,0,0.020)!important;border:1px solid rg
 :where(body.light) .bad1{color:#ce0b00}
 :where(body.light) .md1pw.on{color:#ce0b00}
 :where(body.light) .md1ap.ora small::before{color:#1a7631}
+:where(body.light) .md1cnr.sel .ic{color:#756200}
 :where(body.light) .ir1fc div.wet b{color:#0064c4}
 :where(body.light) .ir1hb .tx small{color:#0064c4}
 :where(body.light) .sq1min{color:#cc0d00}

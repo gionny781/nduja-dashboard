@@ -5,9 +5,10 @@
    con un logo di testo e i colori disegnati per 'Nduja. In Home la scheda «Media» per la TV accesa.
    Le TV escono dalla pagina Musica (vedi tvInMedia in core.js).
    Scelte della casa (solo amministratori, con ✏️): mdTasti { schermo: { tasto: comando } }, mdTv { media_player: true|false } (TV o cassa,
-   solo quando è diverso dal riconoscimento automatico), mdApp { schermo: [nomi delle app tolte] }. */
+   solo quando è diverso dal riconoscimento automatico), mdApp { schermo: [nomi delle app tolte] },
+   mdCanali { schermo: [{ n: numero, nome, tu: "sat" | "ter" | "cavo" | "", id: channelId di LG }] } (0.8.47, #52: i canali preferiti). */
 import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, t, esc, nm, ok, attr, ents, areaOf, AREAS, card, empty, page, svc, sGet, sSet,
-  toast, render, go, isAdmin, openSheet, closeSheet, isTV, tvAuto, excluded, remotoDi, lettoreDi, myHA } from "../core.js";
+  toast, render, go, isAdmin, openSheet, closeSheet, isTV, tvAuto, excluded, remotoDi, lettoreDi, myHA, ws } from "../core.js";
 import { item, addBtn, cambia, scegli, mostra } from "../edit.js";
 import { registra, tocca, schedeGrandi, apriOggetto, paginaVisibile, em, coloreDi, tintaDi } from "../oggetti.js";
 
@@ -291,6 +292,127 @@ const APPV = {};
 /** quell'app è aperta adesso? (o = appOra) */
 const appAperta = (o, x) => !!o && o.tutti.some(v => v === String(x.v).toLowerCase() || v === x.nome.toLowerCase() || (x.app && x.app.r.test(v)));
 
+/* ================= canali preferiti (0.8.47, #52) =================
+   Pulsanti come le App, ma per i canali: tocchi e la TV va su quel numero. Con LG webOS la lista la legge dalla TV
+   (webostv.command tv/getChannelList, con la risposta) e il canale si apre col suo id (tv/openChannel), distinguendo
+   satellite, digitale terrestre e cavo; con le altre TV che hanno i tasti dei numeri manda le cifre una dopo l'altra.
+   Senza canali scelti la sezione non c'è (in ✏️ Modifica l'amministratore vede «＋ Scegli i canali»). */
+const TUNER = () => ({ sat: ["🛰️", t("Satellite", "Satellite")], ter: ["📡", t("Digitale terrestre", "Terrestrial")], cavo: ["🔌", t("Cavo", "Cable")] });
+const COL_TU = { sat: ["#5e5ce6", "#1b1450"], ter: ["#30a46c", "#0d3324"], cavo: ["#e8833a", "#40200a"], "": ["#64748b", "#1e2733"] };
+const lg = c => c.plat === "webostv" && !!c.mp;
+/** questo schermo sa cambiare canale? LG con la lista, oppure i tasti dei numeri (anche quelli scelti a mano in ✏️) */
+const canaliOk = c => lg(c) || [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].every(n => azione(c, "n" + n));
+const canaliDi = k => Array.isArray(LAYOUT.mdCanali?.[k]) ? LAYOUT.mdCanali[k] : [];
+/** il tuner di un canale della lista di LG («Satellite», «Terrestrial», «Cable», oppure il tipo «Satellite Digital TV»…) */
+const tunerDi = x => { const s = String(x?.channelMode || "") + " " + String(x?.channelType || ""); return /sat/i.test(s) ? "sat" : /cab|cavo/i.test(s) ? "cavo" : /terr|antenna|\bair\b|dvb-?t/i.test(s) ? "ter" : ""; };
+const numDi = v => String(v ?? "").trim().replace(/^0+(?=\d)/, "");
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+const CN = { k: null, liste: {}, q: "", f: "", err: "", carica: false, n: "", tu: "", nome: "" };
+/** la lista dei canali della TV LG: [{ id, n, nome, tu, r (radio) }] */
+async function listaLG(c) {
+  const r = await ws({ type: "call_service", domain: "webostv", service: "command", service_data: { command: "tv/getChannelList", payload: {} }, target: { entity_id: c.mp }, return_response: true });
+  const R = r?.response || {}, d = R[c.mp] || R, L = d?.channelList || d?.payload?.channelList || d?.result?.channelList;
+  if (!Array.isArray(L)) throw new Error(t("la TV non ha mandato la lista dei canali", "the TV didn't send the channel list"));
+  return L.filter(x => x && x.channelId != null && !x.Invisible).map(x => ({ id: String(x.channelId), n: numDi(x.channelNumber), nome: String(x.channelName || "").trim(), tu: tunerDi(x), r: !!(x.Radio || x.radio) }));
+}
+const trova = (L, x) => L.find(y => y.n === numDi(x.n) && (!x.tu || y.tu === x.tu)) || null;
+const lgCmd = (c, command, payload) => ws({ type: "call_service", domain: "webostv", service: "command", service_data: payload ? { command, payload } : { command }, target: { entity_id: c.mp } });
+/** va sul canale x dello schermo c (accende lo schermo se è spento) */
+async function vaiCanale(c, x) {
+  vibra();
+  const dove = numDi(x.n) + (x.nome ? " · " + x.nome : "");
+  try {
+    if (c.mp && !acceso(c.mp) && ha(c.mp, F.ON)) { await svc("media_player", "turn_on", {}, { entity_id: c.mp }); await pausa(2500); }
+    else if (!c.mp && c.rm && S[c.rm]?.state !== "on") { await svc("remote", "turn_on", {}, { entity_id: c.rm }); await pausa(2500); }
+    if (lg(c)) {
+      let fatto = false;
+      if (x.id) try { await lgCmd(c, "tv/openChannel", { channelId: x.id }); fatto = true; } catch { /* l'id può essere cambiato dopo una risintonizzazione: lo cerco per numero */ }
+      if (!fatto && !x.tu && !x.id) { for (const d of numDi(x.n).replace(/\D/g, "")) { await svc("webostv", "button", { button: d }, { entity_id: c.mp }); await pausa(300); } fatto = true; }
+      if (!fatto) {
+        let y = null;
+        try { const L = await listaLG(c); CN.liste[c.k] = L; y = trova(L, x); } catch (e) { console.warn("canali", e); }
+        if (y) { await lgCmd(c, "tv/openChannel", { channelId: y.id }); fatto = true; }
+        else if (!x.tu) { for (const d of numDi(x.n).replace(/\D/g, "")) { await svc("webostv", "button", { button: d }, { entity_id: c.mp }); await pausa(300); } fatto = true; }
+        else { toast(t("Non trovo il canale ", "Can't find channel ") + dove + " (" + TUNER()[x.tu][1] + t(") nella lista della TV.", ") in the TV's list."), true); return; }
+      }
+    } else {
+      const cifre = numDi(x.n).replace(/\D/g, "");
+      if (!cifre) return;
+      for (const d of cifre) { const f = azione(c, "n" + d); if (!f) { toast(t("Questo schermo non ha i tasti dei numeri.", "This screen has no number keys."), true); return; } await f(); await pausa(350); }
+    }
+    toast("📺 " + dove + " · " + nm(c.k));
+  } catch (e) { if (lg(c) && !e?.codice) toast(t("Canale non cambiato: ", "Channel not changed: ") + (e?.message || e?.code || "webostv"), true); }
+}
+const CNV = {};
+/** il canale x è quello in onda? (LG mette il nome del canale in media_title) */
+const inOnda = (c, x) => !!c.mp && acceso(c.mp) && !!x.nome && String(attr(c.mp, "media_title") || "").trim().toLowerCase() === x.nome.toLowerCase();
+function tastoCanale(c, x, i, cls = "") {
+  const [a1, a2] = COL_TU[x.tu || ""] || COL_TU[""], tu = TUNER()[x.tu];
+  return `<button class="md1ap md1cn ${inOnda(c, x) ? "ora" : ""} ${cls}" data-act="mdCn" data-id="${esc(c.k)}" data-i="${i}" aria-label="${t("Canale", "Channel")} ${esc(numDi(x.n))} ${esc(x.nome || "")}${tu ? " · " + tu[1] : ""}">
+    <span class="md1lg md1cnl" style="--a1:${a1};--a2:${a2};--fg:#fff" aria-hidden="true"><b>${esc(numDi(x.n))}</b>${tu ? `<i>${tu[0]}</i>` : ""}${x.r ? `<em>📻</em>` : ""}</span><small>${esc(x.nome || t("Canale ", "Channel ") + numDi(x.n))}</small></button>`;
+}
+function cardCanali(c) {
+  const ed = UI.edit && isAdmin(), L = canaliDi(c.k);
+  if (!L.length && !(ed && canaliOk(c))) return "";
+  CNV[c.k] = L;
+  const btn = ed ? `<button class="btn sm" data-act="mdCnEd" data-id="${esc(c.k)}">${L.length ? "✏️ " + t("Scegli i canali", "Choose the channels") : "＋ " + t("Scegli i canali", "Choose the channels")}</button>` : "";
+  return card("📡 " + t("Canali", "Channels"), `${L.length ? `<div class="md1aps md1cns">${L.map((x, i) => tastoCanale(c, x, i)).join("")}</div>` : ""}
+    ${ed ? `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:${L.length ? 12 : 0}px">${btn}<span class="small muted" style="flex:1;min-width:200px">${lg(c) ? t("I canali preferiti di questa TV, per tutta la casa: li leggo dalla TV, satellite e digitale terrestre separati.", "This TV's favourite channels, for the whole home: I read them from the TV, satellite and terrestrial kept apart.") : t("I canali preferiti di questo schermo, per tutta la casa: tocchi e mando il numero con i tasti del telecomando.", "This screen's favourite channels, for the whole home: tap and I send the number with the remote's keys.")}</span></div>` : ""}`, { cls: "md1a5" });
+}
+/** l'App e i Canali nella stessa colonna; senza canali resta tutto come prima */
+const conCanali = (a, b) => b ? `<div class="md1a3 md1st">${a}${b}</div>` : a;
+const salvaCanali = (k, L, msg) => cambia(l => { const M = { ...(l.mdCanali || {}) }; if (L && L.length) M[k] = L; else delete M[k]; if (Object.keys(M).length) l.mdCanali = M; else delete l.mdCanali; }, msg);
+const chiaveCn = x => numDi(x.n) + "|" + (x.tu || "");
+function foglioCanali() {
+  const k = CN.k, c = ctx(k), scelti = canaliDi(k), su = new Set(scelti.map(chiaveCn)), LG = lg(c), lista = CN.liste[k], TU = TUNER();
+  const tuners = lista ? Object.keys(TU).filter(x => lista.some(y => y.tu === x)) : [];
+  const q = CN.q.trim().toLowerCase(), vis = (lista || []).filter(y => (!CN.f || y.tu === CN.f) && (!q || y.nome.toLowerCase().includes(q) || y.n === numDi(q)));
+  const riga = y => { const s = su.has(chiaveCn(y)); return `<button class="li md1cnr ${s ? "sel" : ""}" data-act="mdCnT" data-v="${esc(y.id)}" aria-pressed="${s}"><span class="ic">${s ? "★" : "☆"}</span><div class="tx"><b><span class="mono">${esc(y.n)}</span> · ${esc(y.nome || "—")}${y.r ? " 📻" : ""}</b><span>${TU[y.tu] ? TU[y.tu].join(" ") : t("Tuner sconosciuto", "Unknown tuner")}</span></div></button>`; };
+  return `<div class="sh-head"><div><h3>📡 ${t("Canali preferiti", "Favourite channels")}</h3><div class="small muted">${esc(nm(k))} · ${t("vale per tutta la casa", "for the whole home")}</div></div><button class="x" data-act="sheetClose">×</button></div>
+    ${scelti.length ? `<div class="fl1">⭐ ${t("Scelti", "Chosen")} (${scelti.length}) · ${t("nell'ordine della pagina", "in the page's order")}</div><div class="stack">${scelti.map((x, i) => `<div class="row md1cnx" style="gap:8px;align-items:center">
+      <span class="md1cnb" style="--a1:${(COL_TU[x.tu || ""] || COL_TU[""])[0]}">${esc(numDi(x.n))}</span><div style="flex:1;min-width:0"><b>${esc(x.nome || t("Canale ", "Channel ") + numDi(x.n))}</b><div class="small muted">${TU[x.tu] ? TU[x.tu].join(" ") : LG ? t("Qualsiasi tuner", "Any tuner") : t("Con i tasti dei numeri", "With the number keys")}</div></div>
+      <button class="btn sm" data-act="mdCnSp" data-i="${i}" data-v="-1" ${i ? "" : "disabled"} aria-label="${t("Su", "Up")}">↑</button><button class="btn sm" data-act="mdCnSp" data-i="${i}" data-v="1" ${i < scelti.length - 1 ? "" : "disabled"} aria-label="${t("Giù", "Down")}">↓</button><button class="btn sm bad" data-act="mdCnVia" data-i="${i}" aria-label="${t("Togli", "Remove")}">✕</button></div>`).join("")}</div>` : `<p class="small muted" style="margin:0 2px 12px;line-height:1.45">${t("Nessun canale scelto: la sezione «Canali» compare nella pagina Media appena ne scegli uno.", "No channel chosen: the «Channels» section shows on the Media page as soon as you pick one.")}</p>`}
+    ${LG ? `<div class="fl1">📋 ${t("Dalla TV", "From the TV")}</div>
+      ${lista ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm ${CN.f ? "" : "pri"}" data-act="mdCnF" data-v="" aria-pressed="${!CN.f}">${t("Tutti", "All")} · ${lista.length}</button>${tuners.map(x => `<button class="btn sm ${CN.f === x ? "pri" : ""}" data-act="mdCnF" data-v="${x}" aria-pressed="${CN.f === x}">${TU[x][0]} ${TU[x][1]} · ${lista.filter(y => y.tu === x).length}</button>`).join("")}</div>
+        <input id="cn1q" class="inp" type="search" autocomplete="off" placeholder="${t("Cerca per nome o numero", "Search by name or number")}" value="${esc(CN.q)}" style="width:100%;margin-bottom:8px">
+        <div class="stack md1cnl2">${vis.slice(0, 150).map(riga).join("") || `<div class="small muted">${t("Nessun canale.", "No channels.")}</div>`}</div>${vis.length > 150 ? `<div class="small muted" style="margin-top:6px">${t("Ne mostro 150: cerca per trovare gli altri.", "Showing 150: search to find the others.")}</div>` : ""}`
+      : `<button class="btn pri" data-act="mdCnLeggi" ${CN.carica ? "disabled" : ""}>${CN.carica ? "⏳ " + t("Leggo…", "Reading…") : "📋 " + t("Leggi i canali dalla TV", "Read the channels from the TV")}</button>
+        <p class="small muted" style="margin-top:8px">${t("La TV deve essere accesa. Poi tocchi le stelle dei canali che vuoi.", "The TV must be on. Then tap the stars of the channels you want.")}</p>`}
+      ${CN.err ? `<p class="small" style="color:var(--red);margin-top:8px">⚠️ ${esc(CN.err)}</p>` : ""}` : ""}
+    <div class="fl1">✍️ ${LG ? t("Oppure a mano", "Or by hand") : t("Aggiungi un canale", "Add a channel")}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <label class="fld1" style="width:96px"><span>${t("Numero", "Number")}</span><input id="cn1n" type="text" inputmode="numeric" autocomplete="off" value="${esc(CN.n)}" placeholder="501"></label>
+      ${LG ? `<label class="fld1" style="min-width:160px"><span>Tuner</span><select id="cn1t">${[["", t("Qualsiasi", "Any")], ...Object.entries(TU).map(([x, v]) => [x, v.join(" ")])].map(([x, v]) => `<option value="${x}" ${CN.tu === x ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : ""}
+      <label class="fld1" style="flex:1;min-width:140px"><span>${t("Nome (se vuoi)", "Name (optional)")}</span><input id="cn1m" type="text" autocomplete="off" value="${esc(CN.nome)}" placeholder="${t("Telegiornale", "News")}"></label>
+      <button class="btn" data-act="mdCnAgg">＋ ${t("Aggiungi", "Add")}</button></div>
+    <p class="small muted" style="margin-top:8px">${LG ? t("Con «Qualsiasi» premo i numeri come col telecomando; con un tuner cerco il canale nella lista della TV.", "With «Any» I press the numbers like the remote; with a tuner I look the channel up in the TV's list.") : t("Mando le cifre con i tasti dei numeri del telecomando (quelli della scheda 🎛️, anche se li hai cambiati in ✏️).", "I send the digits with the remote's number keys (the ones on the 🎛️ card, even if you changed them in ✏️).")}</p>
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn pri" data-act="sheetClose">✓ ${t("Fatto", "Done")}</button></div>`;
+}
+document.addEventListener("input", e => { if (e.target.id === "cn1q") { CN.q = e.target.value; render(); }
+  else if (e.target.id === "cn1n") CN.n = e.target.value; else if (e.target.id === "cn1m") CN.nome = e.target.value; });
+document.addEventListener("change", e => { if (e.target.id === "cn1t") CN.tu = e.target.value; });
+Object.assign(ACT, {
+  mdCn: el => { const k = el.dataset.id, x = (CNV[k] || [])[+el.dataset.i]; if (x) vaiCanale(ctx(k), x); },
+  mdCnEd: el => { if (!isAdmin()) return; Object.assign(CN, { k: el.dataset.id, q: "", f: "", err: "", n: "", tu: "", nome: "" }); openSheet(foglioCanali); },
+  mdCnLeggi: async () => { const k = CN.k; CN.carica = true; CN.err = ""; render(true);
+    try { CN.liste[k] = await listaLG(ctx(k)); if (!CN.liste[k].length) CN.err = t("La TV dice di non avere canali sintonizzati.", "The TV says it has no tuned channels."); }
+    catch (e) { CN.err = t("Non riesco a leggere i canali: ", "Can't read the channels: ") + (e?.message || e?.code || "") + ". " + t("Controlla che la TV sia accesa (e Home Assistant aggiornato); puoi sempre aggiungerli a mano qui sotto.", "Check the TV is on (and Home Assistant up to date); you can always add them by hand below."); }
+    CN.carica = false; render(true); },
+  mdCnF: el => { CN.f = el.dataset.v; render(true); },
+  mdCnT: el => { const k = CN.k, y = (CN.liste[k] || []).find(z => z.id === el.dataset.v); if (!y) return;
+    const L = [...canaliDi(k)], i = L.findIndex(x => chiaveCn(x) === chiaveCn(y));
+    if (i >= 0) L.splice(i, 1); else L.push({ n: y.n, nome: y.nome, tu: y.tu, id: y.id, ...(y.r ? { r: true } : {}) });
+    salvaCanali(k, L, (i >= 0 ? "☆ " : "★ ") + y.n + " · " + y.nome); },
+  mdCnAgg: () => { const k = CN.k, n = numDi(CN.n), tu = lg(ctx(k)) ? CN.tu : "", nome = CN.nome.trim();
+    if (!/^\d[\d-]*$/.test(n)) { toast(t("Scrivi il numero del canale.", "Type the channel number."), true); return; }
+    const L = [...canaliDi(k)]; if (L.some(x => chiaveCn(x) === n + "|" + tu)) { toast(t("C'è già.", "Already there."), true); return; }
+    const y = tu && CN.liste[k] ? trova(CN.liste[k], { n, tu }) : null;
+    L.push({ n, nome: nome || y?.nome || "", tu, ...(y ? { id: y.id } : {}) }); Object.assign(CN, { n: "", nome: "" }); ["cn1n", "cn1m"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+    salvaCanali(k, L, "★ " + n + (nome ? " · " + nome : "")); },
+  mdCnSp: el => { const k = CN.k, L = [...canaliDi(k)], i = +el.dataset.i, j = i + +el.dataset.v; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; salvaCanali(k, L); },
+  mdCnVia: el => { const k = CN.k, L = [...canaliDi(k)], [x] = L.splice(+el.dataset.i, 1); if (x) salvaCanali(k, L, "☆ " + numDi(x.n) + (x.nome ? " · " + x.nome : "")); },
+});
+
 /* ================= pagina ================= */
 function chip(k, sel) {
   const c = ctx(k), on = c.mp ? acceso(c.mp) : S[k]?.state === "on", o = ora(c);
@@ -310,7 +432,7 @@ function pagina() {
   const c = ctx(k);
   return `<div class="g g3">
     ${K.length > 1 ? card("", `<div class="mu1cs">${K.map(x => chip(x, x === k)).join("")}</div>`, { cls: "span3 md1cc" }) : ""}
-    <div class="span3 md1g">${c.mp ? cardTV(c) : cardRemoto(c)}${cardTelecomando(c)}${cardApp(c)}</div>
+    <div class="span3 md1g">${c.mp ? cardTV(c) : cardRemoto(c)}${cardTelecomando(c)}${conCanali(cardApp(c), cardCanali(c))}</div>
     ${lista}
   </div>`;
 }
