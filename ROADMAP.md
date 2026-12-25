@@ -183,7 +183,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.45 ✅ | mer 23 dic | 👷 ore di lavoro per chi lavora in giro, foto Arlo e resoconto (#48) · ⏰ promemoria qualche ora prima (#47) · 📨 pagina «Messaggi delle automazioni» con App / Telegram / tutti e due ([scheda](docs/sviluppo/0.8.45.md)); rimasta fuori la pagina «Messaggi delle automazioni» |
 | 0.8.46 ✅ | gio 24 dic | 🔊 «finito» su Alexa e 📷 telecamere on/off (#45) · ❄️ consumo del condizionatore (#31) · 🐞 copertine di Emby (da Facebook) ([scheda](docs/sviluppo/0.8.46.md)) |
 | 0.8.47 ✅ | ven 25 dic | 📺 canali preferiti della TV (#52) ([scheda](docs/sviluppo/0.8.47.md)) |
-| 0.8.48 | sab 26 dic | 🗺️ mappa con più tracker (#53) ([scheda](docs/sviluppo/0.8.48.md)) |
+| 0.8.48 | sab 26 dic | 🗺️ mappa con più tracker (#53) · 🐞 copertine di Emby ancora vuote dopo la 0.8.46 (#64) ([scheda](docs/sviluppo/0.8.48.md)) |
 | 0.8.49 | dom 27 dic | 🏠 Casa 3D: le idee di erikamrc84 (#54) ([scheda](docs/sviluppo/0.8.49.md)) |
 | 0.8.50 | lun 28 dic | 📨 pagina «Messaggi delle automazioni» con App / Telegram / tutti e due (rimasta fuori dalla 0.8.45) · 🏠 pavimenti esterni che sfarfallano nella Casa 3D (#44, rimasti fuori dalla 0.8.44) ([scheda](docs/sviluppo/0.8.50.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
