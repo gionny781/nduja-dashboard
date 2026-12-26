@@ -114,6 +114,9 @@ class Finto:
 
     async def immagine(self, q):
         """La locandina: per l'id hx(1) una grande (600 KB) mandata a pezzi con pause, come un server vero in rete (0.8.16.3)."""
+        self.img_visti = getattr(self, "img_visti", []) + [(q.match_info["id"], q.query.get("tag", ""))]
+        if q.query.get("tag") == "vecchio":   # 0.8.48: tag che il server non riconosce → 404 (con Jellyfin niente secondo tentativo)
+            return web.Response(status=404)
         if q.match_info["id"] != hx(1):
             return web.Response(body=PNG, content_type="image/png")
         r = web.StreamResponse(headers={"Content-Type": "image/jpeg", "Content-Length": str(len(GRANDE))})
@@ -221,6 +224,13 @@ async def main():
             ok(h.status == 401, "senza firma: 401")
         async with sess.get(B + u.replace("tag=tag0", "tag=altro")) as h:
             ok(h.status == 401, "firma di un'altra immagine: 401")
+        # 0.8.48 (#64): con Jellyfin tutto come prima: senza tag niente indirizzo, e un 404 col tag resta 404 (nessun secondo tentativo)
+        ok(J.Immagini(None, None)(hx(2), "Primary", None, 480) is None and J.Immagini(None, None)(hx(2), "Primary", "", 480) is None,
+           "Jellyfin: senza tag nessun indirizzo d'immagine (come prima)")
+        F.img_visti = []
+        r5 = await cmd(type="nduja_dashboard/jf_items", quanti=1)
+        async with sess.get(B + r5["result"]["items"][0]["locandina"]) as h:
+            ok(h.status == 200 and F.img_visti == [(hx(1), "tag0")], "Jellyfin: una sola richiesta col tag")
         r4 = await cmd(type="nduja_dashboard/jf_items", quanti=1)
         ok(r4["result"]["items"][0]["locandina"] == u, "la firma si riusa: stesso indirizzo, la cache del browser funziona")
         ok(not any("ImageTags" in v for v in F.visti), "0.8.46: a Jellyfin mai ImageTags in «Fields» (su alcuni server risponde 500)")

@@ -3,6 +3,7 @@ import { S, ACT, LAYOUT, PAGES, HOOKS, UI, t, esc, nm, ok, attr, domain, card, e
   saveLayout, toast, openSheet, closeSheet, go, render, moreInfo, isLightSwitch } from "../core.js";
 import { item, addBtn, TIPI, cambia } from "../edit.js";
 import { TRASCINA, riordina } from "../trascina.js";
+import { mappaCard, monta, eTracker } from "../mappatracker.js";
 
 const ICONE = ["⭐", "🏠", "🛋️", "🍳", "🛏️", "🛁", "🧸", "💼", "🌳", "🚗", "🔌", "💡", "❄️", "🔥", "🎮", "📺", "🎵", "🔒", "📷", "🐶", "🌱", "⚡", "🧺", "🍷"];
 const TUTTI = () => Object.keys(TIPI());
@@ -15,12 +16,14 @@ function sensore(id) {
 function pagina(p) {
   const it = p.items.filter(id => S[id]), L = it.filter(id => domain(id) === "light" || isLightSwitch(id)), C = it.filter(id => domain(id) === "climate");
   const V = it.filter(id => ["sensor", "binary_sensor"].includes(domain(id))), CAM = it.filter(id => domain(id) === "camera");
-  const R = it.filter(id => !L.includes(id) && !C.includes(id) && !V.includes(id) && !CAM.includes(id));
+  const T = it.filter(eTracker);   // 🗺️ tracker: tutti insieme sulla mappa (0.8.48, #53)
+  const R = it.filter(id => !L.includes(id) && !C.includes(id) && !V.includes(id) && !CAM.includes(id) && !T.includes(id));
   const k = p.id, tr = UI.edit ? ` data-tr="pg" data-trc="${esc(k)}"` : "";
   return `<div class="g g3">
     ${UI.edit ? `<section class="card span3 row between" style="flex-wrap:wrap;gap:8px"><b>${esc(p.icon)} ${esc(p.title)}</b><span class="row" style="gap:8px">
       <button class="btn sm" data-act="pgEdit" data-id="${k}">✏️ ${t("Nome e icona", "Name and icon")}</button><button class="btn sm bad" data-act="pgDel" data-id="${k}">🗑 ${t("Elimina pagina", "Delete page")}</button></span></section>` : ""}
     ${!it.length && !UI.edit ? card("", empty(t("Pagina vuota: premi ✏️ Modifica in alto e poi ＋ Aggiungi.", "Empty page: press ✏️ Edit at the top, then ＋ Add.")), { cls: "span3" }) : ""}
+    ${T.length ? mappaCard(k, T) : ""}
     ${L.length ? card("💡 " + t("Luci", "Lights"), `<div class="tiles"${tr}>${L.map(id => item(id, lightTile(id), k)).join("")}</div>`, { cls: "span2" }) : ""}
     ${C.length ? card("❄️ " + t("Clima", "Climate"), `<div class="stack"${tr}>${C.map(id => item(id, climateCard(id), k)).join("")}</div>`) : ""}
     ${R.length ? card("🔌 " + t("Dispositivi", "Devices"), `<div class="stack"${tr}>${R.map(id => item(id, entityRow(id), k)).join("")}</div>`) : ""}
@@ -34,7 +37,7 @@ function pagina(p) {
 HOOKS.push(() => {
   const L = LAYOUT.customPages || [], ids = L.map(p => pid(p.id));
   Object.keys(PAGES).filter(k => k.startsWith("c_") && !ids.includes(k)).forEach(k => delete PAGES[k]);
-  L.forEach((p, i) => { PAGES[pid(p.id)] = { order: 60 + i, show: () => true, editable: true, title: p.title, short: p.title.length > 9 ? p.title.slice(0, 8) + "…" : p.title, icon: p.icon || "⭐", render: () => pagina(p) }; });
+  L.forEach((p, i) => { PAGES[pid(p.id)] = { order: 60 + i, show: () => true, editable: true, title: p.title, short: p.title.length > 9 ? p.title.slice(0, 8) + "…" : p.title, icon: p.icon || "⭐", render: () => pagina(p), after: monta }; });
 });
 
 /* ---------- nuova pagina, nome e icona ---------- */

@@ -67,7 +67,7 @@ TAG = re.compile(r"^[0-9a-zA-Z_-]{1,64}\Z")
 TIPI_IMG = ("Primary", "Backdrop", "Thumb", "Logo")
 TIMEOUT = 15
 IMG_MAX = 12 * 1024 * 1024
-IMG_VERSIONE = 3      # 0.8.46: le copertine di Emby ora hanno il tag: i browser le riscaricano
+IMG_VERSIONE = 4      # 0.8.46: le copertine di Emby ora hanno il tag; 0.8.48: anche senza tag (Emby): i browser le riscaricano
 FIRMA_ORE = 24          # quanto vale un indirizzo firmato
 FIRMA_RIUSO_ORE = 8     # finché gli restano almeno 8 ore lo riuso (stesso indirizzo → cache del browser)
 FIRME_MAX = 6000
@@ -332,16 +332,23 @@ def _firma(hass: HomeAssistant, connection, percorso: str) -> str:
 
 
 class Immagini:
-    """Costruisce gli indirizzi delle immagini di una risposta (firmati per chi chiede)."""
+    """Costruisce gli indirizzi delle immagini di una risposta (firmati per chi chiede).
+    senza_tag (Emby, 0.8.48, #64): Emby a volte non manda il tag dell'immagine anche se gliel'ho chiesto (immagine non ancora indicizzata,
+    tag scaduto): l'indirizzo si fa lo stesso, senza tag, ed Emby dà l'immagine se c'è. Jellyfin resta com'era: senza tag, niente immagine."""
 
-    def __init__(self, hass: HomeAssistant, connection) -> None:
-        self.hass, self.conn = hass, connection
+    def __init__(self, hass: HomeAssistant, connection, senza_tag: bool = False) -> None:
+        self.hass, self.conn, self.senza_tag = hass, connection, senza_tag
 
     def __call__(self, item_id: Any, tipo: str, tag: Any, h: int) -> str | None:
-        if not item_id or not tag or not ID.match(str(item_id)) or not TAG.match(str(tag)) or tipo not in TIPI_IMG:
+        if not item_id or not ID.match(str(item_id)) or tipo not in TIPI_IMG:
+            return None
+        buono = bool(tag) and bool(TAG.match(str(tag)))
+        if not buono and not self.senza_tag:
             return None
         # «v»: cambia quando cambia il modo di servire le immagini, così i browser non riusano copie rotte in cache (0.8.16.3: v=2)
-        return _firma(self.hass, self.conn, f"{IMG_URL}/{item_id}/{tipo}?{urlencode({'tag': tag, 'h': h, 'v': IMG_VERSIONE})}")
+        q: dict[str, Any] = {"tag": str(tag)} if buono else {}
+        q.update({"h": h, "v": IMG_VERSIONE})
+        return _firma(self.hass, self.conn, f"{IMG_URL}/{item_id}/{tipo}?{urlencode(q)}")
 
 
 class JfImmagineView(HomeAssistantView):
@@ -370,33 +377,45 @@ class JfImmagineView(HomeAssistantView):
             srv = server(hass)
         except JfErrore:
             return web.Response(status=404)
-        q = {"maxHeight": h, "quality": 85}
-        if tag:
-            q["tag"] = tag
-        url = f"{srv.indirizzo}/Items/{quote(item_id)}/Images/{tipo}?{urlencode(q)}"
-        try:
+        async def prendi(con_tag: str) -> tuple[int, bytes, str]:
+            """(stato, immagine, tipo): stato 200 solo con un'immagine intera"""
+            q: dict[str, Any] = {"maxHeight": h, "quality": 85}
+            if con_tag:
+                q["tag"] = con_tag
+            url = f"{srv.indirizzo}/Items/{quote(item_id)}/Images/{tipo}?{urlencode(q)}"
             async with async_get_clientsession(hass).get(url, headers=srv.headers(False), timeout=aiohttp.ClientTimeout(total=TIMEOUT)) as r:
                 if r.status != 200:
-                    return web.Response(status=404 if r.status in (400, 404) else 502)
-                tipo_mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
-                if not tipo_mime.startswith("image/"):
-                    return web.Response(status=502)
+                    return (404 if r.status in (400, 404) else 502), b"", ""
+                mime = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+                if not mime.startswith("image/"):
+                    return 502, b"", ""
                 # tutta l'immagine (0.8.16.3): content.read(n) dà solo i byte arrivati finora, e le locandine vere restavano a metà
                 parti, tot = [], 0
                 async for pezzo in r.content.iter_chunked(64 * 1024):
                     tot += len(pezzo)
                     if tot > IMG_MAX:
-                        return web.Response(status=502)
+                        return 502, b"", ""
                     parti.append(pezzo)
-                corpo = b"".join(parti)
+                dati = b"".join(parti)
                 attesi = r.headers.get("Content-Length")
-                if not corpo or (attesi and attesi.isdigit() and int(attesi) != len(corpo)):
-                    return web.Response(status=502)   # arrivata a metà: niente cache di un'immagine rotta
+                if not dati or (attesi and attesi.isdigit() and int(attesi) != len(dati)):
+                    return 502, b"", ""   # arrivata a metà: niente cache di un'immagine rotta
+                return 200, dati, mime
+
+        usato = tag
+        try:
+            stato, corpo, tipo_mime = await prendi(tag)
+            # Emby (0.8.48, #64): col tag può rispondere 404 (tag scaduto, «ValidateImageTags»): riprovo senza
+            if stato == 404 and tag and srv.tipo == EMBY:
+                usato = ""
+                stato, corpo, tipo_mime = await prendi("")
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
             return web.Response(status=504)
-        # col tag l'immagine non cambia mai: cache lunga; senza tag, un'ora
+        if stato != 200:
+            return web.Response(status=stato)
+        # col tag l'immagine non cambia mai: cache lunga; senza tag (o presa senza), un'ora
         return web.Response(body=corpo, content_type=tipo_mime,
-                            headers={"Cache-Control": "private, max-age=2592000, immutable" if tag else "private, max-age=3600"})
+                            headers={"Cache-Control": "private, max-age=2592000, immutable" if usato else "private, max-age=3600"})
 
 
 # ---------------------------------------------------------------- dati per la plancia
@@ -434,8 +453,9 @@ def titolo(it: dict, img: Immagini, scheda: bool = False) -> dict:
     if tipo == "episodio":
         out.update({"serie": {"id": it.get("SeriesId"), "nome": it.get("SeriesName") or ""}, "stagione": it.get("ParentIndexNumber"),
                     "episodio": it.get("IndexNumber"), "anteprima": img(iid, "Primary", tags.get("Primary"), 360)})
-        if not out["locandina"] and it.get("SeriesPrimaryImageTag"):
-            out["locandina"] = img(it.get("SeriesId"), "Primary", it.get("SeriesPrimaryImageTag"), 480)
+        # senza l'immagine dell'episodio, la locandina della serie (con Emby anche senza tag: Immagini.senza_tag)
+        if (not out["locandina"] or not tags.get("Primary")) and it.get("SeriesId"):
+            out["locandina"] = img(it.get("SeriesId"), "Primary", it.get("SeriesPrimaryImageTag"), 480) or out["locandina"]
     if scheda:
         out.update({"trama": it.get("Overview") or "", "frase": (it.get("Taglines") or [None])[0],
                     "sfondoGrande": img(iid, "Backdrop", bd[0], 1280) if bd else None,
@@ -568,7 +588,7 @@ def _sessione(x: dict, img: Immagini) -> dict | None:
     if isinstance(np, dict) and np.get("Id"):
         tags = np.get("ImageTags") or {}
         pic = img(np.get("Id"), "Primary", tags.get("Primary"), 360) if tags.get("Primary") else None
-        if not pic and np.get("SeriesPrimaryImageTag"):
+        if not pic and np.get("SeriesId"):
             pic = img(np.get("SeriesId"), "Primary", np.get("SeriesPrimaryImageTag"), 360)
         dur, pos = _min(np.get("RunTimeTicks")), ps.get("PositionTicks")
         gioca = {"id": np.get("Id"), "nome": np.get("Name") or "", "serie": np.get("SeriesName") or "", "tipo": np.get("Type") or "",
@@ -678,7 +698,7 @@ async def _esegui(hass: HomeAssistant, connection, msg: dict, fn) -> None:
         await carica_emby(hass)
         srv = server(hass)
         await utente_vero(hass, srv)
-        connection.send_result(msg["id"], await fn(srv, Immagini(hass, connection)))
+        connection.send_result(msg["id"], await fn(srv, Immagini(hass, connection, senza_tag=srv.tipo == EMBY)))
     except JfErrore as e:
         connection.send_error(msg["id"], f"jf_{e.codice}", e.dettaglio)
     except (KeyError, TypeError, AttributeError) as err:

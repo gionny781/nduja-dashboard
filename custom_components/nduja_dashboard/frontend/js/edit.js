@@ -21,6 +21,7 @@ export const TIPI = () => ({
   alarm_control_panel: ["🛡️", t("Allarmi", "Alarms"), t("allarme", "alarm")],
   remote: ["🎛️", t("Telecomandi", "Remotes"), t("telecomando", "remote")],
   valve: ["🚰", t("Valvole", "Valves"), t("valvola", "valve")], siren: ["🚨", t("Sirene", "Sirens"), t("sirena", "siren")],
+  device_tracker: ["🗺️", t("Tracker e posizioni", "Trackers and locations"), "tracker"],   // 0.8.48 (#53): nelle pagine personalizzate vanno sulla mappa
 });
 const custom = pid => (LAYOUT.customPages || []).find(p => p.id === pid);
 
@@ -42,7 +43,8 @@ const PK = { doms: [], area: "", page: "", q: "", dom: "" };
 const visibileOra = (id) => PK.page ? (custom(PK.page)?.items || []).includes(id) : !excluded(id) && !nascostaPartenza(id);
 function candidati() {
   const doms = PK.dom ? [PK.dom] : PK.doms;
-  return doms.flatMap(d => allEnts(d, id => d !== "binary_sensor" || PK.page || OPENING.includes(deviceClass(id))))
+  return doms.flatMap(d => allEnts(d, id => (d !== "binary_sensor" || PK.page || OPENING.includes(deviceClass(id)))
+      && (d !== "device_tracker" || attr(id, "source_type") === "gps" || attr(id, "latitude") != null || attr(id, "gps") != null)))   // tracker: solo quelli con la posizione (quelli del router no)
     .filter(id => !visibileOra(id))
     .filter(id => !PK.q || (nm(id) + " " + id + " " + (AREAS[areaOf(id)]?.name || "")).toLowerCase().includes(PK.q.toLowerCase()));
 }

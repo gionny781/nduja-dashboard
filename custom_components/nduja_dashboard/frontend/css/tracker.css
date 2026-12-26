@@ -1,0 +1,57 @@
+/* ===== 🗺️ Mappa con più tracker nelle pagine personalizzate (js/mappatracker.js, 0.8.48, #53) =====
+   Tasselli di OpenStreetMap: nel tema scuro scuriti col filtro (niente immagini nostre), nel chiaro come sono.
+   Testi con --tx/--tx2/--line, così valgono per i due temi; le poche regole del tema chiaro sono in fondo, a mano. Niente animazioni. */
+.trk1m{position:relative;height:380px;border-radius:18px;overflow:hidden;background:#1b2230;border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;isolation:isolate}
+.trk1m:active{cursor:grabbing}
+.trk1t,.trk1o{position:absolute;inset:0}
+.trk1t img{position:absolute;max-width:none;pointer-events:none;transform-origin:0 0;filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55)}
+.trk1o{z-index:3;pointer-events:none}
+.trk1o>*{position:absolute;transform:translate(-50%,-50%)}
+.trk1z{border-radius:50%;background:rgba(48,209,88,.12);border:1.5px solid rgba(48,209,88,.55)}
+.trk1a{border-radius:50%;background:rgba(10,132,255,.14);border:1px solid rgba(10,132,255,.45)}
+.trk1h{font-size:20px;line-height:1;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.trk1p{pointer-events:auto;display:flex;flex-direction:column-reverse;align-items:center;gap:6px;transform:translate(-50%,calc(-100% - 7px));padding:0;background:none;border:0;cursor:pointer;color:var(--tx)}
+.trk1pi{position:relative;width:38px;height:38px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);display:grid;place-items:center;overflow:hidden;
+  background:rgba(22,28,40,.88);border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.trk1pi em,.trk1pi img{transform:rotate(45deg)}
+.trk1pi em{font-style:normal;font-size:18px;line-height:1}
+.trk1pi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.trk1p b{font-size:11.5px;font-weight:700;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;padding:2px 8px;border-radius:999px;
+  background:rgba(14,18,28,.78);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.trk1p.on .trk1pi{border-color:#0a84ff;box-shadow:0 0 0 4px rgba(10,132,255,.35),0 4px 12px rgba(0,0,0,.45)}
+.trk1p.on b{background:#0a6fdc}
+.trk1p.dis{opacity:.55}
+.trk1c{position:absolute;z-index:4;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.trk1c button{width:38px;height:38px;border-radius:12px;font-size:18px;font-weight:700;color:var(--tx);background:rgba(18,22,32,.78);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.trk1f{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 4px;min-height:20px}
+.trk1at{margin-left:auto;font-size:11px;color:var(--tx3)}
+.trk1at a{color:inherit;text-decoration:underline}
+.trk1l{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-top:8px}
+.trk1r{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:16px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.06);min-width:0}
+.trk1r.on{border-color:rgba(10,132,255,.7);background:rgba(10,132,255,.12)}
+.trk1r.dis{opacity:.6}
+.trk1ic{position:relative;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:rgba(255,255,255,.09);font-size:18px}
+.trk1ic em{font-style:normal}
+.trk1ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+button.trk1ic{outline:2px dashed rgba(255,255,255,.3);outline-offset:2px}
+.trk1tx{flex:1;min-width:0;text-align:left;padding:0;background:none;border:0;color:inherit}
+.trk1tx b{display:block;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk1tx span{display:block;font-size:12px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk1bt{flex:none;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--tx2)}
+.trk1bt.low{color:#ff6961}
+.trk1i{flex:none;width:32px;height:32px;border-radius:50%;font-size:14px;background:rgba(255,255,255,.07)}
+.editing .ed1>.trk1r{outline:1.5px dashed rgba(255,255,255,.25);outline-offset:2px}
+.editing .ed1>.trk1r .trk1ic{pointer-events:auto}
+@media (max-width:700px){.trk1m{height:320px}.trk1l{grid-template-columns:1fr}}
+
+/* tema chiaro */
+body.light .trk1m{background:#e8ecf2}
+body.light .trk1t img{filter:none}
+body.light .trk1pi{background:rgba(255,255,255,.95);border-color:#fff}
+body.light .trk1c button{background:rgba(255,255,255,.85);border-color:rgba(0,0,0,.1);color:#1c1c1e}
+body.light .trk1r{background:rgba(255,255,255,.7);border-color:rgba(0,0,0,.07)}
+body.light .trk1r.on{background:rgba(10,132,255,.1);border-color:rgba(10,132,255,.6)}
+body.light .trk1ic,body.light .trk1i{background:rgba(0,0,0,.06)}
+body.light .editing .ed1>.trk1r{outline-color:rgba(0,0,0,.18)}
+body.light button.trk1ic{outline-color:rgba(0,0,0,.25)}

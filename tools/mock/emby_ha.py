@@ -49,6 +49,9 @@ SERIE = [{"Id": "200", "Name": "Serie finta", "Type": "Series", "ProductionYear"
 EPISODI = [{"Id": str(300 + s * 10 + e), "Name": f"Puntata {e}", "Type": "Episode", "SeriesId": "200", "SeriesName": "Serie finta", "ParentIndexNumber": s,
             "IndexNumber": e, "SeasonName": f"Stagione {s}", "ImageTags": {"Primary": f"p{s}{e}"}, "UserData": {"Played": s == 1}, "Overview": "Trama inventata."}
            for s in (1, 2) for e in (1, 2)]
+# 0.8.48 (#64): come certi Emby veri, un film senza il tag della locandina (non ancora indicizzata) e uno con un tag che Emby non accetta più
+FILM[8]["ImageTags"] = {}
+FILM[7]["ImageTags"] = {"Primary": "vecchio"}
 CANALI = [{"Id": str(400 + i), "Name": f"Canale finto {i + 1}", "ChannelNumber": str(i + 1), "ImageTags": {"Primary": f"c{i}"},
            "CurrentProgram": {"Name": f"Programma finto {i + 1}", "StartDate": "2026-12-20T19:00:00Z", "EndDate": "2026-12-20T20:00:00Z"}} for i in range(4)]
 SESSIONI = [
@@ -73,7 +76,7 @@ def senza_tag(x):
 
 class FintoEmby:
     def __init__(self, prodotto="Emby Server"):
-        self.visti, self.post, self.prodotto = [], [], prodotto
+        self.visti, self.post, self.prodotto, self.img_visti = [], [], prodotto, []
         a = web.Application(middlewares=[self.controllo]); r = a.router
         r.add_get("/System/Info/Public", lambda q: web.json_response({"ServerName": "Emby finto", "Version": "4.9.0.0", "Id": "f00dcafe" * 4, "ProductName": self.prodotto, "LocalAddress": "http://127.0.0.1"}))
         r.add_get("/Users/Query", lambda q: web.json_response({"Items": [
@@ -90,11 +93,18 @@ class FintoEmby:
         r.add_get("/Genres", lambda q: web.json_response({"Items": [{"Name": "Avventura"}, {"Name": "Commedia"}, {"Name": "Giallo"}]}))
         r.add_get("/Shows/{id}/Episodes", lambda q: web.json_response({"Items": EPISODI if q.match_info["id"] == "200" else []}))
         r.add_get("/Shows/NextUp", lambda q: web.json_response({"Items": [EPISODI[2]]}))
-        r.add_get("/Items/{id}/Images/{tipo}", lambda q: web.Response(body=PNG, content_type="image/png"))
+        r.add_get("/Items/{id}/Images/{tipo}", self.immagine)
         r.add_get("/Sessions", lambda q: web.json_response(SESSIONI if q.query.get("ControllableByUserId") == UID else []))
         r.add_post("/Sessions/{id}/Playing", self.gioca)
         r.add_post("/Sessions/{id}/Playing/{cmd}", self.gioca)
         self.app = a
+
+    async def immagine(self, q):
+        """0.8.48: le richieste d'immagine si annotano; col tag «vecchio» Emby risponde 404 (come con ValidateImageTags), senza tag dà l'immagine"""
+        self.img_visti.append((q.match_info["id"], q.query.get("tag", "")))
+        if q.query.get("tag") == "vecchio":
+            return web.Response(status=404)
+        return web.Response(body=PNG, content_type="image/png")
 
     @web.middleware
     async def controllo(self, req, handler):
@@ -213,6 +223,23 @@ async def main():
         ok(f0["id"] == "100" and f0["min"] == 100 and f0["visto"] and f0["locandina"].startswith("/api/nduja_dashboard/jf_img/100/Primary?"), "id numerici di Emby: titolo e locandina")
         async with sess.get(B + f0["locandina"]) as h:
             ok(h.status == 200 and await h.read() == PNG, "immagine di Emby attraverso Home Assistant")
+        # 0.8.48 (#64): locandina anche senza tag, e senza tag se col tag Emby dice 404
+        r = await anna(type="nduja_dashboard/jf_items", quanti=20); T = {x["id"]: x for x in (r.get("result") or {}).get("items", [])}
+        u8 = (T.get("108") or {}).get("locandina") or ""
+        ok(u8.startswith("/api/nduja_dashboard/jf_img/108/Primary?") and "tag=" not in u8 and f"v={J.IMG_VERSIONE}" in u8 and J.IMG_VERSIONE >= 4,
+           "0.8.48: film senza tag → locandina lo stesso (senza tag, versione nuova)")
+        E.img_visti.clear()
+        async with sess.get(B + u8) as h:
+            ok(h.status == 200 and await h.read() == PNG and "max-age=3600" in h.headers.get("Cache-Control", "") and E.img_visti == [("108", "")],
+               "0.8.48: …e l'immagine arriva, con la cache corta")
+        u7 = (T.get("107") or {}).get("locandina") or ""
+        E.img_visti.clear()
+        async with sess.get(B + u7) as h:
+            ok(h.status == 200 and await h.read() == PNG and E.img_visti == [("107", "vecchio"), ("107", "")] and "immutable" not in h.headers.get("Cache-Control", ""),
+               "0.8.48: col tag Emby dice 404 → secondo tentativo senza tag, immagine arrivata (cache corta)")
+        E.img_visti.clear()
+        async with sess.get(B + f0["locandina"]) as h:
+            ok(h.status == 200 and E.img_visti == [("100", "e0")] and "immutable" in h.headers.get("Cache-Control", ""), "0.8.48: col tag giusto una sola richiesta, cache lunga come prima")
         r = await anna(type="nduja_dashboard/jf_items", lista="continua")
         ok(r["success"] and [x["tipo"] for x in r["result"]["items"]] == ["film", "episodio"], f"continua a guardare (via di Emby /Users/…/Items/Resume) ({r.get('error')})")
         r = await anna(type="nduja_dashboard/jf_items", lista="recenti"); ok(r["success"] and len(r["result"]["items"]) == 5, "aggiunti di recente")
