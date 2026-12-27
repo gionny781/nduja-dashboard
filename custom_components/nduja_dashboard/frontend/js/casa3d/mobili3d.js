@@ -124,7 +124,7 @@ export function costruisciMobile(m, MM, { taglio = null, ombre = false, semplice
     if (f.solo2d) continue;   // 0.8.29.3: le linee del rosone per la pianta (nel 3D c'è il disegno vero)
     const r = geometria(f, fantasma ? null : T); if (!r) continue;
     const k = f.g || "", M = f.ap && !fantasma ? MM.doppio(f.r, x.mat) : mat(f.r);
-    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); perni[k] = D.perno?.[k] ? D.perno[k](x.w, x.d, x.h, x) : c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }
+    if (k && !perni[k]) { const c = F.find(q => q.g === k && q.t === "cz"); const pv = F.find(q => q.g === k && q.pv)?.pv; perni[k] = D.perno?.[k] ? D.perno[k](x.w, x.d, x.h, x) : pv ? pv : c ? [c.x, c.y] : [x.w / 2, x.h / 2]; }   // 0.8.49: pv = il perno scritto nella forma (le lamelle della pergola)
     const key = k + "|" + M.uuid; if (!gruppi.has(key)) gruppi.set(key, { k, M, L: [], r: f.r }); gruppi.get(key).L.push(r.g);
     if (r.cap) {   /* la sezione scura in cima al pezzo tagliato */
       const c = r.cap, cg = c.t === "b" ? new THREE.BoxGeometry(c.x1 - c.x0, .006, c.z1 - c.z0) : new THREE.CylinderGeometry(c.r, c.r, .006, 24);

@@ -23,15 +23,30 @@ function eclittica(d) {
   const L = (218.316 + 13.176396 * d) * R, Mm = (134.963 + 13.064993 * d) * R, F = (93.272 + 13.22935 * d) * R;
   return { ls, lm: L + 6.289 * R * Math.sin(Mm), bm: 5.128 * R * Math.sin(F) };
 }
+/** altezza e azimut (gradi, az da nord in senso orario) di un astro con ascensione retta ra e declinazione dec (radianti) */
+function altaz(ra, dec, d, la, lo) {
+  const H = (280.16 + 360.9856235 * d + lo) * R - ra, f = la * R;
+  const el = Math.asin(Math.sin(f) * Math.sin(dec) + Math.cos(f) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(f) - Math.tan(dec) * Math.cos(f)) + Math.PI;
+  return { el: el / R, az: ((az / R) % 360 + 360) % 360 };
+}
+/** ☀️ 0.8.49 (#54): il sole calcolato (per l'arco del suo giro): { el, az } */
+export function sole(data = new Date(), [la, lo] = dove()) {
+  const d = giorni(data), { ls } = eclittica(d), e = 23.4397 * R;
+  return altaz(Math.atan2(Math.sin(ls) * Math.cos(e), Math.cos(ls)), Math.asin(Math.sin(e) * Math.sin(ls)), d, la, lo);
+}
+/** 0.8.49 (#54): il giro di oggi di un astro (fn = sole | luna), un punto ogni 10 minuti da mezzanotte a mezzanotte: [{ el, az, h (ora) }] */
+export function giro(fn, data = new Date(), pos = dove()) {
+  const d0 = new Date(data); d0.setHours(0, 0, 0, 0); const L = [];
+  for (let i = 0; i <= 144; i++) { const p = fn(new Date(d0.getTime() + i * 6e5), pos); L.push({ el: p.el, az: p.az, h: i / 6 }); }
+  return L;
+}
 /** la luna: { el, az (gradi, az da nord in senso orario), eta (0 = nuova, 0,5 = piena), luce (frazione illuminata) } */
 export function luna(data = new Date(), [la, lo] = dove()) {
   const d = giorni(data), { ls, lm, bm } = eclittica(d), e = 23.4397 * R;
   const ra = Math.atan2(Math.sin(lm) * Math.cos(e) - Math.tan(bm) * Math.sin(e), Math.cos(lm)), dec = Math.asin(Math.sin(bm) * Math.cos(e) + Math.cos(bm) * Math.sin(e) * Math.sin(lm));
-  const H = (280.16 + 360.9856235 * d + lo) * R - ra, f = la * R;
-  const el = Math.asin(Math.sin(f) * Math.sin(dec) + Math.cos(f) * Math.cos(dec) * Math.cos(H));
-  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(f) - Math.tan(dec) * Math.cos(f)) + Math.PI;
   const eta = (((lm - ls) / (2 * Math.PI)) % 1 + 1) % 1;
-  return { el: el / R, az: ((az / R) % 360 + 360) % 360, eta, luce: (1 - Math.cos(eta * 2 * Math.PI)) / 2 };
+  return { ...altaz(ra, dec, d, la, lo), eta, luce: (1 - Math.cos(eta * 2 * Math.PI)) / 2 };
 }
 /* sensor.moon_phase dell'integrazione Luna: lo stato è una delle otto fasi */
 const FASI = { new_moon: 0, waxing_crescent: .125, first_quarter: .25, waxing_gibbous: .375, full_moon: .5, waning_gibbous: .625, last_quarter: .75, waning_crescent: .875 };
@@ -71,6 +86,22 @@ export function disegna(c, W, H, k, V) {
     g.globalAlpha = s.a * V.notte * (V.chiaro ? .85 : 1); g.fillStyle = "#fff"; g.beginPath(); g.arc(p[0], p[1], s.m * (m > 700 ? 1.15 : .9), 0, 7); g.fill();
   }
   g.globalAlpha = 1;
+  /* 〰 0.8.49 (#54): l'arco del giro di oggi del sole e della luna (tratteggiati), con un puntino a ogni ora piena del sole */
+  if (V.archi) for (const [k, P] of [["luna", V.archi.luna], ["sole", V.archi.sole]]) {
+    if (!P) continue;
+    const sol = k === "sole", col = sol ? (V.chiaro ? "rgba(214,138,30,.75)" : "rgba(255,206,120,.62)") : (V.chiaro ? "rgba(80,96,140,.6)" : "rgba(210,222,255,.48)");
+    g.save(); g.strokeStyle = col; g.lineWidth = sol ? 2 : 1.6; g.setLineDash(sol ? [7, 6] : [4, 6]); g.lineCap = "round"; g.beginPath();
+    let su = false;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[i - 1]; if (a.el < -1) { su = false; continue; }
+      if (b && b.el < -1) { const q = V.punto(b.az + (a.az - b.az) * ((-1 - b.el) / (a.el - b.el || 1)), 0); if (q) { g.moveTo(q[0], q[1]); su = true; } }
+      const p = V.punto(a.az, Math.max(0, a.el)); if (!p) { su = false; continue; }
+      if (su && b && Math.abs(a.az - b.az) < 60) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); su = true;
+    }
+    g.stroke(); g.setLineDash([]);
+    if (sol) { g.fillStyle = col; for (const a of P) if (Number.isInteger(a.h) && a.el > 0) { const p = V.punto(a.az, a.el); if (p) { g.beginPath(); g.arc(p[0], p[1], 2.4, 0, 7); g.fill(); } } }
+    g.restore();
+  }
   /* la luna con la sua fase: la parte in ombra appena accennata, la parte illuminata chiara; di giorno più tenue */
   if (V.luna && V.luna.el > -1) {
     const p = V.punto(V.luna.az, Math.max(0, V.luna.el)); if (p) luna2d(g, p[0], p[1], Math.max(10, m * .028), V.luna.eta, V.sud, .35 + .65 * V.notte);

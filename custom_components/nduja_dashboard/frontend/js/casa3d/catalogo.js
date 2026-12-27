@@ -32,6 +32,7 @@ export const RUOLI = {
   rad: ["#f1f1ee", .38, .05], pel: ["#a8784f", 1, 0], leg: ["#c89a63", .7, 0], spe: ["#c4d3dc", .12, .15], pel2: ["#e2c8a4", 1, 0], acq: ["#5fb7e6", .05, 0, .35], lib1: ["#b5523f", .8, 0], lib2: ["#3f6f9e", .8, 0], lib3: ["#d0a24a", .8, 0], lib4: ["#5d8a5e", .8, 0], taglio: ["#353a45", .8, 0],
 };
 RUOLI.gua = ["#4a4d52", .8, .2];
+RUOLI.memb = ["#3d4047", .55, .15];   // 0.8.49: le membrane delle casse
 /* 0.8.29: neon e LED (si accendono), alone della luce (trasparente, solo quando è accesa), vapore e caffè (macchinetta), chicchi, cristalli,
    lavagna, i quattro pastello fissi dei giochi, asfalto e prato del tappeto a pista */
 Object.assign(RUOLI, { neo: ["#eef2f4", .3, 0], alo: ["#fff4d8", .9, 0, .25], vap: ["#f4f6f8", 1, 0, .55], caf: ["#5b3420", .25, 0], chi: ["#4a2c1a", .7, 0], cri: ["#e6f3fb", .05, .15, .55],
@@ -528,7 +529,8 @@ export const CATALOGO = () => ({
     parti: (w, d, h) => { const s = .12, L = [];
       for (const [x, z] of [[0, 0], [w - s, 0], [0, d - s], [w - s, d - s]]) L.push(B("c", x, x + s, 0, h, z, z + s));
       L.push(B("c", 0, w, h - .2, h, 0, s), B("c", 0, w, h - .2, h, d - s, d), B("c", 0, s, h - .2, h, 0, d), B("c", w - s, w, h - .2, h, 0, d));
-      for (let z = s + .05; z < d - s - .1; z += .2) L.push(B("a", s, w - s, h - .07, h - .03, z, z + .16));
+      /* 0.8.49 (#54): ogni lamella è un gruppo che gira intorno al suo asse (l0, l1…): chiuse piatte, aperte quasi dritte (vista3d.js, cover collegata o scelta) */
+      let i = 0; for (let z = s + .05; z < d - s - .1; z += .2, i++) L.push(B("a", s, w - s, h - .07, h - .03, z, z + .16, { g: "l" + i, pv: [w / 2, h - .05, z + .08] }));
       L.push(B("par", s, w - s, h - .215, h - .2, s, s + .03), B("par", s, w - s, h - .215, h - .2, d - s - .03, d - s), B("par", s, s + .03, h - .215, h - .2, s, d - s), B("par", w - s - .03, w - s, h - .215, h - .2, s, d - s));
       return L; } },
   /* ---------- 0.8.24.3: la pergola in legno addossata al muro (coperta o solo travi, grigliati a scelta) e le tende da sole ---------- */
@@ -762,8 +764,11 @@ export const CATALOGO = () => ({
     parti: (w, d, h) => { const L = [B("c", 0, w, h - .03, h, d / 2 - .02, d / 2 + .02)], n = Math.max(2, Math.round(w / .35));
       for (let i = 0; i < n; i++) { const x = w * (i + .5) / n; L.push(C("c", x, d / 2, .008, h * .45, h - .03), C("c", x, d / 2, .035, .02, h * .45, .03), C("par", x, d / 2, .028, 0, .02)); }
       return L; } },
-  striscia_led: { cat: "luci", n: t("Striscia LED", "LED strip"), w: 200, d: 2, h: 1.5, q: 240, mat: "bianco", sospeso: 1, muro: 1, intero: 1, lega: "luce", luce: (w, d, h) => [w / 2, 0, d],
-    parti: (w, d, h) => [B("c", 0, w, 0, h, 0, d * .5), B("par", 0, w, 0, h, d * .5, d)] },
+  striscia_led: { cat: "luci", n: t("Striscia LED", "LED strip"), w: 200, d: 2, h: 1.5, q: 240, mat: "bianco", sospeso: 1, muro: 1, intero: 1, lega: "luce", luce: (w, d, h, x) => x?.dir === "v" ? [w / 2, h / 2, d] : [w / 2, 0, d],
+    /* 0.8.49 (#54): anche in verticale (lungo lo spigolo, dietro un mobile): l'altezza diventa la lunghezza; cambiando verso le misure ripartono */
+    opz: () => [["dir", t("Verso", "Direction"), [["o", t("Orizzontale", "Horizontal")], ["v", t("Verticale", "Vertical")]], "o"]], rimetti: ["dir"],
+    base: o => o.dir === "v" ? { w: 10, h: 200, q: 30 } : null,
+    parti: (w, d, h, x) => x?.dir === "v" ? [B("c", w / 2 - .008, w / 2 + .008, 0, h, 0, d * .5), B("par", w / 2 - .008, w / 2 + .008, 0, h, d * .5, d)] : [B("c", 0, w, 0, h, 0, d * .5), B("par", 0, w, 0, h, d * .5, d)] },
   /* ---------- luci e decoro ---------- */
   lampada_terra: { cat: "luci", n: t("Lampada da terra", "Floor lamp"), w: 45, d: 45, h: 165, intero: 1, mat: "metallo", mats: ["metallo", "nero", "bianco", "legno"], lega: "luce", luce: (w, d, h) => [w / 2, h - .16, d / 2],
     parti: (w, d, h) => { const r = Math.min(w, d) / 2; return [C("c", w / 2, d / 2, r * .62, 0, .025, r * .58), C("c", w / 2, d / 2, .012, .025, h - .25), C("par", w / 2, d / 2, r * .95, h - .32, h, r * .7)]; } },
@@ -779,6 +784,7 @@ export const CATALOGO = () => ({
   ...nuovi02993(),
   ...rosone02993(),
   ...nuovi0839(),
+  ...nuovi0849(),
 });
 /* ---------- 0.8.28: aiuti per siepi e piante ---------- */
 const OPZ_VERDE = () => [["scuro", t("Scuro", "Dark")], ["medio", t("Verde", "Green")], ["chiaro", t("Chiaro", "Light")], ["oro", t("Dorato", "Golden")], ["rosso", t("Rosso", "Red")]];
@@ -832,7 +838,7 @@ function letto(w, d, h) {
 /** le categorie del pannello: [chiave, icona, nome] */
 export const CATEGORIE = () => [["soggiorno", "🛋️", t("Soggiorno", "Living room")], ["camera", "🛏️", t("Camera", "Bedroom")], ["tavoli", "🪑", t("Tavoli e studio", "Tables and study")],
   ["cucina", "🍳", t("Cucina", "Kitchen")], ["bagno", "🛁", t("Bagno", "Bathroom")], ["lavanderia", "🧺", t("Lavanderia", "Laundry")], ["ingresso", "🚪", t("Ingresso", "Hallway")],
-  ["luci", "💡", t("Luci", "Lights")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["esterno", "🌳", t("Esterno e giardino", "Outdoor and garden")], ["fuori", "🏮", t("Luci da fuori", "Outdoor lights")], ["bimbi", "🧸", t("Cameretta", "Kids' room")], ["energia", "⚡", t("Energia", "Energy")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
+  ["luci", "💡", t("Luci", "Lights")], ["audio", "🔊", t("Audio e hi-fi", "Audio and hi-fi")], ["caldo", "🌡️", t("Clima e riscaldamento", "Climate and heating")], ["decoro", "🪴", t("Decoro", "Decor")], ["esterno", "🌳", t("Esterno e giardino", "Outdoor and garden")], ["fuori", "🏮", t("Luci da fuori", "Outdoor lights")], ["bimbi", "🧸", t("Cameretta", "Kids' room")], ["energia", "⚡", t("Energia", "Energy")], ["struttura", "🏛️", t("Pilastri e travi", "Pillars and beams")], ["misura", "📐", t("Su misura e sottotetto", "Custom and under the roof")]];
 
 let CACHE = null, LINGUA = null;
 /** la scheda di un tipo di mobile (null se non esiste più) */
@@ -846,6 +852,8 @@ export const tipi = () => { def("x"); return Object.keys(CACHE); };
 const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d;
 /** le scelte di un mobile (0.8.24.3: D.opz() = [[chiave, nome, [[valore, nome], …], valore di partenza]]) */
 export function opzioni(D, m) { const o = {}; for (const [k, , V, d0] of D?.opz?.() || []) o[k] = V.some(v => v[0] === m?.[k]) ? m[k] : d0 ?? V[0][0]; return o; }
+/** 0.8.49 (#54): i mobili da terra che si possono alzare (non tappeti e pavimenti, pilastri, siepi, irrigatori, pannelli, robot, né chi cambia posa con le scelte) */
+export const alzabile = D => !!D && !D.sospeso && !D.piatto && !D.strutt && !D.alSoffitto && !D.dimOpz && !D.sospesoSe && !D.siepe && !D.bordo && !D.irr && !D.pavim && !D.fv && !D.inv && D.lega !== "robot" && D.lega !== "irrig" && D.lega !== "allaga";
 /** le misure di un mobile in metri (quelle scelte, altrimenti quelle della libreria) e il materiale */
 function misureBase(m) {
   const D1 = def(m.k) || { w: 50, d: 50, h: 50 }, o = opzioni(D1, m);
@@ -853,7 +861,8 @@ function misureBase(m) {
   const D = D1.base ? { ...D1, ...D1.base(o) } : D1, sosp = !!(D.sospeso || D.sospesoSe?.(o));
   const lim = k => (D.lim?.[k]?.[1] ?? (k === "h" ? 300 : 600)) / 100, w = num(m.w, .1, lim("w"), D.w / 100);
   const h = num(m.h, .01, lim("h"), D.h / 100);
-  return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: sosp ? num(m.q, 0, 3, (D.q || 0) / 100) : 0, ...(sosp && !D.sospeso ? { sosp: true } : {}),
+  /* 0.8.49 (#54): anche i mobili da terra si alzano a piacere (m.q, «Da terra»): il mobile TV attaccato al muro, un pensile fatto con un mobile basso… */
+  return { w, d: D.tondo ? w : num(m.d, .1, lim("d"), D.d / 100), h, q: sosp ? num(m.q, 0, 3, (D.q || 0) / 100) : alzabile(D) ? num(m.q, 0, 3, 0) : 0, ...(sosp && !D.sospeso ? { sosp: true } : {}),
     ...o, mat: D.mats ? (D.mats.includes(m.mat) || coloreLibero(m.mat) ? m.mat : D.mat) : D.mat || "bianco", ...(D.h2 ? { h2: num(m.h2, .05, h, Math.min(h, D.h2 / 100)) } : {}),
     ...(doppiaLuce(D) && m.ent2 ? { ent2: m.ent2 } : {}) };   // 0.8.29.1: con la seconda luce alcune forme cambiano (il controsoffitto con due tipi di luce)
 }
@@ -1521,5 +1530,58 @@ function nuovi0839() { return {
       L.push(B(R === "leg" ? "acc" : "acc", cx - .012, cx + .012, h - .07, h - .046, cz, sz), C("acc", sx, sz, .012, h - .1, h - .058), C("acc", sx, sz, .1, h - .112, h - .1, .06), C("ner", sx, sz, .09, h - .114, h - .112));
       L.push(Cz("acc", cx, 1.05, .03, cz + .02, cz + .07), B("acc", cx - .05, cx + .05, 1.04, 1.06, cz + .07, cz + .085), C("acc", cx + .09, cz + .05, .012, .8, .95), B("acc", cx + .07, cx + .11, .95, .97, cz + .03, cz + .07));
       L.push(...pioggia(sx, sz, h - .13, .07));
+      return L; } },
+}; }
+
+/* ================= 0.8.49 (#54, erikamrc84): 🔊 impianto audio e 🌬️ VMC =================
+   Casse da terra, da scaffale, centrale, subwoofer e soundbar, sintoamplificatore, giradischi e lettore CD (lega "media", audio: il ruolo).
+   Si collegano a un media_player: di solito tutte allo stesso dell'amplificatore (il giradischi anche alla zona 2). Acceso: si illuminano il display
+   («sch») e la spia («led»); mentre suona le membrane delle casse battono (gruppo «mem») e il piatto del giradischi gira (gruppo «pia»).
+   La VMC (lega "vmc") si collega a un ventilatore, un interruttore o un clima: accesa la spia è verde e il rotore dietro la griglia gira. */
+const MATS_CASSA = ["nero", "legno", "noce", "bianco"];
+/** una membrana di raggio r al centro (cx, cy) sul davanti z = d: il bordo nero fisso, il cono e la cupola che battono (gruppo «mem») */
+const membrana = (cx, cy, r, d) => [An("ner", cx, cy, d + .004, r, Math.max(.004, r * .09)), Cz("ner", cx, cy, r * .96, d - .004, d + .002),
+  Cz("memb", cx, cy, r * .78, d + .001, d + .008, { g: "mem" }), Sf("acc", cx, cy, d + .006, r * .24, { sc: [1, 1, .5], g: "mem" })];
+/** il mobiletto di una cassa: il corpo (materiale scelto) e il frontale scuro */
+const corpoCassa = (w, d, h, y0 = 0) => [B("c", 0, w, y0, h, 0, d - .012), B("ner", .006, w - .006, y0 + .006, h - .006, d - .012, d - .002)];
+function nuovi0849() { return {
+  cassa_terra: { cat: "audio", n: t("Cassa da terra", "Floor-standing speaker"), w: 24, d: 30, h: 100, mat: "nero", mats: MATS_CASSA, lega: "media", audio: "cassa", muro: 1, intero: 1,
+    parti: (w, d, h) => { const L = [...corpoCassa(w, d, h, .03), ...[[.02, .02], [w - .04, .02], [.02, d - .04], [w - .04, d - .04]].map(([x, z]) => B("acc", x, x + .02, 0, .03, z, z + .02))];
+      const r = Math.min(w * .38, .1);
+      L.push(...membrana(w / 2, h * .26, r, d), ...membrana(w / 2, h * .5, r, d), An("acc", w / 2, h * .78, d + .002, r * .45, .004), Sf("par", w / 2, h * .78, d - .004, r * .3, { sc: [1, 1, .5] }));
+      return L; } },
+  cassa_scaffale: { cat: "audio", n: t("Cassa da scaffale", "Bookshelf speaker"), w: 18, d: 24, h: 30, q: 75, mat: "nero", mats: MATS_CASSA, lega: "media", audio: "cassa", sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => [...corpoCassa(w, d, h), ...membrana(w / 2, h * .36, Math.min(w * .38, .075), d), An("acc", w / 2, h * .76, d + .002, w * .13, .004), Sf("par", w / 2, h * .76, d - .004, w * .09, { sc: [1, 1, .5] })] },
+  cassa_centrale: { cat: "audio", n: t("Cassa centrale", "Centre speaker"), w: 60, d: 22, h: 18, q: 55, mat: "nero", mats: MATS_CASSA, lega: "media", audio: "cassa", sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => { const r = Math.min(h * .36, .06); return [...corpoCassa(w, d, h), ...membrana(w * .24, h / 2, r, d), ...membrana(w * .76, h / 2, r, d), An("acc", w / 2, h / 2, d + .002, r * .5, .004), Sf("par", w / 2, h / 2, d - .004, r * .34, { sc: [1, 1, .5] })]; } },
+  subwoofer: { cat: "audio", n: t("Subwoofer", "Subwoofer"), w: 38, d: 40, h: 40, mat: "nero", mats: MATS_CASSA, lega: "media", audio: "cassa", intero: 1,
+    parti: (w, d, h) => [...corpoCassa(w, d, h, .02), ...[[.03, .03], [w - .05, .03], [.03, d - .05], [w - .05, d - .05]].map(([x, z]) => C("ner", x + .01, z + .01, .016, 0, .02)), ...membrana(w / 2, h * .52, Math.min(w, h) * .36, d), B("led", w / 2 - .006, w / 2 + .006, .045, .052, d, d + .002)] },
+  soundbar: { cat: "audio", n: t("Soundbar", "Soundbar"), w: 90, d: 10, h: 7, q: 52, mat: "nero", mats: ["nero", "bianco", "metallo"], lega: "media", audio: "cassa", sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => { const L = [B("c", 0, w, 0, h, 0, d - .006), B("ner", .01, w - .01, .006, h - .006, d - .006, d)];
+      for (let k = 0; k < 4; k++) L.push(Cz("memb", w * (.14 + k * .24), h / 2, h * .3, d - .002, d + .003, { g: "mem" }));
+      L.push(B("led", w / 2 - .02, w / 2 + .02, h * .2, h * .2 + .004, d, d + .002)); return L; } },
+  sintoampli: { cat: "audio", n: t("Sintoamplificatore", "AV receiver"), w: 43.5, d: 38, h: 17, q: 45, mat: "nero", mats: ["nero", "metallo"], lega: "media", audio: "ampli", sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => [B("ner", .03, .07, 0, .02, .04, .08), B("ner", w - .07, w - .03, 0, .02, .04, .08), B("ner", .03, .07, 0, .02, d - .08, d - .04), B("ner", w - .07, w - .03, 0, .02, d - .08, d - .04),
+      B("c", 0, w, .02, h, 0, d - .01), B("a", 0, w, .02, h, d - .01, d), B("sch", w * .3, w * .7, h * .5, h * .78, d, d + .002),
+      Cz("acc", w * .84, h * .56, Math.min(.04, h * .28), d, d + .025), An("ner", w * .84, h * .56, d + .026, Math.min(.03, h * .2), .003), Cz("acc", w * .14, h * .56, Math.min(.022, h * .16), d, d + .016),
+      ...[.33, .41, .49, .57, .65].map(k => B("ner", w * k, w * k + .02, h * .22, h * .3, d, d + .004)), B("led", w * .06, w * .075, h * .25, h * .32, d, d + .003),
+      ...[.15, .35, .55, .75].map(k => B("ner", w * .1, w * .9, h - .002, h, d * k, d * k + .02))] },
+  giradischi: { cat: "audio", n: t("Giradischi", "Turntable"), w: 45, d: 36, h: 12, q: 75, mat: "legno", mats: ["legno", "noce", "nero", "bianco"], lega: "media", audio: "giradischi", sospeso: 1, intero: 1,
+    perno: { pia: (w, d, h) => [w * .42, 0, d * .5] },
+    parti: (w, d, h) => { const cx = w * .42, cz = d * .5, R = Math.min(w * .36, d * .44), y = h * .55;
+      return [...[[.03, .03], [w - .05, .03], [.03, d - .05], [w - .05, d - .05]].map(([x, z]) => C("ner", x + .01, z + .01, .014, 0, .015)), B("c", 0, w, .015, y, 0, d),
+        C("acc", cx, cz, R, y, y + .02, R, { g: "pia" }), C("ner", cx, cz, R * .97, y + .02, y + .024, R * .97, { g: "pia" }), C("lib1", cx, cz, R * .3, y + .024, y + .026, R * .3, { g: "pia" }), C("acc", cx, cz, .004, y + .026, y + .04, .004, { g: "pia" }),
+        C("acc", w * .86, d * .24, .025, y, y + .035), B("acc", w * .855, w * .865, y + .03, y + .038, d * .24, d * .72, { ry: -.32, oy: [w * .86, d * .24] }), B("ner", w * .8, w * .84, y + .015, y + .035, d * .7, d * .76),
+        Cz("acc", w * .1, y * .5, .012, d, d + .012), B("led", w * .18, w * .2, y * .45, y * .6, d, d + .002)]; } },
+  lettore_cd: { cat: "audio", n: t("Lettore CD", "CD player"), w: 43.5, d: 30, h: 9, q: 55, mat: "nero", mats: ["nero", "metallo"], lega: "media", audio: "lettore", sospeso: 1, muro: 1, intero: 1,
+    parti: (w, d, h) => [B("ner", .03, .06, 0, .015, .04, .07), B("ner", w - .06, w - .03, 0, .015, .04, .07), B("c", 0, w, .015, h, 0, d - .008), B("a", 0, w, .015, h, d - .008, d),
+      B("ner", w * .08, w * .5, h * .6, h * .7, d, d + .002), B("sch", w * .58, w * .86, h * .38, h * .72, d, d + .002), ...[.12, .2, .28].map(k => Cz("acc", w * k, h * .32, .006, d, d + .006)), B("led", w * .9, w * .915, h * .3, h * .4, d, d + .002)] },
+  vmc: { cat: "caldo", n: t("VMC (ventilazione meccanica)", "MVHR ventilation unit"), w: 40, d: 18, h: 40, q: 190, mat: "bianco", mats: ["bianco", "metallo", "nero"], lega: "vmc", sospeso: 1, muro: 1, intero: 1,
+    perno: { rot: (w, d, h) => [w / 2, h * .54, 0] },
+    parti: (w, d, h) => { const cy = h * .54, R = Math.min(w, h) * .33, L = [B("c", 0, w, 0, h, 0, d - .01), B("c", .006, w - .006, .006, h - .006, d - .01, d), Cz("ner", w / 2, cy, R, d - .02, d + .001)];
+      L.push(Cz("pal", w / 2, cy, R * .2, d - .026, d - .012, { g: "rot" }));
+      for (let i = 0; i < 5; i++) L.push(B("pal", w / 2 - R * .13, w / 2 + R * .13, cy + R * .16, cy + R * .9, d - .022, d - .014, { g: "rot", rz: i * 1.2566 + .3, o: [w / 2, cy] }));
+      for (const k of [1.02, .74, .48]) L.push(An("a", w / 2, cy, d + .004, R * k, .004));
+      L.push(B("a", w / 2 - R, w / 2 + R, cy - .003, cy + .003, d + .001, d + .007), B("a", w / 2 - .003, w / 2 + .003, cy - R, cy + R, d + .001, d + .007), B("led", w * .44, w * .56, h * .08, h * .1, d, d + .003));
       return L; } },
 }; }

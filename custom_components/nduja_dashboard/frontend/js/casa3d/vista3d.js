@@ -22,10 +22,10 @@ import * as G from "./geometria.js";
 import { D, piano, cfg, muta, VISTA } from "./dati.js";
 import { costruisci, materiali, liberaMateriali, apriAnte, bagliore, VARCHI } from "./modello.js";
 import { luciPiano, datiStanza, posIcone, posTapp, livelloCo2, tapparelle, nascosta, dispPiano, attivoDisp, testoDisp } from "./icone.js";
-import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso } from "./livello.js";
+import { qualita, qualitaScelta, modoMuri, riquadroAcceso, senzaWebgl, cieloAcceso, arcoAcceso } from "./livello.js";
 import { costruisciArredo, materialiMobili } from "./mobili3d.js";
 import { mobiliDi, aggancia as appoggia, puntoGira, normAng, rad, cima, stanzaIn } from "./arreda.js";
-import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima, fvW, batW, batSoc, wbStato, invStato, irrAttiva, bagnato } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, elettroAcceso, elettroStato, scalda, climaModo, robotPulisce, flussoClima, fvW, batW, batSoc, wbStato, invStato, irrAttiva, bagnato, vmcAccesa, lamelleAperte, termostatoStanza } from "./arredaui.js";
 import { misure, def, doppiaLuce, luciDi, opzioni, campoFv, settore, PASSO_GOCCE } from "./catalogo.js";
 import { disegnati, quote, altezza, salita, sotto, solaio, sopra as sopraDi, rialzo } from "./piani.js";
 import { scaleDi, forma, saleSu } from "./scale.js";
@@ -38,7 +38,7 @@ import { costruisciLucernari, costruisciSoffitto } from "./sottotetto3d.js";
 import { misureAccese, altezzeMuri, testoAltezza, lineeSoffitto, puntoScritta, suMisure, m2 } from "./misure.js";
 import { curva, regole, spessoreTetto } from "./falde.js";
 import "./sezione.js";
-import { luna as posLuna, fase as faseLuna, dove, disegna as disegnaCielo } from "./cielo.js";
+import { luna as posLuna, fase as faseLuna, dove, disegna as disegnaCielo, sole as posSole, giro as giroAstro } from "./cielo.js";
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -202,6 +202,15 @@ function ricostruisci() {
     H: Math.max(...parti.map(x => x.y + x.mod.H), tetto?.top ?? -Infinity), y0: Math.min(...parti.map(x => x.y)), alt: parti[0].mod.alt, linee, tetto,
     libera: () => { parti.forEach(x => x.libera()); tetto?.libera(); if (linee) { linee.geometry.dispose(); linee.material.dispose(); } } };
   V.parti = parti;
+  /* 🔥 0.8.49 (#54): il riscaldamento a pavimento: sopra il pavimento delle stanze che lo hanno, i tubi a serpentina (accesi solo mentre il termostato scalda) */
+  V.risc = [];
+  if (!completa) for (const x of stanze.values()) {
+    if (!x.s.risc || G.fuoriDi(x.s)) continue;
+    const geo = x.geo.clone(), mat = new THREE.MeshStandardMaterial({ color: 0x000000, map: texTubi(), emissive: 0xff5a1e, emissiveMap: texTubi(), emissiveIntensity: 1.2, transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new THREE.Mesh(geo, mat); mesh.position.y = (x.y || 0) + .004; mesh.raycast = () => {}; mesh.visible = false; mesh.renderOrder = 2; gruppo.add(mesh);
+    V.risc.push({ s: x.s, mesh, geo, mat });
+  }
+  { const lib = V.mod.libera; V.mod.libera = () => { lib(); for (const r of V.risc || []) { r.geo.dispose(); r.mat.dispose(); } V.risc = []; }; }
   V.scene.add(gruppo);
   /* i mobili (parte 3): tagliati come i muri nella vista «Tagliata»; un solo elenco per gli stati e per «Arreda» */
   const items = new Map(); parti.forEach(x => x.arr.items.forEach((v, k) => items.set(k, v)));
@@ -333,7 +342,24 @@ export function statiCambiati() {
   if (V.ver === VERS.ver && V.tema === tema) return;
   if (V.tema !== tema) V.dimensioni = null;
   V.ver = VERS.ver; V.tema = tema;
-  giornoNotte(); luciVere(); porte(); statiMobili(); icone(); riquadri(); chiedi();
+  giornoNotte(); luciVere(); porte(); statiMobili(); riscalda(); icone(); riquadri(); chiedi();
+}
+/* 🔥 0.8.49 (#54): i tubi del pavimento: visibili e pulsanti mentre il termostato della stanza scalda */
+function riscalda() {
+  let pulsano = false;
+  for (const r of V.risc || []) { const on = scalda(termostatoStanza(r.s)); r.mesh.visible = on; if (on) { V.pulsa = [...(V.pulsa || []), r.mat]; pulsano = true; } }
+  if (pulsano && !menoMoto()) pulsa();
+}
+let TUBI = null;
+/** la serpentina dei tubi: righe calde ogni 15 cm con le curve, su fondo trasparente (si ripete ogni 0,9 m) */
+function texTubi() {
+  if (TUBI) return TUBI;
+  const n = 256, c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"), p = n / 6;
+  g.strokeStyle = "rgba(255,190,140,1)"; g.lineWidth = n / 40; g.lineCap = "round"; g.globalAlpha = .9;
+  g.beginPath(); for (let i = 0; i < 6; i++) { const y = p * (i + .5); g.moveTo(p * .5, y); g.lineTo(n - p * .5, y); } g.stroke();
+  g.beginPath(); for (let i = 0; i < 6; i += 2) { g.moveTo(n - p * .5, p * (i + .5)); g.arc(n - p * .5, p * (i + 1), p / 2, -Math.PI / 2, Math.PI / 2); }
+  for (let i = 1; i < 6; i += 2) { const y0 = p * (i + .5), y1 = p * ((i + 1) % 6 + .5); if (i === 5) { g.moveTo(p * .5, y0); g.lineTo(0, y0); g.moveTo(p * .5, p * .5); g.lineTo(0, p * .5); } else { g.moveTo(p * .5, y0); g.arc(p * .5, y0 + p / 2, p / 2, -Math.PI / 2, Math.PI / 2, true); } } g.stroke();
+  TUBI = new THREE.CanvasTexture(c); TUBI.wrapS = TUBI.wrapT = THREE.RepeatWrapping; TUBI.repeat.set(1 / .9, 1 / .9); TUBI.colorSpace = THREE.SRGBColorSpace; return TUBI;
 }
 /* il sole: altezza e direzione da sun.sun; il nord della pianta da ⚙️ (cfg.nord, 0 = in alto) */
 function giornoNotte() {
@@ -368,6 +394,13 @@ function dirCielo(az) {
   return [N[0] * Math.cos(a) + E[0] * Math.sin(a), N[1] * Math.cos(a) + E[1] * Math.sin(a)];
 }
 let DATA_PROVA = null;   // per le prove: una data fissa per la luna
+/* 〰 0.8.49 (#54): i giri di oggi del sole e della luna (si rifanno ogni 10 minuti o cambiando la posizione della casa) */
+let ARCHI = { k: "", v: null };
+function archi() {
+  const d = DATA_PROVA || new Date(), pos = dove(), k = d.toDateString() + Math.floor(d.getTime() / 6e5) + pos.join();
+  if (ARCHI.k !== k) ARCHI = { k, v: { sole: giroAstro(posSole, d, pos), luna: giroAstro(posLuna, d, pos) } };
+  return ARCHI.v;
+}
 /* ☀️ il cielo dietro la casa (0.8.28, #44): si ridisegna solo quando cambiano la vista, la misura, il sole o la luna */
 const UP = new THREE.Vector3(), OR = new THREE.Vector3();
 function cielo(forza = false) {
@@ -386,7 +419,7 @@ function cielo(forza = false) {
     if (Math.abs(rel) > 82) return null;
     return [V.W / 2 + rel / 75 * V.W / 2, hy - (hy - top) * cl(el / 72, 0, 1)];
   };
-  disegnaCielo(c, V.W, V.H, Math.min(2, devicePixelRatio || 1), { punto, orizzonte: hy, chiaro: V.tema, ...V.astro });
+  disegnaCielo(c, V.W, V.H, Math.min(2, devicePixelRatio || 1), { punto, orizzonte: hy, chiaro: V.tema, ...V.astro, archi: arcoAcceso() ? archi() : null });
   const A_ = V.astro; V.cieloP = { hy, sole: A_.sole.el > -1.5 ? punto(A_.sole.az, A_.sole.el) : null, luna: A_.luna.el > -1 ? punto(A_.luna.az, Math.max(0, A_.luna.el)) : null };
 }
 const coloreLuce = id => { const c = coloreDi(id) || [255, 194, 112]; return new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); };
@@ -497,7 +530,7 @@ ACT.c3chipSw = () => { sSet("c3chip", chipAccesi() ? "0" : "1"); tastiEtichette(
 /** gli entity_id collegati a un oggetto dei piani mostrati (m.ent, m.ent2), tranne quelli col pulsante voluto (m.icona) */
 function collegati() {
   const L = new Set();
-  for (const pz of V.parti || []) for (const it of pz.arr.items.values()) if (!it.m.icona) for (const e of [it.m.ent, it.m.ent2, it.m.ent3]) if (e && e.includes(".")) L.add(e);
+  for (const pz of V.parti || []) for (const it of pz.arr.items.values()) if (!it.m.icona) for (const e of [it.m.ent, it.m.ent2, it.m.ent3, it.m.lamelle]) if (e && e.includes(".")) L.add(e);
   return L;
 }
 function icone() {
@@ -903,6 +936,16 @@ function statiMobili() {
       if (Dm.ledTv) { const e2 = it.m.ent2, b2 = e2 && S[e2] && ok(e2) ? lum(e2) : 0, c2 = b2 ? coloreLuce(e2) : new THREE.Color(0);
         for (const m of it.acc.neo || []) { m.emissive.copy(c2); m.emissiveIntensity = b2 ? .9 + 1.6 * b2 : 0; }
         for (const m of it.acc.alo || []) { m.visible = b2 > 0; if (b2) { m.color.copy(c2); m.opacity = .06 + .16 * b2; } } }
+      /* 🔊 0.8.49 (#54): l'impianto audio: spia blu da acceso; mentre suona le membrane battono e il piatto del giradischi gira */
+      if (Dm.audio) {
+        for (const m of it.acc.led || []) { m.emissive.setRGB(on ? .25 : 0, on ? .55 : 0, on ? 1 : 0); m.emissiveIntensity = on ? 1.5 : 0; }
+        if (it.giri?.mem) { if (play) giri.push({ ces: it.giri.mem, batte: .005, v: 11 }); else if (it.giri.mem.userData.z0 != null && it.giri.mem.position.z !== it.giri.mem.userData.z0) { it.giri.mem.position.z = it.giri.mem.userData.z0; chiedi(); } }
+        if (it.giri?.pia && play) giri.push({ ces: it.giri.pia, ax: "y", v: 3.5 });
+      }
+    } else if (Dm.lega === "vmc") {   /* 🌬️ 0.8.49 (#54): la VMC: spia verde e rotore che gira, più veloce con la velocità alta */
+      const v = vmcAccesa(e);
+      for (const m of it.acc.led || []) { m.emissive.setRGB(v != null ? .2 : 0, v != null ? 1 : 0, v != null ? .45 : 0); m.emissiveIntensity = v != null ? 1.6 : 0; }
+      if (v != null && it.giri?.rot) giri.push({ ces: it.giri.rot, ax: "z", v: 2 + 9 * v });
     } else if (Dm.lega === "luce") {
       /* 0.8.29: anche i neon e i LED («neo») e l'alone trasparente (solo da accesa); la giostrina può avere un media player al posto della luce */
       const mp = !!e?.startsWith("media_player."); let b = e && ok(e) && !mp ? lum(e) : 0, col = b ? coloreLuce(e) : new THREE.Color(0);
@@ -918,6 +961,8 @@ function statiMobili() {
       accendi(["par", "neo", "alo"], b, col); accendi(["par2", "neo2", "alo2"], b2, col2); if (n3) accendi(["par3", "neo3", "alo3"], b3, col3);
       /* ventilatore: le pale girano col ventilatore collegato (m.ent2), più veloci con la percentuale alta */
       if (Dm.ventola && it.giri?.pale) { const fe = it.m.ent2; if (fe && ok(fe) && isOn(fe)) { const pc = +attr(fe, "percentage"); giri.push({ ces: it.giri.pale, ax: "y", v: 2.5 + 7 * (Number.isFinite(pc) ? cl(pc / 100, 0, 1) : .5) }); } }
+      /* 🏡 0.8.49 (#54): le lamelle della pergola, aperte quanto la cover collegata (o come scelto) */
+      if (it.m.k === "pergola") { const a = -lamelleAperte(it.m) * 1.35; for (const [k, gr] of Object.entries(it.giri || {})) if (/^l\d+$/.test(k) && Math.abs(gr.rotation.x - a) > 1e-3) { gr.rotation.x = a; chiedi(); } }
       if (Dm.giostra && it.giri?.gio && (mp ? S[e]?.state === "playing" : b > 0)) giri.push({ ces: it.giri.gio, ax: "y", v: .8 });
     } else if (Dm.lega === "elettro" && Dm.caffe) {   /* ☕ 0.8.29: accesa = spia e filo di vapore; mentre fa il caffè (in funzione) il caffè scende nella tazzina */
       const st = elettroStato(e);
@@ -1095,6 +1140,7 @@ function giraCestelli() {
     const ts = ora / 1000;
     for (const x of V.giri) {
       if (x.osc) x.ces.rotation[x.ax || "y"] = x.osc[0] + x.osc[1] * Math.sin(ts * x.v);   // 0.8.39: avanti e indietro (irrigatori a settore)
+      else if (x.batte) { const u = x.ces.userData; if (u.z0 == null) u.z0 = x.ces.position.z; x.ces.position.z = u.z0 + x.batte * Math.max(0, Math.sin(ts * x.v)) * (.6 + .4 * Math.sin(ts * 1.7)); }   // 0.8.49: le membrane delle casse
       else if (x.cade != null) { const f = (ts * x.v) % 1; x.ces.position.y = -f * x.cade; if (x.mats) for (const m of x.mats) m.opacity = .05 + .55 * (1 - f); }   // le gocce che scendono
       else x.ces.rotation[x.ax || "z"] -= dt * (x.v || 2.4);
     }

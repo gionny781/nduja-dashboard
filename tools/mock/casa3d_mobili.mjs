@@ -59,7 +59,7 @@ if (PASSI === "foto") { await b.close(); process.exit(errori ? 1 : 0); }
 await f.locator('[data-act="edToggle"]').first().click(); await pausa(900);
 await f.locator('[data-act="c3tool"][data-v="mobili"]').click(); await pausa(600);
 ok(await f.locator(".c3mob").count() === 46, "nella pianta 2D i 46 mobili visti dall'alto");
-ok(await f.locator(".c3mobt").count() === 22 && await f.locator(".c3cats button").count() === 16, "pannello: 16 categorie (0.8.29.3: ⚡ Energia), 22 mobili nel soggiorno");
+ok(await f.locator(".c3mobt").count() === 22 && await f.locator(".c3cats button").count() === 17, "pannello: 17 categorie (0.8.29.3: ⚡ Energia; 0.8.49: 🔊 Audio), 22 mobili nel soggiorno");
 await foto("61-pianta-mobili");
 
 /* ---------- trascinare un mobile dal pannello: si appoggia al muro (e in angolo) ---------- */
@@ -68,7 +68,7 @@ await trascina(await centro(f.locator('.c3mobt[data-c3mob="divano2"]')), await d
 let n = await mobili(), nuovo = n.find(m => m.k === "divano2");
 ok(n.length === prima + 1 && nuovo, "divano 2 posti trascinato dal pannello nella camera");
 ok(nuovo && nuovo.a === 180 && Math.abs(nuovo.y - 9.396) < .01 && Math.abs(nuovo.x - .979) < .01, `si è appoggiato al muro in fondo e messo in angolo: (${nuovo?.x}, ${nuovo?.y}) girato di ${nuovo?.a}°`);
-ok(await sel() === nuovo?.id && await f.locator('.c3ins [data-chg="c3mobNum"]').count() === 3, "è scelto: nel pannello le sue misure, il materiale, la rotazione");
+ok(await sel() === nuovo?.id && await f.locator('.c3ins [data-chg="c3mobNum"]').count() === 4, "è scelto: nel pannello le sue misure (0.8.49: anche «Da terra»), il materiale, la rotazione");
 await foto("62-divano-posato");
 /* misure: più largo, resta in angolo; materiale; rotazione con ↶ Annulla */
 await f.locator('.c3ins [data-chg="c3mobNum"][data-k="w"]').fill("200"); await f.locator('.c3ins [data-chg="c3mobNum"][data-k="w"]').press("Enter"); await pausa(500);

@@ -553,3 +553,12 @@ body.light .c3szm .st{fill:rgba(0,0,0,.04);stroke:rgba(0,0,0,.3)}
 .c3rzleg i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
 .c3rzleg i.prima{border-color:#8e8e93;border-top-style:dashed}.c3rzleg i.dopo{border-color:#0a84ff}.c3rzleg i.altro{border-color:#ff9f0a;border-top-style:dotted}
 @media (max-width:600px){.c3rzsvg{height:180px}}
+/* 0.8.49 (#54): spina ungherese, gres effetto legno, lastre grandi */
+.pv-sp{fill:#b98d5f}.pv-gl{fill:#a99d8d}.pv-lg{fill:#dcd7ce}
+.c3sw.p-spina{background:repeating-linear-gradient(45deg,#b98d5f 0 5px,#9f774c 5px 6px) 0 0/17px 100%,repeating-linear-gradient(-45deg,#b98d5f 0 5px,#9f774c 5px 6px) 17px 0/17px 100% no-repeat}
+.c3sw.p-gres_legno{background:repeating-linear-gradient(0deg,#a99d8d 0 7px,#8f8476 7px 8px)}
+.c3sw.p-lastre_grandi{background:#dcd7ce;background-image:linear-gradient(#a8a299 1px,transparent 1px),linear-gradient(90deg,#a8a299 1px,transparent 1px);background-size:17px 34px}
+/* 0.8.49 (#54): il pavimento che scalda, nella pianta */
+.c3risc{fill:#ff6a2a;fill-opacity:.2;pointer-events:none;animation:c3risc 2.4s ease-in-out infinite}
+@keyframes c3risc{50%{fill-opacity:.34}}
+@media (prefers-reduced-motion:reduce){.c3risc{animation:none}}

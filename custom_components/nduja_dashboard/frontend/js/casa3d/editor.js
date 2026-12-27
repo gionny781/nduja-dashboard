@@ -17,7 +17,7 @@ import { PL, pannelloImg, pannelloScala, bordiImg, gestoImg, disegnoImg, defsImg
 import { luciPiano, posIcone, TIPI, nascosta, candidati, dispPiano, tipoDisp, iconaDisp, attivoDisp, testoDisp } from "./icone.js";
 import { def } from "./catalogo.js";
 import { mobiliDi, pianta as piantaMobile, mobileSotto, puntoGira, aggancia as appoggia, normAng, stanzaIn, sotto as sottoMobile, cima } from "./arreda.js";
-import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile } from "./arredaui.js";
+import { A, POSA, pannello, conflitti, acceso, elimina as eliminaMobile, termostatoStanza, scalda } from "./arredaui.js";
 import { pianta as piantaScala, forma as formaScala, scaleDi, scalaSotto, puntoGira as giraScala, misure as misureScala, comoda, saleSu, TIPI_SCALA, MAT_SCALA, GIRI, matScala, daTerraScala, ringDi, RG_LATI, RG_TIPI, RG_COL, FORME_GRADINI } from "./scale.js";
 import { salita, sotto as pianoSotto, sopra as pianoSopra, nome as nomePiano, elenco as elencoPiani, altezza as altPiano, rialzo, quote } from "./piani.js";
 import { pannelloBozza, segniBozza } from "./bozza.js";
@@ -38,7 +38,10 @@ const STRUMENTI = () => [
 export const PAV = () => [["legno_chiaro", t("Legno chiaro", "Light wood")], ["legno_scuro", t("Legno scuro", "Dark wood")], ["piastrella", t("Piastrella", "Tiles")], ["marmo", t("Marmo", "Marble")], ["moquette", t("Moquette", "Carpet")],
   ["cotto", t("Cotto", "Terracotta")], ["pietra", t("Pietra", "Stone")], ["prato", t("Prato", "Lawn")],
   ["ghiaia", t("Ghiaia", "Gravel")], ["vialetto", t("Vialetto in pietra", "Stone path")], ["autobloccanti", t("Autobloccanti", "Concrete pavers")], ["terra", t("Terra", "Soil")], ["porfido", t("Porfido", "Porphyry setts")], ["cemento", t("Cemento", "Concrete")],
-  ["stampato", t("Cemento stampato", "Stamped concrete")]];
+  ["stampato", t("Cemento stampato", "Stamped concrete")], ["spina", t("Legno a spina", "Herringbone wood")], ["gres_legno", t("Gres effetto legno", "Wood-look tiles")], ["lastre_grandi", t("Lastre grandi", "Large slabs")]];
+/** 0.8.49 (#54): i pavimenti col verso (assi, piastrelle, lastre…): si girano di 45° in 45° (stanza.pavDir) */
+const SENZA_VERSO = ["moquette", "prato", "ghiaia", "terra"];
+export const pavVerso = s => SENZA_VERSO.includes(s?.pav) ? 0 : [45, 90, 135].includes(+s?.pavDir) ? +s.pavDir : 0;
 const APERTURE = () => ({ porta: [t("Porta", "Door"), .8, 2.1, 0], scorrevole: [t("Scorrevole", "Sliding door"), .9, 2.1, 0], arco: [t("Arco", "Arch"), 1, 2.3, 0],
   finestra: [t("Finestra", "Window"), 1.2, 1.4, .9], portafinestra: [t("Portafinestra", "French window"), 1.2, 2.3, 0],
   garage: [t("Porta del garage", "Garage door"), 2.5, 2.2, 0], cancello: [t("Cancello carraio", "Driveway gate"), 3.5, 1.6, 0], pedonale: [t("Cancelletto", "Wicket gate"), 1, 1.6, 0] });
@@ -187,8 +190,9 @@ function disegna() {
   /* 0.8.29.3: le zone più grandi sotto, così l'aiuola dentro il piazzale si vede sopra */
   for (const [id, x] of [...c.st].sort((a, b) => b[1].tot - a[1].tot)) {
     const pav = PAV().some(p => p[0] === x.s.pav) ? x.s.pav : "legno_chiaro", d = "M" + x.pc.map(XY).join("L") + "Z";
-    out.push(`<path class="c3pav" d="${d}" fill="url(#c3p-${pav})"/>`);
+    const dir = pavVerso(x.s); out.push(`<path class="c3pav" d="${d}" fill="url(#c3p-${pav}${dir ? "-r" + dir : ""})"/>`);
     if (x.s.cordolo && G.fuoriDi(x.s)) out.push(`<path class="c3cord" d="${d}" style="stroke-width:${Math.max(1.5, .08 * E.v.k).toFixed(1)}px"/>`);
+    if (!mod && x.s.risc && !G.fuoriDi(x.s) && scalda(termostatoStanza(x.s))) out.push(`<path class="c3risc" d="${d}"/>`);   // 🔥 0.8.49: il pavimento che scalda
     if (!mod && x.s.area && AREAS[x.s.area]) { const L = lightsOn(x.s.area); if (L.length) out.push(`<path class="c3luce" d="${d}" style="--lc:${coloreLuci(L)}"/>`); }
     if (mod && E.sel?.tipo === "stanza" && E.sel.id === id) out.push(`<path class="c3selp" d="${d}"/>`);
   }
@@ -238,7 +242,9 @@ function disegna() {
 /* motivi dei pavimenti, in metri veri: assi del parquet da 20 cm, piastrelle da 60, lastre di marmo da 80 con le venature */
 function motivi() {
   const k = E.v.k, o = aSchermo([0, 0]), tr = `patternTransform="translate(${o[0].toFixed(1)} ${o[1].toFixed(1)}) scale(${(k / 100).toFixed(4)})"`;
-  const p = (id, w, h, corpo) => `<pattern id="c3p-${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}" ${tr}>${corpo}</pattern>`;
+  /* 0.8.49 (#54): ogni motivo anche girato di 45°, 90° e 135° (stanza.pavDir), con lo stesso disegno */
+  const p = (id, w, h, corpo) => `<pattern id="c3p-${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}" ${tr}>${corpo}</pattern>`
+    + (SENZA_VERSO.includes(id) ? "" : [45, 90, 135].map(a => `<pattern id="c3p-${id}-r${a}" patternUnits="userSpaceOnUse" width="${w}" height="${h}" ${tr.replace(/"$/, ` rotate(${-a})"`)}>${corpo}</pattern>`).join(""));
   return p("legno_chiaro", 120, 20, `<rect width="120" height="20" class="pv-lc"/><path d="M0 19.5H120M70 0V20" class="pv-l"/>`)
     + p("legno_scuro", 120, 20, `<rect width="120" height="20" class="pv-ls"/><path d="M0 19.5H120M40 0V20" class="pv-l"/>`)
     + p("piastrella", 60, 60, `<rect width="60" height="60" class="pv-pi"/><path d="M0 59.5H60M59.5 0V60" class="pv-g"/>`)
@@ -253,7 +259,11 @@ function motivi() {
     + p("terra", 30, 30, `<rect width="30" height="30" class="pv-te"/><circle cx="6" cy="8" r="1.3" class="pv-td"/><circle cx="20" cy="4" r="1" class="pv-td"/><circle cx="14" cy="20" r="1.6" class="pv-td"/><circle cx="26" cy="24" r="1" class="pv-td"/>`)
     + p("porfido", 20, 20, `<rect width="20" height="20" class="pv-po"/><path d="M0 .5H20M0 10.5H20M.5 0V10M10.5 10V20" class="pv-g"/>`)
     + p("cemento", 80, 80, `<rect width="80" height="80" class="pv-ce"/><path d="M0 79.5H80M79.5 0V80" class="pv-g"/>`)
-    + p("stampato", 90, 90, `<rect width="90" height="90" class="pv-st"/><path d="M0 18L22 12L40 0M22 12L28 38L0 44M28 38L52 30L58 0M52 30L78 24L90 18M78 24L84 52L90 56M84 52L60 62L52 30M60 62L66 90M60 62L30 70L28 38M30 70L0 76M30 70L36 90M40 0L58 0M0 44L0 76" class="pv-sg"/>`);
+    + p("stampato", 90, 90, `<rect width="90" height="90" class="pv-st"/><path d="M0 18L22 12L40 0M22 12L28 38L0 44M28 38L52 30L58 0M52 30L78 24L90 18M78 24L84 52L90 56M84 52L60 62L52 30M60 62L66 90M60 62L30 70L28 38M30 70L0 76M30 70L36 90M40 0L58 0M0 44L0 76" class="pv-sg"/>`)
+    /* 0.8.49 (#54): spina ungherese, gres effetto legno, lastre 60 × 120 */
+    + p("spina", 60, 10, `<rect width="60" height="10" class="pv-sp"/><path d="M0 0L30 -30M0 10L30 -20M0 20L30 -10M0 30L30 0M0 40L30 10M30 0L60 30M30 10L60 40M30 -10L60 20M30 -20L60 10M30 -30L60 0M30 0V10" class="pv-l"/>`)
+    + p("gres_legno", 120, 20, `<rect width="120" height="20" class="pv-gl"/><path d="M0 19.5H120M80 0V20" class="pv-g"/>`)
+    + p("lastre_grandi", 60, 120, `<rect width="60" height="120" class="pv-lg"/><path d="M0 119.5H60M59.5 0V120" class="pv-g"/>`);
 }
 function griglia() {
   const k = E.v.k, A = aMondo(0, 0), B = aMondo(E.W, E.H);
@@ -517,7 +527,10 @@ function insStanza(x) {
       <div class="c3lbl">🧱 ${t("Cordolo", "Kerb")}</div><div class="seg c3seg2">${[["", t("No", "No")], ["si", t("Sì, tutto intorno", "Yes, all around")]].map(([k, n]) => `<button class="${(s.cordolo ? "si" : "") === k ? "act" : ""}" data-act="c3cordolo" data-v="${k}">${n}</button>`).join("")}</div>
       <p class="small muted">${t("Un bordo in cemento alto 8 cm, largo 8, lungo i lati liberi: per aiuole e piazzali. Un'aiuola disegnata dentro un'altra zona sta sopra di lei.", "A concrete edge 8 cm high and 8 wide along the open sides: for flower beds and yards. A bed drawn inside another area sits on top of it.")}</p>` : ""}
     <div class="c3lbl">${t("Pavimento", "Floor")}</div><div class="c3pavs">${PAV().map(([k, n]) => `<button class="${(s.pav || "legno_chiaro") === k ? "act" : ""}" data-act="c3pav" data-v="${k}" data-id="${s.id}"><i class="c3sw p-${k}"></i><span>${n}</span></button>`).join("")}</div>
+    ${SENZA_VERSO.includes(s.pav) ? "" : `<div class="c3lbl">${t("Verso del pavimento", "Floor direction")}</div><div class="seg c3seg2">${[[0, "↔ 0°"], [45, "⤢ 45°"], [90, "↕ 90°"], [135, "⤡ 135°"]].map(([v, n]) => `<button class="${pavVerso(s) === v ? "act" : ""}" data-act="c3pavDir" data-v="${v}" aria-label="${t("Gira il motivo di", "Turn the pattern by")} ${v}°">${n}</button>`).join("")}</div>
+      <p class="small muted">${t("Come sono posate le assi o le piastrelle: gira il motivo nella pianta e nel 3D.", "How the boards or tiles are laid: turns the pattern on the plan and in 3D.")}</p>`}
     <div class="c3num"><b>${mq(x.netta)}</b><span>${t("calpestabili", "floor area")}</span><b>${mq(x.lorda)}</b><span>${t("al centro dei muri", "to wall centres")}</span><b>${mm(G.perimetro(x.pc))}</b><span>${t("perimetro", "perimeter")}</span></div>
+    ${G.fuoriDi(s) ? "" : riscPavimento(s)}
     ${mansarda(E.f) && soffitto(E.f) && !G.fuoriDi(s) ? soffPiano(s) : ""}
     <div class="c3lbl">✋ ${t("Sposta la stanza", "Move the room")}</div>
     <div class="c3frecce sm" role="group" aria-label="${t("Sposta la stanza", "Move the room")}">${[[0, -1, "↑", t("Su", "Up")], [-1, 0, "←", t("Sinistra", "Left")], [1, 0, "→", t("Destra", "Right")], [0, 1, "↓", t("Giù", "Down")]].map(([x, y, ic, n]) => `<button class="btn sm" data-act="c3stFreccia" data-x="${x}" data-y="${y}" aria-label="${n} ${cm(passoGriglia())}">${ic}</button>`).join("")}</div>
@@ -528,6 +541,19 @@ function insStanza(x) {
     ${spessoreLato(x)}
     <button class="btn sm bad c3del" data-act="c3elimina">🗑 ${t("Elimina la stanza", "Delete the room")}</button>`;
 }
+/** 🔥 0.8.49 (#54): il riscaldamento a pavimento della stanza, col suo termostato (anche senza caldaia collegata) */
+function riscPavimento(s) {
+  const on = !!s.risc, e = on ? termostatoStanza(s) : null, n = t("Riscaldamento a pavimento", "Underfloor heating");
+  return `<div class="li c3sw1"><div class="tx"><b>🔥 ${n}</b><span style="white-space:normal">${t("Mentre il termostato della stanza scalda, nel 3D il pavimento mostra i tubi caldi che pulsano. Non serve la caldaia collegata.", "While the room's thermostat is heating, the 3D floor shows the warm pipes pulsing. No boiler needs to be linked.")}</span></div>
+    <button class="sw ${on ? "on" : ""}" data-act="c3riscSw" role="switch" aria-checked="${on}" aria-label="${esc(n)}"><i></i></button></div>
+    ${on ? `<button class="btn sm c3sens" data-act="c3riscTerm">${e ? `${scalda(e) ? "🔥" : "⚪"} ${esc(nm(e))}${s.risc === "auto" ? " · " + t("della stanza", "the room's") : ""}` : "＋ " + t("Scegli il termostato", "Pick the thermostat")}</button>
+      ${e ? "" : `<p class="small muted">${t("Non trovo un termostato nell'area di questa stanza: sceglilo tu (un clima, oppure l'interruttore o la valvola del collettore).", "I can't find a thermostat in this room's area: pick it (a climate entity, or the manifold's switch or valve).")}</p>`}` : ""}`;
+}
+ACT.c3riscSw = () => modSel(o => { if (o.risc) delete o.risc; else o.risc = "auto"; });
+ACT.c3riscTerm = () => { const sel = E.sel, st = piano(E.f).stanze.find(x => x.id === sel?.id); if (!st) return;
+  scegli({ titolo: "🔥 " + t("Termostato del pavimento", "Floor thermostat"), sotto: t("Quando scalda (riscalda, o acceso), il pavimento della stanza si scalda nel 3D.", "When it's heating (or on), the room's floor warms up in 3D."), auto: false, nessuno: true,
+    attuale: typeof st.risc === "string" && st.risc !== "auto" ? st.risc : "", filtro: id => /^(climate|switch|valve|input_boolean)\./.test(id),
+    onPick: id => { E.sel = sel; modSel(o => { o.risc = !id || id === "none" ? "auto" : id; }); } }); };
 /** 🏠 nel sottotetto: il soffitto piano della stanza (0.8.21.1, stanza.soff), per esempio il controsoffitto dello studio */
 function soffPiano(s) {
   const v = soffStanza(s);
@@ -698,6 +724,7 @@ ACT.c3areaChip = el => modSel(o => { const a = el.dataset.id; o.area = a; if (!o
 CHG.c3nome = el => modSel(o => { const v = el.value.trim().slice(0, 40); if (v === (o.nome || "")) return false; o.nome = v; if (!o.area) { const p = areaDalNome(v, E.f, o.id); if (p) o.area = p; } if (!o.pavScelto) o.pav = pavDalNome(v); });
 CHG.c3area = el => modSel(o => { o.area = el.value || null; });
 ACT.c3pav = el => modSel(o => { o.pav = el.dataset.v; o.pavScelto = true; });
+ACT.c3pavDir = el => modSel(o => { const v = +el.dataset.v; if ((+o.pavDir || 0) === v) return false; if (v) o.pavDir = v; else delete o.pavDir; });
 ACT.c3fuori = el => modSel(o => { let v = el.dataset.v || null; const ver = v === "veranda"; if (ver) v = null;
   if ((G.fuoriDi(o) || null) === v && G.verandaDi(o) === ver) return false; if (v) o.fuori = v; else delete o.fuori; if (ver) o.vetrata = true; else delete o.vetrata;
   if (!o.pavScelto) o.pav = v === "terrazzo" ? "cotto" : v === "giardino" ? "prato" : pavDalNome(o.nome || ""); });

@@ -80,6 +80,13 @@ const MOTIVI = {
       g.fillStyle = rgb(tinte[Math.floor(r() * tinte.length)], (r() - .5) * 10); g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
       g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(x + 1.5, y + 1.5, w - 3, 2); g.fillStyle = "rgba(0,0,0,.14)"; g.fillRect(x + 1.5, y + h - 3.5, w - 3, 2);
       for (let v = 0; v < 6; v++) { g.fillStyle = `rgba(${r() < .5 ? "255,255,255" : "40,40,40"},${.05 + r() * .06})`; g.fillRect(x + 3 + r() * (w - 8), y + 3 + r() * (h - 8), 3, 3); } } }],
+  /* 0.8.49 (#54): spina ungherese (listelli a 45°, colonne alternate), gres effetto legno (listoni grigio-tortora), lastre grandi 60 × 120 */
+  spina: [1.2, (g, n) => spina(g, n, caso(101))],
+  gres_legno: [2.4, (g, n) => assi(g, n, "#a99d8d", 37)],
+  lastre_grandi: [2.4, (g, n) => { const r = caso(113), cw = n / 4, rh = n / 2;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { g.fillStyle = rgb("#dcd7ce", (r() - .5) * 9); g.fillRect(i * cw, j * rh, cw, rh);
+      for (let v = 0; v < 3; v++) { g.strokeStyle = `rgba(150,144,136,${.06 + r() * .08})`; g.lineWidth = n / 500 + r() * n / 400; g.beginPath(); const x = i * cw + r() * cw; g.moveTo(x, j * rh); g.quadraticCurveTo(x + (r() - .5) * cw, j * rh + rh / 2, i * cw + r() * cw, j * rh + rh); g.stroke(); } }
+    g.strokeStyle = "rgba(96,92,86,.42)"; g.lineWidth = n / 420; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, n); g.stroke(); } for (let j = 0; j <= 2; j++) { g.beginPath(); g.moveTo(0, j * rh); g.lineTo(n, j * rh); g.stroke(); } }],
   terra: [1.6, (g, n) => { const r = caso(71); g.fillStyle = "#6e5039"; g.fillRect(0, 0, n, n);
     for (let i = 0; i < 420; i++) { const x = r() * n, y = r() * n, w = n * (.02 + r() * .06); g.fillStyle = `rgba(${r() < .5 ? "48,32,20" : "140,108,78"},${.1 + r() * .14})`; g.beginPath(); g.ellipse(x, y, w, w * (.5 + r() * .4), r() * 3, 0, 7); g.fill(); }
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? "36,24,14" : "168,136,100"},${.2 + r() * .3})`; g.fillRect(r() * n, r() * n, 2, 2); }
@@ -128,6 +135,24 @@ function stampato(g, n, r) {
   g.putImageData(im, 0, 0);
   for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(${r() < .5 ? "255,250,240" : "70,64,56"},${.05 + r() * .08})`; g.fillRect(r() * n, r() * n, 1.6, 1.6); }
 }
+/* la spina ungherese: 4 colonne larghe 30 cm, listelli inclinati a 45° in su e in giù a colonne alterne, passo 10 cm (ripetibile: lo scarto di una colonna è 3 passi) */
+function spina(g, n, r) {
+  const cw = n / 4, p = n / 12;
+  for (let c = 0; c < 4; c++) { const x0 = c * cw, su = c % 2 === 0;
+    g.save(); g.beginPath(); g.rect(x0, 0, cw, n); g.clip();
+    for (let k = -4; k < 16; k++) { const y = k * p, y1 = su ? y - cw : y + cw;
+      g.fillStyle = rgb("#b98d5f", (r() - .5) * 30); g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + cw, y1); g.lineTo(x0 + cw, y1 + p); g.lineTo(x0, y + p); g.closePath(); g.fill();
+      g.strokeStyle = "rgba(40,24,10,.10)"; g.lineWidth = 1; for (let v = 0; v < 2; v++) { const o = p * (.25 + r() * .5); g.beginPath(); g.moveTo(x0, y + o); g.lineTo(x0 + cw, y1 + o); g.stroke(); }
+      g.strokeStyle = "rgba(40,24,10,.34)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + cw, y1); g.stroke(); }
+    g.restore(); g.fillStyle = "rgba(40,24,10,.3)"; g.fillRect(x0, 0, 1.5, n); }
+}
+/** 0.8.49 (#54): gira il motivo del pavimento di una stanza (gradi): le coordinate della texture girano intorno all'origine */
+export function giraMotivo(geo, gradi) {
+  const a = (+gradi || 0) * Math.PI / 180, uv = geo.attributes.uv; if (!a || !uv) return geo;
+  const c = Math.cos(a), s = Math.sin(a);
+  for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, u * c - v * s, u * s + v * c); }
+  uv.needsUpdate = true; return geo;
+}
 function assi(g, n, base, seme) {
   const r = caso(seme), h = n / 12, L = n / 2;   // 2,4 m: 12 file da 20 cm, assi da 1,2 m
   for (let j = 0; j < 12; j++) {
@@ -173,7 +198,7 @@ export function materiali() {
 export function liberaMateriali(M) {
   for (const [k, m] of Object.entries(M)) { if (k === "pav") Object.values(m).forEach(x => x.dispose()); else m.dispose?.(); }
 }
-export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" ? .5 : K === "moquette" || K === "prato" || K === "terra" ? 1 : K === "ghiaia" || K === "vialetto" || K === "stampato" ? .95 : K === "cotto" || K === "pietra" || K === "autobloccanti" ? .85 : .72, metalness: 0 })); }
+export function matPav(M, k, aniso) { const K = MOTIVI[k] ? k : "legno_chiaro"; return M.pav[K] || (M.pav[K] = new THREE.MeshStandardMaterial({ map: texPavimento(K, aniso), roughness: K === "marmo" ? .35 : K === "piastrella" || K === "lastre_grandi" ? .5 : K === "moquette" || K === "prato" || K === "terra" ? 1 : K === "ghiaia" || K === "vialetto" || K === "stampato" ? .95 : K === "cotto" || K === "pietra" || K === "autobloccanti" ? .85 : .72, metalness: 0 })); }
 
 /* ================= scatole: geometria fatta a mano (niente librerie in più) ================= */
 const V3 = (p, y) => [p[0], y, p[1]];   // [x, y] del disegno + altezza → punto 3D
@@ -317,7 +342,7 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
     }
     const giardino = s.fuori === "giardino", sotto = rialzo > 0 && !giardino ? Math.max(solaio, rialzo + .05) : solaio, giu = rialzo > 0 && giardino ? rialzo : 0;
     const g = tieni(new THREE.ExtrudeGeometry(sh, { depth: sotto, bevelEnabled: false, curveSegments: 1 }));
-    g.rotateX(-Math.PI / 2); g.translate(0, -sotto - giu + su, 0);
+    giraMotivo(g, s.pavDir); g.rotateX(-Math.PI / 2); g.translate(0, -sotto - giu + su, 0);
     const m = new THREE.Mesh(g, [matPav(M, s.pav, aniso), Mz && !giardino ? Mz : giuMuri && !G.fuoriDi(s) ? M.muro : M.bordo]); m.receiveShadow = ombre; m.castShadow = ombre && !!Mz && !giardino; m.userData = { stanza: s.id };
     gruppo.add(m);
     const geo = tieni(new THREE.ShapeGeometry(sh)); geo.rotateX(-Math.PI / 2); if (giu || su) geo.translate(0, -giu + su, 0);

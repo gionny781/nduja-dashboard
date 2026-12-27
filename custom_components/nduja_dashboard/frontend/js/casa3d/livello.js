@@ -29,3 +29,5 @@ export const modoMuri = () => ["tagliata", "intera", "pavimenti"].includes(sGet(
 export const riquadroAcceso = k => sGet("c3rq_" + k) !== "0";
 /** ☀️ sole, luna e stelle nel cielo dietro la casa (0.8.28, #44; acceso di partenza) */
 export const cieloAcceso = () => sGet("c3cielo") !== "0";
+/** 〰 l'arco del giro del sole e della luna nel cielo (0.8.49, #54; spento di partenza) */
+export const arcoAcceso = () => sGet("c3arco") === "1";

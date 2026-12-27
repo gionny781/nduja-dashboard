@@ -673,6 +673,7 @@ node tools/mock/bolletta.mjs                       # scontrino, voci, leggi la b
 TZ=Europe/Rome node tools/mock/bolletta_calc.mjs   # i conti della plancia e di energia.py danno le stesse cifre (300 casi a caso) e le stesse fasce per un anno
 /tmp/hav/bin/python tools/mock/energia_ha.py       # energia.py con il Home Assistant vero: recorder, contatore azzerato, fasce, resoconto con notify finto, IA finta
 node tools/mock/casa3d_rialzo.mjs /tmp/c3r          # 🏠 Casa 3D rialzata da terra: rialzo 0 come prima, 50 cm con zoccolo, giardino giù, gradini da terra
+node tools/mock/casa3d_0849.mjs /tmp/c49      # 🏠 0.8.49 (#54): «Da terra» per tutti, 🔊 audio collegato, 🌬️ VMC, LED verticale, pavimenti col verso, lamelle della pergola, 🔥 pavimento che scalda, 〰 arco del sole; L=1, W=390 H=844
 ```
 
 **👔 Ore di lavoro** (0.8.27): con `mockLavoro` in `LS` Mario (orario fisso, l'utente di prova) e Anna (a turni) hanno il lavoro acceso e due settimane di entrate e uscite
