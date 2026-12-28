@@ -229,19 +229,26 @@ async def async_setup_app(hass: HomeAssistant) -> None:
 
     if not hass.services.has_service(DOMAIN, SERVIZIO):
         async def notifica(call: ServiceCall) -> ServiceResponse:
-            ids = destinatari(hass, call.data.get("persone") or [], call.data.get("telefoni") or [])
+            persone, telefoni = call.data.get("persone") or [], call.data.get("telefoni") or []
+            titolo, testo = call.data.get("titolo") or "", call.data["testo"]
+            if call.data.get("tipo") == "messaggi":   # 📨 automazioni «solo sull'app» (messaggi.py, 0.8.50): testo di Telegram ripulito
+                from .messaggi import destinatari_messaggio, pulisci
+                titolo, testo = pulisci(titolo, 120), pulisci(testo) or testo.strip()[:600]
+                if not persone and not telefoni:
+                    persone, telefoni = destinatari_messaggio(hass, call.context)
+            ids = destinatari(hass, persone, telefoni)
             if call.data.get("origine"):   # 🔔 chi riceve già questo varco con foto e pulsanti non lo riceve due volte (ricche.py)
                 from .ricche import hanno_gia
                 gia = hanno_gia(hass, call.data["origine"])
                 ids = [i for i in ids if i not in gia]
-            esiti = await invia_a(hass, ids, call.data.get("titolo") or "'Nduja", call.data["testo"],
+            esiti = await invia_a(hass, ids, titolo[:120] or "'Nduja", testo[:600],
                                   call.data.get("pagina") or "home", bool(call.data.get("critico")), campi_ricchi(call.data),
                                   tipo=call.data.get("tipo") or None, livello=call.data.get("livello") or None)
             return {"inviate": sum(1 for e in esiti.values() if e == "ok"), "esiti": esiti}
 
         hass.services.async_register(DOMAIN, SERVIZIO, notifica, schema=vol.Schema({
-            vol.Optional("titolo"): vol.All(cv.string, vol.Length(max=120)),
-            vol.Required("testo"): vol.All(cv.string, vol.Length(min=1, max=600)),
+            vol.Optional("titolo"): cv.string,                          # oltre 120 caratteri si taglia (0.8.50; prima si rifiutava)
+            vol.Required("testo"): vol.All(cv.string, vol.Length(min=1)),   # oltre 600 caratteri si taglia (0.8.50)
             vol.Optional("pagina"): vol.Any(None, "", PAGINA),
             vol.Optional("critico"): cv.boolean,
             vol.Optional("persone"): vol.All(cv.ensure_list, [cv.entity_id]),

@@ -1,4 +1,5 @@
 // Prove della 0.8.40: 📨 messaggi delle automazioni anche sull'app (⚙️ → 🔔 Notifiche sull'iPhone) e 🧹 avvisi cancellati uno o tutti.
+// ⚠️ Dalla 0.8.50 l'elenco non sta più in ⚙️ ma nella pagina «Messaggi delle automazioni»: le prove della plancia sono in v0850.mjs (qui la parte A non vale più).
 // La parte che ascolta le automazioni e manda al ponte è in Python: tools/mock/ponte/test_messaggi.py. Qui la plancia.
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/v0840.mjs [cartella]
 // Variabili: L=1 tema chiaro. Esce con 1 se un controllo non passa o se la pagina dà errori (PAGEERR).

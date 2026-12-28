@@ -12,6 +12,7 @@
    Restituisce { conn, auth, fetch }: la connessione, l'autenticazione finta e fetch(url, opzioni), che risponde alle chiamate REST
    di Home Assistant che conosce (null per le altre). Le immagini sono disegni nostri in questa cartella. */
 import { jellyfinFinto } from "./jellyfin.js";
+import { messaggiFinto, messaggiApi } from "./messaggi.js";
 import { mealieFinto } from "./mealie.js";
 import { bambuFinto } from "./bambu.js";
 import { costoBolletta, periodiChiusi, fasciaDi } from "../js/bollettacalc.js";
@@ -2319,6 +2320,7 @@ export function casaFinta(O = {}) {
     if (/\/api\/image\/upload$/.test(String(url))) { const f = o?.body?.get?.("file"); console.log("API UPLOAD", f?.type, f?.size, o?.headers?.Authorization ? "con token" : "SENZA TOKEN");
       if (localStorage.getItem("mockNoUpload")) return Promise.resolve(new Response("Only jpeg, png, and gif images are allowed", { status: 400 }));
       return Promise.resolve(new Response(JSON.stringify({ id: "f1nt0a5b6c7d8e9f", filesize: f?.size || 0, name: f?.name, content_type: f?.type, uploaded_at: new Date().toISOString() }), { status: 200, headers: { "Content-Type": "application/json" } })); }
+    const msgApi = messaggiApi(url, o); if (msgApi) return msgApi;   // 📱 automazioni dei messaggi (0.8.50, esempio/messaggi.js)
     const mm = String(url).match(/\/api\/config\/(script|automation)\/config\/([\w-]+)/); if (!mm) return null;
     const [, tipo, id] = mm, eid = Object.keys(ENT).find(e => e.startsWith(tipo + ".") && ENT[e].a?.id === id) || tipo + "." + id, corpo = o?.body ? JSON.parse(o.body) : {};
     console.log("API", o?.method || "GET", url, o?.body || "");
@@ -2924,31 +2926,8 @@ export function casaFinta(O = {}) {
           return { scelte: SC, porta_min: 10, telefoni: [{ id: "a1b2c3d4e5f6", nome: "iPhone di Mario", versione: localStorage.getItem("mockAppVer") || "0.15.0" }],
             varchi: [{ chiave: "cover.garage", nome: "Porta garage", cover: "cover.garage", sensore: null, forma: "garage", camera: null }],
             persone: [{ sensore: "binary_sensor.citofono_cancello_allarme_rilevamento_intelligente", camera: "camera.citofono_cancello_live", nome: "Citofono cancello" }] }; }
-        /* 📨 messaggi delle automazioni anche sull'app (0.8.40, come messaggi.py): automazioni e uno script inventati che mandano messaggi.
-           mockMsg = "riavvia" Home Assistant non riavviato, "vuoto" nessuna automazione con messaggi. Solo amministratori. */
-        case "nduja_dashboard/app_messaggi": case "nduja_dashboard/app_messaggi_scelte": {
-          const modo = localStorage.getItem("mockMsg") || "";
-          if (modo === "riavvia") throw { code: "unknown_command", message: "Unknown command." };
-          if (localStorage.getItem("mockNoAdmin")) throw { code: "unauthorized", message: "Unauthorized" };
-          const ora = Date.now() / 1000;
-          const VOCI = modo === "vuoto" ? [] : [
-            { chiave: "automation.cancello_aperto_telegram", nome: "Cancello aperto (Telegram)", tipo: "automation", azioni: ["telegram_bot.send_message"], visto: ora - 2 * 3600 },
-            { chiave: "automation.lavatrice_finita_demo", nome: "Lavatrice finita", tipo: "automation", azioni: ["notify.mobile_app_telefono_demo"], visto: ora - 26 * 3600 },
-            { chiave: "automation.buongiorno_meteo", nome: "Buongiorno con il meteo", tipo: "automation", azioni: ["notify.famiglia_demo", "telegram_bot.send_message"] },
-            { chiave: "script.avviso_a_tutti", nome: "Avviso a tutti", tipo: "script", azioni: ["notify.send_message"] }];
-          const M = JSON.parse(localStorage.getItem("mockMsgDati") || "null") || { tutti: { on: false, persone: [], telefoni: [] }, voci: {} };
-          if (m.type === "nduja_dashboard/app_messaggi_scelte") {
-            const r = m.chiave === "tutti" ? M.tutti : { ...(M.voci[m.chiave] || {}) };
-            if ("on" in m) { if (m.on === null) delete r.on; else r.on = m.on; }
-            for (const c of ["persone", "telefoni"]) if (m[c]) r[c] = [...new Set(m[c])];
-            if (m.chiave !== "tutti") { if ("on" in r || r.persone?.length || r.telefoni?.length) M.voci[m.chiave] = r; else delete M.voci[m.chiave]; }
-            localStorage.setItem("mockMsgDati", JSON.stringify(M)); console.log("MESSAGGI SCELTE", JSON.stringify(m));
-          }
-          const regola = k => { const v = M.voci[k] || {}; return "on" in v ? v : k === "altri" ? { on: false } : M.tutti; };
-          const A = M.voci.altri || {};
-          return { tutti: M.tutti, domini: ["notify", "telegram_bot", "whatsapp"],
-            voci: VOCI.map(v => ({ ...v, on: !!regola(v.chiave).on, scelta: M.voci[v.chiave]?.on ?? null, persone: M.voci[v.chiave]?.persone || [], telefoni: M.voci[v.chiave]?.telefoni || [] })),
-            altri: { chiave: "altri", on: !!A.on, persone: A.persone || [], telefoni: A.telefoni || [], azioni: modo === "vuoto" ? [] : ["notify.mobile_app_telefono_demo"], visto: modo === "vuoto" ? null : ora - 5 * 86400 } }; }
+        /* 📨 messaggi delle automazioni (0.8.40) e 📱 «solo sull'app» (0.8.50): esempio/messaggi.js */
+        case "nduja_dashboard/app_messaggi": case "nduja_dashboard/app_messaggi_scelte": case "nduja_dashboard/app_messaggi_copia": return messaggiFinto(m);
         case "nduja_dashboard/lavoro_get": case "nduja_dashboard/lavoro_cambia": case "nduja_dashboard/lavoro_imposta":
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           return mockLavoro(m);

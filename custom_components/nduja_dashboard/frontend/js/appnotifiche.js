@@ -8,9 +8,9 @@
    ⏱️ Attività in corso (0.8.35.1, attivita.py): con l'app 0.13.0 lavatrice, auto in carica, garage aperto e stampa 3D compaiono sulla
    schermata di blocco e nella Dynamic Island. Qui: quali tipi per tutta la casa (amministratori), acceso/spento per ogni telefono
    (il suo utente o un amministratore) e cosa c'è in corso adesso. Senza telefoni con l'app 0.13.0 si vede solo una riga «come averla».
-   📨 Messaggi delle tue automazioni (0.8.40, messaggi.py, solo amministratori): le automazioni e gli script che mandano messaggi
-   (Telegram, app di Home Assistant, qualsiasi notify) li mandano anche all'app, scegliendo per automazione e a chi, senza toccarle.
-   Di base tutto spento.
+   📨 Messaggi delle automazioni (0.8.40, messaggi.py, solo amministratori): le automazioni e gli script che mandano messaggi
+   (Telegram, app di Home Assistant, qualsiasi notify) li mandano anche all'app, scegliendo per automazione e a chi. Di base tutto spento.
+   Dalla 0.8.50 qui c'è solo un tasto con il riassunto: la pagina «messaggi» ha per ognuna 📱 App · ✈️ Telegram · Tutti e due.
    🖼️ Foto e pulsanti (0.8.41, ricche.py, solo amministratori, app 0.15.0): il citofono che suona con la foto e «Apri cancello»,
    il garage rimasto aperto con «Chiudi», la persona davanti a una telecamera (spenta di base). Finché non si salva qui non parte niente;
    senza telefoni con l'app 0.15.0 si vede solo una riga «come averla».
@@ -18,7 +18,8 @@
    con una spiegazione semplice e una prova per livello sui propri iPhone. Le scelte valgono per tutta la casa e Home Assistant le usa al
    momento dell'invio (l'automazione «'Nduja · avvisi» passa solo il tipo). Senza telefoni con l'app 0.21.0 si vede solo una riga
    «come averla»; ai telefoni con l'app più vecchia arriva la notifica di sempre. */
-import { ACT, CHG, VISTE, S, t, esc, ws, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO, ents, nm, idsDi } from "./core.js";
+import { ACT, CHG, VISTE, S, t, esc, ws, api, page, cached, uncache, render, toast, isAdmin, sicuro, ago, ESEMPIO, ents, nm, idsDi } from "./core.js";
+import { converti, uguali } from "./messaggiapp.js";
 import { funzione } from "./integrazioni.js";
 
 const K = "app:tel";
@@ -172,14 +173,18 @@ Object.assign(ACT, {
   },
 });
 
-/* ---------- 📨 messaggi delle tue automazioni (0.8.40) ---------- */
+/* ---------- 📨 messaggi delle automazioni (0.8.40; pagina sua dalla 0.8.50) ----------
+   In ⚙️ solo un tasto con il riassunto; la pagina «messaggi» (fuori dal menu) ha una riga per automazione o script con tre scelte:
+   📱 App = l'automazione cambiata (messaggiapp.js, copia salvata prima in messaggi.py), ✈️ Telegram = come prima, niente copia,
+   📱+✈️ Tutti e due = la copia sull'app della 0.8.40. «App» solo per le automazioni in automations.yaml con un id (modificabile). */
 const KM = "app:msg";
-const LM = { lav: "", chi: "" };
-/** { tutti, voci, altri } | { manca: true } (Home Assistant non riavviato) | undefined (sto guardando) */
+const LM = { lav: "", chi: "", q: "", passo: "" };
+/** { tutti, voci, altri, solo_app } | { manca: true } (Home Assistant non riavviato) | undefined (sto guardando) */
 const datiMsg = () => cached(KM, 60e3, async () => {
   try { return await ws({ type: "nduja_dashboard/app_messaggi" }); }
   catch (e) { return e?.code === "unknown_command" ? { manca: true } : { errore: e?.message || e?.code || "?" }; }
 });
+const nuoviDati = r => { uncache(KM); cached(KM, 60e3, async () => r); };
 /** nome semplice di un'azione: telegram_bot.send_message → Telegram, notify.mobile_app_x → app di Home Assistant */
 function nomeAzione(a) {
   const [d, s] = String(a).split(".");
@@ -202,48 +207,162 @@ function sceltaChi(chiave, r, tel) {
   return `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;width:100%">${pers.map(p => ck((r.persone || []).includes(p), "persone", p, "👤 " + esc(S_nome(p)))).join("")}${tel.map(p => ck((r.telefoni || []).includes(p.id), "telefoni", p.id, "📱 " + esc(p.nome || "iPhone"))).join("")}</div>
     <small class="muted" style="display:block;margin-top:4px">${t("Nessuna scelta = tutti i telefoni con l'app. Una persona riceve sui telefoni del suo utente.", "No choice = every phone with the app. A person gets it on their user's phones.")}</small>`;
 }
-function messaggi(D) {
-  const testa = `<div class="fl1" style="margin-top:14px">📨 ${t("Messaggi delle tue automazioni", "Messages from your automations")}</div>`;
-  const M = datiMsg();
-  if (M === undefined) return testa + `<p class="small muted" style="margin:0">⏳</p>`;
-  if (M.manca) return testa + `<p class="small" style="margin:0">⚠️ ${t("Riavvia Home Assistant (Impostazioni → Sistema → ⏻ → Riavvia) per finire l'aggiornamento 0.8.40.", "Restart Home Assistant (Settings → System → ⏻ → Restart) to finish the 0.8.40 update.")}</p>`;
-  if (M.errore) return testa + `<p class="small" style="margin:0">⚠️ ${esc(M.errore)}</p>`;
-  const tel = D.telefoni || [], V = M.voci || [], T = M.tutti || {};
-  const interr = (on, chiave, extra = "") => `<button class="ck1 ${on ? "on" : ""}" data-act="anAmOn" data-k="${esc(chiave)}" data-on="${on ? "0" : "1"}" aria-pressed="${!!on}" style="flex:0 0 auto;width:auto" ${LM.lav ? "disabled" : ""}><span class="bx"></span><span class="tx"><b>${extra || t("Anche sull'app", "Also on the app")}</b></span></button>`;
-  const chiBtn = (chiave, r) => `<button class="btn sm" data-act="anAmApri" data-k="${esc(chiave)}" aria-expanded="${LM.chi === chiave}" title="${t("A chi", "To whom")}">👥 ${aChi(r, tel)}</button>`;
-  const riga = (v, ic, nome, sotto) => `<div class="li an1m" style="flex-wrap:wrap;align-items:center"><span class="ic">${ic}</span>
-      <div class="tx" style="min-width:150px"><b>${esc(nome)}</b><span>${sotto}</span></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center">${v.on ? chiBtn(v.chiave, v.persone?.length || v.telefoni?.length || v.scelta != null || v.chiave === "altri" ? v : T) : ""}${interr(v.on, v.chiave)}</div>${v.on ? sceltaChi(v.chiave, v.scelta != null || v.chiave === "altri" ? v : T, tel) : ""}</div>`;
-  const sotto = v => [...new Set((v.azioni || []).map(nomeAzione))].join(" · ") + (v.visto ? " · " + t("ultimo ", "last ") + ago(new Date(v.visto * 1000).toISOString()) : "")
-    + (T.on && v.scelta === false ? " · " + t("esclusa da «tutti»", "left out of «all»") : "");
-  const elenco = V.length ? `<div class="stack" style="margin-top:8px">${V.map(v => riga(v, v.tipo === "script" ? "📜" : "🤖", v.nome, sotto(v))).join("")}</div>`
-    : `<p class="small muted" style="margin:8px 0 0">${t("Non ho trovato automazioni o script che mandano messaggi (Telegram, notify…). Quando una ne manda uno, compare qui.", "I didn't find automations or scripts that send messages (Telegram, notify…). When one sends one, it shows up here.")}</p>`;
-  const A = M.altri || {};
-  const altri = riga(A, "🧩", t("Altri messaggi", "Other messages"), (A.azioni?.length ? [...new Set(A.azioni.map(nomeAzione))].join(" · ") + " · " : "") + t("senza automazione: Node-RED, AppDaemon, Strumenti per sviluppatori…", "without an automation: Node-RED, AppDaemon, Developer tools…"));
-  return testa + `<p class="small muted" style="margin:0 0 8px;line-height:1.45">${t("Le tue automazioni che mandano messaggi con Telegram, l'app di Home Assistant o qualsiasi «notify» possono mandarli anche qui, sull'app «Nduja Casa». Le automazioni non si toccano: i messaggi di prima continuano ad arrivare come sempre.", "Your automations that send messages with Telegram, the Home Assistant app or any «notify» can also send them here, to the «Nduja Casa» app. The automations aren't touched: the usual messages keep arriving as always.")}</p>
-    <div class="li an1m" style="flex-wrap:wrap;align-items:center"><span class="ic">📨</span><div class="tx" style="min-width:150px"><b>${t("Tutti i messaggi delle automazioni", "All messages from automations")}</b><span>${t("Accende tutte quelle dell'elenco; puoi spegnerne qualcuna qui sotto.", "Turns on every one in the list; you can turn some off below.")}</span></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-left:auto;align-items:center">${T.on ? chiBtn("tutti", T) : ""}${interr(T.on, "tutti", T.on ? t("Accesi", "On") : t("Spenti", "Off"))}</div>${T.on ? sceltaChi("tutti", T, tel) : ""}</div>
-    ${elenco}<div class="stack" style="margin-top:8px">${altri}</div>
-    <p class="small muted" style="margin:6px 0 0;line-height:1.45">${t("Arrivano titolo e testo, senza la formattazione di Telegram (al massimo 600 caratteri); foto e allegati non ancora. Lo stesso messaggio della stessa automazione arriva al massimo una volta ogni 30 secondi. Le automazioni create da 'Nduja si scelgono in Home → Avvisi → 📱.", "Title and text arrive, without Telegram formatting (600 characters at most); photos and attachments not yet. The same message from the same automation arrives at most once every 30 seconds. Automations made by 'Nduja are picked in Home → Alerts → 📱.")}</p>`;
+const MODI = () => [["app", "📱 App", t("Solo sull'app «Nduja Casa»: 'Nduja cambia l'automazione (ne tiene una copia)", "Only on the «Nduja Casa» app: 'Nduja changes the automation (and keeps a copy)")],
+  ["telegram", "✈️ Telegram", t("Come oggi (Telegram, notify…), niente sull'app", "As today (Telegram, notify…), nothing on the app")],
+  ["entrambi", "📱+✈️ " + t("Tutti e due", "Both"), t("Come oggi e in più una copia sull'app, senza toccare l'automazione", "As today plus a copy on the app, without touching the automation")]];
+/** perché «App» è grigio per questa voce ("" = si può) */
+const percheNo = v => v.chiave === "altri" ? t("«Altri messaggi» non vengono da un'automazione: si possono solo copiare sull'app.", "«Other messages» don't come from an automation: they can only be copied to the app.")
+  : v.tipo === "script" ? t("Gli script non si cambiano: scegli «Tutti e due» per riceverli anche sull'app.", "Scripts aren't changed: pick «Both» to get them on the app too.")
+  : !v.modificabile ? t("Questa automazione è scritta a mano in YAML (non in automations.yaml con un id): 'Nduja non la cambia. Scegli «Tutti e due», oppure sostituisci tu l'azione con «nduja_dashboard.notifica_app».", "This automation is hand-written in YAML (not in automations.yaml with an id): 'Nduja doesn't change it. Pick «Both», or replace the action yourself with «nduja_dashboard.notifica_app».") : "";
+/** riassunto per il tasto in ⚙️: «23 automazioni · 5 solo sull'app» */
+function riassuntoMsg(M) {
+  if (!M || M.manca || M.errore) return "";
+  const V = M.voci || [], app = V.filter(v => v.modo === "app").length, due = V.filter(v => v.modo === "entrambi").length;
+  return [V.length === 1 ? t("1 automazione", "1 automation") : t(`${V.length} automazioni`, `${V.length} automations`),
+    app ? t(`${app} solo sull'app`, `${app} only on the app`) : "", due ? t(`${due} anche sull'app`, `${due} also on the app`) : "",
+    V.some(v => v.copia?.cambiata) ? "⚠️ " + t("da controllare", "to check") : ""].filter(Boolean).join(" · ");
 }
-async function scelteMsg(m, msg) {
+function tastoMessaggi() {
+  const M = datiMsg();
+  return `<div class="fl1" style="margin-top:14px">📨 ${t("Messaggi delle automazioni", "Messages from automations")}</div>
+    <button class="li an1mt" data-act="go" data-id="messaggi" style="width:100%;text-align:left"><span class="ic">📨</span><div class="tx"><b>${t("Messaggi delle automazioni", "Messages from automations")}</b>
+      <span>${M === undefined ? "⏳" : M.manca ? t("Riavvia Home Assistant per finire l'aggiornamento", "Restart Home Assistant to finish the update") : esc(riassuntoMsg(M) || t("Scegli dove arrivano: app, Telegram o tutti e due", "Pick where they go: app, Telegram or both"))}</span></div><span class="chev" aria-hidden="true">›</span></button>`;
+}
+function rigaMsg(v, T, tel) {
+  const altri = v.chiave === "altri", no = percheNo(v), modo = altri ? (v.on ? "entrambi" : "telegram") : v.modo || (v.on ? "entrambi" : "telegram");
+  const sotto = [...new Set((v.azioni || []).map(nomeAzione))].join(" · ") || "", visto = v.visto ? t("ultimo ", "last ") + ago(new Date(v.visto * 1000).toISOString()) : "";
+  const nota = altri ? t("senza automazione: Node-RED, AppDaemon, Strumenti per sviluppatori…", "without an automation: Node-RED, AppDaemon, Developer tools…")
+    : v.tipo === "script" ? t("script", "script") : !v.modificabile ? "✍️ " + t("scritta in YAML", "written in YAML") : "";
+  const seg = `<div class="seg an1ms" role="group" aria-label="${t("Dove arriva", "Where it goes")}">${MODI().filter(([k]) => !(altri && k === "app")).map(([k, n, d]) =>
+    `<button class="${modo === k ? "act" : ""} ${k === "app" && no ? "no" : ""}" data-act="anAmModo" data-k="${esc(v.chiave)}" data-v="${k}" aria-pressed="${modo === k}" title="${esc(k === "app" && no ? no : d)}" ${LM.lav ? "disabled" : ""}>${n}</button>`).join("")}</div>`;
+  /* a chi: come messaggi.py (regola_di per la copia, destinatari_messaggio per «App»: la sua scelta o quella di «Tutti») */
+  const regola = v.persone?.length || v.telefoni?.length || altri || (modo !== "app" && v.scelta != null) ? v : T;
+  const chi = modo !== "telegram" ? `<button class="btn sm" data-act="anAmApri" data-k="${esc(v.chiave)}" aria-expanded="${LM.chi === v.chiave}" title="${t("A chi", "To whom")}">👥 ${aChi(regola, tel)}</button>` : "";
+  const avviso = v.copia?.cambiata ? `<div class="an1mw">⚠️ ${t("L'automazione è stata cambiata a mano dopo il passaggio all'app: non la sovrascrivo. Rimettila tu come vuoi, poi tocca «Lascia com'è».", "The automation was changed by hand after moving it to the app: I won't overwrite it. Set it up as you like, then tap «Leave it».")}
+      <button class="btn sm" data-act="anAmLascia" data-k="${esc(v.chiave)}" ${LM.lav ? "disabled" : ""}>${t("Lascia com'è", "Leave it")}</button></div>` : "";
+  return `<div class="li an1m" data-msg="${esc(v.chiave)}"><span class="ic">${altri ? "🧩" : v.tipo === "script" ? "📜" : "🤖"}</span>
+    <div class="tx"><b>${esc(altri ? t("Altri messaggi", "Other messages") : v.nome)}</b><span>${[sotto && (modo === "app" ? t("prima: ", "before: ") : t("oggi: ", "today: ")) + sotto, nota, visto].filter(Boolean).map(esc).join(" · ")}</span></div>
+    <div class="an1mc">${seg}${chi}</div>${modo !== "telegram" ? sceltaChi(v.chiave, regola, tel) : ""}${avviso}</div>`;
+}
+function paginaMessaggi() {
+  const D = datiApp(), M = datiMsg();
+  const indietro = `<button class="btn sm" data-act="go" data-id="impostazioni">‹ ${t("Impostazioni", "Settings")}</button>`;
+  const testa = (corpo) => `<div class="g"><section class="card an1 an1p"><div class="ch"><h2>📨 ${t("Messaggi delle automazioni", "Messages from automations")}</h2>${indietro}</div>${corpo}</section></div>`;
+  if (D === undefined || M === undefined) return testa(`<p class="small muted" style="margin:0">⏳</p>`);
+  if (!isAdmin()) return testa(`<p class="small muted" style="margin:0">${t("Solo un amministratore sceglie dove arrivano i messaggi.", "Only an administrator picks where messages go.")}</p>`);
+  const tel = D.telefoni || [];
+  if (D.manca || M.manca) return testa(`<p class="small" style="margin:0">⚠️ ${t("Riavvia Home Assistant (Impostazioni → Sistema → ⏻ → Riavvia) per finire l'aggiornamento.", "Restart Home Assistant (Settings → System → ⏻ → Restart) to finish the update.")}</p>`);
+  if (M.errore) return testa(`<p class="small" style="margin:0">⚠️ ${esc(M.errore)}</p>`);
+  if (!tel.length) return testa(`<p class="small muted" style="margin:0">${t("Serve almeno un telefono con l'app «Nduja Casa»: aprila sull'iPhone e si registra da sola.", "You need at least one phone with the «Nduja Casa» app: open it on the iPhone and it registers by itself.")}</p>`);
+  const V = M.voci || [], T = M.tutti || {}, q = LM.q.trim().toLowerCase();
+  const filtrate = q ? V.filter(v => `${v.nome} ${v.chiave} ${(v.azioni || []).map(nomeAzione).join(" ")}`.toLowerCase().includes(q)) : V;
+  const spiega = `<p class="small muted" style="margin:0 0 10px;line-height:1.45">${t("Per ogni automazione che manda messaggi scegli dove arrivano:", "For every automation that sends messages pick where they go:")}
+    <b>📱 App</b> ${t("solo sull'app (l'automazione si cambia, con una copia per tornare indietro identica)", "only on the app (the automation is changed, with a copy to go back exactly)")} ·
+    <b>✈️ Telegram</b> ${t("come oggi", "as today")} · <b>📱+✈️ ${t("Tutti e due", "Both")}</b> ${t("come oggi e anche sull'app, senza toccarla.", "as today and on the app too, without touching it.")}</p>`;
+  const tutte = `<div class="an1mb">${V.length > 4 ? `<input id="msg1q" class="pk1q" type="search" placeholder="🔍 ${t("Cerca…", "Search…")}" value="${esc(LM.q)}" aria-label="${t("Cerca un'automazione", "Search an automation")}" autocomplete="off">` : ""}
+    <div class="row an1mt2">${[["app", "📱 " + t("Tutte sull'app", "All on the app")], ["telegram", "✈️ " + t("Tutte su Telegram", "All on Telegram")], ["entrambi", "📱+✈️ " + t("Tutte e due", "All both")]].map(([k, n]) =>
+      `<button class="btn sm" data-act="anAmTutte" data-v="${k}" ${LM.lav ? "disabled" : ""}>${n}</button>`).join("")}</div></div>
+    ${LM.passo ? `<p class="small" style="margin:6px 0 0">⏳ ${esc(LM.passo)}</p>` : ""}`;
+  const elenco = !V.length ? `<p class="small muted" style="margin:8px 0 0">${t("Non ho trovato automazioni o script che mandano messaggi (Telegram, notify…). Quando una ne manda uno, compare qui.", "I didn't find automations or scripts that send messages (Telegram, notify…). When one sends one, it shows up here.")}</p>`
+    : filtrate.length ? `<div class="stack" style="margin-top:10px">${filtrate.map(v => rigaMsg(v, T, tel)).join("")}</div>` : `<p class="small muted" style="margin:10px 0 0">${t("Nessuna automazione con questo nome.", "No automation with this name.")}</p>`;
+  const altri = q ? "" : `<div class="fl1" style="margin-top:14px">${t("Senza automazione", "Without an automation")}</div><div class="stack">${rigaMsg(M.altri || { chiave: "altri" }, T, tel)}</div>`;
+  return testa(spiega + tutte + elenco + altri + `<p class="small muted" style="margin:10px 0 0;line-height:1.45">${t("Sull'app arrivano titolo e testo, senza la formattazione di Telegram (al massimo 600 caratteri); foto e allegati no. Con «Tutti e due» lo stesso messaggio della stessa automazione arriva al massimo una volta ogni 30 secondi. Le automazioni create da 'Nduja si scelgono in Home → Avvisi → 📱.", "Title and text reach the app, without Telegram formatting (600 characters at most); no photos or attachments. With «Both» the same message from the same automation arrives at most once every 30 seconds. Automations made by 'Nduja are picked in Home → Alerts → 📱.")}</p>`);
+}
+page("messaggi", { title: t("Messaggi delle automazioni", "Messages from automations"), short: t("Messaggi", "Messages"), icon: "📨", order: 97, hiddenNav: true, admin: true, show: isAdmin, render: paginaMessaggi });
+document.addEventListener("input", e => { if (e.target.id === "msg1q") { LM.q = e.target.value; render(); } });
+
+/* --- scrivere: le scelte e le automazioni --- */
+const PERCORSO = id => "/api/config/automation/config/" + encodeURIComponent(id);
+const PROBLEMI = () => ({ nome: t("il nome dell'azione è un modello", "the action name is a template"), dati: t("i dati del messaggio sono un modello", "the message data is a template"),
+  testo: t("il messaggio non ha un testo semplice", "the message has no plain text"), risposta: t("la risposta del messaggio si usa dopo", "the message's response is used later"), config: t("configurazione non riconosciuta", "configuration not recognised") });
+const errore = e => e?.code === "unknown_command" ? t("Riavvia Home Assistant per finire l'aggiornamento", "Restart Home Assistant to finish the update") : String(e?.message || e?.code || e || "?").slice(0, 160);
+async function scelte(m) { const r = await ws({ type: "nduja_dashboard/app_messaggi_scelte", ...m }); nuoviDati(r); return r; }
+async function copia(m) { const r = await ws({ type: "nduja_dashboard/app_messaggi_copia", ...m }); if (m.azione !== "leggi") nuoviDati(r); return r; }
+/** 📱 un'automazione «solo sull'app»: leggo, cambio, salvo la copia, scrivo, rileggo. Torna "" se è andata, altrimenti il perché. */
+async function versoApp(v) {
+  if (percheNo(v) || !v.id) return percheNo(v) || t("manca l'id", "no id");
+  let prima;
+  try { prima = await api("GET", PERCORSO(v.id)); } catch { return t("Home Assistant non la fa cambiare dall'interfaccia (non è in automations.yaml)", "Home Assistant won't let the UI change it (it's not in automations.yaml)"); }
+  const c = converti(prima, v.nome);
+  if (c.problemi) return t("non la cambio: ", "I won't change it: ") + c.problemi.map(p => PROBLEMI()[p] || p).join(", ");
+  if (!c.n) return t("non ha più azioni di messaggio da spostare", "it has no message actions left to move");
+  await copia({ chiave: v.chiave, azione: "salva", config_id: v.id, prima, dopo: c.cfg, azioni: c.azioni });   // la copia prima di scrivere
+  try { await api("POST", PERCORSO(v.id), c.cfg); }
+  catch (e) { await copia({ chiave: v.chiave, azione: "togli" }).catch(() => {}); return t("Home Assistant non l'ha accettata: ", "Home Assistant didn't accept it: ") + errore(e); }
+  const letta = await api("GET", PERCORSO(v.id)).catch(() => null);
+  if (!letta || !uguali(letta, c.cfg)) { await copia({ chiave: v.chiave, azione: "cambiata" }).catch(() => {}); return t("scritta, ma rileggendola non torna uguale: controllala", "written, but reading it back it doesn't match: check it"); }
+  return "";
+}
+/** ✈️ rimetto l'automazione com'era: solo se è ancora esattamente come l'ho scritta. "" = fatto. */
+async function versoPrima(v) {
+  const C = await copia({ chiave: v.chiave, azione: "leggi" });
+  if (!C) return "";
+  const ora = await api("GET", PERCORSO(C.id)).catch(() => null);
+  if (!ora || !uguali(ora, C.dopo)) {
+    await copia({ chiave: v.chiave, azione: "cambiata" }).catch(() => {});
+    return ora ? t("è stata cambiata a mano dopo il passaggio all'app: non la sovrascrivo", "it was changed by hand after moving it to the app: I won't overwrite it")
+      : t("non la trovo più in Home Assistant: non scrivo niente", "I can't find it in Home Assistant any more: I won't write anything");
+  }
+  try { await api("POST", PERCORSO(C.id), C.prima); } catch (e) { return t("Home Assistant non l'ha accettata: ", "Home Assistant didn't accept it: ") + errore(e); }
+  const letta = await api("GET", PERCORSO(C.id)).catch(() => null);
+  if (!letta || !uguali(letta, C.prima)) { await copia({ chiave: v.chiave, azione: "cambiata" }).catch(() => {}); return t("rimessa, ma rileggendola non torna uguale: controllala", "put back, but reading it back it doesn't match: check it"); }
+  await copia({ chiave: v.chiave, azione: "togli" });
+  return "";
+}
+async function lavora(f) {
   if (LM.lav) return;
   if (ESEMPIO) return toast("🏡 " + t("Nella casa di esempio non cambia niente", "Nothing changes in the sample home"));
   LM.lav = "1"; render();
-  try { const r = await ws({ type: "nduja_dashboard/app_messaggi_scelte", ...m }); uncache(KM); cached(KM, 60e3, async () => r); if (msg) toast("📨 " + msg); }
-  catch (e) { toast(e?.code === "unknown_command" ? t("Riavvia Home Assistant per finire l'aggiornamento 0.8.40", "Restart Home Assistant to finish the 0.8.40 update") : t("Non salvato: ", "Not saved: ") + (e?.message || e?.code || "?"), true); uncache(KM); }
-  LM.lav = ""; render();
+  try { await f(); } catch (e) { toast(t("Non riuscito: ", "Didn't work: ") + errore(e), true); uncache(KM); }
+  LM.lav = ""; LM.passo = ""; render();
 }
 Object.assign(ACT, {
-  anAmOn: el => {
+  anAmModo: el => {
     if (!isAdmin()) return;
-    const k = el.dataset.k, on = el.dataset.on === "1", M = datiMsg() || {}, T = M.tutti || {};
-    const v = (M.voci || []).find(x => x.chiave === k);
-    /* una voce che torna uguale a «tutti» smette di avere una scelta sua (così segue «tutti» anche dopo) */
-    const valore = k !== "tutti" && k !== "altri" && v && on === !!T.on && !v.persone?.length && !v.telefoni?.length ? null : on;
-    const nome = k === "tutti" ? t("Tutti i messaggi delle automazioni", "All messages from automations") : k === "altri" ? t("Altri messaggi", "Other messages") : v?.nome || k;
-    if (on) LM.chi = ""; else if (LM.chi === k) LM.chi = "";
-    scelteMsg({ chiave: k, on: valore }, on ? t(`${nome}: anche sull'app`, `${nome}: also on the app`) : t(`${nome}: non più sull'app`, `${nome}: no longer on the app`));
+    const k = el.dataset.k, nuovo = el.dataset.v, M = datiMsg() || {}, T = M.tutti || {};
+    const v = k === "altri" ? { ...(M.altri || {}), chiave: "altri" } : (M.voci || []).find(x => x.chiave === k);
+    if (!v) return;
+    const ora = k === "altri" ? (v.on ? "entrambi" : "telegram") : v.modo;
+    if (nuovo === ora) return;
+    if (nuovo === "app" && percheNo(v)) return toast("✍️ " + percheNo(v), true);
+    const nome = k === "altri" ? t("Altri messaggi", "Other messages") : v.nome;
+    lavora(async () => {
+      if (nuovo === "app") {
+        const p = await versoApp(v);
+        return p ? toast(`⚠️ ${nome}: ${p}`, true) : toast(`📱 ${nome}: ${t("ora solo sull'app", "now only on the app")}`);
+      }
+      if (ora === "app") { const p = await versoPrima(v); if (p) return toast(`⚠️ ${nome}: ${p}`, true); }
+      const on = nuovo === "entrambi";
+      /* una voce che torna uguale a «tutti» smette di avere una scelta sua (così segue «tutti» anche dopo) */
+      await scelte({ chiave: k, on: k !== "altri" && on === !!T.on && !v.persone?.length && !v.telefoni?.length ? null : on });
+      toast(`${on ? "📱+✈️" : "✈️"} ${nome}: ${on ? t("anche sull'app", "also on the app") : ora === "app" ? t("rimessa com'era", "put back as it was") : t("non più sull'app", "no longer on the app")}`);
+    });
+  },
+  anAmTutte: el => {
+    if (!isAdmin()) return;
+    const nuovo = el.dataset.v;
+    if (!sicuro(el, nuovo === "app" ? t("Tocca ancora: cambio le automazioni", "Tap again: I'll change the automations") : t("Tocca ancora per confermare", "Tap again to confirm"))) return;
+    lavora(async () => {
+      const V = (datiMsg()?.voci || []), fatte = [], no = [];
+      const lista = nuovo === "app" ? V.filter(v => v.modo !== "app" && !percheNo(v)) : V.filter(v => v.modo === "app");
+      for (const [i, v] of lista.entries()) {
+        LM.passo = `${i + 1}/${lista.length} · ${v.nome}`; render();
+        const p = nuovo === "app" ? await versoApp(v) : await versoPrima(v);
+        (p ? no : fatte).push(p ? `${v.nome}: ${p}` : v.nome);
+      }
+      if (nuovo !== "app") await scelte({ chiave: "tutti", on: nuovo === "entrambi", tutte: true });
+      else uncache(KM);
+      const resto = nuovo === "app" ? V.filter(v => percheNo(v)).length : 0;
+      toast((no.length ? "⚠️ " : nuovo === "app" ? "📱 " : nuovo === "entrambi" ? "📱+✈️ " : "✈️ ")
+        + (nuovo === "app" ? t(`${fatte.length} sull'app`, `${fatte.length} on the app`) : nuovo === "entrambi" ? t("Tutte anche sull'app", "All also on the app") : t("Tutte su Telegram", "All on Telegram"))
+        + (resto ? t(` · ${resto} non si possono cambiare (YAML o script): restano come prima`, ` · ${resto} can't be changed (YAML or scripts): left as they were`) : "")
+        + (no.length ? " · " + t("non riuscite: ", "didn't work: ") + no.join(" · ") : ""), !!no.length);
+    });
+  },
+  anAmLascia: el => {
+    if (!isAdmin() || !sicuro(el, t("Tocca ancora: dimentico la copia", "Tap again: I'll forget the copy"))) return;
+    const k = el.dataset.k;
+    lavora(async () => { await copia({ chiave: k, azione: "togli" }); await scelte({ chiave: k, on: null }); toast("👍 " + t("Lasciata com'è: la copia non c'è più", "Left as it is: the copy is gone")); });
   },
   anAmApri: el => { LM.chi = LM.chi === el.dataset.k ? "" : el.dataset.k; render(); },
   anAmChi: el => {
@@ -251,10 +370,10 @@ Object.assign(ACT, {
     const k = el.dataset.k, M = datiMsg() || {}, T = M.tutti || {};
     const v = k === "tutti" ? T : k === "altri" ? M.altri : (M.voci || []).find(x => x.chiave === k);
     if (!v) return;
-    const base = k === "tutti" || k === "altri" || v.scelta != null ? v : T;   // chi segue «tutti» parte dalla scelta di «tutti»
+    const base = k === "tutti" || k === "altri" || v.persone?.length || v.telefoni?.length || (v.modo !== "app" && v.scelta != null) ? v : T;   // chi segue «tutti» parte dalla scelta di «tutti»
     const r = { persone: [...(base.persone || [])], telefoni: [...(base.telefoni || [])] }, L = r[el.dataset.tipo], i = L.indexOf(el.dataset.v);
     i < 0 ? L.push(el.dataset.v) : L.splice(i, 1);
-    scelteMsg({ chiave: k, ...r, ...(k !== "tutti" && k !== "altri" ? { on: true } : {}) });
+    lavora(() => scelte({ chiave: k, ...r, ...(k !== "tutti" && k !== "altri" && v.modo === "entrambi" ? { on: true } : {}) }));
   },
 });
 
@@ -403,7 +522,7 @@ export function appNotificheCard() {
       : t("Gli avvisi della casa arrivano qui quando un amministratore sceglie il tuo telefono 🌶️ in Home → Avvisi → 📱.", "Home alerts arrive here when an administrator picks your 🌶️ phone in Home → Alerts → 📱.")} ${t("Nelle tue automazioni usa l'entità del telefono con «notify.send_message», oppure l'azione «nduja_dashboard.notifica_app».", "In your own automations use the phone's entity with «notify.send_message», or the «nduja_dashboard.notifica_app» action.")}</p>`
     + (isAdmin() && L.length ? ricche(D) : "")
     + (isAdmin() && L.length ? livelli(D) : "")
-    + (isAdmin() && L.length ? messaggi(D) : "")
+    + (isAdmin() && L.length ? tastoMessaggi() : "")   // 📨 la pagina sua dalla 0.8.50
     + (isAdmin() && L.length ? silenzio(D.silenzio) : "") + `</section>`;
 }
 

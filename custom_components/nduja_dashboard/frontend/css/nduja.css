@@ -5240,3 +5240,12 @@ body.lite .cd1s .spx{animation:none!important}
 .an1lr{align-items:center}.an1lr .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.an1lr .tx b,.an1lr .tx span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.an1lr .tx span{font-size:12px;color:var(--tx3)}
 .an1lr .fld1{margin:0;flex:0 0 150px}.an1lr .fld1 select{padding:8px 10px;font-size:14px}
 @media (max-width:560px){.an1lv{grid-template-columns:1fr}.an1lr .fld1{flex-basis:122px}.an1lr .fld1 select{padding:8px;font-size:13.5px}}
+/* 📨 messaggi delle automazioni: tasto in ⚙️ e pagina sua (0.8.50) */
+.an1mt{display:flex;align-items:center;gap:10px;cursor:pointer;color:inherit;font:inherit}.an1mt .tx{flex:1;min-width:0}.an1mt .tx span{white-space:normal}.an1mt .chev{font-size:20px;color:var(--tx3)}
+.an1p .ch{gap:10px;flex-wrap:wrap}
+.an1mb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.an1mb .pk1q{flex:1 1 220px;margin:0}.an1mt2{gap:6px;flex-wrap:wrap}
+.an1m{flex-wrap:wrap;align-items:center;gap:8px 10px}.an1m .tx{flex:1 1 180px;min-width:0}.an1m .tx b,.an1m .tx span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.an1mc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;margin-left:auto}
+.an1ms button.no{opacity:.45;text-decoration:line-through;text-decoration-thickness:1px}
+.an1mw{width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:12px;background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.35)}
+@media (max-width:560px){.li.an1m>.tx{flex:1 1 0!important}.an1mc{width:100%;justify-content:flex-start;margin-left:0}.an1ms{display:flex;width:100%}.an1ms button{flex:1;padding:8px 6px}.an1mt2{width:100%}.an1mt2 .btn{flex:1 1 auto}}

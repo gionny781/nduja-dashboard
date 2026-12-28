@@ -13,8 +13,16 @@ Scelte (amministratori, ⚙️ → 🔔 Notifiche sull'iPhone → «Messaggi del
 data["app"]["messaggi"] = {
   "tutti": { on, persone, telefoni },                       # interruttore generale «Tutti i messaggi delle automazioni»
   "voci":  { automation.x | script.y | "altri": { on?, persone, telefoni } },   # on assente = segue «tutti» («altri» no)
-  "visti": { automation.x | script.y | "altri": { nome, azione, quando } } }     # quelle viste dal vivo
+  "visti": { automation.x | script.y | "altri": { nome, azione, quando } },    # quelle viste dal vivo
+  "copie": { automation.x: { id, prima, dopo, azioni, quando, cambiata } } }     # «📱 Solo sull'app» (0.8.50), qui sotto
 Di base tutto spento: senza scelte non parte niente. Persone e telefoni vuoti = tutti i telefoni con l'app.
+
+📱 Solo sull'app (0.8.50, pagina «📨 Messaggi delle automazioni»): tre scelte per automazione. «Tutti e due» = la copia qui sopra
+(on vero), «Telegram» = niente copia (on falso), «App» = l'automazione cambiata: le azioni di messaggio diventano
+nduja_dashboard.notifica_app con lo stesso testo e titolo (tipo «messaggi»). La cambia la plancia con l'interfaccia di Home Assistant
+(/api/config/automation/config/<id>, js/messaggiapp.js), quindi solo le automazioni in automations.yaml con un id. Prima di scrivere
+salva qui la copia: «prima» (l'automazione com'era) e «dopo» (come l'ha scritta). Tornando indietro la plancia rilegge l'automazione:
+se non è più uguale a «dopo» (cambiata a mano) non scrive niente e la segna «cambiata»; se è uguale rimette «prima» identica.
 
 Non rimando: le automazioni create da 'Nduja (id «nduja_…»: hanno già la loro scelta in Home → Avvisi → 📱), i messaggi verso
 le entità notify.nduja_… (sono già l'app) e lo stesso messaggio della stessa automazione entro 30 secondi (anti-raffica).
@@ -29,6 +37,8 @@ import logging
 import re
 import time
 from typing import Any
+
+import json
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -55,6 +65,10 @@ CONTESTI_MAX = 400
 CONTESTO_S = 12 * 3600     # un'automazione con ritardi lunghi resta riconosciuta per mezza giornata
 VISTI_MAX = 200
 CHIAVE = re.compile(r"^(automation|script)\.[a-z0-9_]+$")
+AUTOMAZIONE = re.compile(r"^automation\.[a-z0-9_]+$")
+COPIE_MAX = 300
+COPIA_MAX_BYTE = 200_000   # una configurazione d'automazione molto lunga; oltre non salvo (e quindi non cambio niente)
+FILE_AUTOMAZIONI = "automations.yaml"   # quello che usa l'interfaccia di Home Assistant (config/automation)
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any] | None:
@@ -78,7 +92,10 @@ def carica(dati: dict[str, Any] | None) -> dict[str, Any]:
     tutti["on"] = bool(tutti.get("on"))
     voci = {k: regola(v) for k, v in (d.get("voci") or {}).items() if k == ALTRI or CHIAVE.match(str(k))}
     visti = {k: v for k, v in (d.get("visti") or {}).items() if (k == ALTRI or CHIAVE.match(str(k))) and isinstance(v, dict)}
-    return {"tutti": tutti, "voci": voci, "visti": visti}
+    copie = {k: v for k, v in (d.get("copie") or {}).items()
+             if AUTOMAZIONE.match(str(k)) and isinstance(v, dict) and isinstance(v.get("prima"), dict) and isinstance(v.get("dopo"), dict)
+             and isinstance(v.get("id"), str)}
+    return {"tutti": tutti, "voci": voci, "visti": visti, "copie": copie}
 
 
 def e_messaggio(dominio: str, servizio: str) -> bool:
@@ -257,9 +274,46 @@ def trova(hass: HomeAssistant) -> list[dict[str, Any]]:
     return out
 
 
+# ---------- 📱 solo sull'app (0.8.50) ----------
+def _ids_file(path: str) -> set[str]:
+    """Gli id delle automazioni in automations.yaml (quelle che l'interfaccia di Home Assistant sa cambiare). Errori = nessuna."""
+    try:
+        from homeassistant.util.yaml import load_yaml
+        dati = load_yaml(path)
+    except Exception:   # noqa: BLE001 — file mancante, rotto o con tag strani: niente «App»
+        return set()
+    return {str(a["id"]) for a in dati if isinstance(a, dict) and a.get("id") is not None} if isinstance(dati, list) else set()
+
+
+async def modificabili(hass: HomeAssistant) -> set[str]:
+    return await hass.async_add_executor_job(_ids_file, hass.config.path(FILE_AUTOMAZIONI))
+
+
+def _modo(M: dict[str, Any], k: str) -> str:
+    if k in M["copie"]:
+        return "app"
+    return "entrambi" if regola_di(M, k).get("on") else "telegram"
+
+
+def destinatari_messaggio(hass: HomeAssistant, contesto: Any) -> tuple[list[str], list[str]]:
+    """Per nduja_dashboard.notifica_app con tipo «messaggi» senza destinatari (le automazioni «solo sull'app»): a chi sceglie la
+    pagina per quell'automazione, o per «Tutti». Così cambiando «a chi» nella plancia non serve riscrivere l'automazione."""
+    M, m = _cfg(hass), hass.data.get(DOMAIN, {}).get("messaggi")
+    if M is None or m is None:
+        return [], []
+    c = m.chi(type("C", (), {"context": contesto})())
+    v = (M["voci"].get(c[0]) or {}) if c else {}
+    r = v if v.get("persone") or v.get("telefoni") else M["tutti"]
+    return list(r.get("persone") or []), list(r.get("telefoni") or [])
+
+
 # ---------- plancia ----------
-def _elenco(hass: HomeAssistant, M: dict[str, Any]) -> dict[str, Any]:
+def _elenco(hass: HomeAssistant, M: dict[str, Any], ids: set[str] | None = None) -> dict[str, Any]:
     voci = {v["chiave"]: v for v in trova(hass)}
+    for k, c in M["copie"].items():   # «solo sull'app»: non mandano più messaggi di Telegram, ma restano nell'elenco
+        st = hass.states.get(k)
+        x = voci.setdefault(k, {"chiave": k, "nome": st.name if st else str(c["prima"].get("alias") or k), "tipo": "automation", "azioni": []})
+        x["azioni"] = sorted(set(x["azioni"]) | set(c.get("azioni") or []))
     for k, v in M["visti"].items():
         if k == ALTRI:
             continue
@@ -271,43 +325,105 @@ def _elenco(hass: HomeAssistant, M: dict[str, Any]) -> dict[str, Any]:
     out = []
     for k, x in voci.items():
         r, vista = M["voci"].get(k) or {}, M["visti"].get(k) or {}
+        st, c = hass.states.get(k), M["copie"].get(k)
+        cid = str(st.attributes.get("id")) if st is not None and st.attributes.get("id") is not None else None
         out.append({**x, "on": bool(regola_di(M, k).get("on")), "scelta": r.get("on"), "persone": r.get("persone") or [],
-                    "telefoni": r.get("telefoni") or [], "visto": vista.get("quando")})
+                    "telefoni": r.get("telefoni") or [], "visto": vista.get("quando"), "modo": _modo(M, k),
+                    "id": c["id"] if c else cid, "modificabile": x["tipo"] == "automation" and bool(cid and ids is not None and cid in ids),
+                    "copia": {"quando": c.get("quando"), "cambiata": bool(c.get("cambiata"))} if c else None})
     out.sort(key=lambda x: (x["tipo"] != "automation", str(x["nome"]).lower()))
     r, vista = M["voci"].get(ALTRI) or {}, M["visti"].get(ALTRI) or {}
     altri = {"chiave": ALTRI, "on": bool(r.get("on")), "persone": r.get("persone") or [], "telefoni": r.get("telefoni") or [],
              "azioni": vista.get("azioni") or [], "visto": vista.get("quando")}
-    return {"tutti": M["tutti"], "voci": out, "altri": altri, "domini": sorted(DOMINI)}
+    return {"tutti": M["tutti"], "voci": out, "altri": altri, "domini": sorted(DOMINI),
+            "solo_app": sum(1 for v in out if v["modo"] == "app")}
 
 
 @websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/app_messaggi"})
-@callback
-def ws_app_messaggi(hass: HomeAssistant, connection, msg) -> None:
-    """L'elenco per ⚙️: automazioni e script che mandano messaggi, con le scelte."""
+@websocket_api.async_response
+async def ws_app_messaggi(hass: HomeAssistant, connection, msg) -> None:
+    """L'elenco per la pagina 📨: automazioni e script che mandano messaggi, con le scelte e quali si possono cambiare."""
     M = _cfg(hass)
     if M is None:
         connection.send_error(msg["id"], "not_ready", "'Nduja non è pronta")
         return
-    connection.send_result(msg["id"], _elenco(hass, M))
+    connection.send_result(msg["id"], _elenco(hass, M, await modificabili(hass)))
+
+
+async def _salva_subito(hass: HomeAssistant) -> None:
+    """La copia deve essere sul disco prima che la plancia cambi l'automazione (non dopo due secondi)."""
+    store, d = hass.data.get(DOMAIN, {}).get("app_store"), an._dati(hass)
+    if store is not None and d is not None:
+        await store.async_save(d)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/app_messaggi_copia",
+    vol.Required("chiave"): vol.Match(AUTOMAZIONE),
+    vol.Required("azione"): vol.In(("leggi", "salva", "togli", "cambiata")),
+    vol.Optional("config_id"): vol.All(str, vol.Length(min=1, max=200)),   # l'id dell'automazione («id» è già del messaggio)
+    vol.Optional("prima"): dict,
+    vol.Optional("dopo"): dict,
+    vol.Optional("azioni"): vol.All([vol.All(str, vol.Length(max=120))], vol.Length(max=20)),
+})
+@websocket_api.async_response
+async def ws_app_messaggi_copia(hass: HomeAssistant, connection, msg) -> None:
+    """📱 La copia di un'automazione «solo sull'app»: leggi, salva (prima di cambiarla; mai sopra una che c'è già),
+    togli (dopo averla rimessa com'era) o segna «cambiata a mano»."""
+    M = _cfg(hass)
+    if M is None:
+        connection.send_error(msg["id"], "not_ready", "'Nduja non è pronta")
+        return
+    k, cosa, C = msg["chiave"], msg["azione"], M["copie"]
+    if cosa == "leggi":
+        connection.send_result(msg["id"], C.get(k))
+        return
+    if cosa == "salva":
+        if k in C:
+            connection.send_error(msg["id"], "esiste", "C'è già una copia di questa automazione")
+            return
+        if not all(c in msg for c in ("config_id", "prima", "dopo")):
+            connection.send_error(msg["id"], "invalid_format", "Mancano config_id, prima o dopo")
+            return
+        if len(C) >= COPIE_MAX or len(json.dumps([msg["prima"], msg["dopo"]], default=str)) > COPIA_MAX_BYTE:
+            connection.send_error(msg["id"], "troppo", "Troppo grande per salvarne la copia")
+            return
+        C[k] = {"id": msg["config_id"], "prima": msg["prima"], "dopo": msg["dopo"], "azioni": msg.get("azioni") or [],
+                "quando": time.time(), "cambiata": False}
+    elif cosa == "togli":
+        C.pop(k, None)
+    elif k in C:
+        C[k]["cambiata"] = True
+    await _salva_subito(hass)
+    connection.send_result(msg["id"], _elenco(hass, M, await modificabili(hass)))
 
 
 @websocket_api.require_admin
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/app_messaggi_scelte",
+    vol.Optional("tutte"): bool,
     vol.Required("chiave"): vol.Any(TUTTI, ALTRI, vol.Match(CHIAVE)),
     vol.Optional("on"): vol.Any(None, bool),
     vol.Optional("persone"): vol.All([vol.All(str, vol.Match(r"^person\.[a-z0-9_]+$"))], vol.Length(max=30)),
     vol.Optional("telefoni"): vol.All([vol.All(str, vol.Match(r"^[0-9a-f]{12}$"))], vol.Length(max=30)),
 })
-@callback
-def ws_app_messaggi_scelte(hass: HomeAssistant, connection, msg) -> None:
-    """Accende o spegne una voce (on: None = torna a seguire «Tutti»), o sceglie a chi mandare."""
+@websocket_api.async_response
+async def ws_app_messaggi_scelte(hass: HomeAssistant, connection, msg) -> None:
+    """Accende o spegne una voce (on: None = torna a seguire «Tutti»), o sceglie a chi mandare.
+    Con «tutti» e tutte: vero (i tasti «tutte su Telegram» / «tutte e due» della 0.8.50) le voci tornano a seguire «Tutti»."""
     M = _cfg(hass)
     if M is None:
         connection.send_error(msg["id"], "not_ready", "'Nduja non è pronta")
         return
     k = msg["chiave"]
+    if k == TUTTI and msg.get("tutte"):
+        for c in list(M["voci"]):
+            if c != ALTRI:
+                M["voci"][c].pop("on", None)
+                if not M["voci"][c].get("persone") and not M["voci"][c].get("telefoni"):
+                    M["voci"].pop(c)
     r = M["tutti"] if k == TUTTI else dict(M["voci"].get(k) or {})
     if "on" in msg:
         if k == TUTTI:
@@ -325,7 +441,7 @@ def ws_app_messaggi_scelte(hass: HomeAssistant, connection, msg) -> None:
         else:
             M["voci"].pop(k, None)
     an.salva(hass)
-    connection.send_result(msg["id"], _elenco(hass, M))
+    connection.send_result(msg["id"], _elenco(hass, M, await modificabili(hass)))
 
 
 async def async_setup_messaggi(hass: HomeAssistant) -> None:
@@ -337,5 +453,5 @@ async def async_setup_messaggi(hass: HomeAssistant) -> None:
     hass.bus.async_listen("automation_triggered", m.avvio)
     hass.bus.async_listen("script_started", m.avvio)
     hass.bus.async_listen(EVENT_CALL_SERVICE, m.servizio)
-    for cmd in (ws_app_messaggi, ws_app_messaggi_scelte):
+    for cmd in (ws_app_messaggi, ws_app_messaggi_scelte, ws_app_messaggi_copia):
         websocket_api.async_register_command(hass, cmd)
