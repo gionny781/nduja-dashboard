@@ -172,6 +172,34 @@ export function zoneDentro(stanze) {
   return out;
 }
 
+/** due contorni hanno un pezzo di superficie in comune (non solo un bordo che si tocca)? (0.8.51, #44) Taglio i lati di uno dove incontrano
+    quelli dell'altro: se un pezzo passa dentro l'altro (più di 5 mm), si sovrappongono; se nessuno ci passa, possono solo essere uguali. */
+export function sovrapposti(A, B) {
+  const sta = (p, Q) => dentro(p, Q) && spazioIntorno(p, Q) > .005;
+  const passa = (P, Q) => lati(P).some(([p, q]) => {
+    const u = sub(q, p), T = [0, 1];
+    for (const [c, d] of lati(Q)) { const v = sub(d, c), k = cross(u, v); if (Math.abs(k) < 1e-9) continue;
+      const t = cross(sub(c, p), v) / k, w = cross(sub(c, p), u) / k; if (t > 0 && t < 1 && w >= -1e-9 && w <= 1 + 1e-9) T.push(t); }
+    T.sort((x, y) => x - y);
+    return T.some((t, i) => i && t - T[i - 1] > 1e-6 && sta(add(p, mul(u, (t + T[i - 1]) / 2)), Q));
+  });
+  return passa(A, B) || passa(B, A) || sta(puntoEtichetta(A), B);
+}
+/** a che «strato» sta ogni zona all'aperto (0.8.51, #44): 0 se non è sopra nessuna, altrimenti uno in più della più alta tra quelle più grandi
+    che copre anche solo in parte. Così due zone che si sovrappongono non sono mai alla stessa altezza. Quelle tutte dentro un'altra non
+    contano: lì la grande ha il buco (zoneDentro). Map(id → strato), solo le zone con strato maggiore di 0. */
+export function stratiZone(stanze) {
+  const R = (stanze || []).filter(s => fuoriDi(s) && Array.isArray(s.pts) && s.pts.length >= 3).map(s => { const P = puntiCurvi(s); return { id: s.id, P, a: area(P) }; });
+  R.sort((x, y) => y.a - x.a);   // dalla più grande (a pari superficie, nell'ordine del disegno)
+  const out = new Map();
+  R.forEach((s, i) => { let n = 0;
+    for (const g of R.slice(0, i)) { if (!sovrapposti(s.P, g.P)) continue;
+      if (s.a < g.a - 1e-6 && s.P.every(p => dentro(p, g.P) && spazioIntorno(p, g.P) > .005)) continue;
+      n = Math.max(n, (out.get(g.id) || 0) + 1); }
+    if (n) out.set(s.id, n); });
+  return out;
+}
+
 /** il parapetto di un lato di un terrazzo (0.8.24.3: si sceglie anche lato per lato, stanza.pl[k]; misto = muretti ai lati e ringhiera
     in mezzo, zoccolo = muretto basso con la ringhiera sopra) */
 export const PAR_TIPI = ["ringhiera", "muretto", "misto", "zoccolo", "vetro", "no", "archi"], PAR_COL = ["nero", "grigio", "bianco", "legno", "verde"];   // 0.8.39: ad archi, verde

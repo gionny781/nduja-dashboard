@@ -13,9 +13,10 @@
    L'integrazione Emby di Home Assistant non sa far partire un titolo, quindi «Guarda su» e «In riproduzione» usano le sessioni di Emby
    (jf_sessioni, jf_play, jf_comando) invece dei lettori di Home Assistant; le TV si abbinano al nome del dispositivo in Emby (LAYOUT.embyTv = { tv: nome | "none" }).
    Con Jellyfin e Emby insieme vale jfServer ("emby" per Emby); chi ha solo Jellyfin non vede differenze. */
-import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, attr, ents, areaOf, card, empty, page, svc, ws, sGet, sSet,
-  toast, render, isAdmin, openSheet, closeSheet, sicuro, isTV, idsDi, tutteLeEntita, memoGen, fnum, LOC, hhmm, ready, conn as connessione, apriFuori } from "../core.js";
+import { S, REG, DEVICES, ACT, CHG, UI, LAYOUT, HOME_EXTRA, VISTE, AREAS, t, esc, nm, ok, attr, areaOf, card, empty, page, svc, ws, sGet, sSet,
+  toast, render, isAdmin, openSheet, closeSheet, sicuro, idsDi, tutteLeEntita, memoGen, fnum, LOC, hhmm, ready, conn as connessione, apriFuori } from "../core.js";
 import { cambia, scegli } from "../edit.js";
+import { tvUniche, gruppoTv } from "../schermi.js";
 import { apriApp, accendi, schermoAcceso } from "./media.js";
 import { funzione } from "../integrazioni.js";
 
@@ -80,7 +81,8 @@ const lettoriJf = () => idsDi("media_player").filter(id => REG[id]?.platform ===
 /** pronto a ricevere un titolo: c'è (l'app è aperta) e accetta comandi; le sessioni fantasma hanno supported_features 0 */
 const pronto = id => !!id && ok(id) && ha(id, PLAY_MEDIA);
 /** le TV della plancia (pagina Media) che possono avere l'app Jellyfin */
-const tvs = () => ents("media_player", id => isTV(id) && REG[id]?.platform !== "jellyfin").sort((a, b) => nm(a).localeCompare(nm(b), LOC));
+/* una voce per TV (0.8.51, schermi.js); se avevi abbinato tu un altro lettore della stessa TV, resta quello */
+const tvs = () => tvUniche().flatMap(k => { const L = gruppoTv(k).filter(id => LAYOUT.jfTv?.[id] || LAYOUT.embyTv?.[id]); return L.length ? L : [k]; }).sort((a, b) => nm(a).localeCompare(nm(b), LOC));
 const parole = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter(w => w.length > 2 && !["jellyfin", "media", "player", "the", "app", "tizen"].includes(w));
 /** quanto un lettore Jellyfin sembra quella TV: stessa stanza, stesso dispositivo, parole del nome, marca e modello in comune */
 function somiglia(tv, jp) {
@@ -98,7 +100,7 @@ function somiglia(tv, jp) {
 const proposte = memoGen(() => {
   const T = tvs(), J = lettoriJf(), out = {}, scelti = new Set(Object.values(LAYOUT.jfTv || {}));
   const coppie = [];
-  for (const tv of T) { if (LAYOUT.jfTv?.[tv]) continue; for (const jp of J) if (!scelti.has(jp)) { const p = somiglia(tv, jp); if (p >= 3) coppie.push([p, tv, jp]); } }
+  for (const tv of T) { if (LAYOUT.jfTv?.[tv]) continue; for (const jp of J) if (!scelti.has(jp)) { const p = Math.max(...gruppoTv(tv).map(x => somiglia(x, jp))); if (p >= 3) coppie.push([p, tv, jp]); } }
   /* con una sola TV e un solo lettore «da TV» basta anche meno */
   if (!coppie.length && T.length === 1 && !LAYOUT.jfTv?.[T[0]]) { const J2 = J.filter(jp => !scelti.has(jp) && somiglia(T[0], jp) >= 1); if (J2.length === 1) coppie.push([1, T[0], J2[0]]); }
   const usati = new Set();
@@ -125,6 +127,8 @@ const tvAbbinate = () => tvs().filter(lettoreTv);
 const tvDi = jp => tvs().find(tv => lettoreTv(tv) === jp) || null;
 /* per la pagina Media: un lettore Jellyfin abbinato non è uno schermo in più; la TV che mostra un titolo di Jellyfin la mostra «In riproduzione» */
 VISTE.jfAbbinato = id => REG[id]?.platform === "jellyfin" && !!tvDi(id);
+/** il lettore Jellyfin della TV k, se è abbinata (per la pagina Media: titolo e copertina) */
+VISTE.jfDi = k => { const tv = tvs().find(x => gruppoTv(x).includes(k)); return tv ? lettoreTv(tv) : null; };
 VISTE.jfCopre = id => {
   if (EMBY()) { const n = lettoreTvEmby(id), x = n && sessioneDi(n); return !!x?.gioca && !x.gioca.musica; }
   if (REG[id]?.platform === "jellyfin") return gioca(id); const jp = lettoreTv(id); return !!jp && gioca(jp); };
@@ -166,7 +170,7 @@ const dispositiviEmby = () => [...new Map([...SES.noti, ...sessioni()].map(x => 
 function proposteEmby() {
   const T = tvs().filter(tv => !LAYOUT.embyTv?.[tv]), scelti = new Set(Object.values(LAYOUT.embyTv || {})), N = dispositiviEmby().filter(x => !scelti.has(x.nome));
   const coppie = [], out = {}, usati = new Set();
-  for (const tv of T) for (const x of N) { const p = somigliaEmby(tv, x); if (p >= 3) coppie.push([p, tv, x.nome]); }
+  for (const tv of T) for (const x of N) { const p = Math.max(...gruppoTv(tv).map(y => somigliaEmby(y, x))); if (p >= 3) coppie.push([p, tv, x.nome]); }
   if (!coppie.length && tvs().length === 1 && T.length === 1) { const N2 = N.filter(x => somigliaEmby(T[0], x) >= 1); if (N2.length === 1) coppie.push([1, T[0], N2[0].nome]); }
   for (const [, tv, n] of coppie.sort((a, b) => b[0] - a[0])) if (!out[tv] && !usati.has(n)) { out[tv] = n; usati.add(n); }
   return out;

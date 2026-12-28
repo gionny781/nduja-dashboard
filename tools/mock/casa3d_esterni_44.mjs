@@ -1,14 +1,14 @@
 // 🐞 #44 · Riproduce lo sfarfallio dei pavimenti esterni: zone «terrazzo» sopra una zona «giardino» (Stanza 9 dentro, Stanza 8 sul bordo,
 // Patio che entra solo in parte). Nella parte del Patio sovrapposta escono strisce di prato che cambiano tra due fotogrammi (stessa altezza).
-// Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/casa3d_esterni_44.mjs <cartella> giardino|terreno
+// Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/casa3d_esterni_44.mjs <cartella> giardino|terreno   (Q=semplice per la grafica semplice)
 import { chromium } from "playwright-core";
 const OUT = process.argv[2], CASO = process.argv[3];
 const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const p = await b.newPage({ viewport: { width: 1100, height: 800 } });
 p.on("pageerror", e => console.log("PAGEERR", e.message));
 await p.goto("http://localhost:8765/tools/mock/host.html");
-await p.evaluate(() => { localStorage.clear(); localStorage.setItem("mockCasa3dDemo", "1"); localStorage.setItem("nduja_c3q", "alta"); localStorage.setItem("nduja_c3muri", "intera");
-  localStorage.setItem("mockEnt", JSON.stringify({ "sun.sun": ["above_horizon", { elevation: 35, azimuth: 110 }] })); });
+await p.evaluate(Q => { localStorage.clear(); localStorage.setItem("mockCasa3dDemo", "1"); localStorage.setItem("nduja_c3q", Q); localStorage.setItem("nduja_c3muri", "intera");
+  localStorage.setItem("mockEnt", JSON.stringify({ "sun.sun": ["above_horizon", { elevation: 35, azimuth: 110 }] })); }, process.env.Q || "alta");
 await p.reload(); await p.waitForTimeout(2500);
 const f = p.frames()[1];
 await f.evaluate(async () => { const { LAYOUT, saveLayout } = await import("./js/core.js"); await saveLayout({ ...LAYOUT, lab: { casa3d: true } }); location.hash = "casa3d"; }); await p.waitForTimeout(4000);

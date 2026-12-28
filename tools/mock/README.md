@@ -722,3 +722,7 @@ node tools/mock/casa3d_sposta.mjs /tmp/c3sp tutti   # anche: icone | scala | spo
 **Un avviso una volta sola** (0.8.44, #51 #58): `node tools/mock/avvisi_una_volta.mjs` scrive l'automazione «'Nduja · avvisi sul telefono» con funzioni
 accese e spente e controlla trigger id, entità, «non disponibile» e il servizio `nduja_dashboard.avviso_nuovo` (con `mockNoServAvvisi` in `LS` il servizio
 non c'è, come prima del riavvio di Home Assistant). `node tools/mock/squadra_avvisi.mjs` fa lo stesso per «'Nduja · squadra».
+
+**La stessa TV da più integrazioni** (0.8.51, `esempio/tvdoppie.js`): con `mockTv` = `1` in `LS` c'è «TV sala prove» vista da Android TV Remote, ADB (nascosto), Cast, Jellyfin e
+Music Assistant, più due TV gemelle in stanze diverse, una solo Cast e una dubbia; il telecomando non riesce ad aprire le app, ADB sì (`mockTv` = `apre`: ci riesce anche il telecomando).
+`mockTvNoAdb` toglie ADB, `mockTvSola` lascia una TV senza doppioni. `node tools/mock/v0851.mjs [cartella]` (L=1 tema chiaro) prova tutto.

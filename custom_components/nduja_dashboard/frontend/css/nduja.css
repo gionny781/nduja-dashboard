@@ -1982,6 +1982,15 @@ body.rm .apd1 *,body.lite .apd1 *,body.rm .api1,body.lite .api1,body.rm .apv1 :i
 .md1ap.ora small::before{content:"● ";color:var(--green)}
 @media (max-width:520px){.md1aps{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.md1ap .md1lg{font-size:18px;border-radius:14px}}
 /* canali preferiti (0.8.47): il numero grande, il tuner in un angolo (🛰️ satellite, 📡 terrestre, 🔌 cavo) */
+/* 0.8.51: app aggiunte, avviso «non si è aperta», lettori della stessa TV */
+.md1es{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:11px 13px;border-radius:14px;font-size:13px;line-height:1.45;color:var(--tx);background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.35);position:relative;z-index:1}
+.md1es>span{flex:1;min-width:200px}.md1es.ok{margin:0 0 10px;background:rgba(100,210,255,.1);border-color:rgba(100,210,255,.3)}
+.md1agx{gap:8px;align-items:center;flex-wrap:nowrap}.md1agx .fld1{flex:1;min-width:0;margin:0}.md1agx .fld1 small{display:block;margin:3px 4px 0;font-size:10.5px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.md1agx .btn{flex:none}
+.md1lg.mini{flex:none;width:74px;aspect-ratio:16/9;border-radius:9px;font-size:11px}.md1lg.mini.lib b{padding:0 4px;font-size:9.5px;-webkit-line-clamp:1}
+.md1agl{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.md1agl .md1ap .md1lg{font-size:17px}
+.md1agm{margin-top:16px}.md1agm summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--tx2);margin-bottom:10px}
+.md1lgs{margin:-2px 0 4px 14px;padding:6px 0 2px 12px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:6px}.md1lgs>small{font-size:11.5px;color:var(--tx3)}.md1lgs .row{gap:8px;align-items:center;flex-wrap:wrap}.md1lgs .tx{flex:1;min-width:130px;font-size:13px}.md1lgs .tx small{color:var(--tx3)}
+@media (max-width:520px){.md1lgs .tx{flex:1 0 100%}.md1agl{grid-template-columns:repeat(3,minmax(0,1fr))}.md1agl .md1ap .md1lg{font-size:14px}.md1agx{gap:5px}.md1lg.mini{width:54px;font-size:9px}.md1agx .btn{padding-left:8px;padding-right:8px}}
 .md1st{display:flex;flex-direction:column;gap:16px;min-width:0}
 .md1cns{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 .md1cn .md1lg.md1cnl{font-size:30px}

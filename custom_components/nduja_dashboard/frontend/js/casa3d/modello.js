@@ -325,14 +325,14 @@ export function costruisci(P, cfg, modo, M, { ombre = false, aniso = 4, alt: alt
   /* ---------- pavimenti (con il buco dove arriva una scala dal piano di sotto, se cade tutto dentro la stanza) ---------- */
   const fori = [];
   /* 0.8.29.3: le zone all'aperto col loro contorno vero (lati curvi) e le zone dentro altre zone (l'aiuola nel piazzale): quella grande ha il buco */
-  const PC = new Map(R.map(s => [s.id, G.puntiCurvi(s)])), Rf = R.filter(s => G.fuoriDi(s)), ZD = G.zoneDentro(R);
-  const dentroZona = (o, s) => o !== s && G.area(PC.get(o.id)) < G.area(PC.get(s.id)) - 1e-6 && PC.get(o.id).every(p => G.dentro(p, PC.get(s.id)) && G.spazioIntorno(p, PC.get(s.id)) > .005);
-  const sopraZona = (o, s) => o !== s && G.area(PC.get(o.id)) < G.area(PC.get(s.id)) - 1e-6 && G.dentro(G.puntoEtichetta(PC.get(o.id)), PC.get(s.id));
+  const PC = new Map(R.map(s => [s.id, G.puntiCurvi(s)])), ZD = G.zoneDentro(R);
+  /* 0.8.51 (#44): le zone che si sovrappongono anche solo in parte: 5 mm per ogni strato, la più piccola sopra */
+  const strati = G.stratiZone(R);
   for (const s of R) {
     const pc = PC.get(s.id), sh = new THREE.Shape(pc.map(p => new THREE.Vector2(p[0], -p[1])));
     for (const h of ZD.get(s.id) || []) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], -p[1]))));
-    /* dentro un'altra ma toccando il bordo (niente buco): 5 mm più su, così non sfarfalla */
-    const su = G.fuoriDi(s) && Rf.some(o => sopraZona(s, o) && !dentroZona(s, o)) ? .005 : 0;
+    /* sopra un'altra zona (niente buco): 5 mm più su per ogni strato, così non sfarfalla */
+    const su = (strati.get(s.id) || 0) * .005;
     for (const b of buchi) {
       let f = b.every(p => G.dentro(p, s.pts)) && !s.pts.some(p => G.dentro(p, b)) ? b : null;
       /* 0.8.23.2: una scala che arriva in parte fuori dalla stanza (sotto una falda o oltre un muro arretrato): il buco è la parte che sta

@@ -876,12 +876,13 @@ export const PAGINE = [
       tocchi: [
         "**Tocco sullo schermo**: la scheda grande con la TV disegnata e il telecomando; **tocco lungo** = spegni.",
         "**Telecomando**: mostra solo i tasti che funzionano; in ✏️ dai a un tasto un comando tuo.",
-        "**App**: un tocco la apre (su Android/Google TV).",
+        "**App**: un tocco la apre. In ✏️ **➕ Aggiungi app** metti le tue (NOW, DAZN…); su Android TV con l'integrazione Android Debug Bridge leggo quelle installate e le apro davvero.",
         "**📡 Canali**: i canali preferiti come pulsanti, un tocco e la TV va su quel numero. In ✏️ «Scegli i canali»: con LG webOS li leggi dalla TV (🛰️ satellite e 📡 terrestre separati), con le altre li scrivi a mano.",
       ],
       sola: "Compare se hai TV, decoder, Apple TV, Chromecast, Fire TV, console o telecomandi; manda i comandi giusti per Android/Google TV, Apple TV, Samsung, LG, Sony, Philips e Fire TV.",
       consigli: [
         "Una cassa scambiata per TV? «🔊 È una cassa» la sposta in Musica.",
+        "La stessa TV da più integrazioni è una voce sola; in ✏️ «✂️ Separa» la divide, «🔗 Unisci» la mette insieme.",
       ],
     },
     en: {
@@ -890,12 +891,13 @@ export const PAGINE = [
       tocchi: [
         "**Tap the screen**: the big card with the TV drawn and the remote; **long press** = off.",
         "**Remote**: only the keys that work; in ✏️ give a key your own command.",
-        "**Apps**: one tap opens it (on Android/Google TV).",
+        "**Apps**: one tap opens it. In ✏️ **➕ Add app** puts in your own (NOW, DAZN…); on Android TV, with the Android Debug Bridge integration, I read the installed ones and really open them.",
         "**📡 Channels**: your favourite channels as buttons, one tap and the TV goes to that number. In ✏️ «Choose the channels»: with LG webOS you read them from the TV (🛰️ satellite and 📡 terrestrial kept apart), with the others you type them in.",
       ],
       sola: "It appears if you have TVs, set-top boxes, Apple TV, Chromecast, Fire TV, consoles or remotes; it sends the right commands for Android/Google TV, Apple TV, Samsung, LG, Sony, Philips and Fire TV.",
       consigli: [
         "A speaker mistaken for a TV? «🔊 It's a speaker» moves it to Music.",
+        "The same TV from several integrations is one entry; in ✏️ «✂️ Separate» splits it, «🔗 Join» puts it together.",
       ],
     },
   },
