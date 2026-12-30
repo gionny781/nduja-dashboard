@@ -17,7 +17,7 @@ const macchine = memoGen(() => idsDi("sensor").filter(x => REG[x]?.platform === 
   const L = idsDispositivo(REG[x].device).filter(y => REG[y]?.platform === "philips_homeid");
   const uno = (dom, k) => L.find(y => y.startsWith(dom + ".") && tk(y) === k) || null;
   return { id: REG[x].device, stato: x, acqua: uno("sensor", "espresso_water_level"), chicchi: uno("sensor", "espresso_bean_level"), fondi: uno("sensor", "espresso_waste_bean"),
-    prog: uno("sensor", "espresso_brewing_progress"), calcare: uno("sensor", "espresso_descale_status"), filtro: uno("sensor", "espresso_filter_status"),
+    prog: uno("sensor", "espresso_brewing_progress"), calcare: uno("sensor", "espresso_descale_status"), filtro: uno("sensor", "espresso_filter_status"), nFiltro: uno("sensor", "espresso_filter_number"),
     durezza: uno("sensor", "espresso_water_hardness"), riposo: uno("sensor", "espresso_auto_standby_time"), errore: uno("sensor", "espresso_last_error"),
     acc: L.find(y => y.startsWith("switch.")) || null, espresso: uno("button", "espresso_brew_espresso"), lungo: uno("button", "espresso_brew_coffee") };
 }));
@@ -25,6 +25,8 @@ const macchine = memoGen(() => idsDi("sensor").filter(x => REG[x]?.platform === 
 /* ---------- comando in corso (solo in memoria: vale finché la plancia è aperta) ---------- */
 const ATTESA = 150e3, CMD = {};   // device → { k, da, fondi }
 const FONDI_DEF = 12;
+/* decalcificazione e filtro: percentuale che RESTA, come nell'app Philips (95% = non serve decalcificare). Sotto CURA avviso */
+const CURA = 10, FILTRI = 8;   // FILTRI: quanti AquaClean conta la macchina («1/8»)
 const maxFondi = () => { const v = +LAYOUT.caffe?.fondi; return v >= 1 && v <= 50 ? Math.round(v) : FONDI_DEF; };
 /** toglie il comando quando la macchina ha risposto; dopo ATTESA lo segna «senza conferma» */
 function comando(m) {
@@ -45,7 +47,9 @@ function leggi(m) {
   const viva = k !== "muta", sveglia = viva && st !== "standby";
   const f = viva ? val(m.fondi) : null, p = val(m.prog);
   /* da spenta i chicchi risultano 0 anche col contenitore pieno: li mostro solo da accesa */
-  return { ...m, k, c, viva, nome: DEVICES[m.id]?.name || t("Macchina del caffè", "Coffee machine"), pAcqua: viva ? val(m.acqua) : null, pChicchi: sveglia ? val(m.chicchi) : null,
+  /* filtro numero 0 = non montato: niente percentuale e niente avviso */
+  const nF = viva ? val(m.nFiltro) : null, pCalc = viva ? val(m.calcare) : null, pFil = viva && nF !== 0 ? val(m.filtro) : null;
+  return { ...m, pCalc, pFil, nF, calcKo: pCalc != null && pCalc <= CURA, filKo: pFil != null && pFil <= CURA, k, c, viva, nome: DEVICES[m.id]?.name || t("Macchina del caffè", "Coffee machine"), pAcqua: viva ? val(m.acqua) : null, pChicchi: sveglia ? val(m.chicchi) : null,
     nFondi: f, pieni: f != null && f >= maxFondi(), prog1: ["eroga", "prepara"].includes(k) && p != null && p < 100 ? p : null };
 }
 
@@ -116,7 +120,7 @@ Object.assign(ACT, {
 const livello = (ic, n, p, txt, cls) => `<div class="kfl ${cls}"><span aria-hidden="true">${ic}</span><div><small>${n}</small><b>${txt}</b>${p != null ? `<span class="bar1"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></span>` : ""}</div></div>`;
 function scheda(m) {
   const v = leggi(m), [n, tag] = STATO()[v.k], pc = x => x == null ? "—" : Math.round(x) + "%";
-  const min = val(m.riposo), altri = [[t("Decalcificazione", "Descaling"), m.calcare], [t("Filtro", "Filter"), m.filtro], [t("Durezza dell'acqua", "Water hardness"), m.durezza], [t("Ultimo errore", "Last error"), m.errore]].filter(([, x]) => x && ok(x));
+  const min = val(m.riposo), altri = [[t("Durezza dell'acqua", "Water hardness"), m.durezza], [t("Ultimo errore", "Last error"), m.errore]].filter(([, x]) => x && ok(x));
   return `<section class="card span3 kf"><div class="ch"><h2>☕ ${esc(v.nome)} <span class="tag ${tag}">${esc(n)}</span></h2>${accendi(v)}</div>
     <div class="kfg"><div class="kfs">${disegno(v, "g")}</div><div class="kfr">
       <p class="kff">${esc(frase(v))}</p>${v.prog1 != null ? `<span class="bar1 kfp"><i style="width:${Math.max(3, v.prog1)}%"></i></span>` : ""}
@@ -124,6 +128,8 @@ function scheda(m) {
       <div class="kfll">${livello("💧", t("Acqua", "Water"), v.pAcqua, pc(v.pAcqua), "a " + (v.pAcqua === 0 ? "ko" : ""))}
         ${livello("🫘", t("Chicchi", "Beans"), v.pChicchi, v.viva && v.pChicchi == null ? t("si legge da accesa", "read when on") : pc(v.pChicchi), "c " + (v.pChicchi === 0 ? "ko" : "") + (v.viva && v.pChicchi == null ? " tx" : ""))}
         ${livello("🗑️", t("Fondi", "Grounds"), v.nFondi == null ? null : v.nFondi / maxFondi() * 100, v.nFondi == null ? "—" : v.pieni ? t(`${v.nFondi} · svuota`, `${v.nFondi} · empty it`) : String(v.nFondi), "f " + (v.pieni ? "ko" : ""))}</div>
+      ${v.pCalc != null || v.pFil != null ? `<div class="kfll due">${v.pCalc != null ? livello("🧼", t("Decalcificazione", "Descaling"), v.pCalc, v.calcKo ? t(`${pc(v.pCalc)} · da fare`, `${pc(v.pCalc)} · do it now`) : pc(v.pCalc), "d " + (v.calcKo ? "ko" : "")) : ""}
+        ${v.pFil != null ? livello("🌀", t("Filtro", "Filter") + (v.nF >= 1 && v.nF <= FILTRI ? ` ${Math.round(v.nF)}/${FILTRI}` : ""), v.pFil, v.filKo ? t(`${pc(v.pFil)} · cambialo`, `${pc(v.pFil)} · replace it`) : pc(v.pFil), "i " + (v.filKo ? "ko" : "")) : ""}</div>` : ""}
       ${v.viva && min ? `<p class="small muted">⏲️ ${t(`Si spegne da sola dopo ${Math.round(min)} minuti`, `Turns itself off after ${Math.round(min)} minutes`)}</p>` : ""}
       ${v.viva && altri.length ? `<details class="kfx"><summary>${t("Altri valori della macchina", "Other machine values")}</summary><p class="small muted">${t("Così come li manda la macchina: il loro significato non è ancora verificato.", "As sent by the machine: their meaning isn't verified yet.")}</p>${altri.map(([a, x]) => `<div class="row"><span>${esc(a)}</span><b>${esc(S[x].state)}</b></div>`).join("")}</details>` : ""}
       ${!v.viva && S[m.stato]?.last_changed ? `<p class="small muted">${t("Senza risposta: ", "No response: ")}${esc(ago(S[m.stato].last_changed))}</p>` : ""}
@@ -139,5 +145,5 @@ CHG.kfFondi = el => { const v = Math.round(+el.value);
 export const pagina = () => `<div class="g g3">${macchine().map(scheda).join("") || card("☕", `<div class="empty">${t("Nessuna macchina del caffè in Home Assistant.", "No coffee machine in Home Assistant.")}</div>`)}${modifica()}</div>`;
 /** la scheda piccola della Home */
 export const homeCard = () => card("☕ " + t("Caffè", "Coffee"), macchine().map(m => { const v = leggi(m), [n, tag] = STATO()[v.k];
-  return `<div class="kfh">${disegno(v, "h")}<div class="kfr"><div class="row"><span class="tag ${tag}">${esc(n)}</span>${v.pieni ? `<span class="tag warn">🗑️ ${t("svuota i fondi", "empty the grounds")}</span>` : ""}</div><p class="kff">${esc(frase(v))}</p>${avviso(v)}${bottoni(v)}</div></div>`; }).join(""), { cls: "kf", link: [t("Apri", "Open"), "caffe"] });
+  return `<div class="kfh">${disegno(v, "h")}<div class="kfr"><div class="row"><span class="tag ${tag}">${esc(n)}</span>${v.pieni ? `<span class="tag warn">🗑️ ${t("svuota i fondi", "empty the grounds")}</span>` : ""}${v.calcKo ? `<span class="tag warn">🧼 ${t("decalcifica", "descale")}</span>` : ""}${v.filKo ? `<span class="tag warn">🌀 ${t("cambia il filtro", "replace the filter")}</span>` : ""}</div><p class="kff">${esc(frase(v))}</p>${avviso(v)}${bottoni(v)}</div></div>`; }).join(""), { cls: "kf", link: [t("Apri", "Open"), "caffe"] });
 export const attiva = () => macchine().some(m => ["eroga", "aiuto", "errore"].includes(leggi(m).k));

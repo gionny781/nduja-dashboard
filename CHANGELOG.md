@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.54.1
+Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
+- 🇮🇹 🧪 Ritocchi alla novità in arrivo, non ancora visibile. Per il resto non cambia niente.
+- 🇬🇧 🧪 Tweaks to the upcoming feature, not visible yet. Nothing else changes.
+
 ## 0.8.54
 Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
 - 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile. Per il resto non cambia niente.

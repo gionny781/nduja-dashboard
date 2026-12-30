@@ -7,7 +7,8 @@ export function caffeFinto({ ls, st }) {
   const metti = (d, k, s, n) => { const id = `${d}.${P}_${k}`; ENT[id] = st(giu ? "unavailable" : s, { friendly_name: "Macchina caffè " + n }, 300); REG[id] = { pl: "philips_homeid", di: "dev_caffe", tk: k }; return id; };
   const S = metti("sensor", "espresso_mainstate", stato, "Stato"); const F = metti("sensor", "espresso_waste_bean", ls.getItem("mockCaffeFondi") || "3", "Fondi");
   metti("sensor", "espresso_water_level", ls.getItem("mockCaffeAcqua") || "70", "Acqua"); metti("sensor", "espresso_bean_level", stato === "standby" ? "0" : "100", "Chicchi");
-  metti("sensor", "espresso_brewing_progress", stato === "brewing" ? "45" : "100", "Progresso"); metti("sensor", "espresso_descale_status", "90", "Decalcificazione");
+  metti("sensor", "espresso_brewing_progress", stato === "brewing" ? "45" : "100", "Progresso"); metti("sensor", "espresso_descale_status", ls.getItem("mockCaffeCalcare") || "90", "Decalcificazione");
+  metti("sensor", "espresso_filter_status", ls.getItem("mockCaffeFiltro") || "60", "Filtro"); metti("sensor", "espresso_filter_number", ls.getItem("mockCaffeNumero") || "1", "Numero filtro");
   metti("sensor", "espresso_auto_standby_time", "15", "Riposo"); metti("switch", "espresso_power", stato === "standby" ? "off" : "on", "Alimentazione");
   const E = metti("button", "espresso_brew_espresso", "unknown", "Espresso"), L = metti("button", "espresso_brew_coffee", "unknown", "Caffè");
   return { ent: ENT, reg: REG, devices: [{ id: "dev_caffe", name: "Macchina caffè", manufacturer: "Philips", model: "Prova" }],

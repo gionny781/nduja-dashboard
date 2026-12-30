@@ -43,6 +43,14 @@ for (const [s, re] of [["ready", /Metti la tazza/], ["standby", /si accende da s
 }
 { const A = await apri({ mockCaffe: "ready", mockCaffeAcqua: "0", mockCaffeFondi: "12", mockLayout: ACCESO });
   vero(/Manca l'acqua/.test(await A.testo()) && /svuota/.test(await A.testo()) && await A.f.evaluate(() => document.querySelector('[data-act="kfFai"]').disabled), "senz'acqua non parte; fondi da svuotare"); await A.p.close(); }
+/* decalcificazione e filtro (0.8.54.1): quanto resta, avviso dal 10% in giù */
+{ const riga = f => f.evaluate(() => [...document.querySelectorAll(".kfll.due .kfl")].map(x => x.innerText.replace(/\s+/g, " ") + (x.classList.contains("ko") ? " !" : "")).join(" | "));
+  for (const [ls, re, n] of [[{}, /Decalcificazione 90% \| .*Filtro 1\/8 60%$/, "percentuali senza avviso"], [{ mockCaffeCalcare: "10", mockCaffeFiltro: "4", mockCaffeNumero: "3" }, /10% · da fare ! \| .*3\/8 4% · cambialo !/, "dal 10% avvisa"],
+    [{ mockCaffeFiltro: "0", mockCaffeNumero: "0" }, /^(?!.*Filtro).*90%$/, "senza filtro montato non lo chiede"]]) {
+    const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO, ...ls }), r = await riga(A.f); vero(re.test(r) && await A.f.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "cura: " + n, r);
+    await A.f.evaluate(() => document.querySelector(".kfll")?.scrollIntoView({ block: "center" })); await A.p.waitForTimeout(300); await A.p.screenshot({ path: `${dir}/cura-${n.replace(/\W+/g, "-")}${tema}.png` });
+    if (ls.mockCaffeCalcare) { await A.f.evaluate(() => location.hash = "home"); await A.p.waitForTimeout(1200); vero(/decalcifica[\s\S]*cambia il filtro/.test(await A.f.evaluate(() => document.querySelector(".card.kf")?.innerText || "")), "cura: avviso anche nella Home"); }
+    await A.p.close(); } }
 /* un caffè: due tocchi, un comando solo */
 { const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO }), q = '[data-act="kfFai"][data-k="espresso"]';
   await A.f.click(q); await A.p.waitForTimeout(300); vero(!(await A.log()).length && /La tazza c'è/.test(await A.testo()), "primo tocco: chiede la tazza, non manda niente");
