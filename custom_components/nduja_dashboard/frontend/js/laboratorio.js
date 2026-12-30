@@ -69,5 +69,6 @@ function cfModulo() {
   return `<section class="card"><div class="empty">${cfErrore ? "⚠️ " + t("Non riesco a caricare la pagina: ricarica la plancia.", "Can't load the page: reload the dashboard.") : "☕ " + t("Un attimo…", "One moment…")}</div></section>`;
 }
 page("caffe", { title: t("Macchina del caffè", "Coffee machine"), short: t("Caffè", "Coffee"), icon: "☕", order: 35.6, editable: true,
+  admin: true,   // senza, il menu la guarda «come un altro utente» (piena() in core.js) e non la mostra mai
   show: cfVede, badge: () => !!CF?.attiva(), render: () => CF ? CF.pagina() : `<div class="g">${cfModulo()}</div>` });
 HOME_EXTRA.caffe = { title: () => t("Macchina del caffè", "Coffee machine"), show: cfVede, render: () => CF ? CF.homeCard() : cfModulo() };

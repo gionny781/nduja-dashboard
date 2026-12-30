@@ -33,6 +33,13 @@ for (const [n, ls] of [["senza macchina", { mockLayout: ACCESO }], ["spento", { 
   await A.f.evaluate(() => location.hash = "impostazioni"); await A.p.waitForTimeout(900); if (!await A.f.$('[data-act="labSw"]')) await A.f.click("#im-lab>.im1t"); await A.p.waitForTimeout(400);
   await A.f.click('[data-act="labSw"][data-k="caffe"]'); await A.p.waitForTimeout(700);
   vero(!(await A.p.evaluate(() => JSON.parse(localStorage.getItem("mockLayout")))).lab, "spento: non resta niente"); await A.p.close(); }
+/* la voce nel menu: ci si arriva toccando, non dall'indirizzo (0.8.54.2); con l'ordine della Home già personalizzato la scheda c'è lo stesso */
+for (const w of [390, 1280]) { const A = await apri({ mockCaffe: "standby", mockLayout: JSON.stringify({ ...JSON.parse(ACCESO), home: { hidden: ["acqua"], order: ["riepilogo", "persone", "meteo", "stanze"] } }) }, { w, h: 844, pagina: "home" });
+  vero(!!(await A.f.$(".card.kf")), `scheda nella Home con ordine personalizzato (${w})`);
+  if (w < 700) { await A.f.evaluate(() => [...document.querySelectorAll("button")].find(x => /^\W*Altro$/.test(x.innerText.trim()))?.click()); await A.p.waitForTimeout(700); }
+  const vede = await A.f.evaluate(() => [...document.querySelectorAll('[data-act="go"][data-id="caffe"]')].filter(x => x.matches(".nav, .tab, nav *, .sheet *, .more *") && x.offsetParent).length);
+  vero(vede > 0, `voce Caffè nel menu (${w})`); await A.p.screenshot({ path: `${dir}/menu-${w}${tema}.png` });
+  await A.f.evaluate(() => [...document.querySelectorAll('[data-act="go"][data-id="caffe"]')].filter(x => x.offsetParent && !x.closest(".card")).pop()?.click()); await A.p.waitForTimeout(1200); vero(await dove(A.f) === "#caffe", `dal menu si apre (${w})`, await dove(A.f)); await A.p.close(); }
 /* gli stati */
 for (const [s, re] of [["ready", /Metti la tazza/], ["standby", /si accende da sola/], ["brewing", /sta scendendo/], ["processing", /Scalda o risciacqua/], ["action_required", /Guarda il pannello/], ["error", /segnala un errore/], ["unavailable", /Stacca la spina/]]) {
   const A = await apri({ mockCaffe: s, mockLayout: ACCESO }), T = await A.testo();
