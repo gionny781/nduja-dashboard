@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.53
+Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
+- 🇮🇹 ⚙️ **Impostazioni molto più corte**. Al posto della pagina lunghissima c'è un elenco: tocchi una riga e si apre solo quella. Sul telefono si passa da circa undici schermate a due. Quattro gruppi: Questo dispositivo, Tutta la casa, Controlli e copie, Aiuto.
+- 🇮🇹 🔍 **Cerca**: scrivi «scuro», «salvaschermo», «Natale»… e trovi la sezione giusta, con cosa c'è dentro.
+- 🇮🇹 🔧 **Notifiche → «Sistemale tutte»**: le automazioni che avevi già spostato perdendo pulsanti, foto, menu del bot o annunci di Alexa tornano a posto con un tocco solo.
+- 🇮🇹 Notifiche, Copie di sicurezza, Backup e «Segnala un problema» si aprono con un tocco solo. Le scelte già fatte restano e nessun comando è stato tolto. Manuale aggiornato. 🧪 Prove: `tools/mock/v0853.mjs`.
+- 🇬🇧 ⚙️ **Much shorter Settings**. Instead of the very long page there's a list: tap a row and only that one opens. On a phone it goes from about eleven screens to two. Four groups: This device, The whole home, Checks and copies, Help.
+- 🇬🇧 🔍 **Search**: type «dark», «screensaver», «Christmas»… and find the right section, with what's inside.
+- 🇬🇧 🔧 **Notifications → «Fix them all»**: automations you had already moved losing buttons, photos, bot menus or Alexa announcements are put right with a single tap.
+- 🇬🇧 Notifications, Safety copies, Backups and «Report a problem» open with a single tap. Your choices stay and no control was removed. Manual updated. 🧪 Tests: `tools/mock/v0853.mjs`.
+
 ## 0.8.52
 Serve il riavvio di Home Assistant (Python nuovo) · Home Assistant restart needed (new Python).
 - 🇮🇹 🔔 **Pagina «Notifiche» nel menu**. Con l'app «Nduja Casa» tutto quello che riguarda le notifiche esce da ⚙️ Impostazioni e ha una pagina sua, a schede: 📨 Automazioni, 📱 Telefoni, 🖼️ Foto e pulsanti, 🚨 Livelli, 🌙 Silenzio. In ⚙️ resta un tasto. Senza l'app non cambia niente.

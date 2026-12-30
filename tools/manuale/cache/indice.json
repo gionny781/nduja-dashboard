@@ -1,5 +1,5 @@
 {
- "commit": "7c6d06ad5a0d8e75b8c83e0310d4dbf1305cf3cd",
+ "commit": "f4cb87116df38c9cc1863a043e75aff7050395bf",
  "voci": {
   "it:p:home": {
    "firma": "9c83320aae34",
@@ -190,7 +190,7 @@
    "file": "it/p_impostazioni.jpg"
   },
   "it:p:avvio": {
-   "firma": "29e932f06340",
+   "firma": "fc1cdfcc3b94",
    "file": "it/p_avvio.jpg"
   },
   "it:p:copie": {
@@ -276,7 +276,7 @@
    "file": "it/misure.jpg"
   },
   "it:aggiungi": {
-   "firma": "6fccfe4c3d17",
+   "firma": "48c3c92af11b",
    "file": "it/aggiungi.jpg"
   },
   "it:salvaschermo": {
@@ -484,7 +484,7 @@
    "file": "en/p_impostazioni.jpg"
   },
   "en:p:avvio": {
-   "firma": "29e932f06340",
+   "firma": "fc1cdfcc3b94",
    "file": "en/p_avvio.jpg"
   },
   "en:p:copie": {
@@ -570,7 +570,7 @@
    "file": "en/misure.jpg"
   },
   "en:aggiungi": {
-   "firma": "6fccfe4c3d17",
+   "firma": "48c3c92af11b",
    "file": "en/aggiungi.jpg"
   },
   "en:salvaschermo": {

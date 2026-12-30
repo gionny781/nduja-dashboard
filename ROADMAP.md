@@ -188,6 +188,7 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.50 ✅ | lun 28 dic | 📨 pagina «Messaggi delle automazioni» con App / Telegram / tutti e due (rimasta fuori dalla 0.8.45) · 🏠 pavimenti esterni che sfarfallano nella Casa 3D (#44, rimasti fuori dalla 0.8.44) ([scheda](docs/sviluppo/0.8.50.md)); rimasti fuori di nuovo i pavimenti esterni (#44: senza il video non si riproducono nel mock) |
 | 0.8.51 ✅ | lun 28 dic | 📺 Media: ➕ aggiungi le tue app (NOW, DAZN…) e aprirle davvero, nomi leggibili, una TV sola invece dei doppioni, «Acceso» solo quando è vero · 🏠 pavimenti esterni che sfarfallano nella Casa 3D (#44, riprodotti col video di laurafabry) ([scheda](docs/sviluppo/0.8.51.md)); da valutare: le strisce restano se la zona «giardino» è disegnata anche **sotto le stanze interne** (stessa altezza dei pavimenti di casa) |
 | 0.8.52 ✅ | mer 30 dic | 🔔 pagina «Notifiche» nel menu (via da ⚙️) · 📨 «vuoi spostarle su 'Nduja?» e ritorno, senza toccare menu del bot, foto e Alexa ([scheda](docs/sviluppo/0.8.52.md)) |
+| 0.8.53 ✅ | mer 30 dic | ⚙️ Impostazioni: elenco corto con ricerca, una sezione alla volta ([scheda](docs/sviluppo/0.8.53.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.

@@ -1544,9 +1544,9 @@ export const PAGINE = [
     id: "impostazioni", scatto: { p: "impostazioni" },
     it: {
       sotto: "Il manuale, le scelte di questo dispositivo e quelle della casa.",
-      serve: "In alto questo **manuale** e la **🏡 casa di esempio**. Poi **📱 Questo dispositivo** (tema, leggibilità, pagina iniziale, dove sta ✏️ Modifica, 🧭, salvaschermo, grafica, chiosco), **🎨 Aspetto** (sfondi), **🎙️ Assistente vocale** e, per gli amministratori, la procedura guidata, la plancia per persona, ✨ Cosa puoi aggiungere, 🩺 Controlla Home Assistant, 🛟 Copie di sicurezza e 🛟 Backup di Home Assistant. Per tutti c'è 🐞 Segnala un problema.",
+      serve: "Un **elenco corto**: tocchi una riga e si apre solo quella. **Questo dispositivo** (tema, aspetto, pagina iniziale, menu, salvaschermo, grafica, assistente vocale), **Tutta la casa** (notifiche, personalizza, configurazione guidata, cosa puoi aggiungere, plancia per persona), **Controlli e copie** e **Aiuto** (questo manuale, casa di esempio, segnala un problema).",
       tocchi: [
-        "**📖 Apri / ⬇️ Scarica PDF**: questo manuale.",
+        "**🔍 Cerca**: scrivi «scuro», «salvaschermo», «Natale»… e trovi la sezione giusta.",
         "**👀 Prova la casa di esempio**: una casa inventata dentro la plancia; niente arriva a Home Assistant.",
         "**🔠 Leggibilità**: testo più grande, contrasto alto, movimento ridotto (solo su questo dispositivo).",
         "**👆 Scorri tra le pagine col dito** e **Barra in basso** (posizione e dimensione, con l'anteprima): solo su questo dispositivo.",
@@ -1560,9 +1560,9 @@ export const PAGINE = [
     },
     en: {
       sotto: "The manual, this device's choices and the home's.",
-      serve: "At the top, this **manual** and the **🏡 sample home**. Then **📱 This device** (theme, readability, start page, where ✏️ Edit sits, 🧭, screensaver, graphics, kiosk), **🎨 Appearance** (backgrounds), **🎙️ Voice assistant** and, for admins, the setup wizard, per-person dashboard, ✨ What you can add, 🩺 Check Home Assistant, 🛟 Safety copies and 🛟 Home Assistant backups. Everyone has 🐞 Report a problem.",
+      serve: "A **short list**: tap a row and only that one opens. **This device** (theme, appearance, start page, menu, screensaver, graphics, voice assistant), **The whole home** (notifications, customize, guided setup, what you can add, per-person dashboard), **Checks and copies** and **Help** (this manual, sample home, report a problem).",
       tocchi: [
-        "**📖 Open / ⬇️ Download PDF**: this manual.",
+        "**🔍 Search**: type «dark», «screensaver», «Christmas»… and find the right section.",
         "**👀 Try the sample home**: a made-up home inside the dashboard; nothing reaches Home Assistant.",
         "**🔠 Readability**: larger text, high contrast, reduced motion (this device only).",
         "**👆 Swipe between pages** and **Bottom bar** (position and size, with a preview): this device only.",
@@ -1576,7 +1576,7 @@ export const PAGINE = [
     },
   },
   {
-    id: "avvio", dopo: "impostazioni", icona: "🚀", scatto: { p: "impostazioni", ls: { mockDash: '[{"id":"dash_0","url_path":"nduja-avvio","title":"\'Nduja"}]' }, scorri: ".av5" },
+    id: "avvio", dopo: "impostazioni", icona: "🚀", scatto: { p: "impostazioni", ls: { mockDash: '[{"id":"dash_0","url_path":"nduja-avvio","title":"\'Nduja"}]' }, clic: "#im-avvio>.im1t" },
     it: {
       titolo: "Aprire 'Nduja subito",
       sotto: "Aprendo Home Assistant vedi subito la plancia.",

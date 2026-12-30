@@ -157,5 +157,5 @@ Object.assign(ACT, {
   agRimetti: el => salvaVia(el.dataset.id, false),
   agApri: () => go("aggiungi"),
   agVisto: () => segnaViste(),
-  agTutto: () => { UI.edit = false; go("impostazioni"); setTimeout(() => document.getElementById("ag1")?.scrollIntoView({ block: "start", behavior: "smooth" }), 350); },
+  agTutto: () => { UI.edit = false; VISTE.impVai?.("aggiungi"); },
 });

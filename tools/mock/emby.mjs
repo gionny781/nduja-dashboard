@@ -64,7 +64,7 @@ const shot = (p, n) => p.screenshot({ path: `${dir}/${n}.png`, fullPage: true })
   const { p, f, vai } = await apri({ mockEmby: "vuoto" });
   await vai("film");
   ok(!(await f.locator(".nav[data-id=film]").count()), "Emby non collegato e niente Jellyfin: nessuna pagina");
-  await vai("impostazioni"); await p.waitForTimeout(900);
+  await vai("impostazioni"); await p.waitForTimeout(900); await f.click("#im-aggiungi>.im1t"); await p.waitForTimeout(700);
   const voce = f.locator(".ag1v", { hasText: "Film e TV" });
   ok(await voce.count() === 1 && /Jellyfin o Emby/.test(await voce.innerText()), "✨ Cosa puoi aggiungere: «Jellyfin o Emby»");
   await voce.locator('[data-act="agPassi"]').click(); await p.waitForTimeout(700);
@@ -87,7 +87,7 @@ const shot = (p, n) => p.screenshot({ path: `${dir}/${n}.png`, fullPage: true })
 /* 3. proposta dalla configurazione YAML di Home Assistant */
 {
   const { p, f, vai } = await apri({ mockEmby: "proposta" });
-  await vai("impostazioni"); await p.waitForTimeout(900);
+  await vai("impostazioni"); await p.waitForTimeout(900); await f.click("#im-aggiungi>.im1t"); await p.waitForTimeout(700);
   await f.locator(".ag1v", { hasText: "Film e TV" }).locator('[data-act="jfEmbyApri"]').click(); await p.waitForTimeout(900);
   ok(/già nella configurazione di Home Assistant/.test(await f.locator("#sheet").innerText()), "Emby già in Home Assistant: «Usa questo»");
   await f.locator("#sheet").screenshot({ path: `${dir}/emby-proposta.png` });

@@ -98,7 +98,7 @@ export async function messaggiFinto(m) {
     ...AUT.map(([k, id, nome, ore]) => ({ chiave: k, nome, tipo: "automation", id, visto: ore ? ora - ore * 3600 : null,
       azioni: [...new Set([...(C[id] ? azioni(C[id]) : id === "allarme_yaml" ? ["notify.mobile_app_telefono_demo"] : []), ...(M.copie[k]?.azioni || [])])].sort(),
       modificabile: id !== "allarme_yaml", fermo: FERMO[id] || "",
-      persi: M.copie[k] && /alexa_media/.test(JSON.stringify(M.copie[k].prima)) && !/alexa_media/.test(JSON.stringify(M.copie[k].dopo)) ? "voce" : "" })),
+      persi: M.copie[k] && /alexa_media/.test(JSON.stringify(M.copie[k].prima)) && !/alexa_media/.test(JSON.stringify(M.copie[k].dopo)) ? "voce" : M.copie[k] ? FERMO[id] || "" : "" })),
     { chiave: "script.avviso_a_tutti", nome: "Avviso a tutti", tipo: "script", azioni: ["notify.send_message"], id: "avviso_a_tutti", modificabile: false, fermo: "script", persi: "" }];
   const voci = VOCI.map(v => ({ ...v, on: !!regola(v.chiave).on, scelta: M.voci[v.chiave]?.on ?? null, persone: M.voci[v.chiave]?.persone || [], telefoni: M.voci[v.chiave]?.telefoni || [],
     modo: M.copie[v.chiave] ? "app" : regola(v.chiave).on ? "entrambi" : "telegram",

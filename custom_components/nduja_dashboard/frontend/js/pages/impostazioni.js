@@ -1,6 +1,8 @@
 /* Impostazioni: il wizard per scegliere cosa mostrare nella plancia.
    Si parte da tutto acceso e si toglie quello che non serve; le scelte si salvano in Home Assistant
-   (valgono su tutti i dispositivi) e solo un amministratore può cambiarle. */
+   (valgono su tutti i dispositivi) e solo un amministratore può cambiarle.
+   Dalla 0.8.53 la pagina è un elenco corto: una riga per sezione (SEZIONI), se ne apre una alla volta e in alto si cerca dentro tutte.
+   Per aprirne una da un'altra pagina: data-act="impVai" data-v="<chiave>" (o VISTE.impVai(chiave)). */
 import { scegli, isTemp, isHum, cambia } from "../edit.js";
 import { TRASCINA, riordina } from "../trascina.js";
 import { ssMin, ssVoce } from "../salvaschermo.js";
@@ -17,7 +19,7 @@ import { segnalaCard } from "../segnala.js";
 import { schedeGrandi } from "../oggetti.js";
 import { dimTesto, contrastoAlto } from "../leggibilita.js";
 import { esitoMisura, fpsMisurati, sogliaFps } from "../fluido.js";
-import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, t, LOC, esc, nm, ok, attr, allEnts, shortName, climateSensors,
+import { S, UI, AREAS, FLOORS, REG, ACT, CHG, LAYOUT, PAGES, HOOKS, VISTE, t, LOC, esc, nm, ok, attr, allEnts, shortName, climateSensors,
   saveLayout, mettiLayout, render, toast, go, page, ws, openSheet, isAdmin, deviceClass, HVAC, manualKind, excluded, tecnica, tema, navMode, chiosco, sGet, sSet, sDel, grafica, leggera, applyTheme, ESEMPIO, motoScelta, menoMoto, barraPos, barraDim, edPos, edPosAuto, edConferma, puoModificare, visible } from "../core.js";
 import { scorriAcceso } from "../scorri.js";
 import { avvisoDoppie } from "../stanze.js";
@@ -165,40 +167,41 @@ function personalizza() {
   </div>`;
 }
 
-/* scelte di questo tablet o telefono (non toccano gli altri dispositivi) */
-function dispositivo() {
+/* scelte di questo tablet o telefono (non toccano gli altri dispositivi), a gruppi: tema, avvio, menu, salvaschermo, grafica (0.8.53) */
+function dispositivo(quale) {
   const seg = (act, cur, opts) => `<div class="seg">${opts.map(([k, n]) => `<button class="${cur === k ? "act" : ""}" data-act="${act}" data-v="${k}">${n}</button>`).join("")}</div>`;
-  return `<section class="card dev1"><div class="ch"><h2>📱 ${t("Questo dispositivo", "This device")}</h2></div>
-    <div class="dev1g"><div><b>${t("Tema", "Theme")}</b>${seg("themeSet", tema(), [["auto", "◐ " + t("Automatico", "Auto")], ["light", "☀︎ " + t("Chiaro", "Light")], ["dark", "☾ " + t("Scuro", "Dark")]])}</div>
+  const G = {
+  tema: () => `<div><b>${t("Tema", "Theme")}</b>${seg("themeSet", tema(), [["auto", "◐ " + t("Automatico", "Auto")], ["light", "☀︎ " + t("Chiaro", "Light")], ["dark", "☾ " + t("Scuro", "Dark")]])}</div>
     <div class="dev1l"><b>🔠 ${t("Leggibilità", "Readability")}</b>
       <span class="small">${t("Dimensione del testo", "Text size")}</span>${seg("txSet", dimTesto(), [["0", t("Normale", "Normal")], ["1", t("Grande", "Large")], ["2", t("Molto grande", "Extra large")]])}
       <small class="muted">${t("Ingrandisce testi, icone e tasti (+15% o +30%); i disegni restano come sono.", "Enlarges text, icons and buttons (+15% or +30%); drawings stay as they are.")}</small>
       <span class="small">${t("Contrasto alto", "High contrast")}</span>${seg("hcSet", contrastoAlto() ? "1" : "0", [["0", t("Spento", "Off")], ["1", "◑ " + t("Acceso", "On")]])}
       <small class="muted">${t("Testi pieni al posto di quelli grigi, bordi ben visibili sulle schede e un velo più coprente sotto il vetro, nel tema chiaro e in quello scuro.", "Solid text instead of grey, clearly visible card borders and a more opaque veil under the glass, in both light and dark themes.")}</small>
       <span class="small">${t("Movimento ridotto", "Reduced motion")}</span>${seg("rmSet", motoScelta(), [["auto", t("Come il sistema", "Like the system")], ["1", "🐢 " + t("Sempre", "Always")]])}
-      <small class="muted">${t("Niente animazioni decorative (sfondi che si muovono, effetti, transizioni). «Come il sistema» lo accende da solo se il telefono o il computer chiede di ridurre il movimento", "No decorative animations (moving backgrounds, effects, transitions). «Like the system» turns it on by itself if the phone or computer asks to reduce motion")}: ${menoMoto() ? t("ora è attivo.", "now on.") : t("ora è spento.", "now off.")}</small></div>
-    <div><b>${t("Pagina iniziale", "Start page")}</b>${seg("startSet", ["home", "colpo"].includes(sGet("start")) ? sGet("start") : "", [["", t("L'ultima aperta", "The last one")], ["home", "🏠 Home"], ["colpo", "👁️ " + t("Colpo d'occhio", "At a glance")]])}
+      <small class="muted">${t("Niente animazioni decorative (sfondi che si muovono, effetti, transizioni). «Come il sistema» lo accende da solo se il telefono o il computer chiede di ridurre il movimento", "No decorative animations (moving backgrounds, effects, transitions). «Like the system» turns it on by itself if the phone or computer asks to reduce motion")}: ${menoMoto() ? t("ora è attivo.", "now on.") : t("ora è spento.", "now off.")}</small></div>`,
+  avvio: () => `<div><b>${t("Pagina iniziale", "Start page")}</b>${seg("startSet", ["home", "colpo"].includes(sGet("start")) ? sGet("start") : "", [["", t("L'ultima aperta", "The last one")], ["home", "🏠 Home"], ["colpo", "👁️ " + t("Colpo d'occhio", "At a glance")]])}
       <small class="muted">${t("Cosa compare quando apri la plancia su questo dispositivo. «Colpo d'occhio» è l'ideale per il tablet a muro: le tue cose più importanti, grandi.", "What shows when you open the dashboard on this device. «At a glance» is ideal for a wall tablet: your most important things, big.")}</small></div>
     <div><b>👋 ${t("Saluto della Home", "Home greeting")}</b>${seg("salQui", ["p", "m", "g"].includes(sGet("salMis")) ? sGet("salMis") : "", [["", "🏠 " + t("Come la casa", "Like the home")], ["p", t("Piccolo", "Small")], ["m", t("Medio", "Medium")], ["g", t("Grande", "Large")]])}
       <small class="muted">${t("Quanto è grande il saluto con l'orologio su questo dispositivo: per esempio Grande sul tablet a muro, Piccolo sul telefono. «Come la casa» usa la scelta fatta in ✏️ Modifica → ⚙️ del saluto.", "How big the greeting with the clock is on this device: for example Large on the wall tablet, Small on the phone. «Like the home» uses the choice made in ✏️ Edit → the greeting's ⚙️.")}</small></div>
     <div><b>${t("Apri gli oggetti come schede grandi", "Open objects as big cards")}</b>${seg("ogSet", schedeGrandi() ? "1" : "0", [["1", "🖼️ " + t("Schede grandi", "Big cards")], ["0", t("Pannelli di prima", "Previous panels")]])}
-      <small class="muted">${t("Toccando cancello, porta con serratura, robot, clima, elettrodomestico, cassa o TV si apre la sua scheda grande: il disegno che si muove con lo stato vero, una frase come se parlasse e i comandi più usati. «Pannelli di prima»: tutto come prima. Le frasi si spengono in 🎨 Aspetto.", "Tapping a gate, a door lock, the vacuum, a climate device, an appliance, a speaker or a TV opens its big card: the drawing moving with the real state, a sentence as if it were talking and the most used controls. «Previous panels»: everything as before. Sentences can be turned off in 🎨 Appearance.")}</small></div>
-    ${window.NDUJA_APP ? "" : `<div><b>🧭 ${t("Cambia plancia", "Switch dashboard")}</b>${seg("planceSet", sGet("plance") === "0" ? "0" : "1", [["1", t("Visibile", "Visible")], ["0", t("Nascosto", "Hidden")]])}
+      <small class="muted">${t("Toccando cancello, porta con serratura, robot, clima, elettrodomestico, cassa o TV si apre la sua scheda grande: il disegno che si muove con lo stato vero, una frase come se parlasse e i comandi più usati. «Pannelli di prima»: tutto come prima. Le frasi si spengono in 🎨 Aspetto.", "Tapping a gate, a door lock, the vacuum, a climate device, an appliance, a speaker or a TV opens its big card: the drawing moving with the real state, a sentence as if it were talking and the most used controls. «Previous panels»: everything as before. Sentences can be turned off in 🎨 Appearance.")}</small></div>`,
+  menu: () => `${window.NDUJA_APP ? "" : `<div><b>🧭 ${t("Cambia plancia", "Switch dashboard")}</b>${seg("planceSet", sGet("plance") === "0" ? "0" : "1", [["1", t("Visibile", "Visible")], ["0", t("Nascosto", "Hidden")]])}
       <small class="muted">${t("Il pulsante 🧭 in alto apre l'elenco delle altre plance di Home Assistant (Panoramica, Mappa, Energia…) e ci va senza ricaricare, anche nell'app.", "The 🧭 button at the top opens the list of Home Assistant's other dashboards (Overview, Map, Energy…) and goes there without reloading, in the app too.")}</small></div>`}
     <div><b>${t("Barra di navigazione", "Navigation bar")}</b>${seg("navMode", navMode(), [["fixed", t("Sempre visibile", "Always visible")], ["auto", t("A scomparsa", "Auto-hide")]])}
       <small class="muted">${t("A scomparsa: compare avvicinandoti al bordo, toccando la linguetta o scorrendo verso l'alto.", "Auto-hide: it appears when you move to the edge, tap the handle or scroll up.")}</small></div>
     ${modificaCard()}
     <div><b>👆 ${t("Scorri tra le pagine col dito", "Swipe between pages")}</b>${seg("scorriSet", scorriAcceso() ? "1" : "0", [["1", t("Acceso", "On")], ["0", t("Spento", "Off")]])}
       <small class="muted">${t("Scorri verso sinistra per la pagina successiva del menu, verso destra per la precedente. Sul PC anche con il trackpad (due dita) e con le frecce ← →. Se non scegli: acceso su telefono e tablet, spento sul PC con il mouse.", "Swipe left for the next page in the menu, right for the previous one. On a PC also with the trackpad (two fingers) and the ← → keys. If you don't choose: on for phones and tablets, off for a PC with a mouse.")}</small></div>
-    ${barraCard()}
-    <div><b>${t("Salvaschermo", "Screensaver")}</b>${seg("ssMin", String(ssMin()), [["0", t("Spento", "Off")], ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"]])}
+    ${barraCard()}`,
+  salvaschermo: () => `<div><b>${t("Salvaschermo", "Screensaver")}</b>${seg("ssMin", String(ssMin()), [["0", t("Spento", "Off")], ["1", "1 min"], ["5", "5 min"], ["10", "10 min"], ["30", "30 min"]])}
       ${ssMin() ? ssVoce() : ""}
-      <small class="muted">${t("Dopo qualche minuto senza tocchi: orologio, analogico, cielo vivo, fotovoltaico, consumi, meteo, la giornata, la tua casa, un minimal per la notte, le tue foto o uno sfondo animato; oppure «Automatico» o «Alterna». Si sveglia al tocco.", "After a few minutes without touches: clock, analog, live sky, solar, energy use, weather, your day, your home, a night minimal, your photos or an animated background; or «Automatic» or «Rotate». Wakes on touch.")}</small></div>
-    <div><b>${t("Grafica", "Graphics")}</b>${seg("liteSet", grafica(), [["auto", t("Automatica", "Auto")], ["1", "⚡ " + t("Leggera", "Light")], ["0", "✨ " + t("Completa", "Full")]])}
+      <small class="muted">${t("Dopo qualche minuto senza tocchi: orologio, analogico, cielo vivo, fotovoltaico, consumi, meteo, la giornata, la tua casa, un minimal per la notte, le tue foto o uno sfondo animato; oppure «Automatico» o «Alterna». Si sveglia al tocco.", "After a few minutes without touches: clock, analog, live sky, solar, energy use, weather, your day, your home, a night minimal, your photos or an animated background; or «Automatic» or «Rotate». Wakes on touch.")}</small></div>`,
+  grafica: () => `<div><b>${t("Grafica", "Graphics")}</b>${seg("liteSet", grafica(), [["auto", t("Automatica", "Auto")], ["1", "⚡ " + t("Leggera", "Light")], ["0", "✨ " + t("Completa", "Full")]])}
       <small class="muted">${t("Leggera: senza effetto vetro sfocato e con lo sfondo fermo (anche quelli animati, salvo che tu scelga altrimenti in 🎨 Aspetto), molto più fluida su tablet Android e Fully Kiosk. «Automatica» la accende da sola sui dispositivi Android e su quelli dove misura che la plancia va a scatti.", "Light: no blurred glass and a still background (animated ones too, unless you choose otherwise in 🎨 Appearance), much smoother on Android tablets and Fully Kiosk. «Auto» turns it on by itself on Android devices and wherever it measures that the dashboard stutters.")}${leggera() ? " ✓ " + t("Ora è attiva.", "Now on.") : ""}</small>
       ${graficaMisura()}</div>
     <div><b>${t("Modalità chiosco", "Kiosk mode")}</b>${seg("kioskSet", chiosco() ? "1" : "0", [["0", t("Spenta", "Off")], ["1", "🖥️ " + t("Attiva", "On")]])}
-      <small class="muted">${t("Nasconde la barra laterale e l'intestazione di Home Assistant su questo dispositivo, a ogni apertura. Il pulsante ⛶ in alto mette a tutto schermo (dove il browser lo permette).", "Hides Home Assistant's sidebar and header on this device, every time. The ⛶ button at the top goes full screen (where the browser allows it).")}</small></div></div></section>`;
+      <small class="muted">${t("Nasconde la barra laterale e l'intestazione di Home Assistant su questo dispositivo, a ogni apertura. Il pulsante ⛶ in alto mette a tutto schermo (dove il browser lo permette).", "Hides Home Assistant's sidebar and header on this device, every time. The ⛶ button at the top goes full screen (where the browser allows it).")}</small></div>` };
+  return `<section class="card dev1"><div class="dev1g">${G[quale]()}</div></section>`;
 }
 /** ✏️ dove sta il pulsante Modifica su questo dispositivo, con la conferma facoltativa (0.8.3, #5) */
 function modificaCard() {
@@ -250,25 +253,26 @@ function esempioCard() {
 }
 
 const inCorso = () => W.inCima && !!W.d;
-function pagina() {
-  if (!isAdmin()) return `<div class="g">${manualeCard()}${esempioCard()}${avvioCard()}${appNotificheCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}${segnalaCard()}<section class="card small muted">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</section>${labPiede()}</div>`;
-  const P = PASSI(), s = W.step, corpo = [passoInizio, passoStanze, passoLuci, passoClima, passoDispositivi, passoCasa, passoPagine, passoFine][s]();
-  const altre = `${manualeCard()}${esempioCard()}${avvioCard()}${appNotificheCard()}${dispositivo()}${aspettoCard()}${assistenteCard()}<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
+/* ---------- l'elenco delle sezioni (0.8.53) ----------
+   IM.ap: quella aperta (una alla volta) · IM.q: la ricerca · IM.prox: da aprire appena si arriva nella pagina.
+   Uscendo dalle Impostazioni si richiude tutto. Il contenuto si costruisce solo se la sezione è aperta o se si cerca. */
+const IM = { ap: "", q: "", prox: "" };
+HOOKS.push(() => { if (UI.page && UI.page !== "impostazioni") { IM.ap = ""; IM.q = ""; } });
+const testoDi = h => String(h).replace(/<[^>]*>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+const semplice = x => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** la riga di stato scritta in una scheda (copie, backup) */
+const statoIn = h => testoDi(/class="small cp1cs">([\s\S]*?)<\/div>/.exec(h)?.[1] || "");
+const ricominciaCard = () => `<section class="card rst1"><div class="row" style="gap:12px;flex-wrap:wrap"><span style="font-size:28px">🌶️</span>
       <div style="flex:1;min-width:200px"><b>${t("Ricomincia dal benvenuto", "Restart from the welcome screen")}</b><div class="small muted">${t("Riparte la configurazione da zero: scegli di nuovo Automatica o Manuale. Le pagine create da te restano.", "Setup starts over: choose Automatic or Manual again. Pages you created are kept.")}</div></div>
-      <button class="btn warm" data-act="wzRestart">🔄 ${t("Riavvia il wizard", "Restart the wizard")}</button></div></section>
-    <section class="card"><div class="ch"><h2>👥 ${t("Plancia per persona", "Per-person dashboard")}</h2></div>
+      <button class="btn warm" data-act="wzRestart">🔄 ${t("Riavvia il wizard", "Restart the wizard")}</button></div></section>`;
+const personeCard = () => `<section class="card"><div class="ch"><h2>👥 ${t("Plancia per persona", "Per-person dashboard")}</h2></div>
       <p class="small muted" style="margin:0 0 10px">${t("Per ogni utente di Home Assistant scegli quali pagine e quali schede della Home vede (per esempio una plancia più semplice per chi non ci smanetta). Gli amministratori vedono sempre Impostazioni.", "For each Home Assistant user choose which pages and Home cards they see (e.g. a simpler dashboard for less techy people). Admins always see Settings.")}</p>
-      <div class="vr1">${utenti().map(u => `<button data-act="usEdit" data-id="${esc(u.id)}">${u.is_owner ? "👑" : u.group_ids?.includes("system-admin") ? "🛠️" : "👤"} ${esc(u.name)}${LAYOUT.users?.[u.id] ? " ✏️" : ""}</button>`).join("") || `<span class="small muted">${t("Carico gli utenti…", "Loading users…")}</span>`}</div></section>
-    <section class="card"><div class="ch"><h2>🎨 ${t("Personalizza", "Customize")}</h2></div>${personalizza()}
-      <p class="small muted" style="margin-top:10px">${t("In ogni pagina c'è ✏️ Modifica in alto: ＋ aggiungi, ✏️ cambia, ✕ togli.", "Every page has ✏️ Edit at the top: ＋ add, ✏️ change, ✕ remove.")}</p></section>
-    ${aggiungiCard()}
-    ${controllaCard()}
-    ${copieCard()}
-    ${backupCard()}
-    ${segnalaCard()}
-    ${labCard()}
-`;
-  const guida = `<section class="card wz1">
+      <div class="vr1">${utenti().map(u => `<button data-act="usEdit" data-id="${esc(u.id)}">${u.is_owner ? "👑" : u.group_ids?.includes("system-admin") ? "🛠️" : "👤"} ${esc(u.name)}${LAYOUT.users?.[u.id] ? " ✏️" : ""}</button>`).join("") || `<span class="small muted">${t("Carico gli utenti…", "Loading users…")}</span>`}</div></section>`;
+const personalizzaCard = () => `<section class="card"><div class="ch"><h2>🎨 ${t("Personalizza", "Customize")}</h2></div>${personalizza()}
+      <p class="small muted" style="margin-top:10px">${t("In ogni pagina c'è ✏️ Modifica in alto: ＋ aggiungi, ✏️ cambia, ✕ togli.", "Every page has ✏️ Edit at the top: ＋ add, ✏️ change, ✕ remove.")}</p></section>`;
+function guidaCard() {
+  const P = PASSI(), s = W.step, corpo = [passoInizio, passoStanze, passoLuci, passoClima, passoDispositivi, passoCasa, passoPagine, passoFine][s]();
+  return `<section class="card wz1">
     <div class="wz-steps">${P.map((n, i) => `<button class="${i === s ? "act" : i < s ? "done" : ""}" data-act="wzGo" data-v="${i}"><i>${i < s ? "✓" : i + 1}</i><span>${n}</span></button>`).join("")}</div>
     ${W.ripreso ? `<div class="note1 wz-rip">↩️ ${t(`Ho ripreso da dove eri rimasto (passo ${s + 1}, ${P[s]}). Le scelte non sono ancora salvate.`, `Picked up where you left off (step ${s + 1}, ${P[s]}). Your choices are not saved yet.`)}
       <button class="btn sm" data-act="wzDaCapo">${t("Ricomincia da capo", "Start over")}</button></div>` : ""}
@@ -277,9 +281,68 @@ function pagina() {
       <button class="btn ghost" data-act="wzAnnulla" title="${t("Esci senza salvare", "Leave without saving")}">${t("Annulla", "Cancel")}</button><span class="grow"></span>
       ${s < P.length - 1 ? `${s > 0 && s < P.length - 1 ? `<button class="btn ghost" data-act="wzSalta">${t("Salta per ora", "Skip for now")}</button>` : ""}<button class="btn" data-act="wzSave">${t("Salva", "Save")}</button><button class="btn pri" data-act="wzGo" data-v="${s + 1}">${t("Avanti", "Next")} →</button>` : `<button class="btn pri" data-act="wzSave">💾 ${t("Salva", "Save")}</button>`}</div>
   </section>`;
-  /* procedura guidata in corso: la metto in cima, così si vede subito */
-  return `<div class="g">${inCorso() ? guida + altre : altre + guida}${labPiede()}</div>`;
 }
+/** [titolo del gruppo, [{ k, ic, n: nome, d: cosa c'è dentro, html(), act (facoltativo: apre subito un foglio o una pagina), cerca }]] */
+function sezioni() {
+  const adm = isAdmin(), notif = appNotificheCard(), cop = adm ? copieCard() : "", bk = adm ? backupCard() : "", lab = labCard();
+  return [
+    [t("Questo dispositivo", "This device"), [
+      { k: "tema", ic: "🌗", n: t("Tema e leggibilità", "Theme and readability"), d: t("Chiaro o scuro, testo grande, contrasto, movimento", "Light or dark, large text, contrast, motion"), html: () => dispositivo("tema") },
+      { k: "aspetto", ic: "🎨", n: t("Aspetto", "Appearance"), d: t("Sfondi e frasi degli oggetti", "Backgrounds and object sentences"), html: aspettoCard },
+      { k: "inizio", ic: "🏠", n: t("Pagina iniziale e saluto", "Start page and greeting"), d: t("Cosa si apre per primo, schede grandi", "What opens first, big cards"), html: () => dispositivo("avvio") },
+      { k: "menu", ic: "🧭", n: t("Menu, barra e pulsante Modifica", "Menu, bar and Edit button"), d: t("Barra in basso, scorrimento tra le pagine", "Bottom bar, swiping between pages"), html: () => dispositivo("menu") },
+      { k: "salvaschermo", ic: "🌙", n: t("Salvaschermo", "Screensaver"), d: ssMin() ? t(`Dopo ${ssMin()} min`, `After ${ssMin()} min`) : t("Spento", "Off"), html: () => dispositivo("salvaschermo") },
+      { k: "grafica", ic: "⚡", n: t("Grafica e modalità chiosco", "Graphics and kiosk mode"), d: t("Se la plancia va a scatti, o per il tablet a muro", "If the dashboard stutters, or for the wall tablet"), html: () => dispositivo("grafica") },
+      { k: "voce", ic: "🎙️", n: t("Assistente vocale", "Voice assistant"), d: t("Quale assistente, lingua, voce, regole e ricordi", "Which assistant, language, voice, rules and memories"), html: assistenteCard }]],
+    [t("Tutta la casa", "The whole home"), [
+      ...(notif ? [{ k: "notifiche", ic: "🔔", n: t("Notifiche", "Notifications"), d: testoDi(/<div class="tx">[\s\S]*?<span>([\s\S]*?)<\/span>/.exec(notif)?.[1] || ""), html: () => notif, act: "go", id: "notifiche", cerca: "telegram iphone silenzio livelli" }] : []),
+      ...(adm ? [
+        { k: "personalizza", ic: "🧩", n: t("Personalizza", "Customize"), d: t("Home, meteo, raccolta, calendari, squadra, Natale, esporta e importa", "Home, weather, waste, calendars, team, Christmas, export and import"), html: personalizzaCard },
+        { k: "guida", ic: "🪄", n: t("Configurazione guidata", "Guided setup"), d: t("Stanze, luci, clima, dispositivi e pagine da mostrare", "Rooms, lights, climate, devices and pages to show"), html: guidaCard },
+        { k: "aggiungi", ic: "✨", n: t("Cosa puoi aggiungere", "What you can add"), d: t("Le pagine e le funzioni che non hai ancora", "The pages and features you don't have yet"), html: aggiungiCard },
+        { k: "persone", ic: "👥", n: t("Plancia per persona", "Per-person dashboard"), d: t("Cosa vede ognuno in casa", "What each person sees"), html: personeCard }] : [])]],
+    ...(adm ? [[t("Controlli e copie", "Checks and copies"), [
+      { k: "controlla", ic: "🩺", n: t("Controlla Home Assistant", "Check Home Assistant"), d: t("Cerca cosa c'è da sistemare", "Looks for things to fix"), html: controllaCard },
+      ...(cop ? [{ k: "copie", ic: "🛟", n: t("Copie di sicurezza", "Safety copies"), d: statoIn(cop) || t("Le scelte della plancia", "The dashboard's choices"), html: () => cop, act: "cpApri" }] : []),
+      ...(bk ? [{ k: "backup", ic: "💾", n: t("Backup di Home Assistant", "Home Assistant backups"), d: statoIn(bk) || t("Tutto Home Assistant", "All of Home Assistant"), html: () => bk, act: "bkApri" }] : []),
+      ...(lab ? [{ k: "lab", ic: "🧪", n: t("Laboratorio", "Lab"), d: t("Funzioni in prova", "Features being tested"), html: () => lab }] : [])]]] : []),
+    [t("Aiuto", "Help"), [
+      { k: "manuale", ic: "📖", n: t("Manuale di istruzioni", "User manual"), d: t("Ogni pagina spiegata in parole semplici", "Every page in plain words"), html: manualeCard },
+      { k: "avvio", ic: "🚀", n: t("Apri 'Nduja all'avvio", "Open 'Nduja at start-up"), d: t("La prima pagina di Home Assistant", "Home Assistant's first page"), html: avvioCard },
+      { k: "esempio", ic: "🏡", n: t("Casa di esempio", "Sample home"), d: t("Una casa finta per provare tutto", "A pretend home to try everything"), html: esempioCard },
+      { k: "segnala", ic: "🐞", n: t("Segnala un problema", "Report a problem"), d: t("O racconta un'idea", "Or share an idea"), html: segnalaCard, act: "sgApri" },
+      ...(adm ? [{ k: "ricomincia", ic: "🌶️", n: t("Ricomincia dal benvenuto", "Restart from the welcome screen"), d: t("Rifà la configurazione da zero", "Sets everything up again"), html: ricominciaCard }] : [])]],
+  ];
+}
+/** per la ricerca: dove compare (i titoletti in grassetto che contengono le parole) */
+function trovate(x, q) {
+  const h = x.html(), P = q.split(/\s+/).filter(Boolean), c = y => { const z = semplice(y); return P.every(w => z.includes(w)); };
+  if (!c(`${x.n} ${x.d} ${x.cerca || ""} ${testoDi(h)}`)) return null;
+  const B = [...h.matchAll(/<(b|h2|h3|h4)\b[^>]*>([\s\S]*?)<\/\1>/g)].map(m => testoDi(m[2])).filter(y => y && y.length < 60 && y !== x.n && c(y));
+  return [...new Set(B)].slice(0, 3);
+}
+function rigaSez(x, trov) {
+  const on = !x.act && IM.ap === x.k;
+  return `<div class="im1 ${on ? "on" : ""}" id="im-${x.k}" data-sez="${x.k}"><button class="im1t" data-act="${x.act || "imApri"}" data-v="${x.k}" ${x.id ? `data-id="${x.id}"` : ""} ${x.act ? "" : `aria-expanded="${on}"`}><span class="ic" aria-hidden="true">${x.ic}</span>
+      <span class="tx"><b>${esc(x.n)}</b><small>${trov?.length ? "🔍 " + trov.map(esc).join(" · ") : esc(x.d)}</small></span><span class="chev" aria-hidden="true">${on ? "⌄" : "›"}</span></button>${on ? `<div class="im1c">${x.html()}</div>` : ""}</div>`;
+}
+function pagina() {
+  if (IM.prox) { IM.ap = IM.prox; IM.prox = ""; }
+  const q = semplice(IM.q.trim()), corso = isAdmin() && inCorso();
+  const G = sezioni().map(([n, L]) => [n, L.filter(x => !(corso && x.k === "guida")).map(x => [x, q ? trovate(x, q) : []]).filter(x => x[1])]).filter(x => x[1].length);
+  /* procedura guidata in corso: la metto in cima, aperta, così si vede subito */
+  return `<div class="g">${corso ? guidaCard() : ""}<input id="imq" class="pk1q im1q" type="search" placeholder="🔍 ${t("Cerca un'impostazione…", "Search a setting…")}" value="${esc(IM.q)}" aria-label="${t("Cerca nelle impostazioni", "Search settings")}" autocomplete="off">
+    ${G.map(([n, L]) => `<section class="im1g"><div class="fl1">${esc(n)}</div><div class="card im1l">${L.map(([x, tr]) => rigaSez(x, tr)).join("")}</div></section>`).join("")}
+    ${q && !G.length ? `<p class="small muted im1n">${t("Niente con queste parole.", "Nothing with these words.")}</p>` : ""}
+    ${isAdmin() ? "" : `<p class="small muted im1n">${t("Le altre impostazioni le può cambiare solo un amministratore.", "Other settings can only be changed by an administrator.")}</p>`}${labPiede()}</div>`;
+}
+document.addEventListener("input", e => { if (e.target.id === "imq") { IM.q = e.target.value; IM.ap = ""; render(); } });
+const inVista = (k, ms = 60) => setTimeout(() => document.getElementById("im-" + k)?.scrollIntoView({ block: "start", behavior: menoMoto() ? "auto" : "smooth" }), ms);
+ACT.imApri = el => { const k = el.dataset.v; IM.ap = IM.ap === k ? "" : k; render(true); if (IM.ap) inVista(k); };
+/** apre le Impostazioni sulla sezione k (da qualsiasi pagina) */
+const impVai = k => { IM.prox = k; UI.edit = false; go("impostazioni"); inVista(k, 350); };
+ACT.impVai = el => impVai(el.dataset.v);
+VISTE.impVai = impVai;
 
 /* dispositivi già visti (novita.js): valgono quelli di adesso, non quelli copiati quando è partita la procedura */
 const visti = () => Object.fromEntries(["seen", "seenCars"].filter(k => Array.isArray(LAYOUT[k])).map(k => [k, LAYOUT[k]]));

@@ -52,11 +52,11 @@ const G = [
   { n: "impostazioni", p: "impostazioni", ls: { nduja_ssMin: "5" } },
   { n: "oggetti", p: "sicurezza", tab: '[data-k="cancello:cover.cancello"]', tel: '[data-k="clima:climate.cucina"]', telPagina: "clima" },
   { n: "assistente", p: "home", tab: '[data-act="vcApri"]', tel: '#vc1fab|[data-act="vcFrase"] >> nth=0' },
-  { n: "salvaschermo", p: "impostazioni", ls: { nduja_ssMin: "5", nduja_ssStile: "solare" }, tab: '[data-act="ssProva"] >> nth=0', telLs: { nduja_ssMin: "5", nduja_ssStile: "orologio" }, tel: '[data-act="ssProva"] >> nth=0' },
+  { n: "salvaschermo", p: "impostazioni", ls: { nduja_ssMin: "5", nduja_ssStile: "solare" }, tab: '#im-salvaschermo>.im1t|[data-act="ssProva"] >> nth=0', telLs: { nduja_ssMin: "5", nduja_ssStile: "orologio" }, tel: '#im-salvaschermo>.im1t|[data-act="ssProva"] >> nth=0' },
   { n: "benvenuto", p: "benvenuto", lay: '{"configured":false}' },
   { n: "riepilogo", p: "benvenuto", lay: '{"configured":false}', ls: { mockPiani: "1" }, tab: '[data-act="wAuto"]', tel: '[data-act="wAuto"]' },
   { n: "wizard", p: "benvenuto", lay: '{"configured":false}', tab: '[data-act="wAuto"]|[data-act="wAutoScegli"]', tel: '[data-act="wManual"]' },
-  { n: "controlla", p: "impostazioni", tab: '[data-act="hcVai"]', tel: '[data-act="hcVai"]', scorri: ".hc1" },
+  { n: "controlla", p: "impostazioni", tab: '#im-controlla>.im1t|[data-act="hcVai"]', tel: '#im-controlla>.im1t|[data-act="hcVai"]', scorri: ".hc1" },
   { n: "errore", p: "home", ls: { mockNoData: "1" }, attesa: 16000 },
 ];
 

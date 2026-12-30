@@ -244,7 +244,7 @@ for (const lang of LINGUE.length ? LINGUE : ["it", "en"]) {
   img.misure = await sc("misure", { p: "clima", clic: '[data-act="edToggle"]', scorri: '[data-tri="z:soggiorno"]', lay: JSON.stringify({ configured: true, mode: "auto",
     rooms: { "climate.cucina": "soggiorno", "climate.termostato_corridoio": "soggiorno", "climate.radiatore_lavanderia": "soggiorno" },
     riquadri: { clima: { "climate.soggiorno": "s", "climate.cucina": "s", "climate.termostato_corridoio": "s", "climate.radiatore_lavanderia": "s" } } }) });
-  img.aggiungi = await sc("aggiungi", { p: "impostazioni", ls: { mockNoCar: "1", mockVia: "^(sensor|binary_sensor|calendar)\\.f1_|rain_bird|prato_dietro|orto_gocciolatore|zona_siepe" }, scorri: "#ag1" });
+  img.aggiungi = await sc("aggiungi", { p: "impostazioni", ls: { mockNoCar: "1", mockVia: "^(sensor|binary_sensor|calendar)\\.f1_|rain_bird|prato_dietro|orto_gocciolatore|zona_siepe" }, clic: "#im-aggiungi>.im1t" });
   img.salvaschermo = await sc("salvaschermo", { p: "impostazioni", ls: { nduja_ssMin: "5", nduja_ssStile: "solare" }, clic: '[data-act="ssProva"] >> nth=0' });
   img.errore = await sc("errore", { p: "home", ls: { mockNoData: "1" }, attesa: 16000 });
   img.esempio = await sc("esempio", { p: "home", sess: { nduja_esempio: "1" }, attesa: 1500 });   // 🏡 casa di esempio, con la fascia in alto

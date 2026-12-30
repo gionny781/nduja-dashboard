@@ -280,6 +280,9 @@ function vistaMessaggi(D) {
   const nDoppie = V.filter(v => v.modo === "entrambi").length;
   const doppie = nDoppie && !q ? `<div class="an1mw an1md"><span>🔁 ${t(nDoppie === 1 ? "1 automazione ti arriva doppia, qui e dov'era prima." : `${nDoppie} automazioni ti arrivano doppie, qui e dov'erano prima.`, nDoppie === 1 ? "1 automation reaches you twice, here and where it was." : `${nDoppie} automations reach you twice, here and where they were.`)}</span>
       <button class="btn sm" data-act="anAmDoppie" ${dis}>${t("Lascia solo dov'erano", "Keep only where they were")}</button></div>` : "";
+  const nPersi = q ? 0 : V.filter(daSistemare).length;
+  const persi = nPersi ? `<div class="an1mw an1md an1mp"><span>🔧 ${t(nPersi === 1 ? "1 automazione ha perso qualcosa quando l'hai spostata (pulsanti, foto, menu del bot o Alexa)." : `${nPersi} automazioni hanno perso qualcosa quando le hai spostate (pulsanti, foto, menu del bot o Alexa).`, nPersi === 1 ? "1 automation lost something when you moved it (buttons, photos, bot menu or Alexa)." : `${nPersi} automations lost something when you moved them (buttons, photos, bot menus or Alexa).`)}</span>
+      <button class="btn sm pri" data-act="anAmSistemaTutte" ${dis}>${nPersi === 1 ? t("Sistemala", "Fix it") : t("Sistemale tutte", "Fix them all")}</button></div>` : "";
   const blocco = (k, ic, dom, sotto, act, tasto, L, pri) => !L.length ? "" : `<section class="an1b an1b-${k}"><div class="an1bt"><span class="ic">${ic}</span><div><b>${dom}</b><small>${sotto}</small></div>
       ${tasto ? `<button class="btn ${pri}" data-act="anAmTutte" data-v="${act}" ${dis}>${tasto}</button>` : ""}</div>${righe(L)}</section>`;
   const ndA = nomeDove(da), ndS = nomeDove(su), una = (L, s, pl) => L.length === 1 ? s : pl;
@@ -295,9 +298,10 @@ function vistaMessaggi(D) {
         + (altri ? `<div class="fl1" style="margin:10px 0 6px">🧩 ${t("Senza automazione", "Without an automation")}</div><div class="stack">${altri}</div>` : "") : ""}</section>`;
   return vecchia + (LM.passo ? `<p class="small" style="margin:0 0 8px" role="status">⏳ ${esc(LM.passo)}</p>` : "")
     + (LM.esito.length ? `<div class="an1mw" style="margin-bottom:10px"><span>⚠️ ${t("Non spostate:", "Not moved:")} ${LM.esito.map(esc).join(" · ")}</span><button class="btn sm" data-act="anAmEsito">OK</button></div>` : "")
-    + doppie + cerca + b1 + b2 + b3 + (q && !F.length ? p(t("Nessuna automazione con questo nome.", "No automation with this name.")) : "")
+    + persi + doppie + cerca + b1 + b2 + b3 + (q && !F.length ? p(t("Nessuna automazione con questo nome.", "No automation with this name.")) : "")
     + `<p class="small muted" style="margin:12px 0 0;line-height:1.45">${t("Spostandola, 'Nduja cambia l'automazione e ne tiene una copia: riportandola torna identica. Sull'app arrivano titolo e testo (al massimo 600 caratteri). Gli avvisi di 'Nduja si scelgono in Home → Avvisi → 📱.", "When moving, 'Nduja changes the automation and keeps a copy: moving it back restores it exactly. Title and text reach the app (600 characters at most). 'Nduja's own alerts are picked in Home → Alerts → 📱.")}</p>`;
 }
+const daSistemare = v => !!v.persi && !v.copia?.cambiata;
 /** da spostare · già su 'Nduja · restano dove sono */
 const gruppi = V => ({ su: V.filter(v => v.modo === "app"), da: V.filter(v => v.modo !== "app" && !percheNo(v)), fermi: V.filter(v => v.modo !== "app" && percheNo(v)) });
 document.addEventListener("input", e => { if (e.target.id === "msg1q") { LM.q = e.target.value; render(); } });
@@ -340,6 +344,14 @@ async function versoPrima(v) {
   const letta = await api("GET", PERCORSO(C.id)).catch(() => null);
   if (!letta || !uguali(letta, C.prima)) { await copia({ chiave: v.chiave, azione: "cambiata" }).catch(() => {}); return t("rimessa, ma rileggendola non torna uguale: controllala", "put back, but reading it back it doesn't match: check it"); }
   await copia({ chiave: v.chiave, azione: "togli" });
+  return "";
+}
+/** 🔧 rimette com'era una che ha perso qualcosa e, se adesso si può spostare senza perdite, la sposta di nuovo. "" = fatto */
+async function sistema(v) {
+  const p = await versoPrima(v);
+  if (p) return p;
+  if (!v.fermo) return versoApp(v);
+  await scelte({ chiave: v.chiave, on: datiMsg()?.tutti?.on ? false : null });
   return "";
 }
 async function lavora(f) {
@@ -404,10 +416,19 @@ Object.assign(ACT, {
     if (!isAdmin()) return;
     const v = (datiMsg()?.voci || []).find(x => x.chiave === el.dataset.k); if (!v) return;
     lavora(async () => {
-      let p = await versoPrima(v);
-      if (!p && !v.fermo) p = await versoApp(v);
-      else if (!p) await scelte({ chiave: v.chiave, on: datiMsg()?.tutti?.on ? false : null });
+      const p = await sistema(v);
       toast(p ? `⚠️ ${v.nome}: ${p}` : `🔧 ${v.nome}: ${v.fermo ? t("rimessa com'era", "put back as it was") : t("sistemata", "fixed")}`, !!p);
+    });
+  },
+  anAmSistemaTutte: () => {
+    if (!isAdmin()) return;
+    const lista = (datiMsg()?.voci || []).filter(daSistemare); LM.esito = [];
+    lavora(async () => {
+      const no = [];
+      for (const [i, v] of lista.entries()) { LM.passo = `${i + 1}/${lista.length} · ${v.nome}`; render(); const p = await sistema(v); if (p) no.push(`${v.nome}: ${p}`); }
+      uncache(KM); LM.esito = no;
+      const n = lista.length - no.length;
+      toast((no.length ? "⚠️ " : "🔧 ") + t(n === 1 ? "1 sistemata" : `${n} sistemate`, `${n} fixed`) + (no.length ? t(` · ${no.length} no`, ` · ${no.length} not`) : ""), !!no.length);
     });
   },
   anAmLascia: el => {

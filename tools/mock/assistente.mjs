@@ -141,6 +141,7 @@ const foto = async (p, nome) => { if (DIR) await p.screenshot({ path: `${DIR}/${
 for (const [nome, ls, vp, hash] of [["tel", {}, { width: 390, height: 844 }, ""], ["desk", {}, { width: 1280, height: 900 }, "#light"], ["noadmin", { mockNoAdmin: "1" }, { width: 390, height: 844 }, ""]]) {
   const { p, f } = await apri({ ...ls, mockAssistente: JSON.stringify({ regole: "Di notte non accendere le luci oltre il 30 %", ricordi: [{ id: "abc123", testo: "il gatto si chiama Micio", data: "2026-12-12", chi: "Mario Demo" }] }) }, vp, hash);
   await f.evaluate(() => location.hash = "impostazioni"); await p.waitForTimeout(1500);
+  await f.click("#im-voce>.im1t"); await p.waitForTimeout(900);
   await f.locator(".vc1set").scrollIntoViewIfNeeded(); await f.locator(".vc1fl").scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   const adm = nome !== "noadmin";
   ok(await f.locator('textarea[data-chg="vcRegole"]').count() === (adm ? 1 : 0) && /oltre il 30 %/.test(await f.locator(".vc1set").innerText() + await f.locator(".vc1set").evaluate(e => e.querySelector("textarea.vc1rg")?.value || "")), `⚙️ ${nome}: regole ${adm ? "modificabili" : "in sola lettura"}`);

@@ -40,9 +40,9 @@ const riga = (k, a, v) => `[data-msg="${k}"] [data-act="${a}"]` + (v ? `[data-v=
 /* A) ⚙️ ha solo il tasto; la pagina ha le schede e la domanda */
 for (const [w, h, nome] of [[1280, 1000, "desktop"], [390, 844, "telefono"]]) {
   const { p, f } = await apri({ mockApp: "1" }, { w, h, pagina: "impostazioni" });
-  const alta = await f.evaluate(() => Math.round(document.querySelector("section.an1").getBoundingClientRect().height));
+  const alta = await f.evaluate(() => Math.round(document.querySelector("#im-notifiche").getBoundingClientRect().height));
   alta < 130 ? okk(`A ${nome}: in ⚙️ solo un tasto (${alta}px)`) : ko(`A ${nome}: scheda ancora lunga ${alta}px`);
-  await f.click('section.an1 [data-act="go"][data-id="notifiche"]'); await p.waitForTimeout(1200);
+  await f.click('#im-notifiche [data-act="go"][data-id="notifiche"]'); await p.waitForTimeout(1200);
   (await conta(f, '[data-act="anScheda"]')) === 5 ? okk(`A ${nome}: cinque schede`) : ko(`A ${nome}: schede ` + await conta(f, '[data-act="anScheda"]'));
   (await gruppo(f, "da")) === SPOSTABILI ? okk(`A ${nome}: propone solo quelle che si possono spostare`) : ko(`A ${nome}: ` + await gruppo(f, "da"));
   /Vuoi spostarle su 'Nduja\?/.test(await testo(f, ".an1b-da")) ? okk(`A ${nome}: chiede «vuoi spostarle?»`) : ko(`A ${nome}: niente domanda`);
@@ -123,6 +123,22 @@ for (const [w, h, nome] of [[1280, 1000, "desktop"], [390, 844, "telefono"]]) {
   await p.close();
 }
 
+/* D2) «Sistemale tutte» (0.8.53): il menu del bot torna com'era e resta su Telegram, l'altra si rimette con Alexa */
+{
+  const MENU = "automation.menu_bot_demo", app = m => ({ action: "nduja_dashboard.notifica_app", data: { testo: m, titolo: "x", tipo: "messaggi" } });
+  const m1 = { id: "msgdemo_menu", alias: "Menu del bot", triggers: [{ trigger: "event", event_type: "telegram_command" }], actions: [{ action: "telegram_bot.send_message", data: { message: "Cosa?", inline_keyboard: ["Luci:/luci"] } }] };
+  const p1 = { id: "msgdemo_panni", alias: "Panni", triggers: [], actions: [{ action: "telegram_bot.send_message", data: { message: "Piove" } }, { action: "notify.alexa_media_x", data: { message: "Piove" } }] };
+  const m2 = { ...m1, actions: [app("Cosa?")] }, p2 = { ...p1, actions: [app("Piove"), app("Piove")] }, c = (id, prima, dopo) => ({ id, prima, dopo, azioni: ["telegram_bot.send_message"], quando: 1, cambiata: false });
+  const { p, f } = await apri({ mockApp: "1", mockMsgCfg: JSON.stringify({ msgdemo_menu: m2, msgdemo_panni: p2 }), mockMsgDati: JSON.stringify({ tutti: { on: true, persone: [], telefoni: [] }, voci: {}, copie: { [MENU]: c("msgdemo_menu", m1, m2), [PANNI]: c("msgdemo_panni", p1, p2) } }) });
+  /2 automazioni hanno perso qualcosa/.test(await testo(f, ".an1mp")) ? okk("D2: dice quante hanno perso qualcosa") : ko("D2: avviso " + await testo(f, ".an1mp"));
+  await p.screenshot({ path: `${dir}/d2-persi${tema}.png` });
+  await premi(p, f, '[data-act="anAmSistemaTutte"]', 3000);
+  const C = await LSget(p, "mockMsgCfg"), D = await LSget(p, "mockMsgDati");
+  JSON.stringify(C.msgdemo_menu) === JSON.stringify(m1) && !D.copie[MENU] && D.voci[MENU]?.on === false ? okk("D2: menu del bot rimesso identico, senza copia doppia") : ko("D2: menu " + JSON.stringify(D.voci));
+  C.msgdemo_panni.actions[1].action === "notify.alexa_media_x" && C.msgdemo_panni.actions[0].action === "nduja_dashboard.notifica_app" && !(await conta(f, ".an1mp")) ? okk("D2: l'altra resta su 'Nduja con Alexa") : ko("D2: panni " + JSON.stringify(C.msgdemo_panni));
+  await p.close();
+}
+
 /* E) rifiuto, cambiata a mano */
 {
   const { p, f, log } = await apri({ mockApp: "1" });
@@ -156,7 +172,7 @@ for (const [w, h, nome] of [[1280, 1000, "desktop"], [390, 844, "telefono"]]) {
 }
 {
   const { p, f } = await apri({}, { pagina: "impostazioni" });
-  (await conta(f, "section.an1")) === 0 && (await conta(f, '[data-id="notifiche"]')) === 0 ? okk("F: senza app non cambia niente") : ko("F: senza app");
+  (await conta(f, "#im-notifiche")) === 0 && (await conta(f, '[data-id="notifiche"]')) === 0 ? okk("F: senza app non cambia niente") : ko("F: senza app");
   await p.close();
 }
 await b.close();
