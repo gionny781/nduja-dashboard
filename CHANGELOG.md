@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.54
+Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
+- 🇮🇹 🧪 Lavori su una novità in arrivo, non ancora visibile. Per il resto non cambia niente.
+- 🇬🇧 🧪 Work on an upcoming feature, not visible yet. Nothing else changes.
+
 ## 0.8.53
 Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
 - 🇮🇹 ⚙️ **Impostazioni molto più corte**. Al posto della pagina lunghissima c'è un elenco: tocchi una riga e si apre solo quella. Sul telefono si passa da circa undici schermate a due. Quattro gruppi: Questo dispositivo, Tutta la casa, Controlli e copie, Aiuto.

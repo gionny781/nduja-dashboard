@@ -1,0 +1,40 @@
+/* ☕ Macchina del caffè (0.8.54, Laboratorio): si carica con la pagina (js/pages/caffe.js) */
+.kfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:26px;align-items:center}
+.kfs{display:grid;place-items:center;padding:14px 0;border-radius:22px;background:radial-gradient(70% 60% at 50% 62%,rgba(255,159,10,.13),transparent 75%)}
+.kfr{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kff{margin:0;font-size:15px;line-height:1.45;color:var(--tx2)}
+.kfbb{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.kfb{padding:14px 12px;font-size:15px}.kf .btn:disabled{opacity:.42;cursor:default;box-shadow:none}
+.kf .btn.warn{white-space:normal}
+.kfll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kfl{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}
+.kfl>span{font-size:18px;line-height:1}.kfl div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.kfl small{font-size:11.5px;color:var(--tx3);font-weight:600}.kfl b{font-size:18px;font-weight:800;line-height:1.15}.kfl.tx b{font-size:12.5px;font-weight:600;color:var(--tx2)}
+.kfl .bar1{flex:none;height:5px}.kfl.a .bar1 i{background:var(--teal)}.kfl.c .bar1 i{background:#b07a4a}.kfl.f .bar1 i{background:var(--orange)}
+.kfl.ko{border-color:rgba(255,69,58,.5);background:rgba(255,69,58,.1)}.kfl.ko .bar1 i{background:var(--red)}
+.kfp{flex:none;height:7px}.kfp i{background:linear-gradient(90deg,#8a5a34,var(--orange));transition:width .8s}
+.kfav{margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;line-height:1.4}
+.kfx summary{cursor:pointer;font-size:13px;color:var(--tx2);padding:6px 0}.kfx .row{justify-content:space-between;padding:6px 2px;border-top:1px solid var(--line);font-size:13px}.kfx p{margin:0 0 6px}
+.kfh{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:center}.kfh+.kfh{margin-top:16px}.kfh .kff{font-size:13.5px}.kfh .kfb{padding:11px 10px;font-size:13.5px}
+.kfh .kfbb{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+@media (max-width:760px){.kfg{grid-template-columns:minmax(0,1fr);gap:16px}.kfs{padding:6px 0}}
+.kfd{width:min(290px,78%);height:auto;overflow:visible}.kfd.h{width:112px}
+.kfd .om{fill:rgba(0,0,0,.28)}.kfd .co{fill:#343a46;stroke:rgba(255,255,255,.16);stroke-width:1.4}.kfd .pn{fill:#10131a}.kfd .va{fill:#1a1e27}
+.kfd .tp{fill:#4b5362}.kfd .tr{fill:rgba(170,190,220,.17);stroke:rgba(190,205,230,.45);stroke-width:1.4}
+.kfd .se ellipse{fill:#a0632f}.kfd .se path{fill:none;stroke:#3d2412;stroke-width:1.2}
+.kfd .sb{fill:rgba(120,170,220,.13);stroke:rgba(150,190,230,.5);stroke-width:1.4}.kfd .ac{fill:#4fb8ee;opacity:.8}
+.kfd .be{fill:#59616f}.kfd .bc{fill:#7c8594}.kfd .gr{fill:none;stroke:#808a9b;stroke-width:2.4;stroke-linecap:round}
+.kfd .ic path{fill:none;stroke:#e9eef7;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.kfd .tc{fill:#f4f1ec}.kfd .mn{fill:none;stroke:#f4f1ec;stroke-width:4}.kfd .li1{fill:#5a341b}
+.kfd .gi path{stroke:#6b3f20;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:9 3}
+.kfd .va1 path{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;opacity:.45}
+.kfd .sp{fill:var(--green)}.kfd.attesa .sp,.kfd.prepara .sp,.kfd.eroga .sp{fill:var(--orange)}.kfd.aiuto .sp{fill:var(--yellow)}.kfd.errore .sp,.kfd.muta .sp{fill:var(--red)}
+.kfd.spenta .sp{fill:#59616f}.kfd.spenta .ic,.kfd.muta .ic{opacity:.22}.kfd.muta{filter:grayscale(.75);opacity:.75}
+.kfd .xx{stroke:var(--red);stroke-width:4;stroke-linecap:round}
+@media (prefers-reduced-motion:no-preference){
+  .kfd.eroga .gi path{animation:kfgiu .45s linear infinite}.kfd.eroga .li1{animation:kfsu 14s ease-out infinite}
+  .kfd .va1 path{animation:kfvap 2.6s ease-in-out infinite}.kfd .va1 path:nth-child(2){animation-delay:.7s}.kfd .va1 path:nth-child(3){animation-delay:1.4s}
+  .kfd.attesa .sp,.kfd.prepara .sp,.kfd.aiuto .sp,.kfd.errore .sp{animation:kflam 1.3s ease-in-out infinite}
+}
+@keyframes kfgiu{to{stroke-dashoffset:-12}}@keyframes kfsu{from{transform:translateY(26px)}80%,to{transform:translateY(0)}}
+@keyframes kfvap{0%{opacity:0;transform:translateY(6px)}45%{opacity:.5}100%{opacity:0;transform:translateY(-8px)}}@keyframes kflam{50%{opacity:.25}}

@@ -1,0 +1,69 @@
+// Prove della 0.8.54: 🧪 Laboratorio con ☕ Macchina del caffè (solo per chi la accende).
+// Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/v0854.mjs [cartella]   (L=1 tema chiaro)
+import { chromium } from "playwright-core";
+const dir = process.argv[2] || "/tmp/v0854", tema = process.env.L ? "-chiaro" : "";
+await import("node:fs").then(fs => fs.mkdirSync(dir, { recursive: true }));
+const b = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
+let errori = 0; const vero = (c, m, x = "") => { if (!c) errori++; console.log(c ? "✅" : "❌", m, c ? "" : x); };
+const ACCESO = JSON.stringify({ configured: true, mode: "auto", lab: { caffe: ["u1"] } });
+async function apri(ls, { w = 390, h = 844, pagina = "caffe" } = {}) {
+  const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 }), rete = [];
+  p.on("pageerror", e => vero(false, "PAGEERR " + e.message)); p.on("request", r => rete.push(r.url()));
+  await p.goto("http://localhost:8765/tools/mock/host.html");
+  await p.evaluate(([ls, light]) => { localStorage.clear(); if (light) localStorage.setItem("nduja_theme", "light"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); }, [ls, process.env.L || ""]);
+  rete.length = 0; await p.reload(); await p.waitForTimeout(2800);
+  const f = p.frames()[1]; await f.evaluate(id => location.hash = id, pagina); await p.waitForTimeout(1600);
+  return { p, f, rete, testo: () => f.evaluate(() => document.querySelector("#main").innerText), log: () => p.evaluate(() => window.mockCaffeLog || []) };
+}
+const dove = f => f.evaluate(() => location.hash);
+
+/* chi non c'entra non vede e non scarica niente */
+for (const [n, ls] of [["senza macchina", { mockLayout: ACCESO }], ["spento", { mockCaffe: "ready" }], ["altro utente", { mockCaffe: "ready", mockNoAdmin: "1", mockLayout: ACCESO }], ["altro amministratore", { mockCaffe: "ready", mockNoPerson: "1", mockLayout: ACCESO }]]) {
+  const A = await apri(ls);
+  vero(await dove(A.f) === "#home" && !(await A.f.$('.kf, [data-id="caffe"]')) && !A.rete.some(u => /pages\/caffe\.js|css\/caffe\.css/.test(u)), `${n}: niente pagina, niente scheda, codice non scaricato`, await dove(A.f)); await A.p.close();
+}
+/* i 7 tocchi */
+{ const A = await apri({ mockCaffe: "ready" }, { pagina: "impostazioni" });
+  for (let i = 0; i < 7; i++) await A.f.click('[data-act="labVer"]', { delay: 5 });
+  await A.p.waitForTimeout(900); if (!await A.f.$('[data-act="labSw"]')) await A.f.click("#im-lab>.im1t"); await A.p.waitForTimeout(500);
+  await A.p.screenshot({ path: `${dir}/laboratorio${tema}.png` });
+  await A.f.click('[data-act="labSw"][data-k="caffe"]'); await A.p.waitForTimeout(900);
+  vero(JSON.stringify((await A.p.evaluate(() => JSON.parse(localStorage.getItem("mockLayout")))).lab) === '{"caffe":["u1"]}', "acceso solo per chi l'ha toccato");
+  await A.f.evaluate(() => location.hash = "caffe"); await A.p.waitForTimeout(1200); vero(await dove(A.f) === "#caffe", "la pagina c'è");
+  await A.f.evaluate(() => location.hash = "impostazioni"); await A.p.waitForTimeout(900); if (!await A.f.$('[data-act="labSw"]')) await A.f.click("#im-lab>.im1t"); await A.p.waitForTimeout(400);
+  await A.f.click('[data-act="labSw"][data-k="caffe"]'); await A.p.waitForTimeout(700);
+  vero(!(await A.p.evaluate(() => JSON.parse(localStorage.getItem("mockLayout")))).lab, "spento: non resta niente"); await A.p.close(); }
+/* gli stati */
+for (const [s, re] of [["ready", /Metti la tazza/], ["standby", /si accende da sola/], ["brewing", /sta scendendo/], ["processing", /Scalda o risciacqua/], ["action_required", /Guarda il pannello/], ["error", /segnala un errore/], ["unavailable", /Stacca la spina/]]) {
+  const A = await apri({ mockCaffe: s, mockLayout: ACCESO }), T = await A.testo();
+  const st = await A.f.evaluate(() => ({ off: [...document.querySelectorAll('[data-act="kfFai"]')].map(x => x.disabled), largo: document.documentElement.scrollWidth <= innerWidth + 1 }));
+  vero(re.test(T) && st.largo && st.off.length === 2 && st.off.every(x => x === !["ready", "standby"].includes(s)), `stato ${s}`, JSON.stringify(st) + T.slice(0, 200));
+  if (s === "standby") vero(/si legge da accesa/.test(T), "da spenta non dice che mancano i chicchi");
+  await A.p.screenshot({ path: `${dir}/tel-${s}${tema}.png` }); await A.p.close();
+}
+{ const A = await apri({ mockCaffe: "ready", mockCaffeAcqua: "0", mockCaffeFondi: "12", mockLayout: ACCESO });
+  vero(/Manca l'acqua/.test(await A.testo()) && /svuota/.test(await A.testo()) && await A.f.evaluate(() => document.querySelector('[data-act="kfFai"]').disabled), "senz'acqua non parte; fondi da svuotare"); await A.p.close(); }
+/* un caffè: due tocchi, un comando solo */
+{ const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO }), q = '[data-act="kfFai"][data-k="espresso"]';
+  await A.f.click(q); await A.p.waitForTimeout(300); vero(!(await A.log()).length && /La tazza c'è/.test(await A.testo()), "primo tocco: chiede la tazza, non manda niente");
+  await A.p.screenshot({ path: `${dir}/tazza${tema}.png` });
+  await A.f.evaluate(q => { const x = document.querySelector(q); x.click(); x.click(); x.click(); }, q); await A.p.waitForTimeout(1500);
+  vero((await A.log()).length === 1 && /sta scendendo/.test(await A.testo()), "secondo tocco: un comando solo, anche toccando a raffica", JSON.stringify(await A.log())); await A.p.close(); }
+/* comando senza risposta */
+{ const A = await apri({ mockCaffe: "ready", mockCaffeMuta: "1", mockLayout: ACCESO }), q = '[data-act="kfFai"][data-k="lungo"]';
+  await A.f.click(q); await A.p.waitForTimeout(200); await A.f.click(q); await A.p.waitForTimeout(700);
+  vero(/Comando inviato/.test(await A.testo()) && await A.f.evaluate(q => document.querySelector(q).disabled, q), "in attesa: pulsanti fermi");
+  await A.f.evaluate(() => { const v = Date.now; Date.now = () => v() + 160e3; }); await A.p.evaluate(() => window.mockStato("sensor.macchina_caffe_espresso_water_level", "69")); await A.p.waitForTimeout(900);
+  vero(/non ha confermato/.test(await A.testo()) && (await A.log()).length === 1, "senza conferma lo dice e non riprova da solo", await A.testo()); await A.p.screenshot({ path: `${dir}/muta${tema}.png` });
+  await A.f.click('[data-act="kfOk"]'); await A.p.waitForTimeout(500); vero(await A.f.evaluate(q => !document.querySelector(q).disabled, q), "«Ho guardato»: si può riprovare"); await A.p.close(); }
+/* accendi e spegni */
+{ const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO }); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(1500);
+  vero(/Spenta/.test(await A.testo()), "si spegne"); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(200); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(1500);
+  vero(/Pronta/.test(await A.testo()) && (await A.log()).length === 2, "si riaccende con conferma"); await A.p.close(); }
+/* Home, computer, modifica */
+{ const A = await apri({ mockCaffe: "brewing", mockLayout: ACCESO }, { pagina: "home" }); const el = await A.f.$(".card.kf"); vero(!!el, "scheda nella Home"); if (el) { await el.scrollIntoViewIfNeeded(); await A.p.waitForTimeout(400); await el.screenshot({ path: `${dir}/home${tema}.png` }); } await A.p.close(); }
+for (const s of ["ready", "brewing"]) { const A = await apri({ mockCaffe: s, mockLayout: ACCESO }, { w: 1280, h: 900 }); await A.p.screenshot({ path: `${dir}/pc-${s}${tema}.png` }); await A.p.close(); }
+{ const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO }); await A.f.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "edit"; document.body.append(x); }); const e = await A.f.$('[data-act="edit"], [data-act="editToggle"]'); await A.f.evaluate(() => 0);
+  const bt = await A.f.evaluate(() => [...document.querySelectorAll("button")].find(x => /Modifica/.test(x.innerText + x.title + (x.getAttribute("aria-label") || "")))?.click()); await A.p.waitForTimeout(700);
+  const c = await A.f.$('[data-chg="kfFondi"]'); vero(!!c, "✏️ soglia dei fondi"); if (c) { await c.fill("3"); await c.press("Tab"); await A.p.waitForTimeout(700); vero((await A.p.evaluate(() => JSON.parse(localStorage.getItem("mockLayout")))).caffe?.fondi === 3 && /svuota/.test(await A.testo()), "la soglia si salva e vale subito"); } await A.p.close(); }
+await b.close(); console.log(errori ? `\n${errori} controlli non passati` : "\nTutto a posto"); process.exit(errori ? 1 : 0);
