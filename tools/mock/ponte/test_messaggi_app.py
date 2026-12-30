@@ -188,6 +188,8 @@ async def test_andata_e_ritorno(hass: HomeAssistant, casa, hass_client, hass_ws_
     V = {v["chiave"]: v for v in r["voci"]}
     assert V["automation.cancello_aperto_finto"]["modificabile"] and V["automation.cancello_aperto_finto"]["modo"] == "telegram"
     assert V["automation.scritta_a_mano"]["modificabile"] is False   # in configuration.yaml: il tasto «App» è grigio
+    assert V["automation.cancello_aperto_finto"]["fermo"] == "" and V["automation.scritta_a_mano"]["fermo"] == "yaml"
+    assert V["automation.con_risposta"]["fermo"] == "risposta" and V["automation.cancello_aperto_finto"]["persi"] == ""
     assert (await _get(c, "scritta_a_mano"))[0] == 404 and r["solo_app"] == 0
 
     # di base: Telegram, niente all'app
@@ -264,6 +266,56 @@ async def test_cambiata_a_mano_e_non_convertibili(hass: HomeAssistant, casa, has
         _, cfg = await _get(c, cid)
         assert "problemi" in js("converti", cfg, "x")
     assert js("converti", A_MANO, "x")["n"] == 1   # la conversione da sola andrebbe: è il file che non lo permette
+
+
+def _m(dati=None, **k):
+    return {"action": "telegram_bot.send_message", "data": {"message": "ciao", **(dati or {})}, **k}
+
+
+ALEXA = {"action": "notify.alexa_media_ovunque", "data": {"message": "ciao", "data": {"type": "announce"}}}
+CASI = [   # (azioni, trigger, perché resta dov'è: uguale in Python e nella plancia; "" = si sposta)
+    ([_m()], [], ""),
+    ([_m({"parse_mode": "markdown", "title": "T"}), ALEXA], [], ""),
+    ([ALEXA], [], "voce"),
+    ([{"action": "notify.send_message", "target": {"entity_id": "notify.echo_cucina_announce"}, "data": {"message": "x"}}], [], "voce"),
+    ([_m({"inline_keyboard": ["Sì:/si"]})], [], "bottoni"),
+    ([_m()], [{"trigger": "event", "event_type": "telegram_command"}], "bot"),
+    ([_m(), {"wait_for_trigger": [{"trigger": "event", "event_type": "telegram_callback"}]}], [], "bot"),
+    ([_m(), {"action": "telegram_bot.answer_callback_query", "data": {"message": "x"}}], [], "bot"),
+    ([{"action": "telegram_bot.send_video", "data": {"file": "/x.mp4"}}, _m()], [], "foto"),
+    ([{"choose": [{"conditions": [], "sequence": [{"action": "telegram_bot.send_photo", "data": {"file": "/x"}}]}], "default": [_m()]}], [], "foto"),
+    ([{"action": "notify.mobile_app_x", "data": {"message": "m", "data": {"image": "/api/camera_proxy/camera.x"}}}], [], "foto"),
+    ([{"action": "notify.mobile_app_x", "data": {"message": "m", "data": {"actions": [{"action": "OK", "title": "OK"}]}}}], [], "bottoni"),
+    ([{"action": "notify.mobile_app_x", "data": {"message": "m", "data": {"url": "/lovelace/0"}}}], [], "link"),
+    ([{"action": "notify.mobile_app_x", "data": {"message": "m", "data": {"tag": "a"}}}], [], ""),
+    ([{"action": "notify.mobile_app_x", "data": {"message": "clear_notification", "data": {"tag": "a"}}}], [], "comando"),
+    ([{"action": "notify.mobile_app_x", "data": {"message": "m", "data": "{{ dati }}"}}], [], "dati"),
+    ([{"action": "notify.mobile_app_x", "data": "{{ x }}"}], [], "dati"),
+    ([{"action": "{{ 'notify.' ~ chi }}", "data": {"message": "m"}}], [], "nome"),
+    ([_m(response_variable="r")], [], "risposta"),
+]
+
+
+def test_quali_restano():
+    """0.8.52: messaggi.py (l'elenco) e messaggiapp.js (chi scrive) dicono la stessa cosa."""
+    if NODE is None:
+        pytest.skip("serve node")
+    from custom_components.nduja_dashboard.messaggi import esamina
+    for azioni, trig, atteso in CASI:
+        cfg = {"alias": "x", "triggers": trig, "actions": azioni}
+        assert esamina(cfg)["fermo"] == atteso, cfg
+        r = js("converti", cfg, "x")
+        if atteso == "voce":
+            assert r["n"] == 0
+        elif atteso:
+            assert r["problemi"][0] == atteso, cfg
+        else:
+            assert r["n"] == 1 and (ALEXA not in azioni or ALEXA in r["cfg"]["actions"]), cfg
+    # lo stesso messaggio a due telefoni diventa uno solo; messaggi diversi restano due
+    due = {"alias": "x", "actions": [{"action": f"notify.mobile_app_{k}", "data": {"message": "m"}} for k in "ab"]}
+    assert len(js("converti", due, "x")["cfg"]["actions"]) == 1
+    due["actions"][1]["data"]["message"] = "altro"
+    assert len(js("converti", due, "x")["cfg"]["actions"]) == 2
 
 
 def test_converti_puro():

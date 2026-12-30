@@ -1,5 +1,5 @@
 {
- "commit": "be9d0cc5ea983c9dcff6f0eff48503057e52378e",
+ "commit": "7c6d06ad5a0d8e75b8c83e0310d4dbf1305cf3cd",
  "voci": {
   "it:p:home": {
    "firma": "9c83320aae34",
@@ -644,6 +644,14 @@
   "en:p:notifiche_app": {
    "firma": "a85011133f6f",
    "file": "en/p_notifiche_app.jpg"
+  },
+  "it:p:notifiche": {
+   "firma": "10dd17d00376",
+   "file": "it/p_notifiche.jpg"
+  },
+  "en:p:notifiche": {
+   "firma": "10dd17d00376",
+   "file": "en/p_notifiche.jpg"
   }
  }
 }

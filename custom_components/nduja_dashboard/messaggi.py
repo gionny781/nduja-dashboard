@@ -9,7 +9,7 @@ Da chi arriva: un'automazione che parte manda l'evento `automation_triggered` co
 { id del contesto: automazione o script }: per un'automazione che chiama uno script vale l'automazione (la prima che parte).
 Se il contesto non porta a niente (Node-RED, AppDaemon, Strumenti per sviluppatori, altre integrazioni) è «Altri messaggi».
 
-Scelte (amministratori, ⚙️ → 🔔 Notifiche sull'iPhone → «Messaggi delle tue automazioni»), nello store dei telefoni:
+Scelte (amministratori, pagina 🔔 Notifiche → «Messaggi delle tue automazioni»), nello store dei telefoni:
 data["app"]["messaggi"] = {
   "tutti": { on, persone, telefoni },                       # interruttore generale «Tutti i messaggi delle automazioni»
   "voci":  { automation.x | script.y | "altri": { on?, persone, telefoni } },   # on assente = segue «tutti» («altri» no)
@@ -23,6 +23,13 @@ nduja_dashboard.notifica_app con lo stesso testo e titolo (tipo «messaggi»). L
 (/api/config/automation/config/<id>, js/messaggiapp.js), quindi solo le automazioni in automations.yaml con un id. Prima di scrivere
 salva qui la copia: «prima» (l'automazione com'era) e «dopo» (come l'ha scritta). Tornando indietro la plancia rilegge l'automazione:
 se non è più uguale a «dopo» (cambiata a mano) non scrive niente e la segna «cambiata»; se è uguale rimette «prima» identica.
+
+🛑 Quali restano dove sono (0.8.52, «fermo» nell'elenco): spostarle farebbe perdere qualcosa, quindi la pagina non lo propone e
+js/messaggiapp.js si rifiuta (stesse regole, stessi nomi: le prova test_messaggi_app.py). «bot» = risponde ai comandi di Telegram o
+lavora sulla chat, «bottoni» = messaggi con pulsanti, «foto» = manda anche foto, video o file, «voce» = solo annunci (Alexa…),
+«comando» = comandi per il telefono, «link» = toccandola si apre una pagina, «dati»/«testo»/«nome»/«risposta» = non si può cambiare con certezza,
+«script» e «yaml» = Home Assistant non le fa cambiare dall'interfaccia. Gli annunci vocali di un'automazione mista restano al loro posto.
+«persi» = spostata con la 0.8.50 (che cambiava anche questi) e qualcosa si è perso: la pagina propone di rimetterla.
 
 Non rimando: le automazioni create da 'Nduja (id «nduja_…»: hanno già la loro scelta in Home → Avvisi → 📱), i messaggi verso
 le entità notify.nduja_… (sono già l'app) e lo stesso messaggio della stessa automazione entro 30 secondi (anti-raffica).
@@ -270,8 +277,102 @@ def trova(hass: HomeAssistant) -> list[dict[str, Any]]:
             trovate: set[str] = set()
             _azioni(cfg, trovate)
             if trovate:
-                out.append({"chiave": st.entity_id, "nome": st.name, "tipo": dom, "azioni": sorted(trovate)})
+                out.append({"chiave": st.entity_id, "nome": st.name, "tipo": dom, "azioni": sorted(trovate), "fermo": esamina(cfg)["fermo"]})
     return out
+
+
+# ---------- 🛑 quali restano dove sono (0.8.52): stesse regole di js/messaggiapp.js ----------
+VOCE = re.compile(r"^(alexa|tts|google_assistant)|_(announce|speak)$")
+BOT = re.compile(r"telegram_(callback|command|text|attachment)\b|telegram_bot\.(answer_|edit_|delete_|leave_|set_message)|\bevent\.\w*(telegram|update_event)")
+FOTO_SERVIZI = re.compile(r"^telegram_bot\.send_(photo|video|animation|document|sticker|voice|video_note|media_group|location|poll|chat_action)$")
+PULSANTI = ("inline_keyboard", "keyboard", "reply_markup", "actions")
+FILE = ("photo", "image", "video", "document", "attachment", "attachments", "file", "audio", "images", "animation")
+LINK = ("url", "clickAction", "uri")
+COMANDI = re.compile(r"^(command_\w+|clear_notification|clear_badge|delete_alert|request_location_updates?|update_complications|update_widgets|remove_channel|TTS)$")
+NON_AZIONI = {"data", "data_template", "target", "variables", "if", "conditions", "condition", "while", "until", "wait_template",
+              "value_template", "event_data", "wait_for_trigger", "triggers", "trigger", "metadata", "response_variable"}
+
+
+def _modello(v: Any) -> bool:
+    return isinstance(v, str) and re.search(r"\{[{%]", v) is not None
+
+
+def _entita(a: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    for x in (a, a.get("target"), a.get("data")):
+        e = x.get("entity_id") if isinstance(x, dict) else None
+        out += [e] if isinstance(e, str) else [y for y in e if isinstance(y, str)] if isinstance(e, list) else []
+    return out
+
+
+def e_voce(az: str, a: dict[str, Any]) -> bool:
+    """Un annuncio (Alexa, altoparlanti), non un messaggio al telefono?"""
+    dom, srv = az.split(".")
+    if dom != "notify":
+        return False
+    ent = [x.split(".", 1)[-1] for x in _entita(a) if x.startswith("notify.")]
+    return bool(VOCE.search(srv)) or bool(ent and all(VOCE.search(x) for x in ent))
+
+
+def _guarda(x: Any, st: dict[str, Any], prof: int = 0) -> None:
+    if prof > 40:
+        return
+    if isinstance(x, list):
+        for v in x:
+            _guarda(v, st, prof + 1)
+        return
+    if not isinstance(x, dict):
+        return
+    az = x.get("action", x.get("service"))
+    if isinstance(az, str):
+        if _modello(az):
+            st["perche"].append("nome")
+            return
+        if FOTO_SERVIZI.match(az):
+            st["perche"].append("foto")
+            return
+        if az.count(".") == 1 and e_messaggio(*az.split(".")) and not _verso_nduja(x) and not _verso_nduja(x.get("data")):
+            if e_voce(az, x):
+                st["voce"] += 1
+                return
+            st["n"] += 1
+            p = _perche_azione(x)
+            if p:
+                st["perche"].append(p)
+            return
+    for k, v in x.items():
+        if k not in NON_AZIONI:
+            _guarda(v, st, prof + 1)
+
+
+def _perche_azione(a: dict[str, Any]) -> str:
+    if "response_variable" in a:
+        return "risposta"
+    d = a.get("data", a.get("data_template"))
+    if not isinstance(d, dict):
+        return "dati"
+    dentro = d.get("data")
+    if isinstance(dentro, str) and dentro:   # «data» in un modello: può contenere pulsanti o foto
+        return "dati"
+    tutti = [d, dentro] if isinstance(dentro, dict) else [d]
+    for chiavi, p in ((PULSANTI, "bottoni"), (FILE, "foto"), (LINK, "link")):
+        if any(x.get(k) for x in tutti for k in chiavi):
+            return p
+    testo = d.get("message")
+    if testo is None or testo == "" or isinstance(testo, (dict, list)):
+        return "testo"
+    return "comando" if isinstance(testo, str) and COMANDI.match(testo.strip()) else ""
+
+
+def esamina(cfg: Any) -> dict[str, Any]:
+    """{ n: messaggi al telefono, voce: annunci, fermo: perché non si sposta ("" = si può) } di una configurazione."""
+    st: dict[str, Any] = {"n": 0, "voce": 0, "perche": []}
+    if isinstance(cfg, dict):
+        _guarda(cfg.get("actions", cfg.get("action", cfg.get("sequence"))), st)
+    if BOT.search(json.dumps(cfg, default=str, ensure_ascii=False)):
+        st["perche"].insert(0, "bot")
+    fermo = next(iter(st["perche"]), "") or ("voce" if st["voce"] and not st["n"] else "")
+    return {"n": st["n"], "voce": st["voce"], "fermo": fermo}
 
 
 # ---------- 📱 solo sull'app (0.8.50) ----------
@@ -327,9 +428,13 @@ def _elenco(hass: HomeAssistant, M: dict[str, Any], ids: set[str] | None = None)
         r, vista = M["voci"].get(k) or {}, M["visti"].get(k) or {}
         st, c = hass.states.get(k), M["copie"].get(k)
         cid = str(st.attributes.get("id")) if st is not None and st.attributes.get("id") is not None else None
+        modificabile = x["tipo"] == "automation" and bool(cid and ids is not None and cid in ids)
+        prima = esamina(c["prima"]) if c else None
+        fermo = prima["fermo"] if prima else "script" if x["tipo"] == "script" else x.get("fermo") or ("" if modificabile else "yaml")
+        persi = (prima["fermo"] or ("voce" if prima["voce"] and not esamina(c["dopo"])["voce"] else "")) if prima else ""
         out.append({**x, "on": bool(regola_di(M, k).get("on")), "scelta": r.get("on"), "persone": r.get("persone") or [],
                     "telefoni": r.get("telefoni") or [], "visto": vista.get("quando"), "modo": _modo(M, k),
-                    "id": c["id"] if c else cid, "modificabile": x["tipo"] == "automation" and bool(cid and ids is not None and cid in ids),
+                    "id": c["id"] if c else cid, "modificabile": modificabile, "fermo": fermo, "persi": persi,
                     "copia": {"quando": c.get("quando"), "cambiata": bool(c.get("cambiata"))} if c else None})
     out.sort(key=lambda x: (x["tipo"] != "automation", str(x["nome"]).lower()))
     r, vista = M["voci"].get(ALTRI) or {}, M["visti"].get(ALTRI) or {}

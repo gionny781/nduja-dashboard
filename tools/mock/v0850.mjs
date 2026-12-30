@@ -1,3 +1,4 @@
+// ⚠️ Dalla 0.8.52 la pagina è 🔔 Notifiche → 📨 Automazioni, con altri tasti: le prove della plancia sono in v0852.mjs (queste non valgono più).
 // Prove della 0.8.50: 📨 pagina «Messaggi delle automazioni» con 📱 App · ✈️ Telegram · Tutti e due.
 // La parte con Home Assistant vero (automations.yaml identico byte per byte dopo andata e ritorno) è tools/mock/ponte/test_messaggi_app.py.
 // Qui la plancia col finto Home Assistant (esempio/messaggi.js): andata e ritorno, più azioni, YAML non modificabile, cambiata a mano, tasti «tutte».

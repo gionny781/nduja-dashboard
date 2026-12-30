@@ -317,7 +317,7 @@ function automazione(c, { origine = false, livelli = false, decide = false } = {
         /* 🔔 0.8.41: il garage aperto non arriva due volte a chi lo riceve già con foto e «Chiudi» (ricche.py) */
         ...(origine && c_("porta") ? { origine: "{{ trigger.entity_id if trigger.id == 'porta' else '' }}" } : {}),
         /* 🚨 0.8.43: il tipo di avviso; il livello (critico, urgente, normale, passivo) lo sceglie Home Assistant al momento, così
-           cambiarlo in ⚙️ → Notifiche sull'iPhone vale subito. Ai telefoni con l'app più vecchia della 0.21.0 non cambia niente */
+           cambiarlo nella pagina 🔔 Notifiche vale subito. Ai telefoni con l'app più vecchia della 0.21.0 non cambia niente */
         ...(livelli ? { tipo: "{{ trigger.id }}" } : {}) } }] : [])], mode: "queued", max: 20 };
 }
 /** il servizio «un avviso una volta sola» c'è? (Home Assistant riavviato dopo l'aggiornamento alla 0.8.44) */

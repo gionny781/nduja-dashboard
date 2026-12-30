@@ -1,4 +1,4 @@
-// Prove della 0.8.35.1: ⏱️ attività in corso (Live Activity) in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone.
+// Prove della 0.8.35.1: ⏱️ attività in corso (Live Activity) nella pagina 🔔 Notifiche → 📱 Telefoni (dalla 0.8.52; prima in ⚙️).
 // La parte che decide e manda al ponte è in Python: tools/mock/ponte/test_attivita.py. Qui la plancia: elenco, tipi, acceso/spento per telefono.
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso): node tools/mock/v08351.mjs [cartella]
 // Variabili: L=1 tema chiaro. Esce con 1 se un controllo non passa o se la pagina dà errori (PAGEERR).
@@ -8,7 +8,7 @@ await import("node:fs").then(fs => fs.mkdirSync(dir, { recursive: true }));
 const b = await chromium.launch({ executablePath: process.env.CHROME || "/opt/pw-browsers/chromium" });
 let errori = 0; const ko = m => { errori++; console.log("❌", m); }, okk = m => console.log("✅", m);
 const tema = process.env.L ? "-chiaro" : "";
-async function apri(ls, { w = 1280, h = 1000, pagina = "impostazioni" } = {}) {
+async function apri(ls, { w = 1280, h = 1000, pagina = "notifiche" } = {}) {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
   const log = [];
   p.on("pageerror", e => ko("PAGEERR " + e.message));
@@ -18,6 +18,7 @@ async function apri(ls, { w = 1280, h = 1000, pagina = "impostazioni" } = {}) {
   await p.reload(); await p.waitForTimeout(2500);
   const f = p.frames()[1];
   await f.evaluate(id => location.hash = id, pagina); await p.waitForTimeout(1500);
+  if (pagina === "notifiche" && await f.$('[data-act="anScheda"][data-v="telefoni"]')) { await f.click('[data-act="anScheda"][data-v="telefoni"]'); await p.waitForTimeout(700); }
   return { p, f, log };
 }
 const testo = (f, sel) => f.evaluate(s => [...document.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, " ").trim()).join(" | "), sel);

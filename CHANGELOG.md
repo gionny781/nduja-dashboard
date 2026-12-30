@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.52
+Serve il riavvio di Home Assistant (Python nuovo) · Home Assistant restart needed (new Python).
+- 🇮🇹 🔔 **Pagina «Notifiche» nel menu**. Con l'app «Nduja Casa» tutto quello che riguarda le notifiche esce da ⚙️ Impostazioni e ha una pagina sua, a schede: 📨 Automazioni, 📱 Telefoni, 🖼️ Foto e pulsanti, 🚨 Livelli, 🌙 Silenzio. In ⚙️ resta un tasto. Senza l'app non cambia niente.
+- 🇮🇹 📨 **«Vuoi spostarle su 'Nduja?»**. 'Nduja trova le automazioni che mandano messaggi (Telegram, app di Home Assistant, notify) e te lo chiede: tutte insieme o una alla volta. Se ci ripensi, nello stesso posto le riporti dov'erano, identiche a prima.
+- 🇮🇹 🔁 **Niente doppioni**: se i messaggi ti arrivano sia di là sia su 'Nduja lo dice in alto, con un tasto per toglierli; spostandole tutte i doppioni spariscono da soli.
+- 🇮🇹 🛑 **«Questo meglio non toccare»**: non devi sapere tu quali non vanno spostate. 'Nduja le mette da parte da sola, con la scritta sulla riga e il perché: menu e comandi del bot Telegram, messaggi con pulsanti, foto e video, comandi al telefono, script, YAML scritto a mano.
+- 🇮🇹 🐞 **Corretto**: nella 0.8.50 «📱 App» cambiava anche gli **annunci di Alexa** (che smettevano di parlare) e toglieva pulsanti e foto. Ora Alexa resta al suo posto. Se avevi già spostato un'automazione così, la riga lo dice e con **🔧 Sistema** (o «Rimettila com'era») torna a posto.
+- 🇮🇹 Lo stesso messaggio mandato a due telefoni diventa uno solo. Manuale aggiornato. 🧪 Prove: `tools/mock/v0852.mjs` e `tools/mock/ponte/test_messaggi_app.py`.
+- 🇬🇧 🔔 **«Notifications» page in the menu**. With the «Nduja Casa» app everything about notifications leaves ⚙️ Settings and gets its own page, with tabs: 📨 Automations, 📱 Phones, 🖼️ Photos and buttons, 🚨 Levels, 🌙 Quiet hours. A button stays in ⚙️. Without the app nothing changes.
+- 🇬🇧 📨 **«Move them to 'Nduja?»**. 'Nduja finds the automations that send messages (Telegram, Home Assistant app, notify) and asks: all together or one at a time. Changed your mind? In the same place you move them back, exactly as before.
+- 🇬🇧 🔁 **No duplicates**: if messages reach you both there and on 'Nduja it says so at the top, with a button to stop it; moving them all removes the duplicates by itself.
+- 🇬🇧 🛑 **«Better leave this one alone»**: you don't have to know which ones shouldn't be moved. 'Nduja sets them aside by itself, with a label on the row and the reason: Telegram bot menus and commands, messages with buttons, photos and videos, phone commands, scripts, hand-written YAML.
+- 🇬🇧 🐞 **Fixed**: in 0.8.50 «📱 App» also changed **Alexa announcements** (which stopped talking) and dropped buttons and photos. Now Alexa stays in place. If you had already moved such an automation, its row says so and **🔧 Fix it** (or «Put it back») sorts it out.
+- 🇬🇧 The same message sent to two phones becomes one. Manual updated. 🧪 Tests: `tools/mock/v0852.mjs` and `tools/mock/ponte/test_messaggi_app.py`.
+
 ## 0.8.51
 Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
 - 🇮🇹 📺 **Media: ➕ aggiungi le tue app**. In ✏️ Modifica, nella scheda «App», **➕ Aggiungi app**: NOW, RaiPlay, Mediaset Infinity, DAZN, Spotify… dal catalogo, quelle **installate sulla TV**, «l'app aperta adesso» o a mano. Ogni schermo ha le sue: si rinominano, si mettono in ordine, si tolgono e valgono anche tra le preferite del telecomando disegnato.

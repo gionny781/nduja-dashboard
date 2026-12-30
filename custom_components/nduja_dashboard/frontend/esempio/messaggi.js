@@ -1,4 +1,4 @@
-/* 'Nduja Dashboard — casa di esempio: 📨 messaggi delle automazioni (0.8.40, come messaggi.py) e 📱 «solo sull'app» (0.8.50).
+/* 'Nduja Dashboard — casa di esempio: 📨 messaggi delle automazioni (0.8.40, come messaggi.py), quali restano dove sono (0.8.52) e 📱 «solo sull'app» (0.8.50).
    Automazioni e uno script inventati che mandano messaggi, con la loro configurazione (quella di /api/config/automation/config/<id>,
    tenuta in localStorage «mockMsgCfg» così le prove vedono cosa scrive la plancia: console «MSG CFG POST <id> {…}»).
    localStorage: mockMsg = "riavvia" Home Assistant non riavviato, "vuoto" nessuna automazione con messaggi; mockMsgDati = le scelte;
@@ -11,7 +11,14 @@ const AUT = [
   ["automation.pioggia_in_arrivo_demo", "msgdemo_pioggia", "Pioggia in arrivo", 50],
   ["automation.pile_scariche_demo", "msgdemo_pile", "Pile scariche", null],
   ["automation.allarme_inserito_demo", "allarme_yaml", "Allarme inserito", 8],   // scritta a mano in YAML (packages): non modificabile
+  /* 0.8.52: restano dove sono (o si spostano lasciando Alexa) */
+  ["automation.menu_bot_demo", "msgdemo_menu", "Menu del bot", 30],
+  ["automation.foto_ingresso_demo", "msgdemo_foto", "Foto dall'ingresso", 12],
+  ["automation.timer_cucina_demo", "msgdemo_timer", "Timer cucina finito", 5],
+  ["automation.panni_stesi_demo", "msgdemo_panni", "Panni stesi e pioggia", 70],
 ];
+/** perché resta dov'è (come esamina() di messaggi.py) */
+const FERMO = { msgdemo_menu: "bot", msgdemo_foto: "foto", msgdemo_timer: "voce", msgdemo_pile: "dati", allarme_yaml: "yaml" };
 const CFG0 = {
   msgdemo_cancello: { id: "msgdemo_cancello", alias: "Cancello aperto (Telegram)", description: "", triggers: [{ trigger: "state", entity_id: "binary_sensor.cancello_demo", to: "on", for: { minutes: 10 } }], conditions: [],
     actions: [{ action: "light.turn_on", target: { entity_id: "light.ingresso_demo" } }, { action: "telegram_bot.send_message", metadata: {}, data: { title: "*Cancello*", message: "Il cancello è aperto da 10 minuti" } }], mode: "single" },
@@ -24,6 +31,14 @@ const CFG0 = {
     actions: [{ action: "telegram_bot.send_message", data: { message: "☔ Sta per piovere: {{ states('sensor.finestre_aperte_demo') }} finestre aperte" } }], mode: "single" },
   msgdemo_pile: { id: "msgdemo_pile", alias: "Pile scariche", description: "", triggers: [{ trigger: "time", at: "18:00:00" }], conditions: [],
     actions: [{ action: "notify.mobile_app_telefono_demo", data: "{{ {'message': 'Pile scariche: ' ~ states('sensor.pile_demo')} }}" }], mode: "single" },
+  msgdemo_menu: { id: "msgdemo_menu", alias: "Menu del bot", triggers: [{ trigger: "event", event_type: "telegram_command", event_data: { command: "/start" } }], conditions: [],
+    actions: [{ action: "telegram_bot.send_message", data: { message: "Cosa vuoi fare?", inline_keyboard: ["Luci:/luci, Cancello:/cancello"] } }], mode: "single" },
+  msgdemo_foto: { id: "msgdemo_foto", alias: "Foto dall'ingresso", triggers: [{ trigger: "state", entity_id: "lock.porta_demo", to: "opening" }], conditions: [],
+    actions: [{ action: "telegram_bot.send_photo", data: { file: "/media/demo.jpg" } }, { action: "telegram_bot.send_message", data: { message: "Guarda la foto" } }], mode: "single" },
+  msgdemo_timer: { id: "msgdemo_timer", alias: "Timer cucina finito", triggers: [{ trigger: "event", event_type: "timer.finished" }], conditions: [],
+    actions: [{ action: "notify.alexa_media_ovunque_demo", data: { message: "Il timer è finito", data: { type: "announce" } } }], mode: "single" },
+  msgdemo_panni: { id: "msgdemo_panni", alias: "Panni stesi e pioggia", triggers: [{ trigger: "state", entity_id: "weather.casa_demo", to: "rainy" }], conditions: [],
+    actions: [{ action: "telegram_bot.send_message", data: { message: "Piove e i panni sono stesi" } }, { action: "notify.alexa_media_ovunque_demo", data: { message: "Piove e i panni sono stesi", data: { type: "announce" } } }], mode: "single" },
 };
 const legge = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch { return d; } };
 const cfgTutte = () => legge("mockMsgCfg", JSON.parse(JSON.stringify(CFG0)));
@@ -82,8 +97,9 @@ export async function messaggiFinto(m) {
   const VOCI = modo === "vuoto" ? [] : [
     ...AUT.map(([k, id, nome, ore]) => ({ chiave: k, nome, tipo: "automation", id, visto: ore ? ora - ore * 3600 : null,
       azioni: [...new Set([...(C[id] ? azioni(C[id]) : id === "allarme_yaml" ? ["notify.mobile_app_telefono_demo"] : []), ...(M.copie[k]?.azioni || [])])].sort(),
-      modificabile: id !== "allarme_yaml" })),
-    { chiave: "script.avviso_a_tutti", nome: "Avviso a tutti", tipo: "script", azioni: ["notify.send_message"], id: "avviso_a_tutti", modificabile: false }];
+      modificabile: id !== "allarme_yaml", fermo: FERMO[id] || "",
+      persi: M.copie[k] && /alexa_media/.test(JSON.stringify(M.copie[k].prima)) && !/alexa_media/.test(JSON.stringify(M.copie[k].dopo)) ? "voce" : "" })),
+    { chiave: "script.avviso_a_tutti", nome: "Avviso a tutti", tipo: "script", azioni: ["notify.send_message"], id: "avviso_a_tutti", modificabile: false, fermo: "script", persi: "" }];
   const voci = VOCI.map(v => ({ ...v, on: !!regola(v.chiave).on, scelta: M.voci[v.chiave]?.on ?? null, persone: M.voci[v.chiave]?.persone || [], telefoni: M.voci[v.chiave]?.telefoni || [],
     modo: M.copie[v.chiave] ? "app" : regola(v.chiave).on ? "entrambi" : "telegram",
     copia: M.copie[v.chiave] ? { quando: M.copie[v.chiave].quando, cambiata: !!M.copie[v.chiave].cambiata } : null }));

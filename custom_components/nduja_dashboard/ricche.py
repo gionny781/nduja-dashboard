@@ -1,6 +1,6 @@
 """🔔 Notifiche ricche sull'app «Nduja Casa» 0.15.0 (0.8.41): foto della telecamera e pulsanti, la parte che decide in Home Assistant.
 
-Tre tipi, scelti da un amministratore in ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone → «Foto e pulsanti»:
+Tre tipi, scelti da un amministratore nella pagina 🔔 Notifiche → «Foto e pulsanti»:
 - 🔔 citofono che suona: foto (e diretta tenendo premuta la notifica) della telecamera scelta, pulsanti «Apri cancello»,
   «Apri cancelletto»… (i comandi di apertura della pagina Citofono) e «Ignora». La plancia riconosce citofoni, squilli e comandi
   (pages/citofono.js) e li salva qui; Home Assistant ascolta gli squilli anche a plancia chiusa.
@@ -343,7 +343,7 @@ def hanno_gia(hass: HomeAssistant, origine: str) -> set[str]:
     return set(destinatari(hass))
 
 
-# ---------------- plancia: ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone → Foto e pulsanti ----------------
+# ---------------- plancia: pagina 🔔 Notifiche → Foto e pulsanti ----------------
 def _candidati_persona(hass: HomeAssistant) -> list[dict[str, Any]]:
     """sensori «persona» dei dispositivi con telecamera (Reolink, UniFi Protect, Frigate, EZVIZ, Tapo…)"""
     ereg, dreg = er.async_get(hass), dr.async_get(hass)

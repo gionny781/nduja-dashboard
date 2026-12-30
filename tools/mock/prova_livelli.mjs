@@ -1,4 +1,4 @@
-// 🚨 Prova dei livelli delle notifiche (0.8.43) sul finto Home Assistant: ⚙️ Impostazioni → 🔔 Notifiche sull'iPhone → 🚨 Livelli.
+// 🚨 Prova dei livelli delle notifiche (0.8.43) sul finto Home Assistant: pagina 🔔 Notifiche → 🚨 Livelli.
 // Uso (dalla radice del repo, con `python3 -m http.server 8765` acceso):
 //   node tools/mock/prova_livelli.mjs [larghezza] [altezza] [file.png]     L=1 tema chiaro; LS='{…}' altre chiavi (mockAppVer, mockLivelli…)
 // Cambia il livello delle «Pile scariche», manda la prova «Critico» e controlla in console cosa arriva al finto Home Assistant.
@@ -14,7 +14,8 @@ await p.evaluate(([light, ls]) => { localStorage.clear(); if (light) localStorag
   for (const [k, v] of Object.entries({ mockApp: "1", mockAppVer: "0.21.0", ...JSON.parse(ls || "{}") })) localStorage.setItem(k, v); }, [process.env.L || "", process.env.LS || ""]);
 await p.reload(); await p.waitForTimeout(2500);
 const f = p.frames()[1];
-await f.evaluate(() => location.hash = "impostazioni"); await p.waitForTimeout(2000);
+await f.evaluate(() => location.hash = "notifiche"); await p.waitForTimeout(2000);
+await f.click('[data-act="anScheda"][data-v="livelli"]'); await p.waitForTimeout(700);
 const sel = f.locator('select[data-chg="anLiv"][data-k="batteria"]');
 if (await sel.count()) {
   await sel.selectOption("passivo"); await p.waitForTimeout(800);

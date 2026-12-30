@@ -751,7 +751,7 @@ def _att(hass: HomeAssistant) -> Attivita | None:
 
 
 def riassunto(hass: HomeAssistant) -> dict[str, Any]:
-    """per ⚙️ Impostazioni → Notifiche sull'iPhone: tipi spenti e attività di adesso (solo tipo e titolo)"""
+    """per pagina 🔔 Notifiche: tipi spenti e attività di adesso (solo tipo e titolo)"""
     a = _att(hass)
     return {"tipi_off": list(_scelte(hass)["tipi_off"]),
             "in_corso": [{"tipo": v["tipo"], "titolo": v["stato"].get("titolo"), "testo": v["stato"].get("testo")} for v in (a.adesso.values() if a else [])],

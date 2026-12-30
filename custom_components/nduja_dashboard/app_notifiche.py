@@ -28,7 +28,7 @@ garage aperto a chi lo riceve già con foto e pulsanti (ricche.py).
 
 🚨 Livelli (0.8.43, app 0.21.0): ogni notifica ha un livello, «critico» (suona sempre, anche in silenzioso), «urgente» (passa la
 Concentrazione), «normale» o «passivo» (arriva senza suono e senza accendere lo schermo). Il servizio accetta «livello» (vince lui)
-e «tipo» (il tipo di avviso: il livello è quello scelto da un amministratore in ⚙️ → Notifiche sull'iPhone, altrimenti quello
+e «tipo» (il tipo di avviso: il livello è quello scelto da un amministratore nella pagina 🔔 Notifiche, altrimenti quello
 predefinito di LIVELLI_DEF). Nelle ore di silenzio le «normali» diventano «passive». Il campo «livello» va al ponte solo per i
 telefoni con l'app 0.21.0 o successiva: agli altri parte esattamente la notifica di prima.
 """
