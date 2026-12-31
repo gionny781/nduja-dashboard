@@ -9,6 +9,7 @@ export function caffeFinto({ ls, st }) {
   metti("sensor", "espresso_water_level", ls.getItem("mockCaffeAcqua") || "70", "Acqua"); metti("sensor", "espresso_bean_level", stato === "standby" ? "0" : "100", "Chicchi");
   metti("sensor", "espresso_brewing_progress", stato === "brewing" ? "45" : "100", "Progresso"); metti("sensor", "espresso_descale_status", ls.getItem("mockCaffeCalcare") || "90", "Decalcificazione");
   metti("sensor", "espresso_filter_status", ls.getItem("mockCaffeFiltro") || "60", "Filtro"); metti("sensor", "espresso_filter_number", ls.getItem("mockCaffeNumero") || "1", "Numero filtro");
+  metti("sensor", "espresso_water_hardness", "4", "Durezza"); metti("sensor", "espresso_last_error", "1", "Ultimo errore");
   metti("sensor", "espresso_auto_standby_time", "15", "Riposo"); metti("switch", "espresso_power", stato === "standby" ? "off" : "on", "Alimentazione");
   const E = metti("button", "espresso_brew_espresso", "unknown", "Espresso"), L = metti("button", "espresso_brew_coffee", "unknown", "Caffè");
   return { ent: ENT, reg: REG, devices: [{ id: "dev_caffe", name: "Macchina caffè", manufacturer: "Philips", model: "Prova" }],

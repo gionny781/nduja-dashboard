@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.54.4
+Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
+- 🇮🇹 🔧 Le sezioni che si aprono toccandole, come «Altri comandi» della pagina Auto, non si richiudono più da sole quando arriva un aggiornamento.
+- 🇬🇧 🔧 Sections that open with a tap, like "More controls" on the Car page, no longer close by themselves when an update arrives.
+
 ## 0.8.54.3
 Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
 - 🇮🇹 🧪 Corretta la novità in prova: i pulsanti potevano restare bloccati. Per il resto non cambia niente.

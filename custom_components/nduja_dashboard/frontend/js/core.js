@@ -554,6 +554,9 @@ export function closeSheet() { UI.sheet = null; $("#sheet").classList.remove("op
 
 /* aggiorna il DOM senza ricostruirlo (mantiene focus, slider trascinati, iframe con data-keep) */
 let dragging = null;
+/* sezioni che si aprono (<details>): da quando qualcuno la tocca comanda lui, e il ridisegno non la riapre né la richiude (0.8.54.4).
+   Quelle con data-act sulla riga tengono da sole il loro stato e restano com'erano. */
+document.addEventListener("click", e => { const s = e.target.closest?.("summary"), d = s?.parentElement; if (d?.tagName === "DETAILS" && !s.dataset.act) d._mano = d.className; }, true);
 function morph(a, b) {
   if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
   if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
@@ -563,6 +566,7 @@ function morph(a, b) {
   if (a.getAttribute("data-drag") === "1") return;   // luce che si sta regolando col dito (luce.js) o elenco che si sta trascinando (trascina.js)
   /* un menu a tendina riusato per un'altra entità (o con altre voci): lo sostituisco, altrimenti mostrerebbe le voci vecchie */
   if (a.tagName === "SELECT" && a !== document.activeElement && a.innerHTML !== b.innerHTML) { a.replaceWith(b); return; }
+  if (a.tagName === "DETAILS" && a._mano === b.className) b.open = a.open;
   for (const at of [...a.attributes]) if (!b.hasAttribute(at.name) && at.name !== "data-nv") a.removeAttribute(at.name);   // data-nv: lo mette fluido.js (fuori schermo)
   for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
   if (a.tagName === "INPUT" && a.type === "range" && a !== dragging) a.value = b.getAttribute("value") ?? a.value;
