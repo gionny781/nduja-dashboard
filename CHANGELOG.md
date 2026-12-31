@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.54.3
+Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
+- 🇮🇹 🧪 Corretta la novità in prova: i pulsanti potevano restare bloccati. Per il resto non cambia niente.
+- 🇬🇧 🧪 Fixed the feature being tested: its buttons could stay locked. Nothing else changes.
+
 ## 0.8.54.2
 Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
 - 🇮🇹 🧪 Corretta la novità in prova: accesa, non compariva nel menu. Per il resto non cambia niente.

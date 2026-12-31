@@ -71,6 +71,13 @@ for (const [s, re] of [["ready", /Metti la tazza/], ["standby", /si accende da s
   await A.f.evaluate(() => { const v = Date.now; Date.now = () => v() + 160e3; }); await A.p.evaluate(() => window.mockStato("sensor.macchina_caffe_espresso_water_level", "69")); await A.p.waitForTimeout(900);
   vero(/non ha confermato/.test(await A.testo()) && (await A.log()).length === 1, "senza conferma lo dice e non riprova da solo", await A.testo()); await A.p.screenshot({ path: `${dir}/muta${tema}.png` });
   await A.f.click('[data-act="kfOk"]'); await A.p.waitForTimeout(500); vero(await A.f.evaluate(q => !document.querySelector(q).disabled, q), "«Ho guardato»: si può riprovare"); await A.p.close(); }
+/* 0.8.54.3: accesa dal riposo i chicchi restano a 0 fino al primo caffè, e non devono fermare i pulsanti */
+{ const A = await apri({ mockCaffe: "standby", mockLayout: ACCESO }), q = '[data-act="kfFai"][data-k="espresso"]', libero = () => A.f.evaluate(q => !document.querySelector(q).disabled, q);
+  await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(200); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(1500);
+  const T = await A.testo(); vero(/Pronta/.test(T) && /dopo il primo caffè/.test(T) && !/manchino/.test(T) && await libero(), "accesa dal riposo: chicchi non ancora letti, pulsanti liberi", T.slice(0, 300)); await A.p.screenshot({ path: `${dir}/chicchi${tema}.png` });
+  await A.f.click(q); await A.p.waitForTimeout(200); await A.f.click(q); await A.p.waitForTimeout(1200); vero((await A.log()).length === 2 && /sta scendendo/.test(await A.testo()), "accesa dal riposo: l'espresso parte"); await A.p.close(); }
+{ const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO }); await A.p.evaluate(() => window.mockStati({ c: { "sensor.macchina_caffe_espresso_bean_level": { "+": { s: "0", lc: Date.now() / 1000 } } } })); await A.p.waitForTimeout(900);
+  vero(/Sembra che manchino i chicchi/.test(await A.testo()) && await A.f.evaluate(() => !document.querySelector('[data-act="kfFai"]').disabled), "chicchi finiti da accesa: avvisa ma non blocca", (await A.testo()).slice(0, 300)); await A.p.close(); }
 /* accendi e spegni */
 { const A = await apri({ mockCaffe: "ready", mockLayout: ACCESO }); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(1500);
   vero(/Spenta/.test(await A.testo()), "si spegne"); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(200); await A.f.click('[data-act="kfAcc"]'); await A.p.waitForTimeout(1500);

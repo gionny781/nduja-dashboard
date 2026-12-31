@@ -46,10 +46,12 @@ function leggi(m) {
   if (c && !c.muta && ["pronta", "spenta"].includes(k)) k = "attesa";
   const viva = k !== "muta", sveglia = viva && st !== "standby";
   const f = viva ? val(m.fondi) : null, p = val(m.prog);
-  /* da spenta i chicchi risultano 0 anche col contenitore pieno: li mostro solo da accesa */
+  /* chicchi: a riposo la macchina manda 0 anche col contenitore pieno, e quello 0 resta dopo l'accensione fino al primo caffè.
+     Quindi credo a uno 0 solo se è arrivato da accesa, e comunque non blocca i pulsanti: se mancano davvero lo dice lei (0.8.54.3) */
+  const nC = sveglia ? val(m.chicchi) : null, daAccesa = Date.parse(S[m.chicchi]?.last_changed) > Date.parse(S[m.acc]?.last_changed) + 60e3;
   /* filtro numero 0 = non montato: niente percentuale e niente avviso */
   const nF = viva ? val(m.nFiltro) : null, pCalc = viva ? val(m.calcare) : null, pFil = viva && nF !== 0 ? val(m.filtro) : null;
-  return { ...m, pCalc, pFil, nF, calcKo: pCalc != null && pCalc <= CURA, filKo: pFil != null && pFil <= CURA, k, c, viva, nome: DEVICES[m.id]?.name || t("Macchina del caffè", "Coffee machine"), pAcqua: viva ? val(m.acqua) : null, pChicchi: sveglia ? val(m.chicchi) : null,
+  return { ...m, pCalc, pFil, nF, calcKo: pCalc != null && pCalc <= CURA, filKo: pFil != null && pFil <= CURA, k, c, viva, nome: DEVICES[m.id]?.name || t("Macchina del caffè", "Coffee machine"), pAcqua: viva ? val(m.acqua) : null, pChicchi: nC === 0 && !daAccesa ? null : nC,
     nFondi: f, pieni: f != null && f >= maxFondi(), prog1: ["eroga", "prepara"].includes(k) && p != null && p < 100 ? p : null };
 }
 
@@ -64,7 +66,7 @@ function frase(v) {
   if (v.k === "aiuto") return t("Guarda il pannello: di solito manca l'acqua, mancano i chicchi o c'è da svuotare un cassetto.", "Check its panel: usually water or beans are missing, or a tray needs emptying.");
   if (v.k === "errore") return t("La macchina segnala un errore: guarda il suo pannello.", "The machine reports an error: check its panel.");
   if (v.pAcqua === 0) return t("Manca l'acqua.", "Out of water.");
-  if (v.pChicchi === 0) return t("Mancano i chicchi.", "Out of beans.");
+  if (v.pChicchi === 0) return t("Sembra che manchino i chicchi. Se ci sono, vai pure.", "It looks like the beans are out. If there are some, go ahead.");
   return v.k === "pronta" ? t("Metti la tazza e scegli.", "Place your cup and choose.") : t("Se chiedi un caffè si accende da sola.", "Ask for a coffee and it turns on by itself.");
 }
 const avviso = v => v.c?.muta ? `<div class="note1 kfav">⚠️ ${t("La macchina non ha confermato il comando. Prima di riprovare guarda se è partita lo stesso.", "The machine didn't confirm the command. Before trying again, check whether it started anyway.")}
@@ -91,7 +93,7 @@ function disegno(v, cls = "") {
 
 /* ---------- comandi ---------- */
 function bottoni(v) {
-  const fermo = !["pronta", "spenta"].includes(v.k) || v.c, senza = v.pAcqua === 0 || v.pChicchi === 0;
+  const fermo = !["pronta", "spenta"].includes(v.k) || v.c, senza = v.pAcqua === 0;
   const b = (k, x, ic, n) => x && S[x] ? `<button class="btn kfb ${k === "espresso" ? "pri" : ""}" data-act="kfFai" data-id="${esc(v.id)}" data-k="${k}" ${fermo || senza ? "disabled" : ""}>${ic} ${n}</button>` : "";
   return `<div class="kfbb">${b("espresso", v.espresso, "☕", "Espresso")}${b("lungo", v.lungo, "🫖", t("Caffè lungo", "Long coffee"))}</div>`;
 }
@@ -126,7 +128,7 @@ function scheda(m) {
       <p class="kff">${esc(frase(v))}</p>${v.prog1 != null ? `<span class="bar1 kfp"><i style="width:${Math.max(3, v.prog1)}%"></i></span>` : ""}
       ${avviso(v)}${bottoni(v)}
       <div class="kfll">${livello("💧", t("Acqua", "Water"), v.pAcqua, pc(v.pAcqua), "a " + (v.pAcqua === 0 ? "ko" : ""))}
-        ${livello("🫘", t("Chicchi", "Beans"), v.pChicchi, v.viva && v.pChicchi == null ? t("si legge da accesa", "read when on") : pc(v.pChicchi), "c " + (v.pChicchi === 0 ? "ko" : "") + (v.viva && v.pChicchi == null ? " tx" : ""))}
+        ${livello("🫘", t("Chicchi", "Beans"), v.pChicchi, v.viva && v.pChicchi == null ? (v.k === "spenta" ? t("si legge da accesa", "read when on") : t("dopo il primo caffè", "after the first coffee")) : pc(v.pChicchi), "c " + (v.pChicchi === 0 ? "ko" : "") + (v.viva && v.pChicchi == null ? " tx" : ""))}
         ${livello("🗑️", t("Fondi", "Grounds"), v.nFondi == null ? null : v.nFondi / maxFondi() * 100, v.nFondi == null ? "—" : v.pieni ? t(`${v.nFondi} · svuota`, `${v.nFondi} · empty it`) : String(v.nFondi), "f " + (v.pieni ? "ko" : ""))}</div>
       ${v.pCalc != null || v.pFil != null ? `<div class="kfll due">${v.pCalc != null ? livello("🧼", t("Decalcificazione", "Descaling"), v.pCalc, v.calcKo ? t(`${pc(v.pCalc)} · da fare`, `${pc(v.pCalc)} · do it now`) : pc(v.pCalc), "d " + (v.calcKo ? "ko" : "")) : ""}
         ${v.pFil != null ? livello("🌀", t("Filtro", "Filter") + (v.nF >= 1 && v.nF <= FILTRI ? ` ${Math.round(v.nF)}/${FILTRI}` : ""), v.pFil, v.filKo ? t(`${pc(v.pFil)} · cambialo`, `${pc(v.pFil)} · replace it`) : pc(v.pFil), "i " + (v.filKo ? "ko" : "")) : ""}</div>` : ""}
