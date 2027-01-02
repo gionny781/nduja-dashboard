@@ -198,9 +198,11 @@ function nomeAzione(a) {
   if (s === "send_message" || s === "notify") return "🔔 notify";
   return "🔔 " + s.replace(/_/g, " ");
 }
+/** il nome di un telefono; se ce n'è un altro che si chiama uguale («iPhone»), anche di chi è */
+const nomeTel = (p, tel) => { const n = p?.nome || "iPhone"; return p?.utente && tel.filter(x => (x.nome || "iPhone") === n).length > 1 ? `${n} ${t("di", "of")} ${p.utente}` : n; };
 /** «a chi»: tutti i telefoni o i nomi scelti */
 function aChi(r, tel) {
-  const n = [...(r.persone || []).map(p => S_nome(p)), ...(r.telefoni || []).map(id => tel.find(x => x.id === id)?.nome || "📱")];
+  const n = [...(r.persone || []).map(p => S_nome(p)), ...(r.telefoni || []).map(id => { const p = tel.find(x => x.id === id); return p ? nomeTel(p, tel) : "📱"; })];
   return n.length ? n.map(esc).join(", ") : t("tutti i telefoni", "every phone");
 }
 const S_nome = id => { try { return nm(id); } catch { return id; } };
@@ -208,8 +210,16 @@ function sceltaChi(chiave, r, tel) {
   if (LM.chi !== chiave) return "";
   const pers = ents("person");
   const ck = (on, tipo, v, n) => `<button class="ck1 ${on ? "on" : ""}" data-act="anAmChi" data-k="${esc(chiave)}" data-tipo="${tipo}" data-v="${esc(v)}" aria-pressed="${on}" style="flex:0 1 auto;width:auto;padding:6px 10px" ${LM.lav ? "disabled" : ""}><span class="bx"></span><span class="tx"><b>${n}</b></span></button>`;
-  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;width:100%">${pers.map(p => ck((r.persone || []).includes(p), "persone", p, "👤 " + esc(S_nome(p)))).join("")}${tel.map(p => ck((r.telefoni || []).includes(p.id), "telefoni", p.id, "📱 " + esc(p.nome || "iPhone"))).join("")}</div>
-    <small class="muted" style="display:block;margin-top:4px">${t("Nessuna scelta = tutti i telefoni con l'app. Una persona riceve sui telefoni del suo utente.", "No choice = every phone with the app. A person gets it on their user's phones.")}</small>`;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;width:100%">${pers.map(p => ck((r.persone || []).includes(p), "persone", p, "👤 " + esc(S_nome(p)))).join("")}${tel.map(p => ck((r.telefoni || []).includes(p.id), "telefoni", p.id, "📱 " + esc(nomeTel(p, tel)))).join("")}</div>
+    <small class="muted" style="display:block;margin-top:4px">${chiave === "tutti" ? t("Nessuna scelta = tutti i telefoni con l'app.", "No choice = every phone with the app.") : t("Nessuna scelta = come «A chi, di base».", "No choice = same as «Who gets them, by default».")} ${t("Una persona riceve sui telefoni del suo utente.", "A person gets it on their user's phones.")}</small>`;
+}
+/** ha scelto lei a chi mandare? Altrimenti valgono i destinatari di base («tutti») */
+const sua = v => !!(v?.persone?.length || v?.telefoni?.length);
+/** 👥 «A chi, di base» (0.8.55.1): chi riceve tutto quello che non ha una scelta sua */
+function rigaBase(M, tel) {
+  const T = M.tutti || {}, n = (M.voci || []).filter(v => v.modo !== "telegram" && sua(v)).length + (M.altri?.on && sua(M.altri) ? 1 : 0);
+  return `<div class="li an1m" data-base style="margin-bottom:12px"><span class="ic">👥</span><div class="tx"><b>${t("A chi, di base", "Who gets them, by default")}</b><span style="white-space:normal">${t("Vale per tutti i messaggi qui sotto, tranne quelli dove scegli tu qualcun altro.", "Applies to all the messages below, except the ones where you pick someone else.")}${n ? " " + t(n === 1 ? "Adesso 1 ha una scelta sua." : `Adesso ${n} hanno una scelta loro.`, n === 1 ? "Right now 1 has its own choice." : `Right now ${n} have their own choice.`) : ""}</span></div>
+    <div class="an1mc"><button class="btn sm" data-act="anAmApri" data-k="tutti" aria-expanded="${LM.chi === "tutti"}" ${LM.lav ? "disabled" : ""}>${aChi(T, tel)}</button></div>${sceltaChi("tutti", T, tel)}</div>`;
 }
 /** perché un'automazione resta dov'è («fermo» di messaggi.py): [icona, titolo del gruppo, spiegazione] */
 const FERMI = () => ({
@@ -250,7 +260,7 @@ const PERSI = () => ({ voce: t("l'annuncio di Alexa", "the Alexa announcement"),
 function rigaMsg(v, T, tel) {
   const altri = v.chiave === "altri", app = v.modo === "app", doppia = altri ? v.on : v.modo === "entrambi", fermo = altri ? "altri" : gruppoFermo(v);
   const visto = v.visto ? t("ultimo ", "last ") + ago(new Date(v.visto * 1000).toISOString()) : "";
-  const regola = v.persone?.length || v.telefoni?.length || altri || (!app && v.scelta != null) ? v : T, dis = LM.lav ? "disabled" : "";
+  const regola = sua(v) ? v : T, dis = LM.lav ? "disabled" : "";
   const b = (act, k, n, pri = "", extra = "") => `<button class="btn sm ${pri}" data-act="${act}" data-k="${esc(v.chiave)}" ${k ? `data-v="${k}"` : ""} ${extra} ${dis}>${n}</button>`;
   const tasto = app ? b("anAmModo", "telegram", `✈️ ${t("Riporta", "Move back")}`)
     : fermo ? b("anAmModo", doppia ? "telegram" : "entrambi", doppia ? "✕ " + t("Togli la copia", "Stop the copy") : "＋ " + t("Copia su 'Nduja", "Copy to 'Nduja"))
@@ -299,7 +309,7 @@ function vistaMessaggi(D) {
         + (altri ? `<div class="fl1" style="margin:10px 0 6px">🧩 ${t("Senza automazione", "Without an automation")}</div><div class="stack">${altri}</div>` : "") : ""}</section>`;
   return vecchia + (LM.passo ? `<p class="small" style="margin:0 0 8px" role="status">⏳ ${esc(LM.passo)}</p>` : "")
     + (LM.esito.length ? `<div class="an1mw" style="margin-bottom:10px"><span>⚠️ ${t("Non spostate:", "Not moved:")} ${LM.esito.map(esc).join(" · ")}</span><button class="btn sm" data-act="anAmEsito">OK</button></div>` : "")
-    + persi + doppie + cerca + b1 + b2 + b3 + (q && !F.length ? p(t("Nessuna automazione con questo nome.", "No automation with this name.")) : "")
+    + persi + doppie + (q ? "" : rigaBase(M, tel)) + cerca + b1 + b2 + b3 + (q && !F.length ? p(t("Nessuna automazione con questo nome.", "No automation with this name.")) : "")
     + `<p class="small muted" style="margin:12px 0 0;line-height:1.45">${t("Spostandola, 'Nduja cambia l'automazione e ne tiene una copia: riportandola torna identica. Sull'app arrivano titolo e testo (al massimo 600 caratteri). Gli avvisi di 'Nduja si scelgono in Home → Avvisi → 📱.", "When moving, 'Nduja changes the automation and keeps a copy: moving it back restores it exactly. Title and text reach the app (600 characters at most). 'Nduja's own alerts are picked in Home → Alerts → 📱.")}</p>`;
 }
 const daSistemare = v => !!v.persi && !v.copia?.cambiata;
@@ -443,7 +453,7 @@ Object.assign(ACT, {
     const k = el.dataset.k, M = datiMsg() || {}, T = M.tutti || {};
     const v = k === "tutti" ? T : k === "altri" ? M.altri : (M.voci || []).find(x => x.chiave === k);
     if (!v) return;
-    const base = k === "tutti" || k === "altri" || v.persone?.length || v.telefoni?.length || (v.modo !== "app" && v.scelta != null) ? v : T;   // chi segue «tutti» parte dalla scelta di «tutti»
+    const base = k === "tutti" || sua(v) ? v : T;   // chi segue «tutti» parte dalla scelta di «tutti»
     const r = { persone: [...(base.persone || [])], telefoni: [...(base.telefoni || [])] }, L = r[el.dataset.tipo], i = L.indexOf(el.dataset.v);
     i < 0 ? L.push(el.dataset.v) : L.splice(i, 1);
     lavora(() => scelte({ chiave: k, ...r, ...(k !== "tutti" && k !== "altri" && v.modo === "entrambi" ? { on: true } : {}) }));

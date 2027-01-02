@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.55.1
+Serve il riavvio di Home Assistant (Python nuovo) · Home Assistant restart needed (new Python).
+- 🇮🇹 👥 **A chi, di base** (🔔 Notifiche → 📨 Automazioni): scegli una volta sola chi riceve sull'app i messaggi delle tue automazioni, e poi cambi solo i pochi che vanno anche a qualcun altro. Senza scelta restano tutti i telefoni, come prima.
+- 🇮🇹 🔧 Una copia accesa senza nomi ora segue la scelta di base invece di andare a tutti.
+- 🇬🇧 👥 **Who gets them, by default** (🔔 Notifications → 📨 Automations): choose once who receives your automations' messages on the app, then change only the few that go to someone else too. With no choice it's still every phone, as before.
+- 🇬🇧 🔧 A copy turned on with no names now follows the default choice instead of going to everyone.
+
 ## 0.8.55
 Serve il riavvio di Home Assistant (Python nuovo) · Home Assistant restart needed (new Python).
 - 🇮🇹 🪟 **Ricambio d'aria guidato** (pagina Aria → ⚙️ → 🪟). 'Nduja ti dice **quale finestra aprire e per quanto**, conta i minuti da quando la apri e ti avvisa **quando chiudere**. Spento di base: chi non lo attiva vede tutto come prima.

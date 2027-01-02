@@ -15,7 +15,8 @@ data["app"]["messaggi"] = {
   "voci":  { automation.x | script.y | "altri": { on?, persone, telefoni } },   # on assente = segue «tutti» («altri» no)
   "visti": { automation.x | script.y | "altri": { nome, azione, quando } },    # quelle viste dal vivo
   "copie": { automation.x: { id, prima, dopo, azioni, quando, cambiata } } }     # «📱 Solo sull'app» (0.8.50), qui sotto
-Di base tutto spento: senza scelte non parte niente. Persone e telefoni vuoti = tutti i telefoni con l'app.
+Di base tutto spento: senza scelte non parte niente. Persone e telefoni vuoti in una voce = quelli di «tutti» («A chi, di base»);
+vuoti in «tutti» = tutti i telefoni con l'app.
 
 📱 Solo sull'app (0.8.50, pagina «📨 Messaggi delle automazioni»): tre scelte per automazione. «Tutti e due» = la copia qui sopra
 (on vero), «Telegram» = niente copia (on falso), «App» = l'automazione cambiata: le azioni di messaggio diventano
@@ -226,10 +227,13 @@ class Messaggi:
 
 
 def regola_di(M: dict[str, Any], chiave: str) -> dict[str, Any]:
-    """La regola che vale per una voce: la sua se ha scelto acceso/spento, altrimenti quella generale («Altri»: solo la sua)."""
+    """La regola che vale per una voce: la sua se ha scelto acceso/spento, altrimenti quella generale («Altri»: solo la sua).
+    Senza persone né telefoni suoi, i destinatari sono quelli di base (0.8.55.1)."""
     v = M["voci"].get(chiave) or {}
     if "on" in v:
-        return v
+        if v.get("persone") or v.get("telefoni"):
+            return v
+        return {**v, "persone": M["tutti"].get("persone") or [], "telefoni": M["tutti"].get("telefoni") or []}
     if chiave == ALTRI:
         return {"on": False}
     return M["tutti"]

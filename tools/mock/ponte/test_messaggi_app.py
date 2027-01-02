@@ -227,6 +227,26 @@ async def test_andata_e_ritorno(hass: HomeAssistant, casa, hass_client, hass_ws_
 
 
 @pytest.mark.skipif(NODE is None, reason="serve node")
+async def test_a_chi_di_base(hass: HomeAssistant, casa, hass_client, hass_ws_client, ponte, tmp_path):
+    """0.8.55.1: «A chi, di base» vale per le copie e per le automazioni spostate, anche se la voce è accesa senza destinatari."""
+    await _tel(hass_client, TEL1, "iPhone di Prova")
+    p2 = await _tel(hass_client, TEL2, "iPad di Prova")
+    c, ws, k = await hass_client(), await hass_ws_client(hass), "automation.cancello_aperto_finto"
+    await _ws(ws, 1, type=f"{DOMAIN}/app_messaggi_scelte", chiave=k, on=True)
+    await _scatta(hass, "prova_cancello")
+    assert {x["token"] for x in ponte} == {TEL1, TEL2}   # base vuota = tutti
+    await _ws(ws, 2, type=f"{DOMAIN}/app_messaggi_scelte", chiave="tutti", telefoni=[p2])
+    await _in_app(hass, c, ws, 3, k, "t1")
+    ponte.clear()
+    await _scatta(hass, "prova_cancello")
+    assert [x["token"] for x in ponte] == [TEL2]
+    # la copia (regola_di), senza e con una scelta sua
+    from custom_components.nduja_dashboard.messaggi import regola_di
+    M = {"tutti": {"on": True, "persone": [], "telefoni": [p2]}, "voci": {"a": {"on": True, "persone": [], "telefoni": []}, "b": {"on": True, "persone": ["person.x"], "telefoni": []}, "altri": {"on": True}}}
+    assert regola_di(M, "a")["telefoni"] == [p2] and regola_di(M, "altri")["telefoni"] == [p2] and regola_di(M, "z")["telefoni"] == [p2]
+    assert regola_di(M, "b")["persone"] == ["person.x"] and not regola_di(M, "b")["telefoni"]
+
+
 async def test_piu_azioni(hass: HomeAssistant, casa, hass_client, hass_ws_client, ponte, tmp_path):
     await _tel(hass_client, TEL1, "iPhone di Prova")
     c, ws = await hass_client(), await hass_ws_client(hass)

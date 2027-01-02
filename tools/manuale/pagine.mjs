@@ -1617,6 +1617,7 @@ export const PAGINE = [
       tocchi: [
         "**📱 Sposta** (o **Spostale tutte**): il messaggio arriva su 'Nduja; dell'automazione resta una copia. **✈️ Riporta** la rimette identica.",
         "**🔁 Doppie**: **Lascia solo dov'erano** toglie le copie.",
+        "**👥 A chi, di base**: chi riceve i messaggi. Il tasto 👥 su un messaggio cambia solo quello.",
         "**🛑 Meglio non toccare**: menu del bot, pulsanti, foto, Alexa, script e YAML restano dove sono; **＋** per averne una copia.",
         "**📱 Telefoni**: **Manda una prova**, **Togli** e le **⏱️ attività in corso** sulla schermata di blocco.",
         "**🖼️ Foto e pulsanti**: citofono con la foto e **Apri cancello**, garage aperto con **Chiudi**.",
@@ -1632,6 +1633,7 @@ export const PAGINE = [
       tocchi: [
         "**📱 Move** (or **Move all**): the message reaches 'Nduja; a copy of the automation is kept. **✈️ Move back** restores it exactly.",
         "**🔁 Duplicates**: **Keep only where they were** stops the copies.",
+        "**👥 Who gets them, by default**: who receives the messages. The 👥 button on a message changes only that one.",
         "**🛑 Better left alone**: bot menus, buttons, photos, Alexa, scripts and YAML stay where they are; **＋** to get a copy.",
         "**📱 Phones**: **Send a test**, **Remove** and the **⏱️ live activities** on the lock screen.",
         "**🖼️ Photos and buttons**: intercom with the photo and **Open gate**, open garage with **Close**.",

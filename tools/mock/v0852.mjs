@@ -37,6 +37,20 @@ const CAN = "automation.cancello_aperto_telegram", PANNI = "automation.panni_ste
 const SPOSTABILI = "buongiorno_meteo,cancello_aperto_telegram,lavatrice_finita_demo,panni_stesi_demo,pioggia_in_arrivo_demo";
 const riga = (k, a, v) => `[data-msg="${k}"] [data-act="${a}"]` + (v ? `[data-v="${v}"]` : "");
 
+/* 0) 👥 «A chi, di base» (0.8.55.1): la scelta vale per chi non ne ha una sua */
+for (const w of [390, 1280]) {
+  const ls = { mockApp: "1", mockMsgDati: JSON.stringify({ tutti: { on: true, persone: [], telefoni: [] }, voci: { [PANNI]: { on: true, persone: [], telefoni: [] } }, copie: {} }) };
+  const { p, f } = await apri(ls, { w }), chi = k => testo(f, `[data-msg="${k}"] [data-act="anAmApri"]`), vale = (c, m, x) => c ? okk(`base ${w}: ${m}`) : ko(`base ${w}: ${m} ${x ?? ""}`);
+  vale(/tutti i telefoni/.test(await testo(f, "[data-base]")), "parte da tutti i telefoni", await testo(f, "[data-base]"));
+  await premi(p, f, '[data-base] [data-act="anAmApri"]', 500); const q = '[data-base] [data-act="anAmChi"][data-tipo="persone"]', P = await f.evaluate(q => [...document.querySelectorAll(q)].map(x => x.dataset.v), q);
+  vale(P.length > 1, "si sceglie tra le persone", P); await premi(p, f, `${q}[data-v="${P[0]}"]`);
+  vale((await LSget(p, "mockMsgDati")).tutti.persone.join() === P[0], "salvata"); await foto(p, f, "[data-base]", "base-" + w);
+  const B = await chi(CAN), N = B.replace("👥", "").trim(); vale(!/tutti i telefoni/.test(B) && N, "chi non ha una scelta sua la segue", B); vale((await chi(PANNI)) === B, "anche chi aveva «copia» accesa senza nomi", await chi(PANNI));
+  await premi(p, f, `[data-msg="${CAN}"] [data-act="anAmApri"]`, 500); await premi(p, f, `[data-msg="${CAN}"] [data-act="anAmChi"][data-v="${P[1]}"]`);
+  vale((await LSget(p, "mockMsgDati")).voci[CAN].persone.join() === `${P[0]},${P[1]}`, "aggiungo una persona a un messaggio solo"); vale(/1 ha una scelta sua/.test(await testo(f, "[data-base]")), "lo dice in alto", await testo(f, "[data-base]"));
+  vale((await LSget(p, "mockMsgDati")).tutti.persone.join() === P[0], "la base non cambia"); vale(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "niente scorrimento di lato"); await p.screenshot({ path: `${dir}/base-pagina-${w}${tema}.png` }); await p.close();
+}
+
 /* A) ⚙️ ha solo il tasto; la pagina ha le schede e la domanda */
 for (const [w, h, nome] of [[1280, 1000, "desktop"], [390, 844, "telefono"]]) {
   const { p, f } = await apri({ mockApp: "1" }, { w, h, pagina: "impostazioni" });
