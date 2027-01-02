@@ -41,6 +41,11 @@ export const INTEG = [
       t("Nell'app consenti la posizione «sempre» (Impostazioni dell'app → Companion app → Posizione).", "In the app allow location «always» (App settings → Companion app → Location)."),
       t("In Home Assistant → Impostazioni → Persone collega il telefono alla persona.", "In Home Assistant → Settings → People link the phone to the person.")],
     aCosaServe: () => [t("👥 Persone: dove sono, distanza da casa, batteria del telefono, la giornata", "👥 People: where they are, distance from home, phone battery, the day"), t("👔 Ore di lavoro: entrate e uscite contate da sole dalla zona di lavoro", "👔 Working hours: entries and exits counted automatically from the work zone")] },
+  { id: "telegram_bot", nome: "Telegram bot", icona: "✈️", tipo: "ufficiale", dominio: "telegram_bot", guida: DOC("telegram_bot"),
+    passi: () => [t("Su Telegram scrivi a @BotFather, manda /newbot e segui i passi: ti dà il token del bot.", "On Telegram write to @BotFather, send /newbot and follow the steps: it gives you the bot's token."),
+      t("In Home Assistant aggiungi l'integrazione «Telegram bot» e incolla il token.", "In Home Assistant add the «Telegram bot» integration and paste the token."),
+      t("Ogni persona scrive una volta al bot; poi, dalla scheda dell'integrazione, aggiungi il suo ID della chat («Aggiungi ID chat consentito»). Ogni chat diventa un'entità notify.", "Each person writes to the bot once; then, from the integration's page, add their chat ID («Add allowed chat ID»). Each chat becomes a notify entity.")],
+    aCosaServe: () => [t("🪟 Aria: gli avvisi del ricambio d'aria anche su Telegram", "🪟 Air: airing alerts on Telegram too")] },
   { id: "nduja_casa", nome: "Nduja Casa", icona: "🌶️", tipo: "iphone", dominio: "nduja_casa",
     c_e: () => !!window.NDUJA_APP || (VISTE.appTelefoni?.() || []).length > 0,   // un telefono registrato, o la plancia aperta dall'app (appnotifiche.js)
     passi: () => [t("Installa sull'iPhone l'app «Nduja Casa»: per ora è in prova su TestFlight, su invito; poi arriverà sull'App Store.", "Install the «Nduja Casa» app on the iPhone: for now it's in testing on TestFlight, by invitation; it will then come to the App Store."),

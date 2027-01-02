@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.55
+Serve il riavvio di Home Assistant (Python nuovo) · Home Assistant restart needed (new Python).
+- 🇮🇹 🪟 **Ricambio d'aria guidato** (pagina Aria → ⚙️ → 🪟). 'Nduja ti dice **quale finestra aprire e per quanto**, conta i minuti da quando la apri e ti avvisa **quando chiudere**. Spento di base: chi non lo attiva vede tutto come prima.
+- 🇮🇹 💧 **Basta un sensore di umidità**. Propone la stanza messa peggio (umidità o rischio muffa), solo se fuori l'aria è davvero più asciutta: confronta i grammi di vapore, non la percentuale. CO₂ e PM2.5 contano se ci sono. Niente proposte se piove, se in casa non c'è nessuno, fuori dall'orario o se il sensore è fermo.
+- 🇮🇹 🔔 **Chiudi** quando l'aria è cambiata, la stanza si raffredda troppo, comincia a piovere o al tempo massimo; un promemoria se resta aperta e un avviso se il clima è acceso. Dopo 15 e 30 minuti ricontrolla e dice com'è andata.
+- 🇮🇹 ↔️ **Corridoi senza finestra**: ricambio passante con due finestre di stanze diverse dello stesso piano e le porte interne aperte, con un avviso solo per chiudere. La coppia la propone 'Nduja partendo dalle stanze più umide, o la scegli tu.
+- 🇮🇹 👥 **A chi e dove lo scegli tu**: una o più persone, sull'app («Nduja Casa» o Home Assistant), su Telegram o tutti e due, con «Manda una prova». Lavora in Home Assistant, anche a plancia chiusa, e riprende dopo un riavvio.
+- 🇮🇹 Servono un sensore di apertura sulla finestra e un termometro con l'umidità nella stanza; per l'aria di fuori un sensore o il meteo di Home Assistant. È spiegato nelle scelte. Manuale aggiornato. 🧪 Prove: `tools/mock/ricambio_ha.py` e `tools/mock/ricambio.mjs`.
+- 🇬🇧 🪟 **Guided airing** (Air page → ⚙️ → 🪟). 'Nduja tells you **which window to open and for how long**, counts the minutes from when you open it and alerts you **when to close**. Off by default: if you don't turn it on, everything stays as before.
+- 🇬🇧 💧 **A humidity sensor is enough**. It suggests the room that needs it most (humidity or mould risk), only if the air outside is really drier: it compares grams of water, not the percentage. CO₂ and PM2.5 count if present. No suggestions if it's raining, nobody is home, outside the chosen hours or if the sensor is silent.
+- 🇬🇧 🔔 **Close** when the air has changed, the room gets too cold, it starts to rain or at the maximum time; one reminder if it stays open and an alert if the climate is on. It checks again after 15 and 30 minutes and says how it went.
+- 🇬🇧 ↔️ **Hallways without windows**: cross airing with two windows in different rooms on the same floor and the inside doors open, with a single alert to close. 'Nduja suggests the pair starting from the most humid rooms, or you choose it.
+- 🇬🇧 👥 **You choose who and where**: one or more people, on the app («Nduja Casa» or Home Assistant), on Telegram or both, with «Send a test». It works in Home Assistant, even with the dashboard closed, and resumes after a restart.
+- 🇬🇧 You need a contact sensor on the window and a thermometer with humidity in the room; for the air outside a sensor or Home Assistant's weather. The settings explain it. Manual updated. 🧪 Tests: `tools/mock/ricambio_ha.py` and `tools/mock/ricambio.mjs`.
+
 ## 0.8.54.4
 Basta ricaricare la plancia (niente Python nuovo) · Just reload the dashboard (no new Python).
 - 🇮🇹 🔧 Le sezioni che si aprono toccandole, come «Altri comandi» della pagina Auto, non si richiudono più da sole quando arriva un aggiornamento.

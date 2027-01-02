@@ -726,3 +726,6 @@ non c'è, come prima del riavvio di Home Assistant). `node tools/mock/squadra_av
 **La stessa TV da più integrazioni** (0.8.51, `esempio/tvdoppie.js`): con `mockTv` = `1` in `LS` c'è «TV sala prove» vista da Android TV Remote, ADB (nascosto), Cast, Jellyfin e
 Music Assistant, più due TV gemelle in stanze diverse, una solo Cast e una dubbia; il telecomando non riesce ad aprire le app, ADB sì (`mockTv` = `apre`: ci riesce anche il telecomando).
 `mockTvNoAdb` toglie ADB, `mockTvSola` lascia una TV senza doppioni. `node tools/mock/v0851.mjs [cartella]` (L=1 tema chiaro) prova tutto.
+
+**Ricambio d'aria guidato** (0.8.55): `mockRicambio` in `LS` = `1`, `proposta`, `aperta`, `chiudi`, `passante`, `meta`, `esiti`, `umido`, `piove`, `fermo`, `riavvia` (`frontend/esempio/ricambio.js`);
+`mockNoTelegram` toglie le chat. Prova della plancia: `node tools/mock/ricambio.mjs`; del motore, con il Home Assistant vero: `tools/mock/ricambio_ha.py`.

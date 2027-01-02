@@ -34,9 +34,10 @@
    Il giudizio della stanza è quello della misura peggiore. */
 import { VERS, S, AREAS, FLOORS, REG, DEVICES, ACT, CHG, LAYOUT, UI, VISTE, HOME_EXTRA, PAGES, t, LOC, esc, nm, nmHA, ok, attr, unit, fnum, ents, allEnts, areaOf, areasSorted,
   deviceClass, card, page, svc, toast, openSheet, closeSheet, render, isAdmin, ws, cached, sGet, sSet, utenteCfg, openings, isOn, durata, shortName, myHA, idsDispositivo,
-  memoGen, memoVer, stanzaDalNome, roomTemp, roomTempSrc, roomHum, weatherEnt, tempFuori, val } from "../core.js";
+  memoGen, memoVer, stanzaDalNome, roomTemp, roomTempSrc, roomHum, roomHumSrc, weatherEnt, tempFuori, val } from "../core.js";
 import { cambia, scegli } from "../edit.js";
 import { grafico, periodi, FASCE } from "../grafici.js";
+import "../ricambio.js";   // 🪟 ricambio d'aria guidato (0.8.55): scheda in cima e scelte, spento di base
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const C = () => LAYOUT.aria || {};
@@ -342,6 +343,15 @@ export function muffaFonti() {
   }).filter(Boolean);
   return { s: soglieMuffa(), f: fParete(), fuori: w && !/F/i.test(attr(w, "temperature_unit") || "") ? w : null, L };
 }
+/** 🪟 da dove vengono i valori di ogni stanza di casa, per il ricambio d'aria guidato (ricambio.js, 0.8.55):
+    { stanze: [{ a, t: [entità, attributo], h, co2, pm, mf: sensore della muffa | "none", mf10 }], pmFuori } */
+export function fontiRicambio() {
+  const g = perStanza(), SM = Object.fromEntries(muffaFonti().L.filter(x => x.sens).map(x => [x.a, x])), L = sensori();
+  const uno = (M, k) => M.filter(m => m.k === k && fattore(k, unit(m.id)) === 1).map(m => m.id).sort()[0] || null;
+  return { stanze: areasSorted().filter(a => !stanzaFuori(a)).map(a => { const M = g[a] || [], h = uno(M, "hum");
+      return { a, t: tSrc(a), h: h ? [h, null] : roomHumSrc(a), co2: uno(M, "co2"), pm: uno(M, "pm25"), mf: CM().sens?.[a] === "none" ? "none" : SM[a]?.sens || null, mf10: SM[a]?.x10 || null }; }),
+    pmFuori: uno(L.filter(x => x.fuori), "pm25") };
+}
 /** riquadro in cima alla pagina Aria */
 function schedaMuffa() {
   const F = muffaFrase(); if (!F) return "";
@@ -358,7 +368,7 @@ const chipTemp = a => { const T = tVal(a), src = tSrc(a); return T == null ? "" 
 /** consiglio per il rischio elevato (se per quella stanza non c'è già un consiglio sull'umidità) */
 function consigliMuffa(Cs) {
   return muffaStanze().filter(x => x.lv === 2 && !Cs.some(c => c.a === x.a && c.k === "hum")).map(x => {
-    const R = esc(nomeStanza(x.a)), D = dispStanza(x.a, "deum").filter(id => !acceso(id)), m = ricambio();
+    const R = esc(nomeStanza(x.a)), D = dispStanza(x.a, "deum").filter(id => !acceso(id)), m = minutiDi(x.a);
     const tx = t(`In ${R} il rischio muffa è elevato (<b>${Math.round(x.v)}%</b>): arieggia ${m} minuti${D.length ? " o accendi il deumidificatore" : ""}, e non stendere i panni in quella stanza.`,
       `In ${R} the mould risk is high (<b>${Math.round(x.v)}%</b>): air the room for ${m} minutes${D.length ? " or turn on the dehumidifier" : ""}, and don't dry laundry in that room.`);
     return { a: x.a, lv: 3, k: "muffa", testo: tx, az: D.length ? { act: "arFai", id: D[0], v: "on", n: "▶ " + t("Deumidificatore", "Dehumidifier") } : null };
@@ -427,6 +437,8 @@ function disegnoDisp(id) {
 
 /* ================= consigli ================= */
 const ricambio = () => clamp(Math.round(+C().ricambio || 10), 1, 120);
+/** i minuti da consigliare per una stanza: quelli stimati dal ricambio guidato se è acceso (0.8.55), altrimenti quelli fissi di ⚙️ */
+const minutiDi = a => VISTE.ricambioStanza?.(a)?.min || ricambio();
 const filtroMin = () => clamp(Math.round(C().filtro ?? 10), 0, 50);
 const minAvviso = () => clamp(Math.round(+C().avviso?.min || 30), 5, 720);
 const avvisoOn = () => C().avviso?.on !== false;
@@ -437,8 +449,9 @@ const dispStanza = (a, k) => dispositivi().filter(id => (areaOf(id) || "_") === 
 const climaDeumidifica = a => a === "_" ? null : ents("climate", id => areaOf(id) === a && ok(id) && (attr(id, "hvac_modes") || []).includes("dry"))[0] || null;
 /** consigli in parole semplici: { a, lv, k, testo, az: { act, id, v, n } } */
 function consigli(g = perStanza()) {
-  const out = [], m = ricambio(), F = fuori();
+  const out = [], F = fuori();
   for (const a of stanzeOrdinate(g)) {
+    const m = minutiDi(a);
     const R = esc(nomeStanza(a)), fin = finestraAperta(a), visti = new Set();
     for (const x of g[a]) {
       const gruppo = { vocp: "voc", voci: "voc", hcho: "voc", pm10: "pm", pm25: "pm" }[x.k] || x.k;   // un consiglio solo per polveri e per sostanze
@@ -471,6 +484,7 @@ function consigli(g = perStanza()) {
         else if (D.length) { tx = t(`Umidità ${V} in ${R}: accendi il deumidificatore.`, `Humidity ${V} in ${R}: turn on the dehumidifier.`); az = { act: "arFai", id: D[0], v: "on", n: "▶ " + t("Accendi", "Turn on") }; }
         else if (cl && S[cl].state !== "dry") { tx = t(`Umidità ${V} in ${R}: metti il clima in deumidifica.`, `Humidity ${V} in ${R}: set the air conditioner to dry mode.`); az = { act: "arFai", id: cl, v: "dry", n: "💧 " + t("Deumidifica", "Dry") }; }
         else if (cl) continue;
+        else if (VISTE.ricambioStanza?.(a)?.fuori) tx = t(`Umidità ${V} in ${R}, ma fuori l'aria è ancora più umida: per ora aprire non serve.`, `Humidity ${V} in ${R}, but the air outside is even damper: opening won't help for now.`);
         else { if (fin) continue; tx = t(`Umidità ${V} in ${R}: apri la finestra ${m} minuti${/bagn|bath|doccia|shower/i.test(nomeStanza(a)) ? " e accendi l'aspiratore" : ""}.`, `Humidity ${V} in ${R}: open the window for ${m} minutes${/bagn|bath|doccia|shower/i.test(nomeStanza(a)) ? " and turn on the extractor fan" : ""}.`); }
       } else if (x.k === "hum") {
         const U = dispStanza(a, "umid"), D = dispStanza(a, "deum").find(acceso);
@@ -479,6 +493,8 @@ function consigli(g = perStanza()) {
         else if (U.length) { tx = t(`L'aria in ${R} è secca (${V}): accendi l'umidificatore.`, `The air in ${R} is dry (${V}): turn on the humidifier.`); az = { act: "arFai", id: U[0], v: "on", n: "▶ " + t("Accendi", "Turn on") }; }
         else tx = t(`L'aria in ${R} è secca (${V}): un umidificatore aiuta, e non scaldare troppo la stanza.`, `The air in ${R} is dry (${V}): a humidifier helps, and don't overheat the room.`);
       }
+      /* corridoio senza finestra seguito dal ricambio guidato (0.8.55): non c'è una finestra da aprire lì */
+      if (tx && VISTE.ricambioStanza?.(a)?.passante) tx = tx.replace("apri la finestra", "apri due finestre di stanze diverse, con le porte interne aperte, per").replace("open the window for", "open two windows in different rooms, with the inside doors open, for");
       if (tx) out.push({ a, lv: x.lv, k: x.k, testo: tx, az });
     }
   }
@@ -596,7 +612,7 @@ function pagina() {
   /* stanze con il solo rischio muffa (un sensore «muffa» e nient'altro): anche loro hanno la loro scheda */
   const soloM = muffaStanze().map(x => x.a).filter(a => !g[a]), tutte = stanzeOrdinate(Object.fromEntries([...A, ...soloM].map(a => [a, 1])));
   if (!A.length && !soloM.length && !dispositivi().length) return `<div class="g g3">${card("🍃 " + t("Qualità dell'aria", "Air quality"), `<div class="empty">${t("Nessun sensore dell'aria in casa: premi ✏️ Modifica e ＋ per aggiungerne.", "No air sensors at home: press ✏️ Edit and ＋ to add some.")}</div>`, { cls: "span3" })}${schedaModifica()}</div>`;
-  return `<div class="g g3 ar1p">${schedaMuffa()}${A.length ? hero(g, Cs) : ""}${tutte.map(a => tesseraStanza(a, g[a] || [], Cs)).join("")}${schedaDisp()}${schedaModifica()}</div>`;
+  return `<div class="g g3 ar1p">${VISTE.ricambioCard?.() || ""}${schedaMuffa()}${A.length ? hero(g, Cs) : ""}${tutte.map(a => tesseraStanza(a, g[a] || [], Cs)).join("")}${schedaDisp()}${schedaModifica()}</div>`;
 }
 
 /* ---------- pannello di una stanza: valori, scala, grafici, dispositivi ---------- */
@@ -662,6 +678,7 @@ function impostazioni() {
     <div class="fl1">🏠 ${t("Scheda «Aria» nella Home", "«Air» card on Home")}</div>
     <div class="seg" style="align-self:flex-start">${[["sempre", t("Sempre", "Always")], ["avvisi", t("Solo quando c'è qualcosa da fare", "Only when there's something to do")]].map(([v, n]) => `<button class="${homeModo() === v ? "act" : ""}" data-act="arHome" data-v="${v}" aria-pressed="${homeModo() === v}">${esc(n)}</button>`).join("")}</div>
     <p class="small muted" style="margin:6px 2px 0">${t("«Qualcosa da fare»: un consiglio, una stanza Discreta o Scarsa, o il rischio muffa moderato o elevato. Puoi anche nasconderla del tutto dalla Home in ✏️ Modifica.", "«Something to do»: a tip, a Fair or Poor room, or moderate or high mould risk. You can also hide it from Home altogether in ✏️ Edit.")}</p>
+    ${VISTE.ricambioRiga?.() || ""}
     <div class="fl1">🔔 ${t("Avviso in Home", "Alert on Home")}</div>
     <div class="li"><div class="tx"><b>${t("Quando una stanza resta «Scarsa»", "When a room stays «Poor»")}</b><span>${t("L'avviso compare negli Avvisi della Home.", "The alert shows in Home Alerts.")}</span></div><button class="sw ${avvisoOn() ? "on" : ""}" data-act="arAvOn" aria-pressed="${avvisoOn()}" aria-label="${t("Avviso in Home", "Alert on Home")}"><i></i></button></div>
     ${avvisoOn() ? `<label class="fld1"><span>${t("Dopo quanti minuti di aria scarsa", "After how many minutes of poor air")}</span><span class="ar1in"><input type="number" min="5" max="720" step="5" value="${minAvviso()}" data-chg="arCfgN" data-f="avviso"><em>min</em></span></label>` : ""}
@@ -829,7 +846,7 @@ function homeCard() {
   return card("🍃 " + t("Aria", "Air"), `<button class="ar1hm l${lv ?? "x"}" data-act="go" data-id="aria">${scenaAria(lv, "home", "sm")}<span class="ar1hv"><b>${lv == null ? "—" : esc(LIV()[lv][0])}</b><span>${lv == null ? "" : lv <= 1 ? t("in tutta la casa", "all over the house") : t("nella stanza peggiore", "in the worst room")}</span></span></button>
     <div class="ar1hl">${V.map(x => `<button class="l${x.lv}" data-act="arSt" data-id="${esc(x.a)}"><i></i><b>${esc(nomeStanza(x.a))}</b><span>${esc(etichetta(x.peggio))} ${esc(valTxt(x.peggio.id))}</span><em>${esc(LIV()[x.lv][0])}</em></button>`).join("")}</div>
     ${(() => { const F = muffaFrase(); return F && F.lv > 0 ? `<button class="mf1h ${LIV_M()[F.lv][1]}" data-act="go" data-id="aria"><i></i><span>🍄 ${esc(F.testo)}</span></button>` : ""; })()}
-    ${Cs[0] ? rigaConsiglio(Cs[0]) : ""}
+    ${VISTE.ricambioHome?.() || ""}${Cs[0] ? rigaConsiglio(Cs[0]) : ""}
     <p class="ar1hn">${homeModo() === "avvisi" ? t("È qui perché c'è qualcosa da fare: quando l'aria torna buona sparisce.", "It's here because there's something to do: it goes away when the air is good again.") : t("Questa scheda c'è sempre.", "This card is always here.")}${isAdmin() ? " " + t("Si cambia in ⚙️ della pagina Aria.", "Change it in ⚙️ on the Air page.") : ""}</p>`, { link: [t("Dettagli", "Details"), "aria"] });
 }
 /** c'è qualcosa da fare? un consiglio, una stanza Discreta o Scarsa, il rischio muffa moderato o elevato (per la scheda «solo quando serve», #12) */
@@ -838,7 +855,7 @@ const daFare = memoVer(() => {
   return consigli(g).length > 0 || Object.values(g).some(M => (giudizio(M).lv ?? 0) >= 2) || muffaStanze().some(x => x.lv >= 1);
 });
 HOME_EXTRA.aria = { title: () => t("Aria", "Air"), render: homeCard, cfg: "arCfg",
-  show: () => pagAttiva() && (Object.keys(perStanza()).length > 0 || muffaStanze().length > 0) && (homeModo() === "sempre" || UI.edit || daFare()) };
+  show: () => pagAttiva() && (Object.keys(perStanza()).length > 0 || muffaStanze().length > 0) && (homeModo() === "sempre" || UI.edit || daFare() || !!VISTE.ricambioHome?.()) };
 /** segno sulla stanza della Home: solo se l'aria è discreta o scarsa */
 VISTE.ariaChip = a => { if (!pagAttiva()) return ""; const { lv } = giudizio(perStanza()[a]); return lv >= 2 ? `<i class="ar1hc l${lv}" title="${esc(t("Aria ", "Air: ") + LIV()[lv][0].toLowerCase())}">🍃</i>` : ""; };
 /** riga nella finestra della stanza (Home) */

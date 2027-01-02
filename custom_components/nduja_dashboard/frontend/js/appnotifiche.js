@@ -115,6 +115,7 @@ const TIPI_LIV = () => [
   ["elettro", "🧺", t("Elettrodomestico finito", "Appliance done")],
   ["stampa", "🖨️", t("Stampa 3D finita o con errore", "3D print finished or failed")],
   ["batteria", "🪫", t("Pile scariche", "Low batteries")],
+  ["ricambio", "🪟", t("Ricambio d'aria: apri e chiudi le finestre", "Airing: open and close the windows")],
   ["messaggi", "📨", t("Messaggi delle tue automazioni", "Messages from your automations")],
   ["aggiornamento", "⬆️", t("Aggiornamenti disponibili", "Updates available")],
 ];

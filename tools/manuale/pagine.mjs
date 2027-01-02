@@ -577,8 +577,9 @@ export const PAGINE = [
       tocchi: [
         "**Tocco su una stanza**: ogni valore sulla sua scala colorata.",
         "**Tocco su un valore**: grafico di 24 ore, 7 o 30 giorni.",
-        "**🍄 Muffa**: il valore da 0 a 100 e da dove viene: il tuo sensore della muffa (per esempio «Mold Indicator») o il calcolo della plancia da temperatura, umidità e temperatura di fuori.",
+        "**🍄 Muffa**: il valore da 0 a 100 e da dove viene: il tuo sensore o il calcolo della plancia.",
         "**ℹ️** spiega soglie e rischio muffa; **⚙️** (amministratori) cambia soglie (muffa: 60 e 70), isolamento delle pareti e quando mostrare la scheda nella Home.",
+        "**🪟 Ricambio d'aria guidato** (⚙️, spento di base): quale finestra aprire, per quanto, e l'avviso per chiudere. Serve un sensore sulla finestra.",
       ],
       sola: "Compare solo se hai sensori dell'aria o della muffa, purificatori o deumidificatori. I sensori senza stanza vanno nella stanza che hanno nel nome; quelli di fuori (stazione meteo, servizi online) servono ai consigli, non sono stanze.",
       consigli: [
@@ -592,8 +593,9 @@ export const PAGINE = [
       tocchi: [
         "**Tap a room**: each value on its coloured scale.",
         "**Tap a value**: 24-hour, 7- or 30-day chart.",
-        "**🍄 Mould**: the 0–100 value and where it comes from: your mould sensor (for example «Mold Indicator») or the dashboard's calculation from temperature, humidity and outdoor temperature.",
+        "**🍄 Mould**: the 0–100 value and where it comes from: your sensor or the dashboard's calculation.",
         "**ℹ️** explains thresholds and mould risk; **⚙️** (admins) changes thresholds (mould: 60 and 70), wall insulation and when to show the card on Home.",
+        "**🪟 Guided airing** (⚙️, off by default): which window to open, for how long, and the alert to close. It needs a window sensor.",
       ],
       sola: "It appears only if you have air or mould sensors, purifiers or dehumidifiers. Sensors without a room go to the room in their name; outdoor ones (weather station, online services) feed the tips, they're not rooms.",
       consigli: [

@@ -40,6 +40,7 @@ from .notizie import async_remove_notizie, async_setup_notizie
 from .piante import async_remove_piante, async_setup_piante
 from .posta import async_remove_posta, async_setup_posta
 from .radio import async_remove_radio, async_setup_radio
+from .ricambio import async_remove_ricambio, async_setup_ricambio
 from .riassunto import async_remove_riassunto, async_setup_riassunto
 from .jellyfin import async_remove_jellyfin, async_setup_jellyfin
 from .lavoro import SEZ as SEZ_LAVORO, async_remove_lavoro, async_setup_lavoro
@@ -108,7 +109,7 @@ EVENT_LAYOUT = f"{DOMAIN}_layout_updated"
 STORE_CASA = f"{DOMAIN}.casa"
 EVENT_CASA = f"{DOMAIN}_casa_updated"
 CASA_MAX_BYTES = 256 * 1024     # per sezione
-CASA_MAX_SEZIONI = 24   # 16 fino alla 0.8.25: con la radio sveglia (sezione «radio») c'era il rischio di arrivare al limite
+CASA_MAX_SEZIONI = 26   # 16 fino alla 0.8.25: con la radio sveglia (sezione «radio») c'era il rischio di arrivare al limite
 SEZIONE = vol.All(str, vol.Match(r"^[a-z][a-z0-9_]{0,31}$"))
 
 
@@ -166,6 +167,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_lavoro(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 👔 ore di lavoro: entrate e uscite anche a plancia chiusa (lavoro.py, 0.8.27)
     await async_setup_promemoria(hass, _casa_leggi)   # ⏰ promemoria qualche ora prima: agenda, faccende, scadenze (promemoria.py, 0.8.45)
     async_setup_posta(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 📬 posta nella cassetta: arrivata e ritirata anche a plancia chiusa (posta.py, 0.8.38)
+    async_setup_ricambio(hass, _casa_leggi, _casa_scrivi, EVENT_LAYOUT)   # 🪟 ricambio d'aria guidato: proposta, conto e avviso per chiudere (ricambio.py, 0.8.55)
     if not data.get("pause_avviate"):
         data["pause_avviate"] = True
         _pause_riprendi(hass)
@@ -235,6 +237,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_remove_lavoro(hass)
     async_remove_promemoria(hass)
     async_remove_posta(hass)
+    async_remove_ricambio(hass)
     await async_remove_app(hass)
     await async_remove_avvisi(hass)
     await async_remove_assistente(hass)

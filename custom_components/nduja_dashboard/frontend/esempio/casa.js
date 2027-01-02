@@ -17,6 +17,7 @@ import { mealieFinto } from "./mealie.js";
 import { bambuFinto } from "./bambu.js";
 import { caffeFinto } from "./caffe.js";
 import { tvFinte } from "./tvdoppie.js";
+import { ricambioFinto } from "./ricambio.js";
 import { costoBolletta, periodiChiusi, fasciaDi } from "../js/bollettacalc.js";
 const IMG = new URL("./", import.meta.url).href;
 
@@ -1381,6 +1382,9 @@ export function casaFinta(O = {}) {
     ENT["sensor.radar_lavanderia_presence_state"] = st("presence", { friendly_name: "Radar lavanderia Presence state", options: ["none", "presence", "move"], device_class: "enum" }, 120);
     ENT["binary_sensor.movimento_lavanderia"] = st("off", { friendly_name: "Movimento lavanderia", device_class: "motion" }, 3600);
   }
+  /* 🪟 ricambio d'aria guidato (0.8.55): ricambio.js; con mockRicambio le stanze Camera e Bagno e i piani */
+  const RCF = ricambioFinto({ ls: localStorage, st, log: console.log });
+  Object.assign(ENT, RCF.ent); if (RCF.caso) localStorage.setItem("mockPiani", "1");
   /* 📬 posta (0.8.38, #36): mockPosta = un sensore di presenza inventato nella cassetta; "arrivata" = la posta c'è già (da 25 minuti, il sensore è scattato 2 volte) */
   if (localStorage.getItem("mockPosta")) ENT["binary_sensor.cassetta_posta_occupancy"] = st("off", { friendly_name: "Cassetta della posta", device_class: "occupancy" }, 1500);
   /* 🔌 wallbox (0.8.11, #20), dati inventati: una Easee in garage che carica la Model 3 e una go-e al posto auto con un'auto collegata in pausa
@@ -1680,7 +1684,7 @@ export function casaFinta(O = {}) {
       WF.unifi["sensor." + k + "_signal"] = WF.unifi["sensor." + k + "_tx_rate"] = "dev_cl_" + k; };
     SN("telefono_unifi", -58, 866); SN("portatile_unifi", -61, 1201); SN("sensore_aria_unifi", -79, 24); SN("campanello_unifi", -71, 72);
   }
-  const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
+  const REG = { entities: Object.keys(ENT).map(id => ({ ei: id, ai: RCF.area(id) ? RCF.area(id) : /soggiorno|tv_sogg/.test(id) ? "soggiorno" : /echo_cucina/.test(id) ? "cucina" : /soggiorno/.test(id) ? "soggiorno" : /^(cover\.(cancello|garage|basculante|tenda_sole)|switch\.cancellett|binary_sensor\.cancellett|button\.portone|camera\.(cortile|giardino|campanello)|light\.giardino)/.test(id) ? "esterno" : /corridoio|porta|ariston/.test(id) ? "corridoio" : /cucina/.test(id) ? "cucina" : /lavatric|asciugatric|lavanderia/.test(id) ? "lavanderia" : /forno|frigo|lavastov/.test(id) ? "cucina" : null,
     hb: id === "camera.cantina" || undefined,
     pl: /^(media_player|remote)\.tv_soggiorno$/.test(id) ? "samsungtv" : /apple_tv_/.test(id) ? "apple_tv" : /google_tv_/.test(id) ? "androidtv_remote" : id === "media_player.lg_camera" ? "webostv" : id === "remote.harmony_studio" ? "harmony" :
       id.startsWith("media_player.ma_") ? "music_assistant" : id.includes("model_3") ? "tesla_fleet" : ALEXA[id] ? "alexa_media" : id.startsWith("media_player.sonos") ? "sonos" : /^media_player\.(nest|casa_tutta)/.test(id) ? "cast" : undefined,
@@ -2621,7 +2625,7 @@ export function casaFinta(O = {}) {
       finestre: [A(3, 0, 1.6), A(8.1, 0, 1.2), A(13, 2.2, .8), A(2.6, 10, 1.4), A(0, 7.8, 1), A(6.6, 10, .6), A(10.5, 10, 1.4), A(13, 7.8, 1)],
       quota: { da: N(6, -.4), a: N(10.2, -.4), metri: 4.2 } }) + "\n```";
   }
-  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto", "garage", "posta"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
+  const COPIE_ESCLUSE = ["pause", "irrigazione", "riassunto", "garage", "posta", "ricambio"], COPIE_ULTIME = 10, COPIE_VERSIONI = 3;
   const copieLeggi = () => { const d = JSON.parse(localStorage.getItem("mockCopie") || "{}"); return { versione: d.versione ?? null, copie: d.copie || [], dati: d.dati || {}, chi: d.chi || [] }; };
   const copieScrivi = d => localStorage.setItem("mockCopie", JSON.stringify(d));
   const ordJ = x => Array.isArray(x) ? x.map(ordJ) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ordJ(x[k])])) : x;
@@ -2786,7 +2790,10 @@ export function casaFinta(O = {}) {
             quando: new Date(Date.now() - (i * 70 + 25) * 60e3).toISOString(), riassunto: i === 1 ? "Oltre cento presepi fatti a mano, aperti tutti i giorni fino all'Epifania." : "" })) }] }; }
         /* 📻 loghi letti dal file del package finto (0.8.26.2, come radio.py → radio_loghi) */
         case "nduja_dashboard/radio_loghi": return { loghi: localStorage.getItem("mockRadioPkg") ? { alexa: { "ONDA UNO": IMG + "cover-a.svg", "RADIO COLLINA": IMG + "cover-b.svg", "MIX DEMO": IMG + "cover-a.svg" } } : {} };
+        case "nduja_dashboard/ricambio_stato": case "nduja_dashboard/ricambio_azione": case "nduja_dashboard/ricambio_prova":
+          return RCF.ws(m, () => setTimeout(() => window.mockCasaEv?.({ sezione: "ricambio", rev: RCF.rev = (RCF.rev || 1) + 1 }), 30));
         case "nduja_dashboard/casa_get": case "nduja_dashboard/casa_save": {
+          if (m.sezione === "ricambio" && m.type.endsWith("get")) return { sezione: "ricambio", rev: RCF.rev || (RCF.caso ? 1 : 0), dati: JSON.parse(JSON.stringify(RCF.dati)) };
           if (localStorage.getItem("mockNoCasa")) throw { code: "unknown_command", message: "Unknown command." };
           const C = JSON.parse(localStorage.getItem("mockCasa") || "{}");
           if (m.sezione === "piante" && !C.piante && localStorage.getItem("mockPianteDemo")) { C.piante = { rev: 1, dati: PIANTE_DEMO() }; localStorage.setItem("mockCasa", JSON.stringify(C)); }
@@ -2902,7 +2909,7 @@ export function casaFinta(O = {}) {
           D.attivita = D.attivita || { tipi_off: [], porta_min: 10 };
           D.livelli = D.livelli || {};
           const LIV_DEF = { pericolo: "critico", allarme: "critico", citofono: "urgente", varco: "urgente", porta: "urgente", pioggia: "urgente", persona: "normale",
-            elettro: "normale", stampa: "normale", batteria: "normale", messaggi: "normale", aggiornamento: "passivo" };
+            elettro: "normale", stampa: "normale", batteria: "normale", messaggi: "normale", ricambio: "normale", aggiornamento: "passivo" };
           const livelli = () => localStorage.getItem("mockLivelli") === "riavvia" ? undefined : { scelte: D.livelli, predefiniti: LIV_DEF };
           const riass = () => ({ ...D.attivita, in_corso: localStorage.getItem("mockAttivita") === "vuoto" ? [] : [{ tipo: "lavatrice", titolo: "Lavatrice", testo: "Cotone 40°" }, { tipo: "auto", titolo: "In carica · Auto Demo", testo: "7,4 kW" }]
             .filter(x => !D.attivita.tipi_off.includes(x.tipo)) });
@@ -2982,8 +2989,8 @@ export function casaFinta(O = {}) {
           ...(CASA_PRS ? ["soggiorno", "cantina", "frigorifero", "studio", "lavatrice"].map(k => ({ id: "dev_prs_" + k, name: k === "cantina" ? "shellyplus1pm-cantina" : "Presa " + k, manufacturer: "Shelly", model: k === "cantina" ? "Shelly Plus 1PM" : "Shelly Plus Plug S" })) : []),
           ...(ROBOT_MI ? [{ id: "dev_v", name: "Ambrogio", manufacturer: "Xiaomi", model: ROBOT_MI }] : []), { id: "dev_pl_monstera", name: "Monstera", manufacturer: "Plant Monitor", model: "Monstera deliciosa" }, { id: "dev_flora", name: "Flower Care", name_by_user: "Limone", manufacturer: "Xiaomi", model: "HHCCJCY01" }]).map(d => ({ ...d, area_id: DEV_AREA[d.id] !== undefined ? DEV_AREA[d.id] : d.area_id ?? null }));
         /* mockNoAree: Home Assistant appena installato, senza aree (la Home propone la casa di esempio) */
-        case "config/area_registry/list": if (localStorage.getItem("mockNoAree")) return []; { const P = localStorage.getItem("mockPiani"), F = { soggiorno: "terra", cucina: "terra", esterno: "terra", corridoio: "primo", lavanderia: "primo" };
-          return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" },
+        case "config/area_registry/list": if (localStorage.getItem("mockNoAree")) return []; { const P = localStorage.getItem("mockPiani"), F = { soggiorno: "terra", cucina: "terra", esterno: "terra", corridoio: "primo", lavanderia: "primo", camera: "primo", bagno: "primo" };
+          return [{ area_id: "soggiorno", name: "Soggiorno" }, { area_id: "corridoio", name: "Corridoio" }, { area_id: "cucina", name: "Cucina" }, { area_id: "lavanderia", name: "Lavanderia" }, { area_id: "esterno", name: "Esterno" }, ...RCF.aree,
             ...(localStorage.getItem("mockTaverna") ? [{ area_id: "taverna", name: "Taverna" }] : []), ...(localStorage.getItem("mockDoppie") ? [{ area_id: "soggiorno_2", name: "soggiorno 2" }] : [])]
             .filter(a => !AREE_TOLTE.has(a.area_id)).map(a => P ? { ...a, floor_id: F[a.area_id] } : a); }
         /* stanze doppie (0.8.5, #7): eliminare un'area, spostare dispositivi ed entità (come Home Assistant: l'area eliminata sparisce da tutti) */

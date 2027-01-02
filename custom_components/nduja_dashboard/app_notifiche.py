@@ -86,7 +86,7 @@ TIPO = re.compile(r"^[a-z_]{1,32}$")
 # il livello di base per ogni tipo di avviso; i tipi sconosciuti sono «normali» (o «critici» se chi chiama dice critico)
 LIVELLI_DEF = {"pericolo": "critico", "allarme": "critico", "citofono": "urgente", "varco": "urgente", "porta": "urgente",
                "pioggia": "urgente", "persona": "normale", "elettro": "normale", "stampa": "normale", "batteria": "normale",
-               "messaggi": "normale", "aggiornamento": "passivo"}
+               "messaggi": "normale", "ricambio": "normale", "aggiornamento": "passivo"}
 # tipi dell'automazione «'Nduja · avvisi» che valgono come un altro
 TIPI_UGUALI = {"batteria_attr": "batteria", "batteria_bassa": "batteria"}
 
