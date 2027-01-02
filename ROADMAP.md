@@ -191,8 +191,9 @@ La **0.8.0** ufficiale è uscita il 30 novembre 2026. Le schede di lavoro sono i
 | 0.8.53 ✅ | mer 30 dic | ⚙️ Impostazioni: elenco corto con ricerca, una sezione alla volta ([scheda](docs/sviluppo/0.8.53.md)) |
 | 0.8.54 ✅ | mer 30 dic | 🧪 Laboratorio: una funzione in prova, non ancora visibile ([scheda](docs/sviluppo/0.8.54.md)) · 0.8.54.1 ritocchi alla funzione in prova · 0.8.54.2 la funzione in prova ora compare nel menu · 0.8.54.3 pulsanti bloccati per errore · 0.8.54.4 le sezioni aperte non si richiudono più da sole |
 | 0.8.55 ✅ | sab 2 gen 2027 | 🪟 Ricambio d'aria guidato: quale finestra aprire e per quanto, notifica per chiudere, corridoi senza finestra ([scheda](docs/sviluppo/0.8.55.md)) · 0.8.55.1 👥 «A chi, di base» per i messaggi delle automazioni |
-| 0.8.56 | da decidere | 🪟 Ricambio d'aria: storico e minuti imparati stanza per stanza |
+| 0.8.56 | lun 4 gen 2027 | 🪟 Ricambio d'aria: storico stanza per stanza ([scheda](docs/sviluppo/0.8.56.md)) |
 | 🏡🏖️ | lun 11 gen 2027 | Seconda plancia per un altro immobile (#32): **solo progettazione**, lo sviluppo si pianifica dopo l'ok di Giovanni ([scheda](docs/sviluppo/seconda-plancia.md)) |
+| 0.8.57 | sab 23 gen 2027 | 🪟 Ricambio d'aria: minuti imparati stanza per stanza e coppia di finestre migliore, dai dati veri ([scheda](docs/sviluppo/0.8.57.md)) |
 
 ⏸️ **In standby:** «In auto: comandi per CarPlay e Android Auto» — si farà ufficialmente con l'app 'Nduja; la scheda è in `docs/sviluppo/standby/in-auto-carplay.md`.
 
